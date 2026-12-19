@@ -254,6 +254,20 @@ const REVIEWED_PROTOCOL_BRANCHES = [
       'Selects which connection settings a launch binds (engine settings and credential profile, or an ACP connection record) for the pre-tool policy fingerprint; no conversation durability decision.',
   },
   {
+    file: 'packages/shared/src/runtime-event-projection.ts',
+    expression: "ev.provider === 'claude'",
+    count: 1,
+    reason:
+      'Recognizes displaced empty Claude transcript turns in message projection. The branch supplies presentation and leaves stored history and invocation authority intact.',
+  },
+  {
+    file: 'src-server/services/orchestration/event-store.ts',
+    expression: "event.provider !== 'claude'",
+    count: 1,
+    reason:
+      'Selects Claude import compatibility markup for transcript presentation only. It does not change durable rows or event identity.',
+  },
+  {
     file: 'src-server/services/orchestration/event-store.ts',
     expression: "forkEvent.provider === 'station'",
     count: 1,

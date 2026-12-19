@@ -1,0 +1,19 @@
+{
+  "revision": "f30c900ecf89c9cd3946c50c8233f6a7fa6bea0d",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Traced the isolated EventStore writer and HTTP verification through the busy benchmark. The second phase checks committed deltas in order and requires observed projection refreshes. Both focused suites passed including a measured one-second gap. Short samples cannot establish hourly rates, live engine delivery or browser latency.","inputs":["docs/guides/testing.md","scripts/__tests__/server-scenario-probe.test.ts","scripts/__tests__/server-scenario.test.ts","scripts/bench/server-scenario-probe.mjs","scripts/bench/server-scenario-seed.mjs","scripts/bench/server-scenario.mjs"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Reviewed operations, code-quality and routed test guidance. The controlled writer is part of the existing manual busy workload. No new CI or release gates, runner policy, production behavior, timeouts or device qualification rules.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Reviewed operations, code-quality and routed test guidance. The controlled writer is part of the existing manual busy workload. No new CI or release gates, runner policy, production behavior, timeouts or device qualification rules.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Reviewed operations, code-quality and routed test guidance. The controlled writer is part of the existing manual busy workload. No new CI or release gates, runner policy, production behavior, timeouts or device qualification rules.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Reviewed operations, code-quality and routed test guidance. The controlled writer is part of the existing manual busy workload. No new CI or release gates, runner policy, production behavior, timeouts or device qualification rules.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Reviewed operations, code-quality and routed test guidance. The controlled writer is part of the existing manual busy workload. No new CI or release gates, runner policy, production behavior, timeouts or device qualification rules.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Reviewed operations, code-quality and routed test guidance. The controlled writer is part of the existing manual busy workload. No new CI or release gates, runner policy, production behavior, timeouts or device qualification rules.","inputs":["docs/guides/testing.md"]}
+  ]
+}

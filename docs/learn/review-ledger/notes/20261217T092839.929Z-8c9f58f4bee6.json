@@ -1,0 +1,7 @@
+{
+  "revision": "79f0921247259052e7c56164a6d04f77d2d1819f",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"#4807 follow-up: pinned the linked-root kernel leg. Checked testing.md's seatbelt-kernel profile description: unchanged.","inputs":["scripts/required-test-profiles.json"]}
+  ]
+}

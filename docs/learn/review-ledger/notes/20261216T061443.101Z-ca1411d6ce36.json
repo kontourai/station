@@ -1,0 +1,31 @@
+{
+  "revision": "cb6ec2c15f770df1d66b668218bc1c347bb5bcae",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the shared conversation controller and voice provider. The connection determines which answers can be read aloud. Dock rendering and the speech service still use their existing owners.","inputs":["docs/architecture/module-map.md","src-ui/src/components/conversation/ConversationBody.tsx","src-ui/src/components/conversation/ConversationConnectionContext.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Traced the active Station check through the shared answer menu and the end of a turn. Only an eligible host chat can request playback. Switching chats or routes cannot complete the prior chat’s readback. Dictation and draft routing are unchanged.","inputs":["docs/design/chat-composer.md","src-ui/src/__tests__/MessageBubble.basisChip.test.tsx","src-ui/src/components/chat/MessageBubble.tsx","src-ui/src/components/conversation/ConversationBody.tsx","src-ui/src/components/conversation/ConversationConnectionContext.tsx"]},
+
+    {"path":"docs/design/project-membership.md","note":"Checked the pairing service against Project roles and shared Task approvals. Revocation of delegated access uses its own administrator check. A personal device grant or a delegated task does not confer Project membership.","inputs":["docs/design/project-membership.md","src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Checked the readback preference and answer menu. The selected provider and device setting keep their current scope. Playback eligibility follows the active conversation.","inputs":["docs/design/settings-architecture.md","src-ui/src/components/chat/MessageBubble.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"The conversation body still owns dock reply effects. The playback guard changes no Board ownership, navigation or shell layout.","inputs":["docs/design/shell-ownership-and-boards.md","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Reviewed direct and relay answers with matching host IDs. The menu and automatic readback both exclude paired chats and record adapters from host answer actions. This changes no transport or relay permissions.","inputs":["docs/design/station-connection.md","src-ui/src/components/conversation/ConversationBody.tsx","src-ui/src/components/conversation/ConversationConnectionContext.tsx"]},
+
+    {"path":"docs/design/walkthroughs.md","note":"The speech guide clarifies chat playback. Walkthrough narration, consent, media acquisition and transcription remain separate.","inputs":["docs/design/walkthroughs.md","docs/guides/local-speech.md"]},
+
+    {"path":"docs/guides/local-speech.md","note":"Checked Read aloud and Read replies aloud against the answer menu, conversation connection and the active speech provider. Automatic playback requires a matching active chat on the same host. The recording, media and speech setup instructions still apply.","inputs":["docs/guides/local-speech.md"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"The voice settings change qualifies the reply playback switch. It does not affect Web Push registration, device pairing, notification choices or delivery.","inputs":["docs/guides/web-push-notifications.md","src-ui/src/views/settings/VoiceFeaturesSection.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the merged SDK sources for Fleet placement, task connections, history and recovery. The host answer check belongs to the application context. It changes no SDK method, voice provider type or session contract.","inputs":["docs/reference/sdk.md","src-ui/src/components/conversation/ConversationConnectionContext.tsx"]},
+
+    {"path":"docs/user/html-replies.md","note":"Checked the conversation body’s reply effect. The speech change does not affect visual reply rendering, interaction routing or the published page reference.","inputs":["docs/user/html-replies.md","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Reviewed the shared answer menu against the separate changed-files and restore actions. The playback guard leaves checkpoint selection, preview and restore behavior intact.","inputs":["docs/user/workspace-checkpoints.md","src-ui/src/components/chat/MessageBubble.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Reviewed conversation boundaries. The connection owns the host eligibility check. Both the shared conversation body and answer menu consume it without deriving authority from message IDs.","inputs":["src-ui/AGENTS.md","src-ui/src/components/conversation/ConversationBody.tsx","src-ui/src/components/conversation/ConversationConnectionContext.tsx"]}
+  ]
+}

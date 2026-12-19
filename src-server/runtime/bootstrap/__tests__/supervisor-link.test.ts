@@ -614,6 +614,33 @@ describe('drain', () => {
     expect(channel.types().at(-1)).toBe('drained');
   });
 
+  it('#6048: an unheld listener is never sent to the supervisor, and a drain stops it and closes its connections like the others', async () => {
+    const channel = new FakeChannel();
+    const link = await promoted(channel, [], {}, { drainIdleGraceMs: 50 });
+    const server = okServer();
+    const { port } = await link.listenUnheld(server, { port: 0, host: HOST });
+    expect(channel.types()).not.toContain('listener.bound');
+    const keep = new http.Agent({ keepAlive: true, maxSockets: 1 });
+    cleanups.push(() => keep.destroy());
+    expect((await get(port, keep)).connection).toBe('keep-alive');
+    const socket = Object.values(keep.freeSockets).flat()[0];
+    const closed = new Promise<void>((resolve) =>
+      socket?.once('close', () => resolve()),
+    );
+    let settled: DrainRequest['connectionsSettled'] | undefined;
+    link.onDrain((request) => {
+      settled = request.connectionsSettled;
+    });
+    channel.deliver({ type: 'drain', deadlineMs: 2_000 });
+    expect(server.listening).toBe(false);
+    await expect(get(port)).rejects.toMatchObject({ code: 'ECONNREFUSED' });
+    await closed;
+    await expect(settled).resolves.toEqual({ lingering: 0 });
+    await expect(
+      link.listenUnheld(okServer(), { port: 0, host: HOST }),
+    ).rejects.toThrow(/draining/);
+  });
+
   it('refuses to start a listener while draining', async () => {
     const channel = new FakeChannel();
     const link = await promoted(channel, [], {}, { drainIdleGraceMs: 10 });

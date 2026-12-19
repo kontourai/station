@@ -5,11 +5,7 @@ import type {
   UsageRollupGroupBy,
   UsageRollupRow,
 } from '@kontourai/station-contracts/usage-rollup';
-import {
-  providerCostScope,
-  providerPromptCacheInclusivity,
-  providerUsageScope,
-} from './usage-fold.js';
+import { providerCostScope, providerUsageScope } from './usage-fold.js';
 
 export const USAGE_ROLLUP_MAX_RECEIPTS = 500;
 export const USAGE_ROLLUP_MAX_PAGE_SIZE = 100;
@@ -57,42 +53,68 @@ function addCostBucket(
   else buckets.push({ ...cost });
 }
 
+function observedTime(receipt: UsageReceipt): number {
+  const time = receipt.observedAt && Date.parse(receipt.observedAt);
+  return typeof time === 'number' && Number.isFinite(time)
+    ? time
+    : Number.NEGATIVE_INFINITY;
+}
+function observedDay(receipt: UsageReceipt) {
+  const time = observedTime(receipt);
+  return Number.isFinite(time)
+    ? new Date(time).toISOString().slice(0, 10)
+    : undefined;
+}
+
+/** Use the same UTC bounds and ordering when resuming a partially served source page. */
+export function usageReceiptsInWindow(
+  receipts: Iterable<UsageReceiptObservation>,
+  window: { from: string; to: string },
+) {
+  const start = Date.parse(`${window.from}T00:00:00.000Z`);
+  const end = Date.parse(`${window.to}T23:59:59.999Z`);
+  const rows = [];
+  for (const receipt of receipts) {
+    const time = observedTime(receipt);
+    if (time >= start && time <= end) rows.push({ time, receipt });
+  }
+  return rows
+    .sort((a, b) => a.time - b.time || a.receipt.id.localeCompare(b.receipt.id))
+    .map((row) => row.receipt);
+}
+
+const groupingFields = {
+  model: 'model',
+  station: 'stationId',
+  conversation: 'conversationId',
+  task: 'taskId',
+  project: 'projectSlug',
+  connection: 'connectionId',
+  modelConnection: 'modelConnectionId',
+  provider: 'provider',
+} as const satisfies Record<
+  Exclude<UsageRollupGroupBy, 'agent' | 'day'>,
+  keyof UsageReceipt
+>;
+
 function keyFor(
   receipt: UsageReceipt,
-  groupBy: UsageRollupFoldInput['groupBy'],
+  groupBy: UsageRollupGroupBy = 'provider',
 ) {
   if (groupBy === 'agent')
     return receipt.agentId
       ? `agent:${JSON.stringify(receipt.agentId)}`
       : 'agent:unattributed';
-  // Rollup windows use Station observation time. Provider-created clocks can
-  // be late, early, or skewed and cannot move a Station-observed receipt into
-  // a different local reporting day.
-  const day = receipt.observedAt?.slice(0, 10);
   const part =
-    groupBy === 'model'
-      ? receipt.model
-      : groupBy === 'station'
-        ? receipt.stationId
-        : groupBy === 'conversation'
-          ? receipt.conversationId
-          : groupBy === 'task'
-            ? receipt.taskId
-            : groupBy === 'project'
-              ? receipt.projectSlug
-              : groupBy === 'day'
-                ? day
-                : groupBy === 'connection'
-                  ? receipt.connectionId
-                  : groupBy === 'modelConnection'
-                    ? receipt.modelConnectionId
-                    : receipt.provider;
+    groupBy === 'day' ? observedDay(receipt) : receipt[groupingFields[groupBy]];
   // A connection id is configuration text and may be any word, including
   // `unattributed`; its keys quote the id so a real id never shares the
   // bucket for usage that recorded none.
   if (groupBy === 'connection' || groupBy === 'modelConnection')
     return `${groupBy}:${JSON.stringify(part ?? null)}`;
-  return `${groupBy ?? 'provider'}:${part ?? 'unattributed'}`;
+  if (part === 'unattributed' || part?.startsWith('"'))
+    return `${groupBy}:${JSON.stringify(part)}`;
+  return `${groupBy}:${part ?? 'unattributed'}`;
 }
 
 function publicReceipt({
@@ -122,18 +144,7 @@ export function foldUsageReceipts(input: UsageRollupFoldInput): UsageRollup {
   // provider clock window. Legacy rows with no Station clock are deliberately
   // excluded here; a caller that elects to expose their lifetime total must
   // do so through a separately labelled legacy policy, not every date range.
-  const aggregateMaterial = [...deduplicated.values()]
-    .filter(
-      (receipt) =>
-        receipt.observedAt !== undefined &&
-        receipt.observedAt >= `${input.from}T00:00:00.000Z` &&
-        receipt.observedAt <= `${input.to}T23:59:59.999Z`,
-    )
-    .sort(
-      (left, right) =>
-        left.observedAt!.localeCompare(right.observedAt!) ||
-        left.id.localeCompare(right.id),
-    );
+  const aggregateMaterial = usageReceiptsInWindow(deduplicated.values(), input);
   // This is a global cap, so it must be applied only after cross-source
   // replacement/deduplication. The source(s) whose surviving material falls
   // past the cap are explicitly partial rather than silently disappearing.
@@ -148,29 +159,14 @@ export function foldUsageReceipts(input: UsageRollupFoldInput): UsageRollup {
   const accepted = aggregateMaterial.slice(0, USAGE_ROLLUP_MAX_RECEIPTS);
   const accumulator = new UsageReceiptRowAccumulator(input.groupBy);
   for (const receipt of accepted) accumulator.add(receipt);
-  // Source cursors are consumed before this fold. Keeping this function free
-  // of a second offset prevents a remote page from being skipped twice.
-  // `receipts` has already been selected by its source cursor. Never apply a
-  // second offset here; doing so skips an entire page after a remote source
-  // has advanced its observed-time/id cursor.
-  const receipts = input.receipts
-    .filter(
-      (receipt) =>
-        receipt.observedAt !== undefined &&
-        receipt.observedAt >= `${input.from}T00:00:00.000Z` &&
-        receipt.observedAt <= `${input.to}T23:59:59.999Z`,
-    )
-    .sort(
-      (left, right) =>
-        left.observedAt!.localeCompare(right.observedAt!) ||
-        left.id.localeCompare(right.id),
-    )
-    .slice(0, pageSize);
+  const receipts = usageReceiptsInWindow(input.receipts, input).slice(
+    0,
+    pageSize,
+  );
   return {
     window: { from: input.from, to: input.to },
     rows: accumulator.snapshot(),
-    aggregateReceipts:
-      input.groupBy === 'agent' ? accepted.map(publicReceipt) : accepted,
+    aggregateReceipts: accepted.map(publicReceipt),
     coverage: input.coverage.map((coverage) => {
       const droppedReceiptCount = droppedByStation.get(coverage.stationId);
       return droppedReceiptCount === undefined
@@ -183,8 +179,7 @@ export function foldUsageReceipts(input: UsageRollupFoldInput): UsageRollup {
             droppedReceiptWindow: { from: input.from, to: input.to },
           };
     }),
-    receipts:
-      input.groupBy === 'agent' ? receipts.map(publicReceipt) : receipts,
+    receipts: receipts.map(publicReceipt),
   };
 }
 
@@ -226,7 +221,7 @@ export class UsageReceiptRowAccumulator {
       ...(this.groupBy === 'modelConnection' && receipt.modelConnectionId
         ? { modelConnectionId: receipt.modelConnectionId }
         : {}),
-      ...(receipt.observedAt ? { day: receipt.observedAt.slice(0, 10) } : {}),
+      ...(receipt.observedAt ? { day: observedDay(receipt) } : {}),
       pricingStatus: receipt.pricing?.status ?? 'unpriced',
       receiptCount: 0,
     };
@@ -256,19 +251,9 @@ export class UsageReceiptRowAccumulator {
       row.cacheWriteTokens,
       receipt.cacheWriteTokens,
     );
-    // This query makes cache semantics explicit. It does not generate an
-    // extra total: callers may only use a cache-inclusive label when shared
-    // authority says the provider is disjoint.
-    providerPromptCacheInclusivity(receipt.provider);
     if (receipt.reportedCost && validAmount(receipt.reportedCost.amount)) {
       row.reportedCostBuckets ??= [];
       addCostBucket(row.reportedCostBuckets, receipt.reportedCost);
-      if (!row.reportedCost) row.reportedCost = { ...receipt.reportedCost };
-      else if (row.reportedCost.currency === receipt.reportedCost.currency)
-        row.reportedCost.amount += receipt.reportedCost.amount;
-      else {
-        delete row.reportedCost;
-      }
     }
     if (receipt.estimatedCost && validAmount(receipt.estimatedCost.amount)) {
       row.estimatedCostBuckets ??= [];
@@ -300,20 +285,6 @@ export class UsageReceiptRowAccumulator {
               }
             : {}),
         });
-      if (!row.estimatedCost) row.estimatedCost = { ...receipt.estimatedCost };
-      else if (
-        row.estimatedCost.currency === receipt.estimatedCost.currency &&
-        row.estimatedCost.pricingSnapshotId ===
-          receipt.estimatedCost.pricingSnapshotId &&
-        row.estimatedCost.pricingSnapshotObservedAt ===
-          receipt.estimatedCost.pricingSnapshotObservedAt &&
-        row.estimatedCost.pricingSnapshotSource ===
-          receipt.estimatedCost.pricingSnapshotSource
-      )
-        row.estimatedCost.amount += receipt.estimatedCost.amount;
-      else {
-        delete row.estimatedCost;
-      }
     }
     // Provider-cost companion receipts have no token estimate of their own;
     // they must not downgrade the status of the paired, snapshot-priced token
@@ -404,7 +375,7 @@ export function reconcileUsageReceiptObservations(
     if (hasSequence) return hasSequence;
     return (
       (left.sourceSequence ?? 0) - (right.sourceSequence ?? 0) ||
-      (left.observedAt ?? '').localeCompare(right.observedAt ?? '')
+      observedTime(left) - observedTime(right)
     );
   });
   for (const receipt of observations) {
@@ -428,7 +399,7 @@ function mergeReceiptObservations(
     candidate.sourceSequence !== undefined;
   const candidateIsNewer = sequenceOrdered
     ? candidate.sourceSequence! >= current.sourceSequence!
-    : (candidate.observedAt ?? '') >= (current.observedAt ?? '');
+    : observedTime(candidate) >= observedTime(current);
   const newer = candidateIsNewer ? candidate : current;
   const older = candidateIsNewer ? current : candidate;
   const cumulativeTokens =

@@ -12,16 +12,21 @@ Concrete execution plans that expand roadmap phases or major initiatives into im
 - [browser-activity-inline.md](browser-activity-inline.md) — Inline browser activity
 - [continuity-epic-followthrough.md](continuity-epic-followthrough.md) — Continuity and existing-client follow-through
 - [documentation-code-audit.md](documentation-code-audit.md) — Documentation and architecture audit
+- [feature-preview-review.md](feature-preview-review.md) — Feature Preview review for January 2027
 - [first-release-ui.md](first-release-ui.md) — First-release UI: execution plan
 - [integration-completion-program.md](integration-completion-program.md) — Integration completion program
 - [issue-class-prevention.md](issue-class-prevention.md) — Issue class prevention
 - [live-surface-input-safety.md](live-surface-input-safety.md) — Live surface input safety: requirements for a spec-first redesign
+- [memory-and-sources.md](memory-and-sources.md) — Memory and sources rollout
+- [multiplayer-access-control.md](multiplayer-access-control.md) — Multiplayer access control
+- [multiplayer-validation.md](multiplayer-validation.md) — Multiplayer validation
 - [onboarding-improvement-rounds.md](onboarding-improvement-rounds.md) — Onboarding improvement rounds
 - [pane-workspace.md](pane-workspace.md) — Pane workspace implementation
 - [plugin-core-delivery.md](plugin-core-delivery.md) — Plugin core delivery
+- [remote-delegation-recovery.md](remote-delegation-recovery.md) — Recover remote delegation across Station restarts
 - [shared-work-delivery.md](shared-work-delivery.md) — Shared work delivery ledger
 - [task-experience-follow-through.md](task-experience-follow-through.md) — Task experience follow-through
-- [task-tracker-sync-upstream-gaps.md](task-tracker-sync-upstream-gaps.md) — Task tracker sync: published-contract gaps
+- [task-tracker-sync-upstream-gaps.md](task-tracker-sync-upstream-gaps.md) — Task tracker sync and published provider support
 - [ui-style-consistency.md](ui-style-consistency.md) — Station UI style audit
 - [whole-app-ux-campaign.md](whole-app-ux-campaign.md) — Whole-app UX campaign
 <!-- docs-index:end -->

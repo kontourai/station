@@ -15,7 +15,13 @@ row that matches the job you are doing.
 | Maintainers and agents | [../AGENTS.md](../AGENTS.md), [strategy/README.md](strategy/README.md), [glossary.md](glossary.md) | Repository only |
 | API and CLI consumers | [reference/api.md](reference/api.md), [reference/cli.md](reference/cli.md), [reference/contracts.md](reference/contracts.md) | Repository only |
 
-Read [Pull request guides](user/pull-request-guides.md) for shared AI-written review tours.
+## User guides
+
+- **Get started** with [setup](user/getting-started.md), [Station concepts](user/concepts.md), [supported engines](user/engines.md) and [Houston](user/houston.md).
+- **Personalize Station** with [settings](user/settings.md), [appearance](user/appearance.md) and [keyboard shortcuts](guides/keyboard-shortcuts.md).
+- **Work with Agents** using [skills](user/skills.md), [automations](user/automations.md), [visual replies](user/html-replies.md) and [shared answers](user/sharing-answers.md).
+- **Organize and review work** with the [Work Board](user/work-board.md), [personal boards](user/personal-boards.md), [pull request guides](user/pull-request-guides.md) and [workspace checkpoints](user/workspace-checkpoints.md).
+- **Maintain your installation** with [native recovery](user/native-recovery.md) and [What’s new](user/whats-new.md). See [Contributing](user/contributing.md) for help and feedback.
 
 ## Choose a path
 
@@ -36,9 +42,6 @@ and [Station concepts](user/concepts.md) to understand the product, its
 local-first data boundary, and its work vocabulary. These pages describe
 outcomes and user-visible behavior without depending on a particular external
 engine.
-
-The [visual replies guide](user/html-replies.md) explains publishing, preview,
-page retention and the sandbox boundary.
 
 ### Developer and operator
 
@@ -81,6 +84,7 @@ clearly mark the stale document.
 - **[Feature previews](guides/feature-previews.md)** — ship unfinished capabilities off by default, gate every entry point, and keep the offered-preview user table in sync.
 - **[Starter Work](guides/starter-work.md)** — how first-use actions bind to real Tasks, Sessions, approvals, and Scheduler receipts, including recovery.
 - **[Local speech and media tools](guides/local-speech.md)** — consented tool downloads, local transcription, limits and platform evidence.
+- **[Ask about a screen](guides/visual-assistance.md)** — review a picture, get a pointer or prepare a chat draft.
 - **[Browser workspace](guides/browser-workspace.md)** — server-owned browser sessions, profile and target boundaries, Agent permissions, live viewing and artifact previews.
 - **[Mobile device workspace](guides/mobile-device-workspace.md)** — managed or SSH device hosts, shared live viewing/control, and the separate single-frame API.
 - **[Browser, device and Walkthrough reference](reference/browser-and-devices.md)** — authority rules, limits, timeouts, refusal codes, storage and evidence behind the three guides above.
@@ -97,7 +101,7 @@ clearly mark the stale document.
 - **[Station connections](design/station-connection.md)** — dock connection and relay contract, retained delivery state, shared surface migrations and evidence limits.
 - **[Cloud move](design/cloud-move.md)** — setup preview, AWS preparation, and
   the staged path to verified execution handoff.
-- **[Personal transfer controller](guides/home-transfer-controller.md)** — explicit pairing, authenticated remote room bindings, and current preparation limits.
+- **[Personal transfer controller](guides/home-transfer-controller.md)** — pair personal Stations, [mirror a Project room](guides/home-transfer-controller.md#mirror-a-project-room) or copy sealed Task history.
 - **[Workspace packages](guides/workspace-packages.md)** — encrypted Git checkout copies between hosts, supported content, and recovery.
 - **[Private cloud environment](design/private-cloud-environment.md)** — single-VM
   deployment design; provisioning, workload sizing and recovery drills remain unqualified.
@@ -146,16 +150,18 @@ Root-level records: [glossary.md](glossary.md) (vocabulary authority),
 design records. The pre-public repository audit,
 `docs/repo-audit-2026-06-26.md`, stays in the maintainers' archive repository
 (`kontourai/station-archive`, referenced as `archive#N`).
-User-facing docs not named in the audience table:
-[user/automations.md](user/automations.md),
-[user/native-recovery.md](user/native-recovery.md),
-[user/workspace-checkpoints.md](user/workspace-checkpoints.md),
-[user/work-board.md](user/work-board.md),
-[user/personal-boards.md](user/personal-boards.md),
-[user/appearance.md](user/appearance.md),
-[user/engines.md](user/engines.md),
-[user/houston.md](user/houston.md), and
-[user/contributing.md](user/contributing.md).
+
+## More guides by task
+
+| Task | Guides |
+| --- | --- |
+| Connect an engine or configure an Agent | [Connections](guides/connections.md), [Agent Client Protocol](guides/acp.md), [Agent configuration](guides/agent-configuration.md), [Self-configuring Agents](guides/self-configuring-agent.md), [Delegation attempt claims](guides/delegation-attempt-claims.md) |
+| Extend the workspace | [Slash commands](guides/commands.md), [Workspace panes](guides/workspace-pane-authoring.md), [Work Board security](guides/work-board-security.md), [Responsive UI](guides/responsive-ui.md), [Theming](guides/theming.md) |
+| Index and explore sources | [Knowledge](guides/knowledge.md), [Repository graph](guides/repository-knowledge-graph.md) |
+| Configure services | [Deployment authentication](guides/deployment-authentication.md), [Discord gateway](guides/discord-gateway.md), [Inbound webhooks](guides/inbound-webhooks.md), [Web Push](guides/web-push-notifications.md) |
+| Build native apps | [Desktop build](guides/desktop-build.md), [Desktop tray](guides/desktop-tray.md), [Android build](guides/android-build.md), [Native shell verification](guides/native-shell-verification.md) |
+| Prepare a release | [Distribution profiles](guides/distribution-profiles.md), [Nightly](guides/nightly.md), [Channel ports](guides/release-channel-ports.md), [Signed release rings](guides/release-rings.md), [Native releases](guides/native-releases.md), [Mobile distribution](guides/mobile-release.md) |
+| Contribute and verify changes | [Contributor commands](guides/contributing.md), [Code quality and push workflow](guides/code-quality.md), [Code hygiene](guides/code-hygiene.md), [Dependency security](guides/dependency-security.md), [Product laws](guides/product-law-authoring.md), [Private runners](guides/private-runner-partition.md), [Documentation review ledger](guides/documentation-review-ledger.md) |
 
 ## Public Site
 

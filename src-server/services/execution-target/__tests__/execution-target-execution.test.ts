@@ -1180,6 +1180,33 @@ describe('executeForegroundMessage', () => {
     );
   });
 
+  test('a private first send cannot fall back to a normal turn if the mode cannot be recorded', async () => {
+    const deps = dependencies();
+    const initializeChatMemory = vi.fn(() => {
+      throw new Error('Settings unavailable');
+    });
+    await expect(
+      executeForegroundMessage(
+        {
+          message: 'go',
+          userId: 'owner',
+          personAuthored: true,
+          personChatStart: true,
+          target: {
+            environment: { kind: 'current' },
+            agent: agentId('station'),
+          },
+          initialChatMemoryMode: 'temporary',
+          initializeChatMemory,
+        },
+        deps,
+      ),
+    ).rejects.toThrow('Settings unavailable');
+    expect(initializeChatMemory).toHaveBeenCalledWith('conversation:test');
+    expect(deps.startSession).not.toHaveBeenCalled();
+    expect(deps.sendTurn).not.toHaveBeenCalled();
+  });
+
   test("#3290: a carried approval pick names the engine connection, which decides an ACP thread's approval control", async () => {
     const deps = dependencies();
     deps.getAgent = vi.fn(async (_access, id) => ({
@@ -1876,7 +1903,7 @@ describe('executeForegroundMessage', () => {
     );
   });
 
-  test('reuses the exact conversation worktree for a child without provisioning or taking cleanup ownership', async () => {
+  test('a Project-only reply reuses the owned worktree for a child even with a shared default', async () => {
     const repoPath = createRepo();
     const deps = dependencies();
     const service = new WorktreeProvisioningService();
@@ -1889,7 +1916,7 @@ describe('executeForegroundMessage', () => {
     if (!worktree) throw new Error('The test worktree was not provisioned.');
     deps.getProject = vi.fn(async () => ({
       workingDirectory: repoPath,
-      defaultWorkspaceIsolation: 'worktree' as const,
+      defaultWorkspaceIsolation: 'shared' as const,
     }));
     deps.readSessionBinding = vi.fn(async () => ({
       environmentId: 'environment-kontour',
@@ -1917,7 +1944,6 @@ describe('executeForegroundMessage', () => {
             workspace: {
               kind: 'project',
               projectSlug: 'original-project',
-              workspaceIsolation: { mode: 'worktree' },
             },
           },
           message: 'Continue in the owned checkout',
@@ -2525,6 +2551,42 @@ describe('executeForegroundMessage', () => {
         workingDirectory: repoPath,
         defaultWorkspaceIsolation: 'shared' as const,
       }));
+      const reply = {
+        target: {
+          environment: { kind: 'current' as const },
+          agent: agentId('station'),
+          workspace: { kind: 'project' as const, projectSlug: 'station' },
+        },
+        message: 'Continue',
+        conversationId: 'conversation:continuation',
+      };
+      await expect(
+        executeForegroundMessage(reply, deps),
+      ).resolves.toMatchObject({
+        resolution: {
+          workspace: {
+            cwd: repoPath,
+            workspaceIsolation: { mode: 'worktree' },
+          },
+        },
+      });
+      expect(deps.sendTurn).toHaveBeenCalledTimes(2);
+      await expect(
+        executeForegroundMessage(
+          {
+            ...reply,
+            target: {
+              ...reply.target,
+              workspace: {
+                ...reply.target.workspace,
+                workspaceIsolation: { mode: 'shared' },
+              },
+            },
+          },
+          deps,
+        ),
+      ).rejects.toThrow('different workspace isolation');
+      expect(deps.sendTurn).toHaveBeenCalledTimes(2);
       await expect(
         executeForegroundMessage(
           {

@@ -1,0 +1,31 @@
+{
+  "revision": "e567f2cd1d54ae77e683c4ac09ad3a14d9a6dc25",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the chat surface references against MessageContent, LoadFullContent and MessageBubble. The transcript keeps the same owners for stored previews and model attribution. The CSS changes make the existing load action legible and give the existing model badge an 11px minimum.","inputs":["docs/architecture/module-map.md","src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the tool-row description against the Codex rollout projection, ToolCallDisplay and callLabel. Settled and live phases still come from the tool state. A Codex exec argument with literal shell calls can show its command in the row, with the source still available in the disclosure. The two chat CSS changes affect button fill and badge type.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat/chat.css","src-ui/src/components/chat/tool-call-labels.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Checked the two chat.css adjustments against dock and maximized-region placement. The selectors affect the existing full-content button and the model badge. Region assignment, split layout and transcript routing use the previously documented owners.","inputs":["docs/design/placement.md","src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/design/station-connection.md","note":"Checked MessageContent and LoadFullContent against the shared transcript path and optional conversation connection. Loading full content still uses the bound thread and connection. The button fill and model badge size change only presentation.","inputs":["docs/design/station-connection.md","src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the changed chat.css selectors against MessageBubble and the shared button recipe. The full-content action retains the shared control and focus behavior, and the badge uses metadata typography with the label size as its minimum. Responsive layout and dialog recipes use the existing owners.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the resource classification for the new chat message appearance test. The existing fixture opens a Chromium process via Playwright, so the file is in PROCESS_HEAVY_VITEST_FILES. Existing resource ownership and runner claims still apply.","inputs":["docs/guides/testing.md","scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"docs/guides/theming.md","note":"Checked the updated UI instructions against the existing Station role sheet and CSS gate. The recorded role values and scope of strict absolute-size and family checks still hold. The CSS gate now also ratchets literal padding and gaps, uppercase, letter spacing and small em text.","inputs":["docs/guides/theming.md","src-ui/AGENTS.md"]},
+
+    {"path":"docs/guides/ui-copy.md","note":"Checked ui-css-slop against the CSS gate description. The listed findings still apply. A separate per-file ceiling now limits literal padding and gaps, uppercase transforms, letter spacing and literal em sizes below 11px at the default Compact body size. The Station copy guide asks for sentence case. The UI kit design notes its current uppercase styling pending a typography decision.","inputs":["docs/guides/ui-copy.md","scripts/ui-css-slop.mjs"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked the updated UI instructions against the spacing and typography recipes. Prefer the existing presentation owners and tokens. The CSS gate enforces the recorded ceilings, while component-style hygiene reports line-level literal-style advice.","inputs":["docs/patterns/frontend.md","src-ui/AGENTS.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the transcript presentation delta against MessageBubble and its LoadFullContent action. The guide's chat history navigation and appearance preferences still use the same controls. The full-content action is styled inside the existing user bubble and model metadata keeps its text-size role.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat/chat.css"]},
+
+    {"path":"scripts/AGENTS.md","note":"Checked that the new Chromium process test is listed in the resource manifest and that the new CSS ratchet kinds use separate executable checks with inherited and growing cases.","inputs":["scripts/AGENTS.md","scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked the corrected gate description against the ui-css-slop CLI and its component-style diagnostic companion. CSS and direct JSX literal padding and gap growth now fails the pre-push UI gate. The uppercase, letter spacing and small em checks use per-file ceilings that can be reduced with the CLI.","inputs":["src-ui/AGENTS.md","scripts/ui-css-slop.mjs"]},
+
+    {"path":"src-ui/CLAUDE.md","note":"Verified that the wrapper imports the updated src-ui/AGENTS.md and continues to route to the executable component-style and CSS gates.","inputs":["src-ui/CLAUDE.md","src-ui/AGENTS.md"]}
+  ]
+}

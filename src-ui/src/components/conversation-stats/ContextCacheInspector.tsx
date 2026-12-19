@@ -3,6 +3,7 @@ import type {
   ConversationPromptTokenBreakdown,
 } from '@kontourai/station-contracts/conversation-context-boundary';
 import { getJson, readEnvelopeOrThrow } from '@kontourai/station-sdk';
+import type { ApiRequestScope } from '@kontourai/station-sdk/client';
 import { formatMeasuredTokens } from '@kontourai/station-shared/usage-measurement';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '../Button';
@@ -27,15 +28,16 @@ const modeLabels = {
 export function ContextCacheInspector({
   apiBase,
   conversationId,
+  requestScope,
 }: {
   apiBase: string;
   conversationId: string;
+  requestScope?: ApiRequestScope;
 }) {
   const target = useOptionalConversationConnection();
-  const scope = target?.station?.requestScope ?? target?.requestScope;
-  const enabled = Boolean(
-    scope && target?.apiBase === apiBase && conversationId,
-  );
+  const scope =
+    requestScope ?? target?.station?.requestScope ?? target?.requestScope;
+  const enabled = Boolean(scope?.apiBase === apiBase && conversationId);
   const query = useQuery({
     queryKey: ['context-cache', apiBase, scope?.authorityKey, conversationId],
     enabled,

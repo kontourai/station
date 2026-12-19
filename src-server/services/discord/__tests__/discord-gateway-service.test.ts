@@ -4,7 +4,12 @@ import { join } from 'node:path';
 import type { DiscordGatewayConfiguration } from '@kontourai/station-contracts/discord';
 import { SERVER_EVENTS } from '@kontourai/station-contracts/runtime-events';
 import { activityDeepLink } from '@kontourai/station-contracts/surface-deep-link';
+import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { createStandingAgentRoutes } from '../../../routes/orchestration/standing-agents.js';
+import { ChatAppCore } from '../../chat-apps/chat-app-core.js';
+import { FeaturePreviewRegistry } from '../../feature-previews/feature-preview-registry.js';
+import { StandingAgentsService } from '../../orchestration/standing-agents-service.js';
 import {
   type DiscordAuthorizationRequest,
   DiscordAuthorizationService,
@@ -485,6 +490,118 @@ describe('DiscordGatewayService', () => {
     expect(service.getGatewayStatus().state).not.toBe('connected');
   });
 
+  function reconnectingGateway(options: {
+    reconnectDelayMs: number;
+    maxReconnectDelayMs?: number;
+    random: () => number;
+  }) {
+    const directory = home();
+    new DiscordGatewayConfigurationStore(directory).write(
+      configuration({ enabled: true, token: 'test-token' }),
+    );
+    const sockets: FakeSocket[] = [];
+    const service = new DiscordGatewayService({
+      homeDir: directory,
+      logger: silentLogger,
+      ...options,
+      socketFactory: () => {
+        const socket = new FakeSocket();
+        sockets.push(socket);
+        return socket;
+      },
+    });
+    return { service, sockets };
+  }
+
+  test.each([4004, 4010, 4011, 4012, 4013, 4014])(
+    'stops reconnecting and reports why after fatal close code %i',
+    async (code) => {
+      vi.useFakeTimers();
+      const { service, sockets } = reconnectingGateway({
+        reconnectDelayMs: 5,
+        random: () => 1,
+      });
+      service.start();
+      sockets[0].emit('close', code);
+      await vi.advanceTimersByTimeAsync(10 * 60_000);
+
+      expect(sockets).toHaveLength(1);
+      expect(service.getGatewayStatus()).toEqual({
+        state: 'failed',
+        reason: expect.stringContaining(
+          `Discord closed the gateway with code ${code}`,
+        ),
+      });
+      expect(service.getGatewayStatus().reason).toContain(
+        'Station stopped reconnecting',
+      );
+      expect(silentLogger.warn).toHaveBeenCalledWith(
+        expect.stringContaining(`fatal code ${code}`),
+      );
+
+      // An explicit restart is the operator's retry; it clears the fatal state.
+      await service.stop();
+      service.start();
+      expect(sockets).toHaveLength(2);
+      expect(service.getGatewayStatus().reason).not.toContain(
+        'stopped reconnecting',
+      );
+      await service.stop();
+    },
+  );
+
+  test('backs off exponentially up to the cap on retryable closes and resets after READY', async () => {
+    vi.useFakeTimers();
+    const { service, sockets } = reconnectingGateway({
+      reconnectDelayMs: 100,
+      maxReconnectDelayMs: 400,
+      random: () => 1,
+    });
+    service.start();
+
+    // Retryable close codes (abnormal closure, Discord's unknown error) keep
+    // reconnecting, each wait twice the last until the cap.
+    const expectedDelays = [100, 200, 400, 400];
+    for (const [index, delay] of expectedDelays.entries()) {
+      sockets[index].emit('close', index % 2 === 0 ? 1006 : 4000);
+      await vi.advanceTimersByTimeAsync(delay - 1);
+      expect(sockets).toHaveLength(index + 1);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(sockets).toHaveLength(index + 2);
+    }
+
+    sockets[4].emit(
+      'message',
+      JSON.stringify({ op: 0, t: 'READY', d: { session_id: 'gateway-a' } }),
+    );
+    expect(service.getGatewayStatus()).toMatchObject({ state: 'connected' });
+    sockets[4].emit('close', 1006);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(sockets).toHaveLength(6);
+    await service.stop();
+  });
+
+  test('jitters each reconnect wait between half and all of its backoff step', async () => {
+    vi.useFakeTimers();
+    const { service, sockets } = reconnectingGateway({
+      reconnectDelayMs: 100,
+      maxReconnectDelayMs: 400,
+      random: () => 0,
+    });
+    service.start();
+    sockets[0].emit('close', 1006);
+    await vi.advanceTimersByTimeAsync(49);
+    expect(sockets).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(sockets).toHaveLength(2);
+    sockets[1].emit('close', 1006);
+    await vi.advanceTimersByTimeAsync(99);
+    expect(sockets).toHaveLength(2);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(sockets).toHaveLength(3);
+    await service.stop();
+  });
+
   test('starts only mapped, granted channel-bound turns and records the real dispatch handle for relay', async () => {
     const directory = home();
     new DiscordGatewayConfigurationStore(directory).write(
@@ -821,4 +938,224 @@ describe('DiscordGatewayService', () => {
     );
     await service.stop();
   });
+});
+
+test('Reach from requires a bound, enabled channel and linked owner for Discord delivery', async () => {
+  const directory = home();
+  const { guildId, channelId, discordUserId } = request('turn:start');
+  const conversationId = 'standing-agent-home';
+  const userId = 'human:local:owner';
+  const channel = { kind: 'discord', id: `${guildId}/${channelId}` };
+  const settings = new DiscordGatewayConfigurationStore(directory);
+  settings.write(
+    configuration({
+      enabled: true,
+      token: 'test-discord-token',
+      sessionBindings: [{ guildId, channelId, sessionId: conversationId }],
+      identities: [
+        {
+          discordUserId,
+          stationIdentity: userId,
+          capabilities: ['turn:start', 'transcript:read'],
+        },
+        {
+          discordUserId: '4'.repeat(18),
+          stationIdentity: 'human:local:other',
+          capabilities: ['turn:start'],
+        },
+      ],
+    }),
+  );
+  const core = new ChatAppCore(directory);
+  const socket = new FakeSocket();
+  const bus = new FakeEventBus();
+  const executeForegroundMessage = vi
+    .fn(async () => ({ providerTurnId: 'reached-turn' }))
+    .mockResolvedValueOnce({
+      providerTurnId: 'turn-with-unavailable-admission',
+    })
+    .mockResolvedValueOnce({ providerTurnId: 'turn-in-original-project' });
+  const deliverMessage = vi.fn(async () => ({
+    externalMessageId: 'discord-reply',
+  }));
+  const gateway = new DiscordGatewayService({
+    homeDir: directory,
+    logger: silentLogger,
+    socketFactory: () => socket,
+    eventBus: bus,
+    executeForegroundMessage,
+    deliverMessage,
+    readTranscript: () => 'The requested summary.',
+  });
+  const registry = new FeaturePreviewRegistry(directory, silentLogger);
+  const preview = registry.bind({
+    id: 'standing-agents',
+    label: 'Standing Agents',
+    description: 'Standing Agent test.',
+  });
+  let projectId = 'original-project';
+  const service = new StandingAgentsService({
+    homeDir: directory,
+    enabled: () =>
+      preview.select({ enabled: () => true, disabled: () => false }),
+    scheduler: () => undefined,
+    peers: () => [],
+    homeProject: (chat, owner) =>
+      chat === conversationId && owner === userId ? projectId : undefined,
+    chatHasFullAccess: () => false,
+    channels: (chat, owner) => gateway.standingAgentChannels(chat, owner),
+    start: async () => {
+      throw new Error('Existing home chat');
+    },
+  });
+  const admission = vi.fn(service.channelAdmission.bind(service));
+  gateway.setStandingAgentAdmission(admission);
+  const routes = new Hono().route(
+    '/',
+    createStandingAgentRoutes({
+      preview,
+      service,
+      logger: silentLogger,
+      person: () => ({
+        userId,
+        mayRead: () => true,
+        mayMutate: (chat) => chat === conversationId,
+      }),
+      operator: (req) => req.headers.get('x-test-operator') === 'yes',
+    }),
+  );
+  const change = (
+    path: string,
+    method: string,
+    body: object,
+    operator = true,
+  ) =>
+    routes.request(path, {
+      method,
+      headers: {
+        'content-type': 'application/json',
+        'x-test-operator': operator ? 'yes' : 'no',
+      },
+      body: JSON.stringify(body),
+    });
+  const logged = () => core.deliveryLog();
+  const kill = (disabled: boolean) =>
+    core.setKillSwitch(
+      {
+        app: 'discord',
+        disabled,
+        updatedByPrincipalId: userId,
+        updatedAt: new Date().toISOString(),
+      },
+      () => true,
+    );
+  await registry.setEnabled('standing-agents', true);
+  const created = await change('/', 'POST', {
+    name: 'Reachable Agent',
+    agentSlug: 'station',
+    instructions: '',
+    host: { kind: 'local' },
+    conversationId,
+  });
+  expect(created.status).toBe(201);
+  const {
+    data: { id },
+  } = (await created.json()) as { data: { id: string } };
+  const path = `/${id}/channels`;
+
+  gateway.start();
+  try {
+    emitMessage(socket);
+    await settle();
+    expect(logged()).toEqual([]);
+    expect(executeForegroundMessage).not.toHaveBeenCalled();
+    expect((await change(path, 'POST', channel, false)).status).toBe(403);
+    expect(
+      (await change(path, 'POST', { ...channel, id: 'unknown' })).status,
+    ).toBe(403);
+    kill(true);
+    const disabled = await change(path, 'POST', channel);
+    expect(disabled.status).toBe(403);
+    expect(await disabled.json()).toMatchObject({ code: 'channel_disabled' });
+    expect(service.read(userId, id).channels).toEqual([]);
+    expect(service.channelKnowledgeScope(conversationId)).toBeUndefined();
+
+    kill(false);
+    expect((await change(path, 'POST', channel)).status).toBe(200);
+    emitMessage(socket, { author: { id: '4'.repeat(18) } });
+    await settle();
+    await registry.setEnabled('standing-agents', false);
+    expect(service.channelKnowledgeScope(conversationId)).toEqual({
+      projectId: 'original-project',
+    });
+    emitMessage(socket);
+    await settle();
+    await registry.setEnabled('standing-agents', true);
+    kill(true);
+    emitMessage(socket);
+    await settle();
+    expect(executeForegroundMessage).not.toHaveBeenCalled();
+    expect(logged()).toEqual([]);
+    expect(deliverMessage).not.toHaveBeenCalled();
+
+    kill(false);
+    emitMessage(socket);
+    await vi.waitFor(() =>
+      expect(logged()).toMatchObject([{ outcome: { state: 'delivered' } }]),
+    );
+    expect(executeForegroundMessage).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        conversationId,
+        userId,
+        message: 'hello Station',
+      }),
+    );
+    admission.mockImplementationOnce(() => {
+      throw new Error('Standing Agent admission temporarily unavailable');
+    });
+    bus.emitTurnCompleted(
+      'turn-with-unavailable-admission',
+      conversationId,
+      'The requested summary.',
+    );
+    await settle();
+    expect(deliverMessage).not.toHaveBeenCalled();
+    emitMessage(socket, { id: 'after-admission-recovers' });
+    await settle();
+    expect(executeForegroundMessage).toHaveBeenCalledTimes(2);
+    expect(logged()).toMatchObject([
+      { outcome: { state: 'delivered' } },
+      { outcome: { state: 'delivered' } },
+    ]);
+    projectId = 'replacement-project';
+    bus.emitTurnCompleted(
+      'turn-in-original-project',
+      conversationId,
+      'The requested summary.',
+    );
+    emitMessage(socket, { id: 'after-project-changes' });
+    await settle();
+    expect(executeForegroundMessage).toHaveBeenCalledTimes(2);
+    expect(deliverMessage).not.toHaveBeenCalled();
+    expect(logged()).toHaveLength(2);
+
+    projectId = 'original-project';
+    emitMessage(socket, { id: 'original-project-restored' });
+    await settle();
+    expect(executeForegroundMessage).toHaveBeenCalledTimes(3);
+    expect((await change(path, 'DELETE', channel)).status).toBe(200);
+    expect(service.channelKnowledgeScope(conversationId)).toBeUndefined();
+    bus.emitTurnCompleted(
+      'reached-turn',
+      conversationId,
+      'The requested summary.',
+    );
+    emitMessage(socket, { id: 'after-unbind' });
+    await settle();
+    expect(executeForegroundMessage).toHaveBeenCalledTimes(3);
+    expect(deliverMessage).not.toHaveBeenCalled();
+    expect(logged()).toHaveLength(3);
+  } finally {
+    await gateway.stop();
+  }
 });

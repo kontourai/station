@@ -126,6 +126,13 @@ export interface AppConfig {
   providerAllowanceReceipts?: Record<string, string | null>;
   /** Opt-in local DNS-SD publication; absent is disabled. */
   lanDiscoveryEnabled?: boolean;
+  /**
+   * Opt-in plain-HTTP listener on this computer's private IPv4 address on
+   * the network it was turned on for, beside a loopback-only API listener
+   * (the `lan-listener` Feature Preview). Absent is disabled. Turning it on
+   * and `POST /config/lan-listener/network` need the local operator.
+   */
+  lanListenerEnabled?: boolean;
   /** What this Station is called on every device; absent reads as the computer's name. */
   stationName?: string;
   trustedConsentOrigin?: string;
@@ -199,6 +206,16 @@ export interface AppConfig {
   javaHomePath?: string;
   disableDefaultSkillRegistries?: boolean;
   approvalGuardian?: ApprovalGuardianConfig;
+  /**
+   * Lets an agent on a personal Station ask in its active chat to read the
+   * server logs: the owner approves one query or the rest of that session.
+   * **Default off**, and only the operator in person may change it. Turning
+   * it off ends every session's approval and cancels open requests, so
+   * turning it back on asks again. A standing `diagnostics-session` grant
+   * given through unattended grants is separate and ignores this setting.
+   * Replaced the `chat-server-log-approval` Feature Preview.
+   */
+  chatServerLogApproval?: boolean;
   /**
    * #4769: the network a confined session may reach. Absent or `full`: open,
    * as before. `restricted`: every start that requires confinement reaches
@@ -284,6 +301,17 @@ export interface AppConfig {
    * engine offers the tool only to a claude.ai subscription login.
    */
   claudeArtifactsEnabled?: boolean;
+  /**
+   * Show images an agent saves on this Station and names in its reply: when
+   * a reply finishes, Station copies each admitted image into the chat's
+   * attachment storage, and engines started while it is on get a
+   * per-session temporary folder. **Default on.** Graduated from the
+   * `chat-host-images` Feature Preview: while this key is absent, a home's
+   * saved preview choice still decides (saved off stays off), and Station
+   * writes that choice here once at startup. Read at each engine start and
+   * each settled turn. Only the Station operator can change it.
+   */
+  chatHostImages?: boolean;
   /** Distribution defaults for starter layouts and registry sources. */
   distributionProfile?: DistributionProfileSelection;
   /**
@@ -652,6 +680,31 @@ export interface LanDiscoveryStatus {
    * whatever the discovery choice. Absent when no listener is running.
    */
   localOnly?: boolean;
+}
+
+/**
+ * Runtime observation of the Wi-Fi listener (`lanListenerEnabled`), never
+ * persisted. Reported only while the `lan-listener` Feature Preview is on.
+ *
+ * - `disabled`: the setting is off, or the managed policy refuses it.
+ * - `listening`: a plain-HTTP listener on `addresses` (the default route's
+ *   private address on the confirmed network), on `port`.
+ * - `paused`: on, but this computer is on a network the local operator has
+ *   not confirmed. `POST /config/lan-listener/network` ("Use this network")
+ *   confirms it.
+ * - `unavailable`: on, but there is no usable network (none, a VPN or virtual
+ *   default route, an unidentified gateway) or the address could not be
+ *   listened on yet.
+ * - `not-needed`: the API listener already accepts network connections, so
+ *   the setting changes nothing.
+ */
+export interface LanListenerStatus {
+  state: 'disabled' | 'listening' | 'paused' | 'unavailable' | 'not-needed';
+  message: string;
+  port?: number;
+  addresses?: string[];
+  /** Set when the managed policy refuses the setting. */
+  managedPolicy?: true;
 }
 
 // ---------------------------------------------------------------------------

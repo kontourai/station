@@ -1,0 +1,7 @@
+{
+  "revision": "98aa0e8f6c2ffebfc9c5682f336e0fbc9272f735",
+
+  "notes": [
+    {"path":"docs/design/mcp-ui-host.md","note":"Reviewed the streaming app call test. Its title now names the visible app call behavior. Candidate rendering and the adjacent batch and fold test are unchanged.","inputs":["docs/design/mcp-ui-host.md","src-ui/src/__tests__/MCPToolUIFrame.test.tsx"]}
+  ]
+}

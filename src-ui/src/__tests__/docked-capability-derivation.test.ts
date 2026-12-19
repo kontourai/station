@@ -206,6 +206,7 @@ describe('docked is a derived capability, pinned to the shell surface registry',
     // admits).
     expect(INSTANCE_SURFACE_PREFIXES.map((prefix) => prefix.prefix)).toEqual([
       'visual-reply:',
+      'mcp-app-preview:',
       'pr:',
       'file-preview:',
       // #90 D9: a Browser pane attached to one session.

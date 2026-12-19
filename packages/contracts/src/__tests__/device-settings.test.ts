@@ -228,6 +228,7 @@ describe('DEVICE_SETTINGS_REGISTRY completeness', () => {
         'chatDockAutoHide',
         'chatDockHeight',
         'chatDockWidth',
+        'chatInboxWidth',
 
         'diffStyle',
         'diffWrap',
@@ -235,6 +236,7 @@ describe('DEVICE_SETTINGS_REGISTRY completeness', () => {
         'inboxStatus',
         'inboxOpen',
         'inboxSections',
+        'chatRowDetails',
         'chatDetailsCollapsed',
         'projectSidebarCollapsed',
         'projectSidebarWidth',
@@ -247,6 +249,8 @@ describe('DEVICE_SETTINGS_REGISTRY completeness', () => {
         // station#settings-revamp slice 4:
         'chatShowReasoning',
         'chatShowToolDetails',
+        'showEstimatedCosts',
+        'replySignature',
         'chatFontSize',
         'dockSlotPlacement',
         // station#1954:
@@ -262,6 +266,8 @@ describe('DEVICE_SETTINGS_REGISTRY completeness', () => {
         // Developer and Monitoring surfaces are advertised at all.
         'developerToolsEnabled',
         'experimentalFlowEnabled',
+        'accountDisplay',
+        'experimentalAccountEnabled',
         'experimentalReadinessEnabled',
         'experimentalTrustEnabled',
         // Station routes preview (docs/design/station-routes.md).

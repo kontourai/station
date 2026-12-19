@@ -1,0 +1,9 @@
+{
+  "revision": "784430e3c6335a468337c8e02a9e0a18f67e73d9",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Checked the preview entry, explicit consent and usage group against the revised panel. It shows status and report counts with privacy details available after enrollment. The Settings location, opt-in and ability to stop and delete are unchanged.","inputs":["docs/user/settings.md","src-ui/src/views/settings/InstallationAnalytics.tsx"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Reviewed the history totals, UTC days, disclosure and actions. The breakdown uses only the latest 30 confirmed reports returned by the host and excludes pending and expired counts. The daily list keeps date, version and outcomes. The UI tests passed in 1.42s and six suites passed 58 tests in 6.11s. Isolated Chromium checks used synthetic reports at 320, 390 and 1440 pixels in light and dark themes. No live delivery claim.","inputs":["docs/reference/usage-telemetry.md","src-ui/src/views/settings/InstallationAnalytics.tsx","src-ui/src/views/settings/__tests__/InstallationAnalytics.test.tsx"]}
+  ]
+}

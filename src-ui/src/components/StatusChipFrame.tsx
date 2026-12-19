@@ -12,16 +12,21 @@ import './StatusChip.css';
 export function StatusChipFrame({
   tone,
   running = false,
+  role,
   className,
   children,
+  glyph,
 }: {
   tone: SemanticTone;
   running?: boolean;
+  role?: 'status';
   className?: string;
   children: ReactNode;
+  glyph?: ReactNode;
 }) {
   return (
     <span
+      role={role}
       className={[
         'status-pill',
         `status-pill--${tone}`,
@@ -31,7 +36,7 @@ export function StatusChipFrame({
         .filter(Boolean)
         .join(' ')}
     >
-      <span className="status-pill__dot" aria-hidden="true" />
+      {glyph ?? <span className="status-pill__dot" aria-hidden="true" />}
       {children}
     </span>
   );

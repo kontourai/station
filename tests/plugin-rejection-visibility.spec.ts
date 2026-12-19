@@ -39,9 +39,14 @@ test('keeps a real rejected installed plugin visible and recovers after repair',
   );
 
   try {
-    await page.goto('/plugins');
+    await page.goto('/apps/library');
 
-    await page.getByRole('button', { name: /Legacy_Plugin Rejected/ }).click();
+    const rejected = page.getByRole('button', {
+      name: REJECTED_DIRECTORY,
+      exact: true,
+    });
+    await expect(rejected).toContainText('Rejected');
+    await rejected.click();
     await expect(page.getByText('Rejected', { exact: true })).toBeVisible();
     await expect(page.getByRole('alert')).toContainText(
       'not a canonical plugin id',

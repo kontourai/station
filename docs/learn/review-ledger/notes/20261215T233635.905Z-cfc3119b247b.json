@@ -1,0 +1,11 @@
+{
+  "revision": "94ae68b6903207147f1b34f226a0fd79bd0c40d0",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Checked the public Settings link against the Station guide on GitHub. Preview defaults, model disclosure and Agent settings are unchanged.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked the public Settings link against the Station guide on GitHub. Preview defaults, model disclosure and Agent settings are unchanged.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked the public Settings link against the Station guide on GitHub. Preview defaults, model disclosure and Agent settings are unchanged.","inputs":["docs/user/settings.md"]}
+  ]
+}

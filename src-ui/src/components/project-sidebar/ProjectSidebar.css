@@ -1,4 +1,5 @@
 .sidebar {
+  --sidebar-icon-slot: 22px;
   /* The resize edge is positioned against the sidebar. */
   position: relative;
   flex-shrink: 0;
@@ -9,18 +10,12 @@
   border-right: 1px solid var(--border-primary);
   /* `--sidebar-width` is the width dragged on this device (ProjectSidebar);
      unset, the default below applies. */
+  /* Collapsing and expanding snap: the toggle is a frequent action
+     (docs/design/motion.md), and an animated width re-laid out the whole
+     app on every frame. A dragged edge follows the pointer. */
   width: var(--sidebar-width, calc(var(--k-space-5) * 9));
   min-width: var(--sidebar-width, calc(var(--k-space-5) * 9));
   max-width: var(--sidebar-width, calc(var(--k-space-5) * 9));
-  transition:
-    width var(--motion-fast) var(--ease-standard),
-    min-width var(--motion-fast) var(--ease-standard),
-    max-width var(--motion-fast) var(--ease-standard);
-}
-
-/* While the edge is dragged the width follows the pointer, not a transition. */
-.sidebar[data-resizing] {
-  transition: none;
 }
 
 .sidebar--collapsed {
@@ -64,6 +59,26 @@
    clears them too. */
 :root.is-desktop-mac .sidebar__header {
   padding-left: 78px;
+  padding-right: var(--k-space-2);
+}
+
+:root.is-desktop-mac .sidebar__home-button {
+  gap: var(--k-space-1);
+}
+
+:root.is-desktop-mac .sidebar__logo {
+  width: var(--st-icon-lg);
+  height: var(--st-icon-lg);
+}
+
+/* The traffic lights leave little room for the channel at larger text sizes. */
+:root.is-desktop-mac .sidebar__brand-name {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+
+:root.is-desktop-mac .sidebar__brand-name > .tag {
+  padding-inline: var(--k-space-1);
 }
 
 :root.is-desktop-mac .sidebar--collapsed .sidebar__header {
@@ -92,20 +107,18 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: var(--st-prose);
-  font-weight: 600;
+  font-size: var(--st-body);
+  font-weight: var(--st-w-strong);
   color: var(--text-primary);
 }
 
-/* `display` is declared here rather than inline so the collapsed rail's
-   `display: none` on the brand block can win: an inline style on a
-   descendant of a hidden ancestor is harmless, but an inline style on the
-   block itself is what leaked the wordmark into the 48px rail (#1795). */
-.sidebar__channel-badge {
-  display: block;
-  margin-top: 0;
+.sidebar__brand-name > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sidebar__brand-name > .tag {
   color: var(--k-brand);
-  font-size: var(--k-text-sm);
   text-transform: capitalize;
 }
 
@@ -281,9 +294,9 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  flex: 0 0 22px;
-  width: 22px;
-  height: 22px;
+  flex: 0 0 var(--sidebar-icon-slot);
+  width: var(--sidebar-icon-slot);
+  height: var(--sidebar-icon-slot);
   color: var(--k-text-muted);
 }
 
@@ -299,6 +312,27 @@
 
 .sidebar__project-btn:hover {
   background: var(--st-hover);
+}
+
+/* The quiet rows (New chat, Automations) load in their own chunk; until they
+   do, an empty box of a row's height holds their place, so Home, Activity
+   and the Projects list do not drop when they arrive. It takes the row's
+   height rules and an empty icon slot, as the row does. */
+.sidebar__row-placeholder {
+  display: flex;
+  align-items: center;
+  min-height: max(var(--st-control-h), var(--touch-target-min, 0px));
+  padding: 0 var(--k-space-2);
+}
+
+.sidebar--collapsed .sidebar__row-placeholder {
+  padding: var(--k-space-2) 0;
+}
+
+/* New chat's outlined row: its border and the gap below it (QuietSidebar.css). */
+.sidebar__row-placeholder--new-chat {
+  margin-bottom: var(--k-space-2);
+  border: 1px solid transparent;
 }
 
 /* The page the person is on is the soft fill, as in every NavRow. A project
@@ -463,17 +497,16 @@
     --touch-target-min: 44px;
   }
 
-  .sidebar__project-row-main:has(.chat-sidebar-group__new) {
-    --chat-sidebar-idle-action-position: static;
-    --chat-sidebar-idle-action-opacity: 1;
-  }
-
   .chat-sidebar-toolbar__search kbd {
     display: none;
   }
 
   /* Separate flex items keep navigation and reorder targets disjoint. */
-  .sidebar:not(.sidebar--collapsed) .sidebar__project-btn {
+  .sidebar:not(.sidebar--collapsed) .sidebar__project-btn,
+  .sidebar:not(.sidebar--collapsed) .sidebar__row-placeholder,
+  .sidebar:not(.sidebar--collapsed)
+    .skeleton-list[data-compact]
+    .skeleton-list__item {
     min-height: 44px;
   }
 }
@@ -632,8 +665,11 @@
   display: contents;
 }
 
-/* A destination is the shared NavRow (components/NavRow.css); only the rail's
-   collapsed form is the sidebar's own. */
+/* NavRow renders a bare icon. Center it in the same column as Home and Projects. */
+.sidebar:not(.sidebar--collapsed) .sidebar__nav-btn > svg:first-child {
+  margin-inline: calc((var(--sidebar-icon-slot) - var(--st-icon)) / 2);
+}
+
 .sidebar__nav-btn--pending {
   color: var(--st-text);
 }
@@ -668,9 +704,9 @@
 
 .sidebar__nav-icon {
   display: inline-flex;
-  width: 22px;
+  width: var(--sidebar-icon-slot);
   height: var(--k-space-4);
-  flex: 0 0 22px;
+  flex: 0 0 var(--sidebar-icon-slot);
   align-items: center;
   justify-content: center;
 }
@@ -769,6 +805,13 @@
     padding-left: var(--safe-left);
   }
 
+  /* The drawer opens under the pointer that opened it: the hamburger sits where
+     the header's home button then is, so the button read as hovered and filled
+     the moment the drawer opened. A keyboard ring still shows. */
+  .sidebar__home-button:hover:not(:focus-visible) {
+    background: none;
+  }
+
   /* Backdrop overlay */
   .sidebar-backdrop {
     display: block;
@@ -781,7 +824,9 @@
   /* Touch targets: the drawer's nav rows and project rows are shared
      navigation chrome — raise to a 44px target. Labels are already visible in
      the expanded drawer (it is not the icon-only --collapsed rail). */
-  .sidebar__project-btn {
+  .sidebar__project-btn,
+  .sidebar__row-placeholder,
+  .sidebar__body .skeleton-list[data-compact] .skeleton-list__item {
     min-height: 44px;
   }
 

@@ -36,10 +36,6 @@ import {
   resolveProjectChatApprovalDefault,
 } from '@kontourai/station-contracts/project-chat-defaults';
 import {
-  resolveWorkspaceIsolationMode,
-  type WorkspaceIsolationMode,
-} from '@kontourai/station-contracts/workspace-isolation';
-import {
   mutateJsonFileWithGuardedRead,
   readJsonFile,
   readTextFileBounded,
@@ -68,7 +64,9 @@ const WORKTREE_BASE_READ_TIMEOUT_MS = 2_000;
 const WORKTREE_BASE_TTL_MS = 1_000;
 const MAX_WORKTREE_BASE_ANSWERS = 256;
 
-type WorktreeBase = NonNullable<ProjectChatDefaultsView['worktreeBase']>;
+type WorktreeBase = NonNullable<
+  ProjectChatDefaultsView['workspaceChoice']
+>['worktreeBase'];
 const worktreeBaseReads = new Map<string, Promise<WorktreeBase>>();
 const worktreeBaseAnswers = new Map<
   string,
@@ -103,6 +101,7 @@ async function checkWorktreeBase(
       if (readDeadline.aborted) return 'unchecked';
       let value: WorktreeBase = 'unchecked';
       if (result.ok) value = result.value ? 'commit' : 'no-commits';
+      else if (result.state === 'not-a-repository') value = 'not-git';
       worktreeBaseAnswers.set(root, {
         value,
         expiresAt: Date.now() + WORKTREE_BASE_TTL_MS,
@@ -120,15 +119,7 @@ async function checkWorktreeBase(
 
 export async function readProjectChatWorktreeBase(
   project: ProjectConfig,
-  stationDefault: WorkspaceIsolationMode | undefined,
-): Promise<ProjectChatDefaultsView['worktreeBase']> {
-  if (
-    resolveWorkspaceIsolationMode(
-      project.defaultWorkspaceIsolation,
-      stationDefault,
-    ) !== 'worktree'
-  )
-    return undefined;
+): Promise<WorktreeBase> {
   const folder = expandTilde(project.workingDirectory?.trim() ?? '');
   if (!folder) return 'unchecked';
   const controller = new AbortController();
@@ -287,9 +278,7 @@ export function fitDocument(document: LastUsedDocument): LastUsedDocument {
 }
 
 /**
- * Whether a session start is a person's own interactive chat in a Project:
- * the only kind that records a last-used value and the only kind that
- * inherits one.
+ * Whether a session start is a person's own interactive chat.
  *
  * - `personChatStart` is set only by the `/chat` route, from the request
  *   ({@link isPersonChatRequest}), and carried by the foreground seam
@@ -300,7 +289,7 @@ export function fitDocument(document: LastUsedDocument): LastUsedDocument {
  * - Not a resume: a continuation's child session re-runs what its
  *   conversation already chose.
  */
-export function isPersonChatStart(
+export function isInteractivePersonStart(
   input: { metadata?: Record<string, unknown>; resumeCursor?: unknown },
   context: {
     userId?: string;
@@ -316,8 +305,19 @@ export function isPersonChatStart(
     context.ownerAttribution === undefined &&
     input.resumeCursor === undefined &&
     input.metadata?.delegation === undefined &&
-    nonEmpty(input.metadata?.projectSlug) &&
     nonEmpty(context.userId)
+  );
+}
+
+/** Only interactive starts in a Project can record or inherit last-used values. */
+export function isPersonChatStart(
+  input: Parameters<typeof isInteractivePersonStart>[0],
+  context: Parameters<typeof isInteractivePersonStart>[1],
+  internal: Parameters<typeof isInteractivePersonStart>[2],
+): boolean {
+  return (
+    nonEmpty(input.metadata?.projectSlug) &&
+    isInteractivePersonStart(input, context, internal)
   );
 }
 

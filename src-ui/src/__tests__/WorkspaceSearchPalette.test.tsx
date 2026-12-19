@@ -16,12 +16,20 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import WorkspaceSearchPalette, {
   type GlobalFindShell,
 } from '../components/search/WorkspaceSearchPalette';
+import { NavigationProvider } from '../contexts/NavigationContext';
 import { navigationStore } from '../contexts/navigation-store';
 import { deviceSettingsStore } from '../lib/device-settings-store';
+import {
+  KnowledgeSearchPanel,
+  useKnowledgeSources,
+} from '../views/KnowledgeSearchPanel';
 
 let active: { apiBase: string; authorityKey: string; isCurrent: () => boolean };
 vi.mock('../contexts/ApiBaseContext', () => ({
   useHostRequestAuthorityScope: () => active,
+}));
+vi.mock('../hooks/useActiveStationName', () => ({
+  useActiveStationName: () => 'Fixture Station',
 }));
 const clients: QueryClient[] = [];
 const reply = (data: unknown, status = 200) =>
@@ -130,6 +138,7 @@ function Harness({
     <WorkspaceSearchPalette
       find={find}
       projectId={projectId}
+      projects={findShell.projects}
       query={query}
       onQueryChange={setQuery}
       onClose={onClose}
@@ -152,7 +161,68 @@ function mount(
     </QueryClientProvider>,
   );
 }
+test('an unknown Project names the scope problem without a Retry', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () =>
+      Response.json(
+        {
+          success: false,
+          error: 'Unknown project',
+          code: 'project_not_found',
+        },
+        { status: 400 },
+      ),
+    ),
+  );
+  mount(undefined, 'missing');
+  expect(
+    await screen.findByText("Can't find that project on this Station."),
+  ).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /Retry/ })).toBeNull();
+});
+
+test('search rows use the labeled field and show Partial for the source that returned them', async () => {
+  const page = search();
+  page.results.push({
+    ...page.results[0]!,
+    key: 'second',
+    title: 'Second message',
+  });
+  page.sources[1]!.state = 'partial';
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => reply(page)),
+  );
+  mount(undefined, 'alpha');
+  expect(
+    screen.getByRole('combobox', { name: "Search this project's work" }),
+  ).toBeTruthy();
+  const results = await screen.findAllByRole('option');
+  expect(results).toHaveLength(2);
+  expect(results.every((result) => result.classList.contains('menu-row'))).toBe(
+    true,
+  );
+  expect(screen.getAllByText('Partial')).toHaveLength(1);
+  expect(within(screen.getByRole('listbox')).queryByText('Partial')).toBeNull();
+});
+
+test('an unavailable search retries on the same Station', async () => {
+  const transport = vi
+    .fn()
+    .mockImplementationOnce(async () => reply({}, 503))
+    .mockImplementationOnce(async () => reply(search()));
+  vi.stubGlobal('fetch', transport);
+  mount();
+  expect(
+    await screen.findByText("Couldn't search Fixture Station"),
+  ).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+  expect(await screen.findByRole('option')).toBeTruthy();
+});
+
 test('server-ranked message survives local text mismatch, names partial source, resolves exact event and pages canonical text', async () => {
+  let secondPageAttempts = 0;
   const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const path = new URL(String(input)).pathname;
     if (path === '/api/search') return reply(search());
@@ -174,8 +244,10 @@ test('server-ranked message survives local text mismatch, names partial source, 
     expect(body).toEqual({
       sessionId: 'historical-a',
       matchedEventId: 'exact-event',
-      ...(body.continuation ? { continuation: body.continuation } : {}),
+      ...(body.continuation ? { continuation: 'next-page' } : {}),
     });
+    if (body.continuation && secondPageAttempts++ === 0)
+      return reply({ state: 'unavailable' });
     return reply(
       body.continuation
         ? page('Second canonical page')
@@ -193,9 +265,13 @@ test('server-ranked message survives local text mismatch, names partial source, 
       .textContent,
   ).toContain('Canonical historical A text');
   expect(screen.queryByText(/Agent:/)).toBeNull();
-  expect(screen.getByText(/^Read-only · Text page 1/)).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Next text page' }));
+  expect(screen.getByText(/Text page 1/)).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
+  const retry = await screen.findByRole('button', { name: 'Retry' });
+  expect(screen.queryByText('Canonical historical A text')).toBeNull();
+  fireEvent.click(retry);
   expect(await screen.findByText('Second canonical page')).toBeTruthy();
+  expect(secondPageAttempts).toBe(2);
   expect(screen.queryByText('Canonical historical A text')).toBeNull();
   expect(
     fetch.mock.calls.every(([url]) => !String(url).includes('/conversations/')),
@@ -345,7 +421,7 @@ test('a new query never inherits completed source or empty verdicts during debou
   };
   const fetch = vi
     .fn()
-    .mockResolvedValueOnce(reply(complete))
+    .mockResolvedValueOnce(reply(search()))
     .mockImplementation(
       () =>
         new Promise<Response>((resolve) => {
@@ -355,12 +431,13 @@ test('a new query never inherits completed source or empty verdicts during debou
   vi.stubGlobal('fetch', fetch);
   mount();
   await screen.findByRole('option');
-  expect(screen.getByText('Tasks: available')).toBeTruthy();
+  expect(screen.getByText('Tasks: unavailable')).toBeTruthy();
+  expect(screen.queryByText('Messages: available')).toBeNull();
   fireEvent.change(screen.getByRole('combobox'), {
     target: { value: 'new query' },
   });
   expect(screen.queryByRole('option')).toBeNull();
-  expect(screen.queryByText('Tasks: available')).toBeNull();
+  expect(screen.queryByText('Tasks: unavailable')).toBeNull();
   expect(screen.queryByText('No matching work on this Station')).toBeNull();
   await waitFor(() => expect(finish).toBeTypeOf('function'));
   expect(screen.queryByText('No matching work on this Station')).toBeNull();
@@ -372,6 +449,44 @@ test('a new query never inherits completed source or empty verdicts during debou
   ).toBeTruthy();
 });
 
+test.each([
+  ['restricted', 'Access to these results is restricted.'],
+  ['stale', 'Search results may be out of date.'],
+  ['partial', 'Only some results are available.'],
+])(
+  'Project search explains a %s response without source warnings',
+  async (state, message) => {
+    vi.stubGlobal('fetch', async () =>
+      reply({ ...search(), state, results: [], sources: [] }),
+    );
+    mount(undefined, 'alpha');
+    expect(await screen.findByText(message)).toBeTruthy();
+    expect(screen.queryByText(/No matching work/)).toBeNull();
+  },
+);
+
+test('a Project search can retry an unavailable response without losing its scope', async () => {
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(
+      reply({
+        version: UNIFIED_SEARCH_V1,
+        state: 'unavailable',
+        sources: [],
+        results: [],
+      }),
+    )
+    .mockResolvedValueOnce(reply(search()));
+  vi.stubGlobal('fetch', fetch);
+  mount(undefined, 'alpha');
+  fireEvent.click(await screen.findByRole('button', { name: 'Retry' }));
+  await screen.findByRole('option', { name: /Agent response/ });
+  expect(JSON.parse(fetch.mock.calls[1][1].body)).toMatchObject({
+    query: 'cobalt',
+    filters: { projectId: 'alpha' },
+  });
+});
+
 test('Project search sends its scope to the authoritative search route', async () => {
   const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     expect(new URL(String(input)).pathname).toBe('/api/search');
@@ -380,7 +495,7 @@ test('Project search sends its scope to the authoritative search route', async (
   });
   vi.stubGlobal('fetch', fetch);
   mount(undefined, 'alpha');
-  expect(screen.getByRole('heading', { name: 'Search Project' })).toBeTruthy();
+  expect(screen.getByRole('heading', { name: 'Search project' })).toBeTruthy();
   await waitFor(() => expect(fetch).toHaveBeenCalled());
   await waitFor(() =>
     expect(screen.getByRole('option', { name: /Agent response/ })).toBeTruthy(),
@@ -401,7 +516,7 @@ const findShell: GlobalFindShell = {
   frecency: [],
   runCommand: vi.fn(),
   projects: [
-    { slug: 'alpha', name: 'Alpha Project' },
+    { id: 'project-alpha-id', slug: 'alpha', name: 'Alpha Project' },
     { slug: 'beta', name: 'Beta Project' },
   ],
   connectedSearch: vi.fn(),
@@ -471,6 +586,60 @@ test('late work results keep the selected shell row and exact message Back resto
   );
   expect(screen.getByRole('listbox').scrollTop).toBe(64);
 });
+test.each([false, true])(
+  'work search shows the Project name in both surfaces (global find %s)',
+  async (globalFind) => {
+    const page = search('task');
+    page.results[0]!.scope.projectId = 'project-alpha-id';
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        if (new URL(String(input)).pathname === '/api/search')
+          return reply(page);
+        return reply([]);
+      }),
+    );
+    mount(undefined, undefined, globalFind ? findShell : undefined);
+    const found = await screen.findByRole('option', {
+      name: /Task with no query in title/,
+    });
+    expect(within(found).getByText('Task · Alpha Project')).toBeTruthy();
+    expect(found.textContent).not.toContain('project-alpha-id');
+  },
+);
+
+test('Global find can widen an unknown Project search without losing its query', async () => {
+  const requests: Array<string | undefined> = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (new URL(String(input)).pathname !== '/api/search') return reply([]);
+      const body = JSON.parse(String(init?.body));
+      expect(body.query).toBe('cobalt');
+      requests.push(body.filters.projectId);
+      if (body.filters.projectId)
+        return Response.json(
+          {
+            success: false,
+            error: 'Unknown project',
+            code: 'project_not_found',
+          },
+          { status: 400 },
+        );
+      return reply(search('task'));
+    }),
+  );
+  mount(undefined, 'missing', findShell);
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Search all projects' }),
+  );
+  await screen.findByRole('option', { name: /Task with no query in title/ });
+  expect(requests).toEqual(['missing', undefined]);
+  expect(
+    screen.getByRole('combobox', { name: 'Project scope' }),
+  ).toHaveProperty('value', '');
+});
+
 test('Project search filters chats by Project, widens in place and preserves the query', async () => {
   const chats = ['alpha', 'beta'].map((slug) => ({
     id: slug,
@@ -568,9 +737,7 @@ test('a Station-wide work search outage reports unavailable with a retry while c
     }),
   );
   mount(undefined, undefined, findShell);
-  expect(
-    await screen.findByRole('button', { name: 'Retry search' }),
-  ).toBeTruthy();
+  expect(await screen.findByRole('button', { name: 'Retry' })).toBeTruthy();
   expect(screen.queryByText('No matches')).toBeNull();
   fireEvent.click(screen.getByRole('option', { name: /Cobalt action/i }));
   expect(findShell.runCommand).toHaveBeenCalledWith(
@@ -683,8 +850,8 @@ test('a literal command, chat title and matched work precede a Settings keyword 
     task,
     message,
     settings,
-    results.getByRole('option', { name: 'Ask Station about “cobalt”' }),
   ]);
+  expect(results.queryByRole('option', { name: /^Ask Station/ })).toBeNull();
 });
 
 test('a disabled global find option cannot run by click or Enter', async () => {
@@ -917,3 +1084,410 @@ test('Linked pull requests preview off: a pull request number does not match a c
     ).toBeNull(),
   );
 });
+
+test.each(['All', 'Chats', 'Project'])(
+  '%s finds an unloaded chat through its linked PR and resolves the conversation again on open',
+  async (view) => {
+    deviceSettingsStore.merge({
+      developerToolsEnabled: true,
+      experimentalLinkedPullRequestsEnabled: true,
+    });
+    const scope = { projectId: 'alpha', sessionId: 'old-session' };
+    const hit = {
+      ...result(),
+      id: 'older-chat',
+      key: 'qualified-chat',
+      providerId: 'station.linked-pull-requests',
+      kind: 'session',
+      title: 'Ship builds',
+      snippet: '#5593 Cobalt pins · org/repo · Merged',
+      scope,
+      matchedFields: ['label'],
+      openIntent: {
+        kind: 'station-resource',
+        resourceKind: 'session',
+        resourceId: 'older-chat',
+        scope,
+      },
+    };
+    const requests: unknown[] = [];
+    const showSession = vi.fn();
+    const close = vi.fn();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const path = new URL(String(input)).pathname;
+        if (path === '/api/conversations')
+          return reply({ items: [], hasMore: false });
+        if (path === '/api/search') {
+          requests.push(JSON.parse(String(init?.body)));
+          return reply({
+            ...search(),
+            state: 'complete',
+            results: [hit],
+            sources: [
+              {
+                providerId: hit.providerId,
+                owner: hit.owner,
+                state: 'available',
+              },
+            ],
+          });
+        }
+        expect(path).toBe('/api/conversations/older-chat/open');
+        return reply({
+          status: 'resolved',
+          conversation: {
+            id: 'older-chat',
+            agentSlug: 'codex',
+            title: hit.title,
+            controlMode: 'read-only-attached',
+          },
+          currentSessionId: 'new-session',
+          canContinue: false,
+          recoveryActions: [],
+          transcript: { owner: 'runtime', available: true, messageCount: 1 },
+          answerability: { answerable: true },
+        });
+      }),
+    );
+    try {
+      mount(
+        close,
+        'alpha',
+        view === 'Project' ? undefined : { ...findShell, showSession },
+      );
+      if (view === 'Chats')
+        fireEvent.click(screen.getByRole('button', { name: 'Chats' }));
+      fireEvent.change(
+        screen.getByRole('combobox', {
+          name: view === 'Project' ? "Search this project's work" : 'Search',
+        }),
+        { target: { value: '#5593' } },
+      );
+      const row = await screen.findByRole('option', {
+        name: /Ship builds.*Linked pull request.*5593.*Merged/i,
+      });
+      expect(requests).toEqual([
+        {
+          version: UNIFIED_SEARCH_V1,
+          query: '#5593',
+          filters: {
+            kinds:
+              view === 'Chats' ? ['session'] : ['task', 'message', 'session'],
+            projectId: 'alpha',
+          },
+        },
+      ]);
+      expect(row.textContent).not.toContain('Open Task');
+      fireEvent.click(row);
+      await waitFor(() => expect(close).toHaveBeenCalledOnce());
+      if (view !== 'Project')
+        expect(showSession).toHaveBeenCalledWith('new-session');
+      else expect(window.location.search).toContain('new-session');
+    } finally {
+      act(() =>
+        deviceSettingsStore.merge({
+          developerToolsEnabled: false,
+          experimentalLinkedPullRequestsEnabled: false,
+        }),
+      );
+    }
+  },
+);
+
+test('Project search treats a single digit as a linked PR and reports an empty result', async () => {
+  deviceSettingsStore.merge({
+    developerToolsEnabled: true,
+    experimentalLinkedPullRequestsEnabled: true,
+  });
+  try {
+    const requests: unknown[] = [];
+    vi.stubGlobal(
+      'fetch',
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        expect(new URL(String(input)).pathname).toBe('/api/search');
+        requests.push(JSON.parse(String(init?.body)));
+        return reply({
+          version: UNIFIED_SEARCH_V1,
+          state: 'complete',
+          results: [],
+          sources: [
+            {
+              providerId: 'station.linked-pull-requests',
+              owner: { kind: 'station', stationId: 'station-a' },
+              state: 'available',
+            },
+          ],
+        });
+      },
+    );
+    mount(undefined, 'alpha');
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: '7' } });
+    await screen.findByText('No matching work in this project');
+    expect(requests).toEqual([
+      {
+        version: UNIFIED_SEARCH_V1,
+        query: '#7',
+        filters: { kinds: ['session'], projectId: 'alpha' },
+      },
+    ]);
+    expect(screen.queryByText('Enter at least 2 characters.')).toBeNull();
+    expect(screen.getByText('No matching work in this project')).toBeTruthy();
+    expect(screen.queryByText('Linked pull requests: available')).toBeNull();
+  } finally {
+    act(() =>
+      deviceSettingsStore.merge({
+        developerToolsEnabled: false,
+        experimentalLinkedPullRequestsEnabled: false,
+      }),
+    );
+  }
+});
+
+test('a single-digit PR searches only chats and keeps one marked result when chat title, inventory and history all match', async () => {
+  deviceSettingsStore.merge({
+    developerToolsEnabled: true,
+    experimentalLinkedPullRequestsEnabled: true,
+  });
+  const observedAt = '2026-12-01T00:00:00.000Z';
+  const link = {
+    provider: 'github',
+    host: 'github.com',
+    repository: { owner: 'org', name: 'repo' },
+    ref: '7',
+    source: 'explicit',
+    observedAt,
+    status: {
+      state: 'current',
+      title: 'Pin actions',
+      pullRequestState: 'OPEN',
+      checks: 'passing',
+    },
+  };
+  const chat = {
+    id: 'tidy',
+    title: 'Release 7',
+    agentSlug: 'codex',
+    source: 'runtime',
+    updatedAt: observedAt,
+    createdAt: observedAt,
+    messageCount: 1,
+    mutable: false,
+    pullRequests: [
+      {
+        ...link,
+        ref: '12',
+        status: { ...link.status, pullRequestState: 'MERGED' },
+      },
+      link,
+    ],
+  };
+  const requests: unknown[] = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const path = new URL(String(input)).pathname;
+      if (path === '/api/conversations')
+        return reply({ items: [chat], hasMore: false });
+      expect(path).toBe('/api/search');
+      requests.push(JSON.parse(String(init?.body)));
+      const hit = {
+        ...result(),
+        kind: 'session',
+        providerId: 'station.linked-pull-requests',
+        title: chat.title,
+        id: chat.id,
+        openIntent: {
+          kind: 'station-resource',
+          resourceKind: 'session',
+          resourceId: chat.id,
+        },
+      };
+      return reply({
+        ...search(),
+        results: [hit],
+        sources: [
+          {
+            providerId: hit.providerId,
+            owner: hit.owner,
+            state: 'partial',
+            reason: 'result-window',
+          },
+        ],
+      });
+    }),
+  );
+  try {
+    mount(undefined, undefined, findShell);
+    fireEvent.change(screen.getByRole('combobox', { name: 'Search' }), {
+      target: { value: '7' },
+    });
+    await screen.findByText('Linked pull requests: first results only');
+    expect(requests).toEqual([
+      {
+        version: UNIFIED_SEARCH_V1,
+        query: '#7',
+        filters: { kinds: ['session'] },
+      },
+    ]);
+    const matches = screen.getAllByRole('option', { name: /Release 7/ });
+    expect(matches).toHaveLength(1);
+    expect(matches[0]?.querySelector('.linked-pr-mark')?.textContent).toBe(
+      '#7+1',
+    );
+    expect(matches[0]?.textContent).toContain('Pin actions');
+    for (const name of ['Tasks', 'Messages']) {
+      fireEvent.click(screen.getByRole('button', { name }));
+      expect(
+        screen.getByText(
+          'Enter at least two characters to search Tasks and messages.',
+        ),
+      ).toBeTruthy();
+      expect(
+        screen.queryByRole('status', { name: 'Searching Tasks and messages' }),
+      ).toBeNull();
+      expect(screen.queryByRole('option', { name: /Release 7/ })).toBeNull();
+    }
+    expect(requests).toHaveLength(1);
+  } finally {
+    act(() =>
+      deviceSettingsStore.merge({
+        developerToolsEnabled: false,
+        experimentalLinkedPullRequestsEnabled: false,
+      }),
+    );
+  }
+});
+
+function KnowledgeSearch() {
+  const sources = useKnowledgeSources(active);
+  return sources && <KnowledgeSearchPanel sources={sources} indexReady />;
+}
+
+test.each([
+  ['Tasks', 'task'],
+  ['Chat messages', 'message'],
+] as const)(
+  'Knowledge carries the typed query only to %s on submit',
+  async (label, kind) => {
+    const setupRequests = ['GET /api/knowledge/roots'];
+    if (kind === 'task') setupRequests.push('GET /api/knowledge/capabilities');
+    const requests: string[] = [];
+    const searches: unknown[] = [];
+    const fetch = vi.fn(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const { pathname: path, search } = new URL(String(input));
+        requests.push(`${init?.method} ${path}${search}`);
+        if (path === '/api/knowledge/capabilities')
+          return reply({
+            canManageSources: true,
+            canAttachLegacy: false,
+            canCheckHostPaths: false,
+          });
+        if (path === '/api/knowledge/roots')
+          return reply(
+            kind === 'task'
+              ? []
+              : [
+                  {
+                    id: 'root:personal',
+                    registrationId: 'home',
+                    scope: { kind: 'personal' },
+                    displayName: 'Personal',
+                    adapterId: 'kit-default-store',
+                    storeRoot: '/personal',
+                    createdAt: '2026-01-01T00:00:00Z',
+                  },
+                ],
+          );
+        const body = JSON.parse(String(init?.body));
+        if (path === '/api/search') {
+          searches.push(body);
+          const row = result(kind);
+          return reply({
+            version: UNIFIED_SEARCH_V1,
+            state: 'complete',
+            results: [row],
+            sources: [
+              {
+                providerId: row.providerId,
+                owner: row.owner,
+                state: 'available',
+              },
+            ],
+          });
+        }
+        if (path.endsWith('/resolve-open'))
+          return reply({
+            state: 'resolved',
+            target: { kind: 'task', taskId: 'task-a', projectId: 'alpha' },
+          });
+        throw new Error(`Unexpected route ${path}`);
+      },
+    );
+    vi.stubGlobal('fetch', fetch);
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    clients.push(client);
+    const panel = () => (
+      <QueryClientProvider client={client}>
+        <NavigationProvider>
+          <KnowledgeSearch />
+        </NavigationProvider>
+      </QueryClientProvider>
+    );
+    const view = render(panel());
+    const start = await screen.findByRole('searchbox', {
+      name: kind === 'task' ? 'Search chat messages' : 'Search this source',
+    });
+    if (kind === 'task') {
+      expect(
+        screen.getByRole('link', { name: 'Connect a source' }),
+      ).toBeTruthy();
+      await screen.findByRole('button', { name: 'Start notes' });
+    }
+    fireEvent.change(start, { target: { value: 'cobalt' } });
+    fireEvent.change(screen.getByLabelText('Knowledge source'), {
+      target: {
+        value: screen
+          .getByRole('option', { name: label })
+          .getAttribute('value'),
+      },
+    });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(requests).toEqual(setupRequests);
+    const input = screen.getByRole('searchbox');
+    expect(input).toHaveProperty('value', 'cobalt');
+    fireEvent.keyDown(input, { key: 'Enter' });
+    const options = await screen.findByRole('listbox');
+    const row = await within(options).findByRole('option');
+    expect(searches).toEqual([
+      {
+        version: UNIFIED_SEARCH_V1,
+        query: 'cobalt',
+        filters: { kinds: [kind] },
+      },
+    ]);
+    if (kind === 'task') {
+      expect(screen.getByRole('dialog', { name: 'Search Tasks' })).toBeTruthy();
+      fireEvent.click(row);
+      await waitFor(() =>
+        expect(window.location.pathname).toBe('/tasks/task-a'),
+      );
+      expect(requests).toEqual([
+        ...setupRequests,
+        'POST /api/search',
+        'POST /api/search/resolve-open',
+      ]);
+    } else {
+      expect(row.textContent).toContain('Agent response');
+      active = scope('epoch-b');
+      view.rerender(panel());
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(await screen.findByRole('searchbox')).toHaveProperty('value', '');
+      expect(searches).toHaveLength(1);
+    }
+  },
+);

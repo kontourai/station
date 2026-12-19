@@ -1,0 +1,7 @@
+{
+  "revision": "3eb63f9fa6c0028bc70e3b86330558417ff240dd",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Verified all 18 Main Health trigger names against the workflow in order, including the Tuesday daily-driver baseline. The exact-set contract and both failure-reporting suites passed.","inputs":["docs/guides/testing.md","scripts/__tests__/ci-workflow-contract.test.ts"]}
+  ]
+}

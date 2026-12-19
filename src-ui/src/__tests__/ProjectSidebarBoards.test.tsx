@@ -78,6 +78,8 @@ const {
    */
   appMenu: {
     previewOn: false,
+    /** The `apps-library` preview, toggled live with `sdk.notify()`. */
+    libraryOn: false,
     orderCapable: true as boolean | null,
     plugins: [] as Array<{ name: string; layout?: { slug: string } }>,
     reorders: [] as string[][],
@@ -245,7 +247,10 @@ vi.mock('@kontourai/station-sdk', () => {
     useProjectLayoutsQuery: () => ({ data: [] }),
     useReorderProjectsMutation: () => ({ mutate: vi.fn() }),
     useFeaturePreviewsQuery: () => ({
-      data: appMenu.previewOn ? [{ id: 'pane-apps', enabled: true }] : [],
+      data: [
+        { id: 'pane-apps', enabled: appMenu.previewOn },
+        { id: 'apps-library', enabled: appMenu.libraryOn },
+      ],
     }),
     usePersonalAppOrderCapability: () => ({ data: appMenu.orderCapable }),
     usePluginsQuery: () => ({ data: appMenu.plugins }),
@@ -363,13 +368,16 @@ vi.mock('@kontourai/station-sdk', () => {
 });
 
 import * as React from 'react';
+import { HiddenWarningsPreviewContext } from '../components/notifications/hidden-warnings';
 import { ProjectSidebar } from '../components/project-sidebar/ProjectSidebar';
 import { UndoableActionShortcut } from '../components/undo/UndoableActionShortcut';
 import { resetUndoableActionsForTest } from '../components/undo/undoable-actions';
+import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
 import { KeyboardShortcutsProvider } from '../contexts/KeyboardShortcutsContext';
 import { toastStore } from '../contexts/ToastContext';
 import { deviceSettingsStore } from '../lib/device-settings-store';
 import { DEFAULT_DEVICE_REGION_ARRANGEMENT } from '../regions/region-model';
+import { HiddenWarnings } from '../views/settings/HiddenWarnings';
 
 reactApi.current = React;
 regionModel.value = {
@@ -409,18 +417,22 @@ async function renderSidebar(ui: ReactElement) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
-  const result = render(
+  const tree = (content: ReactElement) => (
     <QueryClientProvider client={queryClient}>
       <KeyboardShortcutsProvider>
-        <UndoableActionShortcut>{ui}</UndoableActionShortcut>
+        <UndoableActionShortcut>{content}</UndoableActionShortcut>
       </KeyboardShortcutsProvider>
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
+  const result = render(tree(ui));
   // The panel's own rows are synchronous; this is the lazy boundary settling.
   await act(async () => {
     await vi.dynamicImportSettled();
   });
-  return result;
+  return {
+    ...result,
+    rerender: (content: ReactElement) => result.rerender(tree(content)),
+  };
 }
 
 beforeEach(() => {
@@ -456,6 +468,7 @@ beforeEach(() => {
   // Observed while fault-injecting that case, not hypothesised.
   deviceSettingsStore.reset('projectSidebarCollapsed');
   appMenu.previewOn = false;
+  appMenu.libraryOn = false;
   appMenu.orderCapable = true;
   appMenu.plugins = [];
   appMenu.reorders.length = 0;
@@ -517,7 +530,9 @@ describe('Apps stay discoverable after Projects', () => {
     expect(screen.getByRole('button', { name: 'Discover' })).toBeTruthy();
     boards.push({ id: boardId('daily'), slug: 'daily', name: 'Daily brief' });
     act(() => sdk.notify());
-    expect(screen.getByRole('button', { name: 'Daily brief' })).toBeTruthy();
+    expect(
+      await screen.findByRole('button', { name: 'Daily brief' }),
+    ).toBeTruthy();
     expect(
       screen.queryByText('Apps you add get their own screen here.'),
     ).toBeNull();
@@ -641,6 +656,36 @@ describe('Apps offline with nothing held', () => {
     await renderSidebar(<ProjectSidebar />);
     fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
     expect(readState.refetch).toHaveBeenCalledOnce();
+  });
+
+  test('clears a hidden Apps warning when the retained list recovers', async () => {
+    boards.push({ id: boardId('daily'), slug: 'daily', name: 'Daily brief' });
+    readState.heldFailure = true;
+    const ui = () => (
+      <HiddenWarningsPreviewContext.Provider value>
+        <AuthorityPersistenceContext.Provider
+          value={{
+            status: 'verified',
+            namespace: 'sidebar-apps-warning-test',
+            observation: null,
+          }}
+        >
+          <ProjectSidebar />
+          <HiddenWarnings />
+        </AuthorityPersistenceContext.Provider>
+      </HiddenWarningsPreviewContext.Provider>
+    );
+    const { rerender } = await renderSidebar(ui());
+    const hide = { name: 'Hide until it changes' };
+    const listed = { name: 'Show again: Apps could not be refreshed' };
+    fireEvent.click(screen.getByRole('button', hide));
+    expect(screen.queryByRole('button', hide)).toBeNull();
+    expect(screen.getByRole('button', listed)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Daily brief' })).toBeTruthy();
+
+    readState.heldFailure = false;
+    rerender(ui());
+    expect(screen.queryByRole('button', listed)).toBeNull();
   });
 
   test('a refusal that Retry cannot fix shows the failure row with no Retry', async () => {
@@ -1659,10 +1704,9 @@ describe('an app row menu, with Plugin apps on (#5463)', () => {
     expect(appMenu.reorders).toEqual([['enterprise', 'daily', 'notes']]);
     expect(listedApps()).toEqual(['Enterprise', 'Daily brief', 'Notes']);
     const pills = screen
-      .getAllByRole('button')
-      .map((button) => button.textContent ?? '')
-      .filter((label) =>
-        ['Daily brief', 'Enterprise', 'Notes'].includes(label),
+      .getAllByRole('button', { name: /^(Daily brief|Enterprise|Notes)$/ })
+      .map(
+        (button) => button.querySelector('.sidebar__project-name')?.textContent,
       );
     expect(pills).toEqual(['Enterprise', 'Daily brief', 'Notes']);
   });
@@ -1742,5 +1786,43 @@ describe('an app row menu, with Plugin apps on (#5463)', () => {
     expect(appRows()).toContain('Delete');
     expect(appRows()).not.toContain('Remove…');
     expect(appRows()).not.toContain('Open beside chat');
+  });
+});
+
+describe('Your apps follows the Apps library preview', () => {
+  async function setLibrary(on: boolean) {
+    appMenu.libraryOn = on;
+    await act(async () => {
+      sdk.notify();
+      await vi.dynamicImportSettled();
+    });
+  }
+
+  test('off, on and off again shows the launcher only while on and never reopens it unasked', async () => {
+    boards.push({ id: boardId('daily'), slug: 'daily', name: 'Daily brief' });
+    await renderSidebar(<ProjectSidebar />);
+    expect(screen.queryByRole('button', { name: 'Your apps' })).toBeNull();
+
+    await setLibrary(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Your apps' }));
+    await act(async () => {
+      await vi.dynamicImportSettled();
+    });
+    const library = await screen.findByRole('dialog', { name: 'Apps' });
+    expect(
+      within(library).getByRole('button', { name: /^Daily brief/ }),
+    ).toBeTruthy();
+
+    // Turning the preview off closes the open launcher and removes its entry.
+    await setLibrary(false);
+    expect(screen.queryByRole('dialog', { name: 'Apps' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Your apps' })).toBeNull();
+    // The Board itself stays in the ordinary Apps list.
+    expect(screen.getByRole('button', { name: 'Daily brief' })).toBeTruthy();
+
+    // Turning it back on offers the entry again without reopening the launcher.
+    await setLibrary(true);
+    expect(screen.getByRole('button', { name: 'Your apps' })).toBeTruthy();
+    expect(screen.queryByRole('dialog', { name: 'Apps' })).toBeNull();
   });
 });

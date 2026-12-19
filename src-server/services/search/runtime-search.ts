@@ -15,6 +15,10 @@ import {
 import { createLogger, type Logger } from '../../utils/logger.js';
 import type { OrchestrationService } from '../orchestration/orchestration-service.js';
 import type { TaskGraphService } from '../projects/task-graph-service.js';
+import {
+  createLinkedPullRequestSearchProvider,
+  type LinkedPullRequestSearchSource,
+} from './linked-pull-request-search.js';
 import { describeSearchReadRefusal } from './search-read-refusal.js';
 import { createStationMessageSearchProvider } from './station-search-providers.js';
 import { UnifiedSearchService } from './unified-search-service.js';
@@ -31,6 +35,7 @@ import { UnifiedSearchService } from './unified-search-service.js';
 const defaultLogger = createLogger({ name: 'unified-search' });
 
 interface SearchReadContext {
+  linkedPullRequests?: () => LinkedPullRequestSearchSource | undefined;
   authority: SessionReadAuthority;
   current: () => boolean;
   signal?: AbortSignal;
@@ -207,6 +212,7 @@ export function createRuntimeSearch(input: {
     search(
       request: UnifiedSearchRequest,
       context: SearchReadContext,
+      taskProjectRefs?: readonly string[],
     ): Promise<UnifiedSearchOutcome> {
       const unavailable: UnifiedSearchOutcome = {
         version: UNIFIED_SEARCH_V1,
@@ -221,7 +227,22 @@ export function createRuntimeSearch(input: {
           return unavailable;
         const taskProvider: UnifiedSearchProvider =
           authority.mode === 'personal'
-            ? tasks.provider
+            ? {
+                descriptor: tasks.provider.descriptor,
+                search: (request, signal) =>
+                  tasks.provider.search(
+                    taskProjectRefs
+                      ? {
+                          ...request,
+                          filters: {
+                            ...request.filters,
+                            projectRefs: taskProjectRefs,
+                          },
+                        }
+                      : request,
+                    signal,
+                  ),
+              }
             : {
                 descriptor: {
                   ...tasks.provider.descriptor,
@@ -267,9 +288,20 @@ export function createRuntimeSearch(input: {
             },
           },
         });
-        return new UnifiedSearchService([taskProvider, messages], {
+        const providers = [taskProvider, messages];
+        // Only clients explicitly searching chats opt in to the preview source.
+        if (request.filters?.kinds?.includes('session')) {
+          providers.push(
+            createLinkedPullRequestSearchProvider(
+              messages.descriptor.owner,
+              authority,
+              bound.linkedPullRequests,
+            ),
+          );
+        }
+        return new UnifiedSearchService(providers, {
           logger: input.logger ?? defaultLogger,
-        }).search(request, bound.signal);
+        }).search(request, bound.signal, taskProjectRefs);
       });
     },
     open(

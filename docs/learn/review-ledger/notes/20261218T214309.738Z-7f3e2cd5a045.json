@@ -1,0 +1,7 @@
+{
+  "revision": "80a1e636f5f0d397634507d62a26b0d1cb9f525c",
+
+  "notes": [
+    {"path":"docs/design/project-membership.md","note":"Checked after task-room-shared-service.ts returned unavailable/agent to current readers with published answers when no model is eligible, and member route tests covered it. Guest visibility now states typing needs discuss and a live visible visit, matching shared-task-presence.ts; action and fail-closed rules hold.","inputs":["docs/design/project-membership.md","src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts","src-server/services/projects/task-room-shared-service.ts"]}
+  ]
+}

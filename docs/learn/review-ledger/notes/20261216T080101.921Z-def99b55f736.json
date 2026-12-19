@@ -1,0 +1,7 @@
+{
+  "revision": "e8a5213749176fde5ea3547ad0b5206e55f1832c",
+
+  "notes": [
+    {"path":"docs/guides/agent-efficiency.md","note":"The settings change clarifies which Inbox count appears on the iPhone icon. Preview permissions and agent efficiency controls are unchanged.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]}
+  ]
+}

@@ -66,9 +66,22 @@ built-in default-file and Obsidian adapters implement the checked-in Kit record
 contract; the conversation adapter is a read-only projection of Session history.
 Personal and Project are scope tags, not a universal uniqueness or authorization proof:
 the registry can allocate suffixed personal IDs, and the conversation root also has
-personal scope. The Settings card shows the first ordinary personal root the
-operator can read, excluding author-private memory and read-only conversation
-history. The Settings catalog calls this row `personal`; it uses the
+personal scope. Settings shows the first writable personal store alongside connected
+[Markdown folders](../../../src-server/knowledge-store/adapters/markdown-folder.ts).
+The folder adapter checks the selected directory identity at registration
+and each read. It projects ordinary text files into read-only records.
+[Scoped recall](../../../src-server/services/knowledge/local-recall.ts) can
+search them without sending their contents to a vector or graph index.
+The [search route](../../../src-server/routes/knowledge/knowledge-index-routes.ts)
+validates each root and registration pair before retrieval. The
+[ranker](../../../src-server/services/knowledge/recall-ranking.ts) limits link
+signals to matching records in the same registration. For eligible queries it
+combines local and indexed ranks by root and record ID. Folder reads use up to
+eight handles per batch, reserving bytes in scan order.
+[CLI snapshots](../../../packages/cli/src/commands/knowledge-snapshot.ts)
+produce ordinary local text. The registry has no remote credentials or
+upstream permission signal for those files.
+Settings keeps private memory and conversation history separate. The Settings catalog calls this row `personal`; it uses the
 operator-owned root registry through the Knowledge API. Root removal clears
 the cached adapter. File storage registers newly allocated root IDs
 with create-only conflict checks; concurrent providers cannot overwrite a registered
@@ -95,8 +108,25 @@ Existing roots without the policy retain their prior access rules.
 
 The default-off Private memory preview registers a per-owner `corpus-private-memory`
 root through the same registry. Its adapter validates the exact private
-registration on each access and exposes ordinary record reads only; create
-proposals use the explicit memory route. The registry and adapter reject paths
+registration on each access and exposes ordinary record reads only. Owners
+can propose a memory or correction through the memory route.
+[`prepareChatMemoryCapture`](../../../src-server/knowledge-store/chat-memory-capture.ts)
+also handles explicit single-line requests from fresh foreground Normal
+chats. It verifies the recorded owner and direct chat again after provider
+acceptance, then checks the pending proposal before returning a receipt.
+[Intent recognition](../../../src-server/knowledge-store/chat-memory-intent.ts)
+handles a bounded set of personal statements. [Draft resolution](../../../src-server/knowledge-store/memory-draft.ts)
+checks a correction against one current personal fact under the decision lock.
+A repeated approved routine is tied to its review decision. The
+[skill editor](../../../src-ui/src/views/settings/MemorySkillDraft.tsx)
+checks eligibility again before exporting the local file.
+[`ChatMemoryPolicy`](../../../src-server/knowledge-store/chat-memory-policy.ts)
+binds settings to owner and conversation across engine changes. A restricted
+first send saves its choice before dispatch. Attributed proposals require
+Normal mode for every source session. A Task room binding overrides the
+private choice and restricts registered sources to the recorded Project.
+
+The registry and adapter reject paths
 that alias another author-private root, with authorization and path identity
 rechecked at response delivery. Corpus receives Station's coordination lock and
 home-identity check; ordinary access does not enable purge. Pending proposals
@@ -113,12 +143,35 @@ person's Survey decisions and review-time events in
 [`MemoryReviewStore`](../../../src-server/knowledge-store/memory-review-store.ts), one
 atomic file per owner beside the Corpus store. The reviewer kind comes only from
 [`memoryReviewerKindForRequest`](../../../src-server/security/memory-reviewer-kind.ts).
-The first turn of a new Station-engine chat reads the brief through
-[`createMemoryBriefProvider`](../../../src-server/knowledge-store/memory-brief-provider.ts),
-which repeats the route's authority, access and delivery checks. The public client is
-`createPrivateMemoryClient` in the SDK;
-[review route tests](../../../src-server/routes/knowledge/__tests__/memory-review.routes.test.ts)
-pin the rules above, including the refusals.
+For a new chat,
+[`createMemoryBriefProvider`](../../../src-server/knowledge-store/memory-brief-provider.ts)
+reserves the owner's confirmed brief. Before dispatch it reopens the private root,
+checks access again and compares the reviewed text with the reservation.
+For Project-qualified claims and file anchors, the runtime matches the
+Project ID saved at confirmation to the Session record and current Project.
+The owner’s explicit brief can include entries from multiple Projects.
+[Station chat](../../../src-server/routes/chat/chat-primary-stream.ts) and
+[external engine dispatch](../../../src-server/services/orchestration/orchestration-service.ts)
+check the current owner, preview and chat policy at invocation. For Claude Code,
+Codex and ACP, only the owner's first typed turn in a fresh local session qualifies.
+Station keeps the brief out of the authored message and replay metadata. Engines
+may keep it in their own conversation history.
+
+For delegated work on this Station,
+[`delegatedKnowledge`](../../../src-server/services/knowledge/delegated-knowledge.ts)
+records hashes of the Project source registrations read by a child. Automatic
+delivery and Task status and event reads recheck both conversations, their
+recorded owner, Project identity, access and registrations. Nested parents
+inherit these checks. This covers Station's registered sources. Shell reads
+and other providers' own tools have separate access controls.
+
+The SDK client is `createPrivateMemoryClient`.
+[Review route tests](../../../src-server/routes/knowledge/__tests__/memory-review.routes.test.ts)
+cover reviewer authority.
+[Station chat tests](../../../src-server/routes/chat/__tests__/chat-primary-stream.memory-brief.test.ts)
+check the composed input and receipt.
+[Project session tests](../../../src-server/services/projects/__tests__/project-session-context-seam.test.ts)
+inspect what Station sends to recording adapters for the external engines.
 
 The separate [Neo4j graph routes](../../../src-server/routes/knowledge/neo4j-graph-routes.ts)
 require current access to the exact registered root. Graph and shortest-path
@@ -160,8 +213,9 @@ identity-scoped search admits only that generation, and a table from before gene
 is reported as unknown and replaced on its next write. The search route checks root
 access, re-reads each record, returns an excerpt only while the record's current body
 still contains it, refills withheld hits from further down the ranking (up to 1,000), and
-reports readable stale roots and withheld records beside the results. It does not check
-lifecycle state, so a retired record with an unchanged body is still returned.
+reports readable stale roots and withheld records beside the results.
+Scoped recall excludes retired and expired records. With the preview off, an
+unchanged retired record can still appear in indexed results.
 
 **Follow the code.** [Index
 implementation](../../../src-server/knowledge-index/sqlite-vec-index-provider.ts), [HTTP
@@ -254,7 +308,8 @@ admits only an exact target approved by its constructor-captured host policy, re
 before file access and before returning content. Caller-supplied booleans,
 principal-shaped objects, localhost, and registry membership do not confer access. The
 runtime captures a personal-root policy requiring a real middleware-bound local-operator
-Request: an internal principal or a credential with home possession. It also requires
+Request: an internal principal, a credential with home possession, or a device
+credential with current owner-device standing. It also requires
 personal runtime/request context, current credentials and route scope, an exact route
 target, and the matching registered root incarnation. The source-observation GET and SDK
 query feed the Memory record browser's optional host action and source-only dialog. No
@@ -308,7 +363,12 @@ versions and Project access, and supplies approved active revisions to both Task
 brief consumers. Station retains no parallel lifecycle index.
 
 [Project routes](../../../src-server/routes/projects/learning-review-routes.ts)
-derive authority from the operator request. Intent JSON cannot supply actor,
+require the operator for review and mutation. The published reader also
+admits a current Project member with source Task access. A `project-lesson`
+target binds publication to the proposal digest. The reader checks the active
+revision again before releasing bytes and returns only reviewed wording,
+attribution and version references. Member Task briefs skip other targets.
+Intent JSON cannot supply actor,
 scope or decision capability. The immutable Project header is a currentness
 precondition, never authority. Guarded release and SDK cache keys also bind the
 Project incarnation and host authority.
@@ -371,6 +431,7 @@ transcription deadline; other terminal failures remain terminal.
 [MCP reads](../../../src-server/tools/station-control-walkthrough-tools.ts) share
 HTTP fetchers. MCP reads images in bounded pages. The Activity operation row
 shows import progress and reopens the Project. Task Browser clips use the
-separate Task-scoped store and Review player described below.
+separate Task-scoped store and Review player described under
+[TaskReviewThreads](work-and-projects.md#taskreviewthreads).
 See the [guide](../../guides/walkthroughs.md#verification-limits) for evidence owners
 and explicit recognition, hosted and publication limits.

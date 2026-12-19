@@ -1,6 +1,50 @@
 import type { DockMoreAction } from './ChatDockHeaderMoreMenu';
 import { type SideChatMenuAction, sideChatMenuCopy } from './SideChatMenuRow';
 
+export function canPutInOrbit(chat: {
+  flags: ReadonlySet<string>;
+  /** The chat belongs to the Station this browser is signed in to. */
+  hostConversation: boolean;
+  canMutate: boolean;
+  replay?: boolean;
+  imported?: boolean;
+  conversationId?: string;
+}): boolean {
+  return (
+    chat.flags.has('standing-agents') &&
+    chat.hostConversation &&
+    chat.canMutate &&
+    !chat.replay &&
+    !chat.imported &&
+    // An Orbit home chat is already in Orbit.
+    !chat.conversationId?.startsWith('standing-agent:')
+  );
+}
+
+/** Shared by the dock, its phone sheet and the Chat workspace menu. */
+export function orbitChatCommands(
+  onSelect?: () => void,
+  /**
+   * #5869: a held chat (one an automation rule started) keeps its messages,
+   * so the row is listed disabled with this reason.
+   */
+  heldReason?: string,
+): DockMoreAction[] {
+  if (heldReason)
+    return [
+      {
+        key: 'put-in-orbit',
+        label: 'Put in Orbit…',
+        disabled: true,
+        disabledReason: heldReason,
+        onSelect: () => {},
+      },
+    ];
+  return onSelect
+    ? [{ key: 'put-in-orbit', label: 'Put in Orbit…', onSelect }]
+    : [];
+}
+
 export type ChatWorkspaceAction = Omit<DockMoreAction, 'group'> & {
   group?: DockMoreAction['group'] | 'dock' | 'settings' | 'show' | 'developer';
   surface?: 'desktop' | 'phone';
@@ -22,18 +66,32 @@ export interface ChatActionsInput {
   workspacePreview?: boolean;
   projectSlug?: string;
   /** Changed files and Task context: panel toggles, checked while shown. */
-  changedFiles?: { count: number; checked: boolean; onToggle: () => void };
-  taskContext?: { checked: boolean; onToggle: () => void };
+  changedFiles?: {
+    count: number;
+    checked: boolean;
+    onToggle: (trigger: HTMLElement) => void;
+  };
+  taskContext?: { checked: boolean; onToggle: (trigger: HTMLElement) => void };
   browseTurns?: () => void;
   sideChat?: SideChatMenuAction;
   history?: () => void;
-  /** Rows the coordinator hook supplies (one-shot commands). */
-  coordinator?: readonly DockMoreAction[];
+  /** Commands shared with the dock menu and mobile action sheet. */
+  chatCommands?: readonly DockMoreAction[];
   turnIntoTask?: { shaping: boolean; onSelect: () => void };
   saveToProject?: () => void;
+  /**
+   * #5869: rows this chat would offer but its Station refuses for it (an
+   * automation chat), listed disabled with the one reason.
+   */
+  withheld?: {
+    reason: string;
+    turnIntoTask: boolean;
+    saveToProject: boolean;
+  };
   /** Station tools from chat: attach Station tools to this chat's Agent. */
   stationTools?: { pending: boolean; onSelect: () => void };
   inventory?: {
+    work?: boolean;
     /** The lazily loaded host has registered; until then the row is disabled. */
     ready: boolean;
     open: boolean;
@@ -73,6 +131,8 @@ export interface ChatActionsInput {
   };
   onOpenInChats?: () => void;
   onOpenInDock?: () => void;
+  openInCoding?: { label: string; onSelect: () => void };
+  openTerminal?: { disabledReason?: string; onSelect: () => void };
   onChatSettings: () => void;
 }
 
@@ -121,6 +181,25 @@ export function buildChatActions(
       group: 'dock',
       label: 'Open in dock',
       onSelect: input.onOpenInDock,
+    });
+  }
+  if (input.openInCoding) {
+    rows.push({
+      key: 'open-in-coding',
+      group: 'dock',
+      label: input.openInCoding.label,
+      onSelect: input.openInCoding.onSelect,
+    });
+  }
+  if (input.openTerminal) {
+    rows.push({
+      key: 'open-terminal',
+      group: 'dock',
+      surface: 'desktop',
+      label: 'Open terminal',
+      disabled: Boolean(input.openTerminal.disabledReason),
+      hint: input.openTerminal.disabledReason,
+      onSelect: input.openTerminal.onSelect,
     });
   }
 
@@ -196,6 +275,18 @@ export function buildChatActions(
           : 'New task from this',
       onSelect: turnIntoTask.onSelect,
     });
+  } else if (
+    input.withheld?.turnIntoTask &&
+    (!workspacePreview || input.projectSlug)
+  ) {
+    rows.push({
+      key: 'turn-into-task',
+      group: 'chat',
+      label: workspacePreview ? 'Turn into Task' : 'New task from this',
+      disabled: true,
+      disabledReason: input.withheld.reason,
+      onSelect: () => {},
+    });
   }
   if (input.saveToProject && (!workspacePreview || !input.projectSlug)) {
     rows.push({
@@ -203,6 +294,18 @@ export function buildChatActions(
       group: 'chat',
       label: workspacePreview ? 'Move to a project…' : 'Save to Project…',
       onSelect: input.saveToProject,
+    });
+  } else if (
+    input.withheld?.saveToProject &&
+    (!workspacePreview || !input.projectSlug)
+  ) {
+    rows.push({
+      key: 'continue-in-project',
+      group: 'chat',
+      label: workspacePreview ? 'Move to a project…' : 'Save to Project…',
+      disabled: true,
+      disabledReason: input.withheld.reason,
+      onSelect: () => {},
     });
   }
   if (input.stationTools) {
@@ -216,14 +319,18 @@ export function buildChatActions(
       onSelect: input.stationTools.onSelect,
     });
   }
-  for (const action of input.coordinator ?? []) {
+  for (const action of input.chatCommands ?? []) {
     rows.push({ ...action, group: 'chat' });
   }
   if (inventory) {
     rows.push({
       key: 'session-inventory',
       group: 'chat',
-      label: inventory.ready ? 'Chat inventory' : 'Loading chat inventory',
+      label: inventory.work
+        ? 'Work'
+        : inventory.ready
+          ? 'Chat inventory'
+          : 'Loading chat inventory',
       haspopup: 'dialog',
       expanded: inventory.open,
       disabled: !inventory.ready,

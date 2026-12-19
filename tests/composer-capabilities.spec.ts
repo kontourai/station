@@ -3,10 +3,12 @@ import { join } from 'node:path';
 import { STEERING_ENGINE_DURABILITY } from '@kontourai/station-contracts/engine-capability-matrix';
 import type { ProviderDurabilityProfile } from '@kontourai/station-contracts/provider';
 import { expect, type Page, type TestInfo } from '@playwright/test';
+import { createAuthenticatedE2ERequest } from './helpers/authenticated-request';
 import { agentConnectionFixture } from './helpers/connection-fixtures';
 import { foregroundMessageReceiptEnvelope } from './helpers/execution-receipt';
 import { test } from './helpers/fixture-audit';
 import {
+  emitMockOrchestrationEvent,
   installMockOrchestrationSse,
   waitForMockOrchestrationSse,
 } from './helpers/orchestration';
@@ -31,6 +33,9 @@ const PROJECT = {
   layoutCount: 0,
   hasKnowledge: false,
 };
+
+const LONG_MODEL_NAME =
+  'CODEX (BRIAN-MEDIA PROXY) / GPT 6.1 Sol with an intentionally long display label';
 
 const AGENTS = [
   {
@@ -220,7 +225,7 @@ async function seedRoutes(
                   {
                     id: 'gpt-6.1-sol',
                     originalId: 'gpt-6.1-sol',
-                    name: 'CODEX (BRIAN-MEDIA PROXY) / GPT 6.1 Sol',
+                    name: LONG_MODEL_NAME,
                   },
                 ],
               },
@@ -683,6 +688,94 @@ for (const [state, recovery] of [
   });
 }
 
+test('saving a Codex default persists into a fresh Start composer', async ({
+  page,
+  request,
+}, testInfo) => {
+  const api = createAuthenticatedE2ERequest(request);
+  const path = '/api/me/preferences';
+  const readDefault = async () => {
+    const response = await api.get(path);
+    expect(response.ok()).toBe(true);
+    return (
+      (await response.json()).data.values.interactiveApprovalModes?.codex ??
+      null
+    );
+  };
+  const setDefault = async (codex: string | null) => {
+    const response = await api.patch(path, {
+      data: { interactiveApprovalModes: { codex } },
+    });
+    expect(response.ok()).toBe(true);
+  };
+  const original = await readDefault();
+  try {
+    await setDefault('auto');
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await installMockOrchestrationSse(page);
+    await seedRoutes(page, []);
+    const openPicker = async () => {
+      const { composer } = await openStartComposer(page, 'desktop');
+      return runSetupControl(composer, (panel) =>
+        panel.getByRole('button', { name: /^Permissions: / }),
+      );
+    };
+    const permissions = await openPicker();
+    const sheet = page.getByRole('dialog', { name: 'Approval mode' });
+    await permissions.click();
+    await expect(
+      sheet.getByRole('radio', { name: /^Auto My default/ }),
+    ).toBeChecked();
+    await sheet.getByText('Ask first', { exact: true }).click();
+    await expect(sheet).toBeHidden();
+    await permissions.click();
+    await sheet
+      .getByRole('checkbox', { name: 'Save as my Codex default' })
+      .check();
+    expect(await readDefault()).toBe('auto');
+    const saved = page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname === path &&
+        response.request().method() === 'PATCH' &&
+        response.request().postDataJSON().interactiveApprovalModes?.codex ===
+          'ask',
+    );
+    await sheet
+      .getByRole('button', { name: 'Save Ask first as my default' })
+      .click();
+    const response = await saved;
+    expect(response.ok()).toBe(true);
+    expect(
+      (await response.json()).data.values.interactiveApprovalModes.codex,
+    ).toBe('ask');
+    await expect(
+      page.getByText('Ask first saved as your Codex default.', { exact: true }),
+    ).toBeVisible();
+    expect(await readDefault()).toBe('ask');
+    const fresh = await openPicker();
+    await fresh.click();
+    await expect(sheet.getByText('From your saved default')).toBeVisible();
+    await expect(
+      sheet.getByRole('radio', { name: /^Ask first My default/ }),
+    ).toBeChecked();
+    await evidence(page, testInfo, 'saved-codex-default.png');
+    await sheet
+      .getByRole('checkbox', { name: 'Save next choice as my Codex default' })
+      .check();
+    await sheet
+      .locator('label')
+      .filter({ has: page.getByRole('radio', { name: /^Default / }) })
+      .click();
+    await expect(
+      page.getByText('Cleared your Codex default.', { exact: true }),
+    ).toBeVisible();
+    expect(await readDefault()).toBeNull();
+  } finally {
+    await setDefault(original);
+    expect(await readDefault()).toBe(original);
+  }
+});
+
 for (const [label, viewport] of [
   ['desktop', { width: 1280, height: 860 }],
   ['phone', { width: 390, height: 844 }],
@@ -751,10 +844,18 @@ for (const [label, viewport] of [
     // A person taps the option's row (its label); choosing full access
     // swaps the list for its confirmation.
     await sheet
-      .getByRole('radiogroup')
-      .getByText('Full access', { exact: true })
+      .locator('label')
+      .filter({
+        has: page.getByRole('radio', { name: /^Full access Caution/ }),
+      })
       .click();
-    await sheet.getByRole('button', { name: 'Enable full access' }).click();
+    const confirm = page.getByRole('alertdialog', {
+      name: 'Turn on full access?',
+    });
+    await expect(confirm).toBeVisible();
+    expect(executionRequests).toHaveLength(0);
+    await confirm.getByRole('button', { name: 'Enable full access' }).click();
+    await expect(confirm).toBeHidden();
     await expect(sheet).toBeHidden();
     await expect(
       await runSetupControl(composer, (panel) =>
@@ -811,9 +912,7 @@ for (const [label, viewport] of [
     await expect(dialog).toBeHidden();
     await expect(mic).toBeFocused();
   });
-  test(`${label}: typing keeps Stop fixed at the send-row edge`, async ({
-    page,
-  }, testInfo) => {
+  test(`${label}: typing keeps Stop in place`, async ({ page }, testInfo) => {
     await page.setViewportSize(viewport);
     const executionRequests: Array<Record<string, unknown>> = [];
     await installMockOrchestrationSse(page);
@@ -835,27 +934,59 @@ for (const [label, viewport] of [
       exact: true,
     });
     const textarea = messageComposer.getByRole('textbox');
-    await expect(textarea).toHaveAttribute('placeholder', /follow-up|Steer/);
+    await expect(textarea).toHaveAttribute('placeholder', 'Write a message…');
     const stop = page.getByRole('button', { name: 'Stop the current turn' });
     await expect(stop).toBeVisible();
     await evidence(page, testInfo, `running-turn-empty-${label}.png`);
     if (label === 'phone') {
-      // An empty phone draft has nothing to send or steer: Send and its
-      // Steer/Queue segment take no room, and Run setup gets the width.
+      // An empty phone draft has nothing to queue: Stop holds the bar's
+      // trailing slot and no Queue/Steer control shows (#6559).
+      const bar = page.locator('.chat-input__capsule');
       await expect(
-        messageComposer.locator('.chat-input__submit-controls'),
-      ).toBeHidden();
-      expect(
-        await messageComposer
-          .locator('.chat-input__submit-controls')
-          .boundingBox(),
-      ).toBeNull();
+        bar.getByRole('button', { name: 'Stop the current turn' }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole('button', { name: 'Queue for next turn', exact: true }),
+      ).toHaveCount(0);
+      // Typing moves Stop into the whisper strip above the bar, beside the
+      // Queue pill, and Send takes the bar's trailing slot.
+      await textarea.fill('a follow-up');
+      const whisper = page.locator('.chat-input__whisper-controls');
+      await expect(
+        whisper.getByRole('button', { name: 'Stop the current turn' }),
+      ).toBeVisible();
+      await expect(
+        whisper.getByRole('button', {
+          name: 'Send mode: Queue',
+          exact: true,
+        }),
+      ).toBeVisible();
+      await expect(
+        bar.getByRole('button', { name: 'Queue for next turn', exact: true }),
+      ).toBeVisible();
+      const barBox = (await bar.boundingBox())!;
+      for (const control of [
+        whisper.getByRole('button', { name: 'Stop the current turn' }),
+        whisper.getByRole('button', {
+          name: 'Send mode: Queue',
+          exact: true,
+        }),
+      ]) {
+        const box = (await control.boundingBox())!;
+        expect(box.height).toBeGreaterThanOrEqual(44);
+        expect(box.y + box.height).toBeLessThanOrEqual(barBox.y + 1);
+      }
+      await evidence(page, testInfo, `${label}-stop-after-typing.png`);
+      return;
     }
 
     const before = (await stop.boundingBox())!;
     await textarea.fill('a follow-up');
     await expect(
-      page.getByRole('button', { name: 'Send', exact: true }),
+      page.getByRole('button', {
+        name: 'Queue for next turn',
+        exact: true,
+      }),
     ).toBeVisible();
     const after = (await stop.boundingBox())!;
     const geometry = await page.locator('.chat-controls-row').evaluate((row) =>
@@ -878,6 +1009,16 @@ for (const [label, viewport] of [
     const executionRequests: Array<Record<string, unknown>> = [];
     await installMockOrchestrationSse(page);
     await seedRoutes(page, executionRequests);
+    // This host can stage the files, but cannot hold them in the busy queue.
+    const response = await page.request.get('/.well-known/station/v1');
+    expect(response.ok()).toBe(true);
+    const handshake = (await response.json()) as {
+      capabilities: Record<string, unknown>;
+    };
+    delete handshake.capabilities.followUpAttachments;
+    await page.route('**/.well-known/station/v1', (route) =>
+      route.fulfill({ json: handshake }),
+    );
     const { composer, started } = await openStartComposer(page, label);
     await closeRunSetup(page);
     await composer
@@ -895,107 +1036,94 @@ for (const [label, viewport] of [
       exact: true,
     });
     const textarea = messageComposer.getByRole('textbox');
-    await expect(textarea).toHaveAttribute('placeholder', /follow-up|Steer/);
+    await expect(textarea).toHaveAttribute('placeholder', 'Write a message…');
+    const conversationId = executionRequests[0].conversationId;
+    await emitMockOrchestrationEvent(page, 'orchestration:snapshot', {
+      sessions: [
+        {
+          provider: 'codex',
+          threadId: conversationId,
+          conversationId,
+          model: 'gpt-6.1-sol',
+          status: 'running',
+          durability: STEERING_ENGINE_DURABILITY,
+        },
+      ],
+    });
     const stop = page.getByRole('button', { name: 'Stop the current turn' });
     await expect(stop).toBeVisible();
     await evidence(page, testInfo, `running-turn-empty-${label}.png`);
 
-    // The Agent chip's name ends before its caret, in an ellipsis.
-    const agentChip = await runSetupControl(page, (panel) =>
-      panel.locator('.chat-input__agent-btn'),
-    );
-    await expect(agentChip.locator('.chat-input__agent-name')).toHaveText(
-      AGENTS[0].name,
-    );
-    await expect(
-      await runSetupControl(page, (panel) =>
-        panel.locator('.chat-input__model-name'),
-      ),
-    ).toHaveText('CODEX (BRIAN-MEDIA PROXY) / GPT 6.1 Sol');
-    const modelName = await runSetupControl(page, (panel) =>
-      panel.locator('.chat-input__model-name'),
-    );
+    const chip = page.getByRole('button', { name: /^Agent & model:/ });
+    for (const name of [AGENTS[0].name, LONG_MODEL_NAME]) {
+      await expect(chip).toHaveAccessibleName(
+        new RegExp(name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')),
+      );
+    }
+    const modelName = chip.locator('.agent-model-trigger__model');
+    await expect(modelName).toHaveText(LONG_MODEL_NAME);
     expect(
       await modelName.evaluate(
         (element) => getComputedStyle(element).textOverflow,
       ),
     ).toBe('ellipsis');
-    if (label === 'phone') {
-      // Truncation belongs to the compact trigger; the open sheet has room for full choices.
-      await closeRunSetup(page);
-      const summary = page
-        .getByTestId('run-setup-trigger')
-        .locator('.composer-choice__value');
-      await expect(summary).toHaveCSS('text-overflow', 'ellipsis');
-      expect(
-        await summary.evaluate(
-          (element) => element.scrollWidth > element.clientWidth,
-        ),
-      ).toBe(true);
-      await runSetupControl(page, (panel) =>
-        panel.locator('.chat-input__model-name'),
-      );
-    }
-    for (const control of [
-      agentChip,
-      await runSetupControl(page, (panel) =>
-        panel.locator('.chat-input__model-btn'),
-      ),
-      stop,
-    ]) {
+    for (const control of [chip, stop]) {
       const box = await control.boundingBox();
-      expect(box).toBeTruthy();
+      expect(box).not.toBeNull();
       expect(box!.x).toBeGreaterThanOrEqual(0);
       expect(box!.x + box!.width).toBeLessThanOrEqual(viewport.width);
     }
-    const [nameBox, caretBox, nameClipped] = await Promise.all([
-      agentChip.locator('.chat-input__agent-name').boundingBox(),
-      agentChip.locator('.choice-caret').boundingBox(),
-      agentChip
-        .locator('.chat-input__agent-name')
-        .evaluate((element) => element.scrollWidth > element.clientWidth),
-    ]);
-    expect(nameBox!.x + nameBox!.width).toBeLessThanOrEqual(caretBox!.x);
-    if (label === 'phone')
-      expect(nameClipped, 'clipped, not wrapped').toBe(true);
 
-    // Stop sits at the end of the controls row, before and after a draft
-    // reveals Send: nothing to its right, and it does not move.
-    const row = page.locator('.chat-controls-row');
-    const stopBefore = await stop.boundingBox();
-    const rowBox = await row.boundingBox();
-    expect(stopBefore && rowBox).toBeTruthy();
-    const rowPaddingEnd = await row.evaluate(
-      (element) =>
-        Number.parseFloat(getComputedStyle(element).paddingInlineEnd) || 0,
-    );
+    const stopBefore = (await stop.boundingBox())!;
     if (label === 'phone') {
+      // An empty phone draft keeps Stop in the bar's trailing slot (#6559).
+      await expect(
+        page.locator('.chat-input__capsule').getByRole('button', {
+          name: 'Stop the current turn',
+          exact: true,
+        }),
+      ).toBeVisible();
       expect(
-        rowBox!.x +
-          rowBox!.width -
-          rowPaddingEnd -
-          (stopBefore!.x + stopBefore!.width),
-        'Stop ends at the row edge, not beside a hidden Send/Queue gap',
-      ).toBeLessThanOrEqual(1);
+        stopBefore.height,
+        'Stop remains a phone touch target',
+      ).toBeGreaterThanOrEqual(44);
     }
     await closeRunSetup(page);
     await textarea.fill('a follow-up');
     await expect(
-      page.getByRole('button', { name: 'Send', exact: true }),
+      page.getByRole('button', {
+        name: 'Queue for next turn',
+        exact: true,
+      }),
     ).toBeVisible();
-    const stopAfter = await stop.boundingBox();
-    expect(stopAfter!.x).toBeCloseTo(stopBefore!.x, 0);
+    if (label === 'phone') {
+      // Typing moves Stop into the whisper strip, above the bar.
+      await expect(
+        page.locator('.chat-input__whisper-controls').getByRole('button', {
+          name: 'Stop the current turn',
+          exact: true,
+        }),
+      ).toBeVisible();
+    } else {
+      const stopAfter = await stop.boundingBox();
+      expect(stopAfter!.x).toBeCloseTo(stopBefore!.x, 0);
+    }
     await expect(
       page.getByRole('button', { name: 'Send mode: Queue' }),
     ).toBeVisible();
     await evidence(page, testInfo, `running-turn-queue-${label}.png`);
-    await page.getByRole('button', { name: 'Send mode: Queue' }).click();
     await page
-      .getByRole('button', { name: /Steer (this turn|when safe)/ })
+      .getByRole('button', { name: 'Send mode: Queue', exact: true })
       .click();
     await expect(
       page.getByRole('button', { name: 'Send mode: Steer' }),
-    ).toBeVisible();
+    ).toHaveAttribute('aria-pressed', 'true');
+    await expect(
+      page.getByRole('button', {
+        name: 'Steer current turn',
+        exact: true,
+      }),
+    ).toBeEnabled();
     await evidence(page, testInfo, `running-turn-steer-${label}.png`);
     if (label === 'desktop') {
       const originalTheme = await page
@@ -1039,9 +1167,18 @@ for (const [label, viewport] of [
 
     // Attach is not disabled by the running turn; a file joins the draft and
     // the composer says why it waits, with the way out beside it.
-    const attach = page
+    let attach = page
       .locator('.chat-controls-row')
       .getByRole('button', { name: 'Attach files' });
+    if (label === 'phone') {
+      // The phone bar folds Attach into its leading `+` (#6559).
+      await page
+        .getByRole('button', { name: 'Composer actions', exact: true })
+        .click();
+      attach = page
+        .getByRole('menu', { name: 'Composer actions' })
+        .getByRole('menuitem', { name: /^Attach files/ });
+    }
     await expect(attach).toBeEnabled();
     await attachThroughPicker(page, attach, NOTES);
     const reason = messageComposer.getByText(
@@ -1052,7 +1189,10 @@ for (const [label, viewport] of [
     await closeRunSetup(page);
     await textarea.fill('with a file');
     await expect(
-      page.getByRole('button', { name: 'Send', exact: true }),
+      page.getByRole('button', {
+        name: 'Queue for next turn',
+        exact: true,
+      }),
     ).toBeDisabled();
     await closeRunSetup(page);
     await textarea.press('Enter');
@@ -1103,9 +1243,12 @@ test("a pasted image the new chat's engine cannot see keeps the message for the 
   // The chat's own intake answers for its engine, and the first send waits
   // for the person instead of going out without the file.
   await expect(messageComposer.getByText('cannot see images')).toBeVisible();
-  await expect(page.locator('.chat-input__agent-name')).toHaveText(
-    'Hypothetical text-only runtime',
-  );
+  // The reply trigger names the chat's Agent (#6559).
+  await expect(
+    page
+      .locator('.chat-input .chat-controls-row')
+      .getByRole('button', { name: /^Agent & model:/ }),
+  ).toHaveAccessibleName(/Hypothetical text-only runtime/);
   await expect(messageComposer.getByRole('textbox')).toHaveValue(
     'look at this screenshot',
   );
@@ -1146,12 +1289,12 @@ test.describe('on a touch phone', () => {
       micBox!.x + micBox!.width / 2,
       micBox!.y + micBox!.height / 2,
     );
-    await expect(
-      page.getByRole('dialog', { name: 'Microphone unavailable' }),
-    ).toContainText(/unavailable|not supported/i);
-    const reasonBox = await page
-      .getByRole('dialog', { name: 'Microphone unavailable' })
-      .boundingBox();
+    const reason = page.getByRole('dialog', { name: 'Microphone unavailable' });
+    await expect(reason).toContainText(/unavailable|not supported/i);
+    await reason.evaluate((panel) =>
+      Promise.all(panel.getAnimations().map((animation) => animation.finished)),
+    );
+    const reasonBox = await reason.boundingBox();
     expect(reasonBox).toBeTruthy();
     expect(reasonBox!.x).toBeGreaterThanOrEqual(0);
     expect(reasonBox!.y).toBeGreaterThanOrEqual(0);

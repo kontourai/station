@@ -1,7 +1,9 @@
-import type {
-  AttentionRequestInspection,
-  AttentionRequestReference,
+import {
+  ATTENTION_DECISION_BODY_MAX_CHARS,
+  type AttentionRequestInspection,
+  type AttentionRequestReference,
 } from '@kontourai/station-contracts/attention';
+import { readAllowedApprovalDecisions } from '@kontourai/station-contracts/input-request';
 import { normalizeRequestAnswerability } from '@kontourai/station-contracts/orchestration';
 import { type ClientRequestOptions, getJson } from './http';
 
@@ -59,13 +61,30 @@ export function parseAttentionRequestInspection(
       throw new Error('Request inspection has incomplete answerability');
     if (data.canRespond && !answerability.answerable)
       throw new Error('Request inspection has inconsistent answerability');
+    const allowedDecisions = readAllowedApprovalDecisions(
+      data.allowedDecisions,
+    );
+    const approvalContentDigest = data.approvalContentDigest;
+    if (
+      approvalContentDigest !== undefined &&
+      (typeof approvalContentDigest !== 'string' ||
+        !/^sha256-[a-f0-9]{64}$/.test(approvalContentDigest))
+    )
+      throw new Error('Request content identity is invalid');
     return {
       state: 'open',
+      ...(approvalContentDigest ? { approvalContentDigest } : {}),
+      ...(allowedDecisions ? { allowedDecisions } : {}),
       reference: { ...reference },
       requestType: data.requestType,
       provider: data.provider,
       title: data.title,
       ...(data.body ? { body: data.body as string } : {}),
+      ...(typeof data.decisionBody === 'string' &&
+      data.decisionBody.length <= ATTENTION_DECISION_BODY_MAX_CHARS &&
+      data.decisionBody.trim()
+        ? { decisionBody: data.decisionBody }
+        : {}),
       ...(typeof data.guardianReason === 'string' &&
       data.guardianReason.length <= 512
         ? { guardianReason: data.guardianReason }

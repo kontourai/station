@@ -1,0 +1,9 @@
+{
+  "revision": "f127c199bb0aee5f005da56c4eae9ba628ccc6ed",
+
+  "notes": [
+    {"path":"docs/guides/agent-configuration.md","note":"Rechecked the exact earlier-answer selector after formatting. It returns from the empty revision to the original quote and both replies. The mounted and remote tests continue to exercise the same controls.","inputs":["tests/helpers/guest-answer-review.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Rechecked the exact earlier-answer selector after formatting. It returns from the empty revision to the original quote and both replies. The mounted and remote tests continue to exercise the same controls.","inputs":["tests/helpers/guest-answer-review.ts"]}
+  ]
+}

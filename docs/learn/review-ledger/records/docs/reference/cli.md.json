@@ -270,17 +270,53 @@
 
     "packages/cli/src/commands/import-progress.ts",
 
-    "src-server/runtime/frameworks/voltagent-hono-runtime.ts",
-
-    "src-server/runtime/frameworks/__tests__/voltagent-hono-runtime.test.ts",
-
     "packages/cli/src/commands/group.ts",
 
     "packages/cli/src/__tests__/group.test.ts",
 
     "packages/cli/src/commands/setup-bundle.ts",
 
-    "packages/cli/src/__tests__/setup-bundle.test.ts"
+    "packages/cli/src/__tests__/setup-bundle.test.ts",
+
+    "packages/cli/src/commands/service-menu.ts",
+
+    "packages/cli/src/commands/service-updates.ts",
+
+    "packages/cli/src/commands/local-browser.ts",
+
+    "packages/cli/src/commands/device-access.ts",
+
+    "packages/cli/src/commands/prompt.ts",
+
+    "packages/cli/src/commands/conversation-mcp.ts",
+
+    "packages/cli/src/__tests__/conversation-mcp.test.ts",
+
+    "packages/cli/src/commands/profile-command.ts",
+
+    "src-ui/src/views/station/ConversationMcpSetup.tsx",
+
+    "src-ui/src/components/LocalManagementLaunch.tsx",
+
+    "src-ui/src/lib/local-management-destination.ts",
+
+    "packages/cli/src/commands/conversation-mcp-targets.ts",
+
+    "src-server/services/server-update/server-update-coordinator.ts",
+
+    "src-server/routes/system/__tests__/archive-update-routes.test.ts",
+
+    "packages/shared/src/checkpoints.ts",
+
+    "packages/cli/src/__tests__/checkpoints-command.test.ts",
+
+    "packages/cli/src/commands/knowledge-snapshot.ts",
+
+    "packages/cli/src/commands/knowledge-source-readers.ts",
+
+    "src-server/runtime/bootstrap/station-http-server.ts",
+
+    "src-server/runtime/bootstrap/__tests__/station-http-server.test.ts"
   ],
 
   "checks": [

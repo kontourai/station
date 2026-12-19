@@ -242,8 +242,9 @@ describe('PairedDevicesPanel', () => {
     });
     renderPanel();
     expect(await screen.findByText('Connected')).toBeTruthy();
-    expect(screen.getByText('Connected now · 2')).toBeTruthy();
-    expect(screen.getByText('Connected now · 2 sessions')).toBeTruthy();
+    expect(screen.getAllByText(/^Connected now/)).toEqual([
+      screen.getByText('Connected now · 2 sessions'),
+    ]);
     expect(screen.getByText('Active recently')).toBeTruthy();
     expect(screen.getAllByText('Has access')).toHaveLength(2);
     expect(screen.getByText('Removed 1 minute ago')).toBeTruthy();

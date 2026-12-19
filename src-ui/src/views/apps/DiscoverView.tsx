@@ -6,14 +6,19 @@ import {
   type RegistryCatalogTab,
   useInstalledRegistryItemsQuery,
   useInvalidateQuery,
-  usePluginsQuery,
   useRegistryItemsQuery,
   useRemovePluginPaneAppsMutation,
 } from '@kontourai/station-sdk';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
-import { DisclosureToggle } from '../../components/DisclosureToggle';
-import { LockGlyph } from '../../components/icons/Glyph';
+import { Checkbox } from '../../components/Checkbox';
+import { Dialog } from '../../components/Dialog';
+import {
+  ArrowRightGlyph,
+  LockGlyph,
+  PlugGlyph,
+  SparkleGlyph,
+} from '../../components/icons/Glyph';
 import { MarketplaceSources } from '../../components/registry/MarketplaceSources';
 import {
   getRegistryItemId,
@@ -39,6 +44,7 @@ import {
   RemovePluginModal,
 } from '../plugin-management/RemovePluginModal';
 import { usePluginCatalogInstall } from '../plugin-management/usePluginCatalogInstall';
+import { AppShowcase } from './AppShowcase';
 import { AppsLoadFailure } from './AppsLoadFailure';
 import {
   appFactsOf,
@@ -53,7 +59,51 @@ import {
   WORKS_WITH_LABELS,
 } from './discoverModel';
 
-const MORE_FILTERS_ID = 'discover-more-filters';
+function PhoneFilters({
+  active,
+  count,
+  children,
+}: {
+  active: string[];
+  count: number | undefined;
+  children: ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const close = () => setOpen(false);
+  return (
+    <>
+      <Button
+        className="discover__more-toggle"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        onClick={() => setOpen(true)}
+      >
+        <span>
+          {active.length
+            ? `More filters · ${active.join(', ')}`
+            : 'More filters'}
+        </span>
+        <ArrowRightGlyph />
+      </Button>
+      {open && (
+        <Dialog
+          title="More filters"
+          closeLabel="Close filters"
+          onClose={close}
+          footer={
+            <Button variant="primary" onClick={close}>
+              {count === undefined
+                ? 'View results'
+                : `Show ${count} ${count === 1 ? 'app' : 'apps'}`}
+            </Button>
+          }
+        >
+          {children}
+        </Dialog>
+      )}
+    </>
+  );
+}
 
 /**
  * Apps › Discover: the plugin catalogue, described by what each entry's
@@ -68,19 +118,22 @@ export function DiscoverView() {
     opensAs: null,
     query: '',
   });
+  const [showExamples, setShowExamples] = useState(false);
   const [source, setSource] = useState('all');
   // On a phone the other filters fold under one control so the apps stay
   // near the top; on a wider screen they are always shown.
   const phone = useIsMobile();
-  const [moreFiltersOpen, setMoreFiltersOpen] = useState(false);
   const removeApps = useRemovePluginPaneAppsMutation();
   const [message, setMessage] = useState<string | null>(null);
   const [overrides, setOverrides] = useState(() => new Map<string, boolean>());
   // Remove asks first, with the question Library asks. Once an app is
   // removed its Remove button is gone, so focus moves to the card's Review.
-  const [removeConfirm, setRemoveConfirm] = useState<RegistryItem | null>(null);
+  const [removeConfirm, setRemoveConfirm] = useState<{
+    item: RegistryItem;
+    plugin: string;
+    separate: boolean;
+  } | null>(null);
   const [refocusId, setRefocusId] = useState<string | null>(null);
-  const { data: installedPlugins } = usePluginsQuery();
   const catalog = useRegistryItemsQuery<RegistryItem>('plugins');
   const installedQuery =
     useInstalledRegistryItemsQuery<RegistryItem>('plugins');
@@ -121,22 +174,47 @@ export function DiscoverView() {
     pluginMutation,
     modal,
     installOutcome,
-  } = usePluginCatalogInstall({ actionCallbacks, setMessage });
+    pluginsQuery,
+  } = usePluginCatalogInstall({
+    actionCallbacks,
+    setMessage,
+    onReviewRemoval: (item, plugin) =>
+      setRemoveConfirm({ item, plugin, separate: true }),
+  });
 
   const available = catalog.data ?? [];
-  const installedIds = useMemo(
-    () => new Set((installedQuery.data ?? []).map(getRegistryItemId)),
+  const installedListings = useMemo(
+    () =>
+      new Map(
+        (installedQuery.data ?? []).map((row) => [getRegistryItemId(row), row]),
+      ),
     [installedQuery.data],
   );
-  const isAdded = (item: RegistryItem) => {
-    const id = getRegistryItemId(item);
-    return overrides.get(id) ?? (installedIds.has(id) || !!item.installed);
-  };
-  const fromSource =
+  // A listing ID can differ from its manifest name. A name match helps find
+  // a Library entry, but never grants this source ownership of it.
+  const library = useMemo(
+    () => new Map((pluginsQuery.data ?? []).map((row) => [row.name, row])),
+    [pluginsQuery.data],
+  );
+  const inventoryFailed = installedQuery.isError || pluginsQuery.isError;
+  const inventoryStatus = inventoryFailed
+    ? 'failed'
+    : installedQuery.isLoading || pluginsQuery.isLoading
+      ? 'loading'
+      : undefined;
+  const sourceItems =
     source === 'all'
       ? available
       : available.filter((item) => item.catalog?.sourceId === source);
-  const shown = filterDiscover(fromSource, filter);
+  // A source containing only examples must still be browsable on its own.
+  const apps = sourceItems.filter((item) => !item.tags?.includes('example'));
+  const mixed = apps.length > 0 && apps.length < sourceItems.length;
+  const fromSource = mixed && !showExamples ? apps : sourceItems;
+  const resetFacets = () =>
+    setFilter((current) => ({ ...current, worksWith: null, opensAs: null }));
+  const shown = filterDiscover(fromSource, filter).sort(
+    (a, b) => Number(Boolean(b.showcase)) - Number(Boolean(a.showcase)),
+  );
   // Each facet counts what the search and the other facet leave, so a value
   // offered always has apps behind it; the chosen value stays to be cleared.
   const worksWith = facetCounts(
@@ -161,13 +239,14 @@ export function DiscoverView() {
     0;
   // What the folded filters are doing, named on their control.
   const activeMoreFilters = [
+    mixed && showExamples ? 'Examples' : undefined,
     OPENS_AS_LABELS.find(([value]) => value === filter.opensAs)?.[1],
     source === 'all'
       ? undefined
       : (available.find((item) => item.catalog?.sourceId === source)
           ?.catalogSourceName ?? 'one source'),
   ].filter((label): label is string => label !== undefined);
-  const stale = available.some((item) => item.catalogFreshness === 'stale');
+  const stale = fromSource.some((item) => item.catalogFreshness === 'stale');
   const pendingId = previewMutation.isPending
     ? previewMutation.variables
     : pluginMutation.isPending
@@ -177,6 +256,73 @@ export function DiscoverView() {
     setFilter({ worksWith: null, opensAs: null, query: '' });
 
   const remoteAccess = <StationExtensionsAccess />;
+
+  const worksFilter = (
+    <FacetGroup
+      className="discover__facet-group--works"
+      shown={catalogueHasWorksWith}
+      title="Works with"
+      allLabel="Everything"
+      selected={filter.worksWith}
+      values={worksWith}
+      onSelect={(worksWith: RegistryAppWorksWith | null) =>
+        setFilter((current) => ({ ...current, worksWith }))
+      }
+    />
+  );
+
+  const moreFilters = (
+    <div className="discover__more-filters">
+      <div className="discover__facet-group discover__facet-group--from">
+        <MarketplaceSources
+          selected={source}
+          onSelect={(id) => {
+            setSource(id);
+            resetFacets();
+          }}
+          kinds={['plugins']}
+          manage="sidebar"
+          manageAll
+          label="Sources"
+        />
+        {mixed && (
+          <Checkbox
+            checked={showExamples}
+            onChange={(checked) => {
+              setShowExamples(checked);
+              resetFacets();
+            }}
+          >
+            Show examples
+          </Checkbox>
+        )}
+      </div>
+      {!phone && worksFilter}
+      <FacetGroup
+        className="discover__facet-group--opens"
+        shown={catalogueHasOpensAs}
+        title="Opens as"
+        allLabel="Anywhere"
+        selected={filter.opensAs}
+        values={opensAs}
+        onSelect={(opensAs: RegistryAppPlacement | null) =>
+          setFilter((current) => ({ ...current, opensAs }))
+        }
+      />
+      <nav className="discover__elsewhere" aria-label="Explore more">
+        <h2 className="discover__facet-title">Explore more</h2>
+        <Button variant="ghost" onClick={() => navigate('/skills')}>
+          <SparkleGlyph /> Skills <ArrowRightGlyph />
+        </Button>
+        <Button
+          variant="ghost"
+          onClick={() => navigate('/customize/tools/new?from=list')}
+        >
+          <PlugGlyph /> Tools <ArrowRightGlyph />
+        </Button>
+      </nav>
+    </div>
+  );
 
   return (
     <div className="discover">
@@ -196,86 +342,17 @@ export function DiscoverView() {
             }))
           }
         />
-        <FacetGroup
-          className="discover__facet-group--works"
-          shown={catalogueHasWorksWith}
-          title="Works with"
-          allLabel="Everything"
-          selected={filter.worksWith}
-          values={worksWith}
-          onSelect={(worksWith: RegistryAppWorksWith | null) =>
-            setFilter((current) => ({ ...current, worksWith }))
-          }
-        />
+        {phone && worksFilter}
         <aside className="discover__facets" aria-label="More filters">
-          {phone && (
-            <DisclosureToggle
-              expanded={moreFiltersOpen}
-              onToggle={() => setMoreFiltersOpen((open) => !open)}
-              controls={MORE_FILTERS_ID}
-              className="discover__more-toggle"
+          {phone ? (
+            <PhoneFilters
+              active={activeMoreFilters}
+              count={catalog.data ? shown.length : undefined}
             >
-              {activeMoreFilters.length > 0
-                ? `More filters · ${activeMoreFilters.join(', ')}`
-                : 'More filters'}
-            </DisclosureToggle>
-          )}
-          {(!phone || moreFiltersOpen) && (
-            <div id={MORE_FILTERS_ID} className="discover__more-filters">
-              <FacetGroup
-                className="discover__facet-group--opens"
-                shown={catalogueHasOpensAs}
-                title="Opens as"
-                allLabel="Anywhere"
-                selected={filter.opensAs}
-                values={opensAs}
-                onSelect={(opensAs: RegistryAppPlacement | null) =>
-                  setFilter((current) => ({ ...current, opensAs }))
-                }
-              />
-              <div className="discover__facet-group discover__facet-group--from">
-                <h2 className="discover__facet-title">From</h2>
-                <MarketplaceSources
-                  selected={source}
-                  onSelect={(id) => setSource(id)}
-                  kinds={['plugins']}
-                  manage="dialog"
-                  // Discover is where sources are managed: every source is
-                  // listed there, including one that only supplies agents,
-                  // which no page browses.
-                  manageAll
-                  label="Show apps from"
-                  hideLabel
-                  // A path is not a name: a local catalogue is named alone,
-                  // with its location in the option's tooltip.
-                  pathsInOptions={false}
-                />
-              </div>
-              {/* The sentence ends before the links, so a phone that puts
-                  each link on its own touch target never strands a word or
-                  the full stop. */}
-              <div className="discover__elsewhere">
-                <p className="discover__elsewhere-text">
-                  Skills and tool servers are found where you use them.
-                </p>
-                <div className="discover__elsewhere-links">
-                  <button
-                    type="button"
-                    className="discover__link"
-                    onClick={() => navigate('/guidance?tab=skills')}
-                  >
-                    Skills
-                  </button>
-                  <button
-                    type="button"
-                    className="discover__link"
-                    onClick={() => navigate('/customize/tools')}
-                  >
-                    Tools
-                  </button>
-                </div>
-              </div>
-            </div>
+              {moreFilters}
+            </PhoneFilters>
+          ) : (
+            moreFilters
           )}
         </aside>
         <section className="discover__results" aria-label="Apps">
@@ -285,6 +362,23 @@ export function DiscoverView() {
               source. Refresh the source in Manage sources to see what is there
               now.
             </p>
+          )}
+          {inventoryFailed && (
+            <ErrorState
+              variant="compact"
+              title="Couldn’t check the apps in Library"
+              action={
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    if (installedQuery.isError) void installedQuery.refetch();
+                    if (pluginsQuery.isError) void pluginsQuery.refetch();
+                  }}
+                >
+                  Retry
+                </Button>
+              }
+            />
           )}
           {message && (
             <p className="discover__notice" role="status">
@@ -317,44 +411,68 @@ export function DiscoverView() {
             />
           ) : (
             <ul className="discover__grid">
-              {shown.map((item) => (
-                <DiscoverCard
-                  key={getRegistryItemId(item)}
-                  item={item}
-                  added={isAdded(item)}
-                  checking={
-                    installedQuery.isLoading &&
-                    installedQuery.data === undefined
-                  }
-                  pending={pendingId === getRegistryItemId(item)}
-                  outcome={
-                    installOutcome.itemId === getRegistryItemId(item) &&
-                    installOutcome.state.kind !== 'idle' ? (
-                      <WriteOutcome
-                        lead
-                        state={installOutcome.state}
-                        words={INSTALL_WORDS}
-                        onCheck={installOutcome.check}
-                        onRetry={installOutcome.retry}
-                      />
-                    ) : undefined
-                  }
-                  onReview={() => {
-                    setMessage(null);
-                    startInstall('plugins', item, getRegistryItemId(item));
-                  }}
-                  onRemove={() => setRemoveConfirm(item)}
-                  refocusReview={refocusId === getRegistryItemId(item)}
-                  onReviewFocused={() => setRefocusId(null)}
-                  onManage={() =>
-                    navigate(
-                      item.installedPluginName
-                        ? `/apps/library/${encodeURIComponent(item.installedPluginName)}`
-                        : '/apps/library',
-                    )
-                  }
-                />
-              ))}
+              {shown.map((item) => {
+                const id = getRegistryItemId(item);
+                const installed = installedListings.get(id);
+                const added =
+                  overrides.get(id) ?? (!!installed || !!item.installed);
+                const match = added
+                  ? undefined
+                  : library.get(item.catalog?.itemId ?? id);
+                const plugin = added
+                  ? (installed?.installedPluginName ?? item.installedPluginName)
+                  : match?.name;
+                return (
+                  <DiscoverCard
+                    key={id}
+                    item={item}
+                    added={added}
+                    match={
+                      match && {
+                        name: match.name,
+                        version: 'version' in match ? match.version : undefined,
+                      }
+                    }
+                    inventoryStatus={inventoryStatus}
+                    pending={
+                      pendingId === id ||
+                      (pendingId !== undefined && pendingId === plugin)
+                    }
+                    outcome={
+                      installOutcome.itemId === id &&
+                      installOutcome.state.kind !== 'idle' ? (
+                        <WriteOutcome
+                          lead
+                          state={installOutcome.state}
+                          words={INSTALL_WORDS}
+                          onCheck={installOutcome.check}
+                          onRetry={installOutcome.retry}
+                        />
+                      ) : undefined
+                    }
+                    onReview={() => {
+                      setMessage(null);
+                      startInstall('plugins', item, id);
+                    }}
+                    onRemove={() =>
+                      setRemoveConfirm({
+                        item,
+                        plugin: plugin ?? id,
+                        separate: false,
+                      })
+                    }
+                    refocusReview={refocusId === id}
+                    onReviewFocused={() => setRefocusId(null)}
+                    onManage={() =>
+                      navigate(
+                        plugin
+                          ? `/apps/library/${encodeURIComponent(plugin)}`
+                          : '/apps/library',
+                      )
+                    }
+                  />
+                );
+              })}
             </ul>
           )}
         </section>
@@ -363,27 +481,36 @@ export function DiscoverView() {
       {modal}
       {removeConfirm && (
         <RemovePluginModal
-          name={removeConfirm.displayName || getRegistryItemId(removeConfirm)}
-          pluginName={
-            removeConfirm.installedPluginName ??
-            getRegistryItemId(removeConfirm)
+          name={
+            removeConfirm.separate
+              ? removeConfirm.plugin
+              : removeConfirm.item.displayName || removeConfirm.plugin
           }
-          retainsData={(installedPlugins ?? []).some(
+          pluginName={removeConfirm.plugin}
+          retainsData={(pluginsQuery.data ?? []).some(
             (plugin) =>
-              plugin.name ===
-                (removeConfirm.installedPluginName ??
-                  getRegistryItemId(removeConfirm)) &&
+              plugin.name === removeConfirm.plugin &&
               !('status' in plugin) &&
               plugin.retainedOnRemoval === true,
           )}
           onCancel={() => setRemoveConfirm(null)}
           onConfirm={(appSlugs) => {
-            const item = removeConfirm;
+            const { item, plugin, separate } = removeConfirm;
             const id = getRegistryItemId(item);
-            const plugin = item.installedPluginName ?? id;
             setRemoveConfirm(null);
             setMessage(null);
-            const callbacks = actionCallbacks('plugins', item, id, true);
+            const callbacks = actionCallbacks(
+              'plugins',
+              item,
+              id,
+              true,
+              separate
+                ? () =>
+                    setMessage(
+                      `Removed ${plugin}. Review ${item.displayName || id} again to install it from this source.`,
+                    )
+                : undefined,
+            );
             pluginMutation.mutate(
               { id: plugin, action: 'uninstall' },
               {
@@ -475,7 +602,8 @@ function FacetGroup<T extends string>({
 function DiscoverCard({
   item,
   added,
-  checking,
+  match,
+  inventoryStatus,
   pending,
   outcome,
   onReview,
@@ -486,7 +614,8 @@ function DiscoverCard({
 }: {
   item: RegistryItem;
   added: boolean;
-  checking: boolean;
+  match?: { name: string; version?: string };
+  inventoryStatus?: 'loading' | 'failed';
   pending: boolean;
   /** How this app's install ended, in place of its trust line while it shows. */
   outcome?: ReactNode;
@@ -515,11 +644,24 @@ function DiscoverCard({
     .join(' · ');
   return (
     <li className="discover__card" aria-labelledby={headingId}>
+      {item.showcase && (
+        <AppShowcase
+          showcase={item.showcase}
+          name={name}
+          from={from}
+          added={added || !!match}
+          busy={pending || !!inventoryStatus}
+          onReview={onReview}
+          onManage={onManage}
+        />
+      )}
       <div className="discover__card-head">
         <h3 id={headingId} className="discover__card-name">
           {name}
         </h3>
-        {from && <p className="discover__card-from">{from}</p>}
+        {from && (!item.showcase || trust) && (
+          <p className="discover__card-from">{from}</p>
+        )}
       </div>
       {item.description && (
         <p className="discover__card-description">{item.description}</p>
@@ -553,16 +695,25 @@ function DiscoverCard({
             </div>
           )}
         </dl>
-      ) : (
+      ) : item.showcase && kind === 'unknown' ? null : (
         <p className="discover__card-kind">
           {kind === 'no-screen'
             ? 'No screen of its own: it adds skills, agents or providers.'
             : 'What it includes is shown when you review it.'}
         </p>
       )}
+      {match && (
+        <p className="discover__card-kind">
+          <StatusChip tone="neutral">In library</StatusChip> {match.name}
+          {match.version ? ` v${match.version}` : ''} is installed separately.
+          Review this source to check your options.
+        </p>
+      )}
       <div className="discover__card-footer">
         {outcome ? (
           outcome
+        ) : item.showcase && !trust ? (
+          <p className="discover__card-from">{from}</p>
         ) : trust === 'in-window' ? (
           <span className="discover__trust">Runs in Station's window</span>
         ) : trust === 'sandboxed' ? (
@@ -573,13 +724,24 @@ function DiscoverCard({
           <span />
         )}
         <div className="discover__card-actions">
+          {match && (
+            <Button
+              variant="primary"
+              size="sm"
+              disabled={pending}
+              aria-label={`Manage ${match.name}`}
+              onClick={onManage}
+            >
+              Manage
+            </Button>
+          )}
           {added ? (
             <>
               <StatusChip tone="active">Added</StatusChip>
               <Button
                 variant="secondary"
                 size="sm"
-                disabled={pending || checking}
+                disabled={pending || !!inventoryStatus}
                 aria-label={`Remove ${name}`}
                 onClick={onRemove}
               >
@@ -597,13 +759,19 @@ function DiscoverCard({
           ) : (
             <Button
               ref={reviewRef}
-              variant="secondary"
+              variant={item.showcase && !match ? 'primary' : 'secondary'}
               size="sm"
-              disabled={pending || checking}
+              disabled={pending || !!inventoryStatus}
               aria-label={`Review ${name}`}
               onClick={onReview}
             >
-              {checking ? 'Checking…' : pending ? 'Working…' : 'Review'}
+              {inventoryStatus === 'failed'
+                ? 'Unavailable'
+                : inventoryStatus === 'loading'
+                  ? 'Checking…'
+                  : pending
+                    ? 'Working…'
+                    : 'Review'}
             </Button>
           )}
         </div>

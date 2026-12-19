@@ -52,9 +52,9 @@ package command from a catalog.
 
 ## Station curation
 
-Station ships one curated subregistry in its server bundle, beside the
-provider that reads it, so every distribution has it whether or not
-`examples/` is present. It is a different format from the
+Station ships one curated subregistry in its server bundle, imported from the
+shared package by the provider that reads it, so every distribution has it
+whether or not `examples/` is present. It is a different format from the
 `examples/registry` Station manifests and is not replaced by `registryUrl`.
 
 Each curated entry carries a record under `_meta["ai.kontour.station/curation"]`:
@@ -117,7 +117,7 @@ private, link-local, shared, reserved and multicast addresses (IPv4, IPv6,
 IPv4-mapped IPv6, and `localhost`, `*.localhost`, `*.local` names, with
 repeated or terminal root dots removed first) are listed with that reason. An operator can allow them with
 `STATION_MCP_SUBREGISTRY_ALLOW_PRIVATE_ADDRESSES=1`. Tool servers
-added by hand under **Connections → Tools** are unaffected.
+added by hand under **Customize › Tools** are unaffected.
 
 A public name can still resolve to a private address later, so the same
 rules apply when Station connects
@@ -202,7 +202,8 @@ answers the permission before tool grants:
 
 - `ask` is a required question, like an authored ask-before-use. An Agent's
   `autoApprove`, a guardian allow or an unattended opt-in cannot answer it.
-  With nobody present it is refused.
+  With nobody present it is refused. At full access, or under an active
+  Autopilot grant, the `ask` is not raised; `deny` still refuses.
 - `deny` refuses with a reason naming the setting.
 - `allow` adds nothing; the tool's usual permission decides. An always-allow
   in the Agent's `autoApprove` then runs the tool without a question.
@@ -236,7 +237,7 @@ can be retried. Legacy grant-expanding values whose ownership cannot be verified
 for person review; the definition and its history are retained, and the
 integration does not load. The integration list and
 `GET /api/integrations/:id` show it with `trustReview` (the stored values,
-not applied) and without those settings; Connections → Tools shows **Needs
+not applied) and without those settings; Customize › Tools shows **Needs
 your review** whether or not the trust settings preview is on
 ([review panel](../../src-ui/src/views/integrations/IntegrationTrustReview.tsx)).
 `POST /api/integrations/:id/trust-review` with `keep` or `reset` (operator,
@@ -381,7 +382,10 @@ checks newer state and stale grants is follow-up work, not an available command.
   the parent reads it through a delegation tool (the Station engine's
   `afterToolCall`, Claude Code's `PostToolUse`, and the station-control
   guard for any engine), or when Station delivers the result into the
-  parent's conversation. Either marks the parent durably.
+  parent's conversation. Either marks the parent durably. The guard carries
+  the read only on a route that can return a child's output (#4853): the
+  catalog reads the dispatch tools share (agents, connections, a Project)
+  and the navigation request return none and carry nothing.
 
   The check runs wherever the staged evaluator runs: the Station engine,
   Claude Code's `PreToolUse` and ACP's named permission requests. ACP edit,
@@ -418,5 +422,5 @@ checks newer state and stale grants is follow-up work, not an available command.
 - **Earlier turns.** Covered: a conversation stays marked until a person
   clears it (above).
 - **Settings UI.** The Content trust settings Feature Preview exposes the
-  classification, permissions, hint trust, and receipts in Connections →
+  classification, permissions, hint trust, and receipts in Customize ›
   Tools. The operator API remains available independently of the preview.

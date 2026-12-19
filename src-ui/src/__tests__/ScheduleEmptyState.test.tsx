@@ -2,7 +2,7 @@
  * @vitest-environment jsdom
  */
 
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, test, vi } from 'vitest';
 import { ScheduleEmptyState } from '../views/schedule/ScheduleEmptyState';
 import { getScheduleStarterTemplates } from '../views/schedule/utils';
@@ -11,6 +11,12 @@ describe('ScheduleEmptyState', () => {
   test('a template opens the form with its readable name, schedule and prompt', () => {
     const onSelectTemplate = vi.fn();
     render(<ScheduleEmptyState onSelectTemplate={onSelectTemplate} />);
+    const introduction = screen.getByRole('region', {
+      name: 'An agent, a task, a time',
+    });
+    expect(
+      within(introduction).getByText(/Each run lands in a chat you can open/),
+    ).toBeTruthy();
     const [digest] = getScheduleStarterTemplates();
     fireEvent.click(screen.getByRole('button', { name: /^Daily repo digest/ }));
     expect(onSelectTemplate).toHaveBeenCalledExactlyOnceWith({

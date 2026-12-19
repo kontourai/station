@@ -16,7 +16,25 @@ import {
   LearningReviewProposalDialog,
 } from './LearningReviewPanel';
 
-export function LearningRecordReviewButton({
+export function LearningRecordReviewButton(
+  props: Parameters<typeof ScopedLearningRecordReview>[0],
+) {
+  // Do not carry an edited draft across a host, Project or source change.
+  return (
+    <ScopedLearningRecordReview
+      key={JSON.stringify([
+        props.authority.apiBase,
+        props.authority.authorityKey,
+        props.projectId,
+        props.slug,
+        props.selection,
+      ])}
+      {...props}
+    />
+  );
+}
+
+function ScopedLearningRecordReview({
   slug,
   projectId,
   selection,

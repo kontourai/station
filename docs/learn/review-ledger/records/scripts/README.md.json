@@ -1,0 +1,61 @@
+{
+  "path": "scripts/README.md",
+
+  "kind": "current",
+
+  "state": "source-reviewed",
+
+  "summary": "A directory guide to the repository's scripts: what each subdirectory holds and which file-name patterns belong to which purpose. Every named file, directory, file-name pattern and npm script was checked for existence, and the described behavior of the benchmarks, evals, hygiene report and generated test schedule was checked against the scripts, package scripts and workflows.",
+
+  "limits": "This review confirms that the named files and patterns exist and that the stated wiring is present; it does not review what each script family does. No script was run.",
+
+  "sources": [
+    "scripts/AGENTS.md",
+
+    "scripts/verification-lanes.mjs",
+
+    "scripts/verification-policy-gate.mjs",
+
+    "scripts/gate-for.mjs",
+
+    "scripts/hygiene-report.mjs",
+
+    "scripts/lib/hygiene/checks.mjs",
+
+    "scripts/vitest-resource-manifest.mjs",
+
+    "scripts/region-grid-parity.mjs",
+
+    "scripts/lib/bounded-capture.mjs",
+
+    "scripts/lib/canonical-json.mjs",
+
+    "scripts/lib/owned-process.mjs",
+
+    "scripts/bench/station-weight-report.mjs",
+
+    ".github/workflows/station-weight.yml",
+
+    ".github/workflows/nightly.yml",
+
+    "scripts/apply-android-native-bootstrap.mjs",
+
+    "scripts/lib/ios-launch-screen.mjs",
+
+    "docs/guides/testing.md",
+
+    "docs/guides/code-hygiene.md",
+
+    "scripts/evals/README.md",
+
+    "package.json#/scripts/gate:for",
+
+    "package.json#/scripts/hygiene:report",
+
+    "package.json#/scripts/fallow",
+
+    "package.json#/scripts/audit:code-health"
+  ],
+
+  "checks": []
+}

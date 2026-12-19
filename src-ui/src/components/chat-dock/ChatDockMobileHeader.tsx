@@ -9,6 +9,7 @@ import { Button } from '../Button';
 import {
   ArrowDownGlyph,
   ArrowLeftGlyph,
+  CodeGlyph,
   ExpandGlyph,
   MenuGlyph,
   NewChatGlyph,
@@ -157,6 +158,8 @@ interface ChatDockMobileHeaderProps {
   stationName?: string;
   /** #5463: the app this chat was sent from (`apps-06` change 4). */
   sentFromApp?: string;
+  /** #5869: an automation chat, named in the eyebrow with its reason. */
+  automationHeldReason?: string;
   sessionProjectMismatchLabel?: string | null;
   agentIdentity: { name: string; slug: string; icon?: string } | null;
   projectScope?: { name: string; onClear: () => void };
@@ -169,12 +172,15 @@ interface ChatDockMobileHeaderProps {
   onDragClickCapture: (event: ReactMouseEvent<HTMLElement>) => void;
   dockToggle: ChatDockMobileDockToggle | null;
   extentToggle?: ChatDockMobileExtentToggle | null;
+  codingLayout?: { label: string; onSelect: () => void };
   onNewChat: () => void;
   overflow: ChatDockMobileOverflowActions;
+  notice?: ReactNode;
 }
 
 /** Project and conversation context stay directly operable; secondary actions use the sheet. */
 export function ChatDockMobileHeader({
+  notice,
   inboxActive = false,
   inboxToolsHostRef,
   hasConversation = true,
@@ -186,6 +192,7 @@ export function ChatDockMobileHeader({
   routeLabel,
   stationName,
   sentFromApp,
+  automationHeldReason,
   sessionProjectMismatchLabel,
   agentIdentity,
   projectScope,
@@ -198,6 +205,7 @@ export function ChatDockMobileHeader({
   onDragClickCapture,
   dockToggle,
   extentToggle = null,
+  codingLayout,
   onNewChat,
   overflow,
 }: ChatDockMobileHeaderProps) {
@@ -235,7 +243,7 @@ export function ChatDockMobileHeader({
   ]
     .filter(Boolean)
     .join(', ');
-  return (
+  const header = (
     <div
       className={`chat-dock__header chat-dock__mobile-header${childTrail ? ' chat-dock__mobile-header--child' : ''}`}
       data-center-chats={
@@ -355,6 +363,12 @@ export function ChatDockMobileHeader({
                 {sessionProjectMismatchLabel &&
                   ` · ${sessionProjectMismatchLabel}`}
                 {sentFromApp && ` · Sent from ${sentFromApp}`}
+                {automationHeldReason && (
+                  <span title={automationHeldReason}>
+                    {' · Automation chat'}
+                    <span className="sr-only">{automationHeldReason}</span>
+                  </span>
+                )}
               </span>
             )}
         </span>
@@ -365,6 +379,18 @@ export function ChatDockMobileHeader({
             className="chat-dock__mobile-inbox-tools"
             ref={inboxToolsHostRef}
           />
+        )}
+        {!inboxActive && !collapsedInbox && !childTrail && codingLayout && (
+          <button
+            type="button"
+            className="app-toolbar__icon-btn chat-dock__mobile-header-icon chat-dock__mobile-coding"
+            aria-label={codingLayout.label}
+            title={codingLayout.label}
+            data-no-dock-drag=""
+            onClick={codingLayout.onSelect}
+          >
+            <CodeGlyph />
+          </button>
         )}
         {extentToggle && (
           <button
@@ -484,5 +510,11 @@ export function ChatDockMobileHeader({
         )
       )}
     </div>
+  );
+  return (
+    <>
+      {header}
+      {notice}
+    </>
   );
 }

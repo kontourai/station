@@ -8,6 +8,8 @@ One Details panel with Setup, Usage and Work tabs replaces four separate chat su
 
 ## What is wrong today
 
+These observations describe the fresh install reviewed on 2026-11-21. See the [execution plan](../plans/first-release-ui.md) for the changes they prompted.
+
 - Three surfaces answer "what is this chat?" in three places: the dock's "THIS CHAT" aside, the Conversation Statistics modal, and the Basis or "Chat inventory" dialog. Each has its own entry point.
 - Stats is a ten-section wall of label and value rows, with a helper subtitle under each heading and no visual. On an engine that does not report usage it prints In: 0 / Out: 0 / Total: 0 for figures the engine never reported. It has no answer for "what's left", because the account's 5-hour and 7-day figures show only on the engine page. The slash command posts its result into the transcript as a message. After an engine switch the stats total is wrong, by-model is empty for outside-engine chats, and the context figure stays stale until the first usage report from the new engine.
 - Chat inventory leads with metadata, not results. It has eleven groups in a two-column browser, three "At a glance" tiles that say "Not captured, count unavailable", and Outputs as the sixth group. Its copy explains authorization.
@@ -69,7 +71,7 @@ On a phone: A pushed screen titled "‹ Chat" with the same tabs. Meters and bar
 3. **"This chat used": Tokens, Turns and Tool calls, then a thin bar: New input, Output, Reused from cache.** The figures are backed. Cache write is counted inside New input, and the legend says so: 18.2K uncached plus 96.4K cache write is 114.6K. With 41.8K output and 1.24M cache read, the total is 1.40M. If an engine reports no cache figures, "Reused from cache" reads "Not reported". _(layout; slice 4.2)_
 4. **"By agent": ranked bars for this chat, subagents and delegated tasks. A task not added to the total is a grey bar labelled "own chat".** The usage tree already exists. The earlier by-model bars were removed because the by-model breakdown is empty for outside-engine chats today. _(layout; slice 4.2)_
 5. **A chart and table toggle.** Every chart has a table twin. _(new screen state; slice 4.2)_
-6. **"More: cost estimate, averages" is collapsed.** Averages and the engine's own cost estimate are not at-a-glance answers. On a subscription the dollar figure is Claude Code's API-equivalent, not a bill. _(layout; slice 4.2)_
+6. **Cost is visible alongside the usage figures. "More" keeps averages collapsed.** All costs estimated from API prices carry an `est.` label and follow the device’s **Show estimated costs** setting. For a subscription, More explains that API pricing determines the estimate. _(layout; slice 4.2)_
 7. **Removed from this surface: "Engine MCP servers" (now in Setup), the context breakdown for outside engines, and every helper subtitle.** Outside engines do not report the breakdown. _(layout; slice 4.2)_
 
 ### `chat-02b` Usage tab, hovering a bar
@@ -104,8 +106,8 @@ On a phone: Same as the Usage tab.
 
 On a phone: Same as the Usage tab.
 
-1. **An empty state: "No usage for this chat. It runs on Build Box. Usage stays there.", with "Open on Build Box".** Relay chats get no stats today. The relay wording and whether the link can open the other Station need a backend check. _(backend check first; slice 4.2)_
-2. **"Tool calls · at least 4".** Inventory counts can be a lower bound. The screen says so in place. _(copy; slice 4.2)_
+1. **An empty state: "No usage for this chat. It runs on Build Box. Usage stays there.", with "Open on Build Box".** The chat relay does not expose usage or inventory reads. Open on the host is available when this device has a saved connection for that Station. _(backend check first; slice 4.2)_
+2. **"Tool calls · at least 4".** Inventory counts can be a lower bound. The screen says so when the session inventory is available, including after opening a relay chat directly on its host. _(copy; slice 4.2)_
 
 ### `chat-06` Tokens per turn (not v1)
 
@@ -116,13 +118,39 @@ On a phone: Same as the Usage tab.
 
 ### `chat-07` Work tab, whole chat
 
+In the **Chat workspace** preview, **More → Work** in Chats replaces the
+whole-chat inventory command for an active, editable chat on this Station
+(#5447, #3416). Work is a top-level inspector tab beside Details so it is
+one selection away while reviewing a patch. On phones, returning to a
+message closes the inspector. Elsewhere, and with the preview off, the
+existing inventory still opens. Keep the answer's Basis entry for its
+assessment and sources until the answer-specific design lands.
+
+**Work** and **Jump to a turn…** share one reader window, decision sheet
+and checkpoint viewer (#6303, #6304). Keep the jump command for turn
+navigation and loading older pages. Use the latest observed file status,
+including D for deletion. Expanding a path opens each turn’s review actions
+in place, so a second Review link would repeat the path control. The
+checkpoint endpoint can report unavailable turns. Count only known changes
+and show the gap separately.
+
+Tool outcomes and activity counts use the loaded event window. A lower bound
+uses **4+**, matching the inventory reader because Station’s bundled fonts
+lack the greater-than-or-equal sign. A dash means no loaded examples in
+incomplete history.
+GitHub items and declared outputs use the bounded inventory reader. Earlier
+executions' results open by handoff to
+avoid reading every execution just to open Work. Expand a produced item for
+its supported actions. Only declared outputs can be kept in a Task. A link
+to a GitHub issue alone does not declare an output.
+
 On a phone: A pushed screen with the same tabs.
 
 1. **A scope switch: Whole chat and Latest answer.** These are the two scopes that matter. "Kept in Task" appears as a third segment only in a Task. _(layout; slice 4.7)_
 2. **A "Running now" row (Load test, a delegated task).** Live work comes first because it changes. _(layout; slice 4.7)_
 3. **"Produced" comes first: a pull request, a declared file, a created GitHub issue. Its ⋯ holds Inspect and Keep in Task.** This answers the agreed "what did it produce". Outputs and Work items are merged. _(layout; slice 4.7)_
 4. **"Changed files · 5" with A, M and R badges and a Review link.** It comes from each turn's changed files, with no line counts. The whole-chat union is new aggregation in the UI. Checkpoints marked unavailable need a backend check. _(new screen state, backend check first; slice 4.7)_
-5. **A "Tool calls · 63" status strip: succeeded, failed, cancelled, no result, each with icon, label and count.** Status colours are used for status only. Counts carry a "≥" prefix when only some pages are loaded. _(layout; slice 4.7)_
+5. **A "Tool calls · 63" status strip: succeeded, failed, cancelled, no result, each with icon, label and count.** Status colours are used for status only. Counts carry a "+" suffix when only some pages are loaded. _(layout; slice 4.7)_
 6. **Count chips for the remaining groups: Messages, Files sent, Approvals, Plans, Checks.** Each opens its list, so no row reading is needed. Sources is not shown for the whole chat, because it is a gap there. Resources moves to Usage. Attention, when present, becomes a notice above Produced. _(layout; slice 4.7)_
 
 ### `chat-08` Work tab, one answer (not assessed)

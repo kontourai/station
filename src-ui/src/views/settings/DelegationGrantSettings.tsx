@@ -1,22 +1,24 @@
-import { useFeaturePreviewsQuery } from '@kontourai/station-sdk';
-import { authenticatedFetch, getJson } from '@kontourai/station-sdk/client';
+import { authenticatedFetch } from '@kontourai/station-sdk/client';
 import { Empty } from '@kontourai/ui/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Button } from '../../components/Button';
+import { InfoTip } from '../../components/InfoTip';
 import { PageSection } from '../../components/PageSection';
 import { StatusChip } from '../../components/StatusChip';
 import { ErrorState, SkeletonBlock } from '../../components/state';
-import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
+import {
+  type GrantAccess,
+  type GrantAuthority,
+  grantEndpoint,
+  grantListQuery,
+  useGrantAuthority,
+} from '../../hooks/useGrantAuthority';
 import { userFacingErrorMessage } from '../../utils/errorText';
-
-const PATH = '/config/delegation-grants';
-const PREVIEW_ID = 'delegation-grants';
-type Authority = NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
 
 interface GrantRow {
   id: string;
-  access: 'confined' | 'full-access';
+  access: GrantAccess;
   scope: { kind: string; conversationId?: string };
   agents: string[];
   models: string[];
@@ -31,100 +33,37 @@ interface GrantRow {
   highRiskGitWrites?: boolean;
 }
 
-interface Posture {
-  scope: string;
-  access: GrantRow['access'] | 'expired';
-  ownWorktree: boolean;
-  network: 'open';
-  highRiskGitWrites?: boolean;
-  expiresAt: number | null;
-}
-
-async function grantPayload<T>(
-  request: Promise<Response>,
-): Promise<{ data: T; ignoredEntries?: number }> {
-  const response = await request;
-  const result = await response.json();
-  if (!response.ok || !result.success) {
-    throw new Error(result.error ?? 'Unable to read delegation grants.');
-  }
-  return result;
-}
-
-async function grantResponse<T>(request: Promise<Response>): Promise<T> {
-  return (await grantPayload<T>(request)).data;
-}
-
-function useGrantAuthority() {
-  const authority = useHostRequestAuthorityScope();
-  const previews = useFeaturePreviewsQuery();
-  return previews.data?.some(({ id, enabled }) => id === PREVIEW_ID && enabled)
-    ? authority
-    : undefined;
-}
-
-export function DelegationGrantPostureBadge({
-  apiBase,
-  sessionId,
-}: {
-  apiBase: string;
-  sessionId?: string;
-}) {
-  const host = useGrantAuthority();
-  const authority = host?.apiBase === apiBase ? host : undefined;
-  const query = useQuery({
-    enabled: Boolean(authority && sessionId),
-    queryKey: ['delegation-grant-posture', authority?.authorityKey, sessionId],
-    queryFn: async ({ signal }): Promise<Posture | null> => {
-      if (!authority || !sessionId) return null;
-      return grantResponse<Posture | null>(
-        getJson(
-          `${authority.apiBase}${PATH}/sessions/${encodeURIComponent(sessionId)}`,
-          { requestScope: authority, signal },
-        ),
-      );
-    },
-    retry: false,
-    refetchInterval: 10_000,
-  });
-  if (!authority || !query.data || query.isError) return null;
-  const { access, scope, ownWorktree, expiresAt } = query.data;
-  if (access === 'expired')
-    return <StatusChip tone="caution">Delegation grant ended</StatusChip>;
-  const posture =
-    access === 'full-access'
-      ? 'Full access'
-      : ownWorktree
-        ? 'Confined worktree'
-        : 'Confined workspace';
-  const expiry = expiresAt
-    ? ` · Expires ${new Date(expiresAt).toLocaleTimeString()}`
-    : '';
-  const risk = query.data.highRiskGitWrites ? ' · High-risk Git writes' : '';
-  return (
-    <StatusChip>{`${posture} · Open network · ${scope} grant${expiry}${risk}`}</StatusChip>
+export function useDelegationStatus(canRead: boolean) {
+  const authority = useGrantAuthority();
+  const grants = useQuery(
+    grantListQuery<GrantRow>('delegation', canRead ? authority : undefined),
   );
+  if (!canRead) return 'Owner only';
+  if (!authority || grants.isError) return 'Unavailable';
+  if (!grants.data) return <SkeletonBlock label="Reading delegation status" />;
+  const count = grants.data.data.length;
+  return count === 1 ? '1 active grant' : `${count} active grants`;
 }
 
 export function DelegationGrantSettings() {
   const authority = useGrantAuthority();
-  return authority ? <GrantControls authority={authority} /> : null;
+  return authority ? (
+    <GrantControls
+      key={JSON.stringify([authority.apiBase, authority.authorityKey])}
+      authority={authority}
+    />
+  ) : null;
 }
 
-function GrantControls({ authority }: { authority: Authority }) {
+function GrantControls({ authority }: { authority: GrantAuthority }) {
   const [scope, setScope] = useState('project');
   const [expiry, setExpiry] = useState('parent-session');
   const [network, setNetwork] = useState('default');
   const client = useQueryClient();
-  const key = ['delegation-grants', authority.apiBase, authority.authorityKey];
-  const endpoint = `${authority.apiBase}${PATH}`;
+  const list = grantListQuery<GrantRow>('delegation', authority);
+  const endpoint = grantEndpoint(authority, 'delegation');
   const grants = useQuery({
-    queryKey: key,
-    queryFn: ({ signal }) =>
-      grantPayload<GrantRow[]>(
-        getJson(endpoint, { requestScope: authority, signal }),
-      ),
-    retry: false,
+    ...list,
     refetchInterval: 10_000,
   });
   const save = useMutation({
@@ -148,11 +87,21 @@ function GrantControls({ authority }: { authority: Authority }) {
         throw new Error(failure?.error ?? 'Unable to save delegation grant.');
       }
     },
-    onSuccess: () => client.invalidateQueries({ queryKey: key }),
+    onSuccess: () => client.invalidateQueries({ queryKey: list.queryKey }),
   });
 
   return (
-    <PageSection title="Delegation grants">
+    <PageSection
+      headingAs="h5"
+      title={
+        <>
+          Delegation{' '}
+          <InfoTip label="Delegation">
+            Set the grants used for confined coding.
+          </InfoTip>
+        </>
+      }
+    >
       {grants.isPending && <SkeletonBlock />}
       {grants.isError && (
         <ErrorState

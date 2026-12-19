@@ -6,6 +6,7 @@ import {
   isMobileDockFullscreen,
 } from '../components/chat-dock/mobile-chrome';
 import { ruleBodiesFor } from './helpers/css-rules';
+import { mediaBlocks } from './helpers/shared-touch-floor';
 
 /**
  * Shell chrome sits outside the flow of any view, so nothing else can correct
@@ -128,37 +129,15 @@ describe('the mobile collapsed-dock header height matches the shared header (sta
 });
 
 describe('the toolbar connection chip fits the mobile action cluster', () => {
-  const controlCss = read('components/control-surfaces.css');
-
-  /** The shared controls' mobile block, by the shell breakpoint. */
-  function shellMobileBlock(css: string): string {
-    css = css.replace(/\/\*[\s\S]*?\*\//g, '');
-    let start = css.indexOf(SHELL_MOBILE_QUERY);
-    while (start >= 0) {
-      const open = css.indexOf('{', start);
-      if (open < 0)
-        throw new Error(
-          'shell mobile media opener missing in control-surfaces.css',
-        );
-      let depth = 1;
-      let end = open + 1;
-      while (end < css.length && depth) {
-        if (css[end] === '{') depth++;
-        else if (css[end] === '}') depth--;
-        end++;
-      }
-      if (depth !== 0)
-        throw new Error(
-          'unterminated shell mobile block in control-surfaces.css',
-        );
-      const block = css.slice(open + 1, end - 1);
-      if (block.includes('.app-toolbar__action--secondary')) return block;
-      start = css.indexOf(SHELL_MOBILE_QUERY, end);
-    }
-    throw new Error(
-      'shell mobile block containing action--secondary not found in control-surfaces.css',
-    );
-  }
+  const controlCss = read('components/control-surfaces.css').replace(
+    /\/\*[\s\S]*?\*\//g,
+    '',
+  );
+  const mobile = mediaBlocks(controlCss, SHELL_MOBILE_QUERY).join('\n');
+  const touch = mediaBlocks(
+    controlCss,
+    '@media (max-width: 768px), (pointer: coarse)',
+  ).join('\n');
 
   /** Every rule body in `block` whose selector mentions `className`. The
    *  lookahead keeps `.app-toolbar__conn-state` from matching its own
@@ -178,12 +157,11 @@ describe('the toolbar connection chip fits the mobile action cluster', () => {
     // dot and the chevron: neither the Station's name (`-label`) nor the
     // state word (`-state`) renders in the narrow header, so no Station name
     // can widen the row. Both stay in the button's accessible name.
-    const block = shellMobileBlock(controlCss);
     for (const part of [
       '.app-toolbar__conn-label',
       '.app-toolbar__conn-state',
     ]) {
-      const bodies = blockRulesFor(block, part);
+      const bodies = blockRulesFor(mobile, part);
       expect(
         bodies.length,
         `${part} must keep a mobile rule (the name and state text stay out of the narrow header)`,
@@ -202,12 +180,14 @@ describe('the toolbar connection chip fits the mobile action cluster', () => {
   });
 
   it('keeps the status-dot control at the 44px touch-target floor', () => {
-    const block = shellMobileBlock(controlCss);
-    const [floor] = ruleBodies(block, '\n  .app-toolbar__icon-btn');
-    expect(floor, 'the mobile icon-btn floor must stay').toBeDefined();
+    const [floor] = ruleBodiesFor(touch, '.app-toolbar__icon-btn');
+    expect(
+      floor,
+      'the shared touch target must cover phones and wide touchscreens',
+    ).toBeDefined();
     expect(floor).toMatch(/min-width:\s*44px/);
     expect(floor).toMatch(/min-height:\s*44px/);
-    const [connection] = blockRulesFor(block, '.app-toolbar__conn');
+    const [connection] = blockRulesFor(mobile, '.app-toolbar__conn');
     // The chip is dot, notice mark and chevron: it may grow past 44px, never
     // below it.
     expect(connection).toMatch(/min-width:\s*44px/);

@@ -1,0 +1,19 @@
+{
+  "revision": "c9c75f50415c2f296dc93754448c033a41b13dea",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the Connect storage and recovery contract, module map and Device terminology. Both pending readers still check the saved target and activation flags. A request-specific clear removes only the matching waiting record. The journal still owns uncertain attempts and restores the held request. No change to access grants, storage scope or recovery instructions.","inputs":["packages/connect/src/core/devicePairing.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Reviewed the Connect storage and recovery contract, module map and Device terminology. Both pending readers still check the saved target and activation flags. A request-specific clear removes only the matching waiting record. The journal still owns uncertain attempts and restores the held request. No change to access grants, storage scope or recovery instructions.","inputs":["packages/connect/src/core/devicePairing.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Traced Request access through the waiting panel, cancellation callback and toolbar. Stop waiting now identifies its own request during a poll. The documented waiting view, access and approval endpoints, operator consent, terminal commands and integration boundaries stay the same. The mobile Gallery control retained the in-flight exchange for review.","inputs":["packages/connect/src/react/DevicePairingPanel.tsx"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Traced Request access through the waiting panel, cancellation callback and toolbar. Stop waiting now identifies its own request during a poll. The documented waiting view, access and approval endpoints, operator consent, terminal commands and integration boundaries stay the same. The mobile Gallery control retained the in-flight exchange for review.","inputs":["packages/connect/src/react/DevicePairingPanel.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Traced Request access through the waiting panel, cancellation callback and toolbar. Stop waiting now identifies its own request during a poll. The documented waiting view, access and approval endpoints, operator consent, terminal commands and integration boundaries stay the same. The mobile Gallery control retained the in-flight exchange for review.","inputs":["packages/connect/src/react/DevicePairingPanel.tsx"]},
+
+    {"path":"docs/reference/connect.md","note":"Traced Request access through the waiting panel, cancellation callback and toolbar. Stop waiting now identifies its own request during a poll. The documented waiting view, access and approval endpoints, operator consent, terminal commands and integration boundaries stay the same. The mobile Gallery control retained the in-flight exchange for review.","inputs":["packages/connect/src/react/DevicePairingPanel.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the Connections and computer relationships guides against the panel test. It submits the request, stops during a claimed exchange and verifies recovery and a newer request. This covers the documented local wait and makes no new claim about remote approval, native access or data collection.","inputs":["packages/connect/src/__tests__/DevicePairingPanel.test.tsx"]}
+  ]
+}

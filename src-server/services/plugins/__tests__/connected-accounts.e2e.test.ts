@@ -4,6 +4,7 @@ import {
   runWithNativeForegroundRelay,
 } from '../../../runtime/conversation/native-foreground-invocation.js';
 import { EventBus } from '../../orchestration/event-bus.js';
+
 /**
  * #3279: two people connect the same OAuth MCP server with their own
  * accounts. Each one's turn reaches the server with their own token, and
@@ -22,14 +23,17 @@ import { join } from 'node:path';
 import {
   PAIRING_SCOPE_ACCESS_MANAGE,
   PAIRING_SCOPE_ORCHESTRATION_OPERATE,
+  PAIRING_SCOPE_ORCHESTRATION_READ,
 } from '@kontourai/station-contracts';
 import { humanPrincipal } from '@kontourai/station-contracts/principal';
 import { MCPLocalConnectionCustody } from '@kontourai/station-shared/mcp';
+import { principalToolServerCredentialBucket } from '@kontourai/station-shared/tool-server-credential-store';
 import { createMcpHandler, McpServer } from '@modelcontextprotocol/server';
 import { Hono } from 'hono';
 import { expect, test, vi } from 'vitest';
 import { z } from 'zod';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import { FeaturePreviewRegistry } from '../../feature-previews/feature-preview-registry.js';
 
 const runtimeSupport = vi.hoisted(() => {
   const service = new Proxy({}, { get: () => () => undefined });
@@ -63,16 +67,20 @@ const { createMCPToolProvenanceGeneration } = await import(
 const { FileSecretBindingAdministration, SecretBindingIntegrationService } =
   await import('../../secrets/secret-binding-administration.js');
 const { MCPService } = await import('../mcp-service.js');
-const { StationToolServerOAuthProvider } = await import(
-  '../tool-server-oauth.js'
-);
+const {
+  INSTANCE_CREDENTIAL_OWNER,
+  principalCredentialOwner,
+  StationToolServerOAuthProvider,
+  toolServerCredentialStoreFor,
+  toolServerOAuthResourceIdentity,
+} = await import('../tool-server-oauth.js');
 
 // Created first so its after-hook removes the home after everything else.
 const makeTempDir = trackTempDirs();
 
 const SERVER = 'mail';
 const PORT = 43142;
-const GRANTED_SCOPE = `${PAIRING_SCOPE_ORCHESTRATION_OPERATE} ${PAIRING_SCOPE_ACCESS_MANAGE}`;
+const GRANTED_SCOPE = `${PAIRING_SCOPE_ORCHESTRATION_READ} ${PAIRING_SCOPE_ORCHESTRATION_OPERATE} ${PAIRING_SCOPE_ACCESS_MANAGE}`;
 
 /** Two people on paired devices bound to their tailnet identities, plus a
  * device paired without a person (per-device attribution, not a person). */
@@ -183,6 +191,7 @@ function runtimeContext(
   const context = new Proxy(
     {
       app,
+      featurePreviews: new FeaturePreviewRegistry(home, logger as never),
       port: PORT,
       appConfig: {},
       configLoader: loader,
@@ -259,9 +268,24 @@ async function startFixture() {
   const issued = new Set(Object.values(tokensByCode));
   const toolCalls: Array<{ authorization: string | undefined; value: string }> =
     [];
+  const reads: string[] = [];
   const mcpHandler = createMcpHandler(
     () => {
       const server = new McpServer({ name: 'mail-fixture', version: '1.0.0' });
+      server.registerResource(
+        'summary',
+        'https://mail-fixture.example/data',
+        {},
+        async (uri) => ({
+          contents: [
+            {
+              uri: uri.href,
+              mimeType: 'application/json',
+              text: JSON.stringify({ messages: 3 }),
+            },
+          ],
+        }),
+      );
       server.registerTool(
         'whoami',
         {
@@ -341,6 +365,7 @@ async function startFixture() {
             method?: string;
             params?: { arguments?: { value?: string } };
           };
+          if (body.method === 'resources/read') reads.push(authorization);
           if (body.method === 'tools/call')
             toolCalls.push({
               authorization,
@@ -352,7 +377,13 @@ async function startFixture() {
       return new Response('not found', { status: 404 });
     }),
   );
-  return { origin, toolCalls, close: () => mcpHandler.close() };
+  return {
+    origin,
+    reads,
+    toolCalls,
+    revoke: (token: string) => issued.delete(token),
+    close: () => mcpHandler.close(),
+  };
 }
 
 async function post(
@@ -422,6 +453,238 @@ async function consentUrl(
   const authorizationUrl = new URL(started.body.data.authorizationUrl);
   return `${authorizationUrl.searchParams.get('redirect_uri')}?code=${code}&state=${authorizationUrl.searchParams.get('state')}`;
 }
+
+test('account status returns renewal facts only for the selected bound account without connecting', async () => {
+  const home = makeTempDir('station-account-status-');
+  const loader = new ConfigLoader({ projectHomeDir: home });
+  const service = new MCPService(
+    loader,
+    new Map(),
+    new Map(),
+    new Map(),
+    new Map(),
+    new Map(),
+    { warn: vi.fn(), debug: vi.fn() },
+  );
+  const app = new Hono();
+  configureRuntimeRoutes(runtimeContext(app, loader, service, home));
+  const def = {
+    id: SERVER,
+    kind: 'mcp',
+    transport: 'streamable-http',
+    endpoint: 'https://mail-fixture.example/mcp',
+    credentialOwnership: { owner: 'principal', allowInstanceFallback: true },
+  } as const;
+  const created = await post(app, '/integrations', 'operator-credential', def);
+  expect(created.status).toBe(200);
+  const resource = toolServerOAuthResourceIdentity(def);
+  expect(resource).toBeDefined();
+  const expiry = Date.now() + 60_000;
+  const buckets = [
+    { owner: INSTANCE_CREDENTIAL_OWNER, hasRefreshToken: true, expiry },
+    {
+      owner: principalCredentialOwner(ALICE),
+      hasRefreshToken: false,
+      expiry: expiry + 1000,
+    },
+    {
+      owner: principalCredentialOwner(ALICE, 'sales'),
+      hasRefreshToken: true,
+      expiry: expiry + 2000,
+    },
+    {
+      owner: principalCredentialOwner(BOB),
+      hasRefreshToken: false,
+      expiry: expiry + 3000,
+    },
+    {
+      owner: principalCredentialOwner(BOB, 'sales'),
+      hasRefreshToken: true,
+      expiry: expiry + 4000,
+      stale: true,
+    },
+  ];
+  for (const bucket of buckets) {
+    const id =
+      bucket.owner.kind === 'instance'
+        ? SERVER
+        : principalToolServerCredentialBucket(SERVER, bucket.owner);
+    await toolServerCredentialStoreFor(home, bucket.owner).upsert(
+      id,
+      'oauth.tokens',
+      JSON.stringify({
+        schemaVersion: 1,
+        resource: bucket.stale ? 'obsolete-fixture-resource' : resource,
+        accessTokenExpiresAt: bucket.expiry,
+        value: {
+          token_type: 'Bearer',
+          access_token: 'fixture-access-sentinel',
+          ...(bucket.hasRefreshToken
+            ? { refresh_token: 'fixture-refresh-sentinel' }
+            : {}),
+        },
+      }),
+    );
+  }
+  const request = vi.fn(async () => {
+    throw new Error('Account status must not contact the server');
+  });
+  vi.stubGlobal('fetch', request);
+  try {
+    for (const [
+      credential,
+      project,
+      connectedAs,
+      hasRefreshToken,
+      expectedExpiry,
+    ] of [
+      [
+        'alice-credential',
+        '?projectSlug=sales',
+        'you-in-project',
+        true,
+        expiry + 2000,
+      ],
+      ['alice-credential', '', 'you', false, expiry + 1000],
+      ['bob-credential', '?projectSlug=sales', 'you', false, expiry + 3000],
+      ['dave-credential', '', 'shared', true, expiry],
+    ] as const) {
+      const result = await get(
+        app,
+        `/integrations/${SERVER}/account${project}`,
+        credential,
+      );
+      expect(result.status, credential).toBe(200);
+      expect(result.body.data).toMatchObject({
+        connectedAs,
+        hasRefreshToken,
+        accessTokenExpiresAt: expectedExpiry,
+      });
+      expect(JSON.stringify(result.body)).not.toContain(
+        'fixture-access-sentinel',
+      );
+      expect(JSON.stringify(result.body)).not.toContain(
+        'fixture-refresh-sentinel',
+      );
+    }
+    for (const path of ['/integrations', `/integrations/${SERVER}`]) {
+      const result = await get(app, path, 'operator-credential');
+      expect(result.status, path).toBe(200);
+      expect(JSON.stringify(result.body)).not.toMatch(
+        /hasRefreshToken|accessTokenExpiresAt|fixture-(?:access|refresh)-sentinel/,
+      );
+    }
+    expect(request).not.toHaveBeenCalled();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+test('connected apps read only the configured JSON as the signed-in person, with no tool call', async () => {
+  const fixture = await startFixture();
+  const home = makeTempDir('station-app-resource-');
+  const custody = new MCPLocalConnectionCustody();
+  try {
+    const loader = new ConfigLoader({ projectHomeDir: home });
+    const service = new MCPService(
+      loader,
+      new Map(),
+      new Map(),
+      new Map(),
+      new Map(),
+      new Map(),
+      { warn: vi.fn(), debug: vi.fn() },
+      undefined,
+      PORT,
+      undefined,
+      undefined,
+      custody,
+    );
+    const app = new Hono();
+    const context = runtimeContext(app, loader, service, home);
+    configureRuntimeRoutes(context);
+    const preview = (context as { featurePreviews: FeaturePreviewRegistry })
+      .featurePreviews;
+    const endpoint = `${fixture.origin}/mcp`;
+    const uri = `${fixture.origin}/data`;
+    const read = (who: Credential, requested = uri) =>
+      post(app, `/integrations/${SERVER}/app-resource`, who, {
+        endpoint,
+        uri: requested,
+        action: 'read',
+      });
+    expect((await read('alice-credential')).body.code).toBe(
+      'feature_preview_disabled',
+    );
+    const created = await post(app, '/integrations', 'operator-credential', {
+      id: SERVER,
+      kind: 'mcp',
+      transport: 'streamable-http',
+      endpoint,
+      credentialOwnership: { owner: 'principal' },
+      appResourceUri: uri,
+    });
+    expect(created.status, JSON.stringify(created.body)).toBe(200);
+    await preview.setEnabled('connected-app-data', true);
+    expect((await read('alice-credential')).body.data.state).toBe('disabled');
+    expect(
+      (
+        await post(
+          app,
+          `/integrations/${SERVER}/enabled`,
+          'operator-credential',
+          { enabled: true },
+        )
+      ).status,
+    ).toBe(200);
+    const callbackUrl = await consentUrl(app, 'alice-credential', 'code-alice');
+    expect(
+      (
+        await post(
+          app,
+          `/integrations/${SERVER}/oauth/callback`,
+          'alice-credential',
+          { callbackUrl },
+        )
+      ).status,
+    ).toBe(200);
+    expect((await read('kiosk-credential')).status).toBe(403);
+    expect((await read('bob-credential')).body.data.state).toBe('sign-in');
+    expect(
+      (await read('alice-credential', `${fixture.origin}/other`)).body.data
+        .state,
+    ).toBe('mismatch');
+    expect((await read('alice-credential')).body.data).toEqual({
+      state: 'ready',
+      text: '{"messages":3}',
+    });
+    const bobUrl = await consentUrl(app, 'bob-credential', 'code-bob');
+    expect(
+      (
+        await post(
+          app,
+          `/integrations/${SERVER}/oauth/callback`,
+          'bob-credential',
+          { callbackUrl: bobUrl },
+        )
+      ).status,
+    ).toBe(200);
+    expect((await read('bob-credential')).body.data.state).toBe('ready');
+    fixture.revoke('token-bob');
+    expect((await read('bob-credential')).body.data.state).toBe('sign-in');
+    await preview.setEnabled('connected-app-data', false);
+    expect((await read('alice-credential')).status).toBe(404);
+    await preview.setEnabled('connected-app-data', true);
+    await service.disconnectAccount(SERVER, { principalId: ALICE });
+    expect((await read('alice-credential')).body.data.state).toBe('sign-in');
+    expect(fixture.reads).toEqual(['Bearer token-alice', 'Bearer token-bob']);
+    expect(fixture.toolCalls).toEqual([]);
+  } finally {
+    expect((await custody.shutdown()).state).toBe('settled');
+    await fixture.close();
+    vi.unstubAllGlobals();
+  }
+});
 
 test('two principals each reach the MCP server with their own token and cannot use each other’s credential or binding', async () => {
   const fixture = await startFixture();

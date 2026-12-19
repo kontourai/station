@@ -45,6 +45,11 @@ async function openCompactSessionDetail(
   await page.setViewportSize({ width: 390, height: 560 });
 
   const threadId = THREAD_ID[lifecycleState];
+  const inputReference = {
+    threadId,
+    requestId: 'nightly-next-step',
+    requestEventId: 'opened-next-step',
+  };
   const session = {
     provider: 'claude',
     threadId,
@@ -85,6 +90,8 @@ async function openCompactSessionDetail(
             sessionId: threadId,
             openHref: `/?surface=activity&session=${encodeURIComponent(threadId)}`,
             source: { threadId },
+            requestType: 'input',
+            inputReference,
           },
         ]
       : [];
@@ -109,6 +116,27 @@ async function openCompactSessionDetail(
     const url = new URL(route.request().url());
     const parts = url.pathname.split('/').filter(Boolean);
     const last = parts.at(-1);
+    if (
+      route.request().method() === 'GET' &&
+      url.pathname ===
+        `/api/orchestration/sessions/${encodeURIComponent(threadId)}/input-requests/${inputReference.requestId}` &&
+      url.searchParams.get('eventId') === inputReference.requestEventId
+    ) {
+      return route.fulfill({
+        json: {
+          success: true,
+          data: {
+            state: 'open',
+            reference: inputReference,
+            agentId: 'station',
+            conversationId: threadId,
+            provider: 'claude',
+            engineId: 'claude',
+            capabilities: [],
+          },
+        },
+      });
+    }
     if (last === 'read-model') {
       return route.fulfill({ json: { success: true, data: [session] } });
     }
@@ -168,7 +196,12 @@ test('needs_input attention answer field stays genuinely visible once the viewpo
     'none',
   );
 
-  const answer = page.getByLabel('Answer this request');
+  const answer = attentionBlock.getByRole('textbox', {
+    name: 'Message',
+    exact: true,
+  });
+  await expect(answer).toHaveAttribute('placeholder', 'Answer this request');
+  await expect(answer).toBeEditable();
   const box = await answer.boundingBox();
   expect(box, 'bounding box of the answer textarea').not.toBeNull();
   expect(box?.width ?? 0, 'answer textarea width').toBeGreaterThan(0);
@@ -176,7 +209,14 @@ test('needs_input attention answer field stays genuinely visible once the viewpo
 
   // Playwright's own actionability check — real layout, real CSS cascade.
   await expect(answer).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Send answer' })).toBeVisible();
+  await answer.fill('Check the failing build artifacts first.');
+  await expect(answer).toHaveValue('Check the failing build artifacts first.');
+  const send = attentionBlock.getByRole('button', {
+    name: 'Send answer',
+    exact: true,
+  });
+  await expect(send).toBeVisible();
+  await expect(send).toBeEnabled();
 
   await expectIdentityHeaderVisible(detail);
 });

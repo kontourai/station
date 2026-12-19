@@ -12,13 +12,22 @@ Functional, secret, CodeQL/dependency-review, signature and integrity checks
 remain in place. Registry disclosure is not a source-test failure.
 
 The central [scheduled scan](../../.github/workflows/dependency-advisory.yml)
-runs all six full/production views every six hours and on explicit dispatch.
+runs all six npm full/production views and both Cargo locks every six hours
+and on explicit dispatch. The native step runs even after an npm finding.
 A failure opens or updates **Main pipeline red: Repo: Dependency advisory**
 through [Main: Health](../../.github/workflows/main-health.yml), assigned to
 `@briananderson1222`, the dependency-policy CODEOWNER. The issue links the exact
 run and source and asks the owner to separate findings from scan errors and
-coordinate one compatible repair. The next complete successful scan closes the
-tracker. The schedule is nominal, not a detection deadline.
+coordinate one compatible repair. After 20 hours without a scheduled run,
+Main: Health puts a notice above the last failure on the same tracker.
+It assigns the policy owner even if the schedule has never run. Check the
+workflow status and the linked run before dispatching a diagnostic scan.
+Main: Health closes the tracker only after one successful `audit` job in the
+reported run attempt passes the npm and Cargo checks and uploads the native
+decision. The workflow must also have gone a day without a failed run.
+For a missed schedule, GitHub must have created the scheduled run within the
+20-hour tolerance. A manual dispatch or a rerun of an older scheduled run
+cannot clear that notice.
 
 Stable RC/final publication requires a fresh blocking scan of the
 exact candidate graph. [The release gate](../../scripts/release-advisory-gate.mjs)
@@ -45,6 +54,16 @@ skips the advisory job and retains its existing source, artifact and provider
 gates. Operational failures retain a separate `NOT_VERIFIED` receipt with
 `scanCompleted: false`; it cannot stand in for a completed clean scan.
 
+The [admission check](../../scripts/release-advisory-window.mjs) combines the
+successful native and npm decisions for one run, attempt, publication step,
+source and policy revision. Both receipts must be retained. The decision
+expires six hours after the earlier scan began, matching the schedule interval.
+The seven-day RustSec database limit and UTC midnight on an npm approval's
+expiry date can shorten that window. The first step of each distributing job
+checks the decision after runner and environment waits. It reserves the
+job's entire timeout so even its last write has time left. A later pointer
+job checks again. See [release recovery](releasing.md#expired-release-scans).
+
 This workflow coverage starts with tags whose `release.yml` contains the new
 gate. Old tag-push definitions and reruns retain their old YAML and are not
 retroactively protected at direct GHCR/Play/store staging effects. Protected
@@ -56,6 +75,62 @@ fail closed and are not verified compatible.
 
 These are source contracts, not a completed hosted release claim. See
 [the release process](releasing.md).
+
+## Native dependency review (2026-12-16)
+
+The [native gate](../../scripts/native-advisory-gate.mjs) checks the committed
+[shell lock](../../src-desktop/Cargo.lock) and
+[Android keyring lock](../../patches/android-native-keyring-store/Cargo.lock)
+on the central schedule and at each publication boundary above. Release
+runs select the trusted policy before candidate installation. The scanner
+reads Git blobs in isolated directories, without candidate Cargo configuration,
+target filters or advisory exclusions. The subsequent npm job requires a
+successful native decision and uses the same policy revision.
+
+Each scan verifies the cargo-audit 0.23.0 archive by SHA-256. Both fresh
+RustSec checkouts must match the upstream HEAD selected for this decision.
+A future commit time or one older than seven days blocks admission. Each
+lock gets an empty Cargo home. The gate verifies a fresh crates.io index
+record, checksum and withdrawal flag for every registry version because a
+scanner can return success even when it skipped the registry. Missing or
+unsupported locks, unknown sources, registry errors and inconsistent scanner
+results produce `NOT_VERIFIED`. Restore collection or review the new input
+format before attempting publication again.
+
+Inspect the `native-advisory` artifact for the candidate and policy SHAs,
+lock digests, scanner and database revisions, scan times and per-lock
+results. Both workflows retain it for 14 days. A vulnerability, unsoundness
+warning or withdrawn version produces `FINDINGS`. Both failure states block
+publication. Notices and maintenance warnings remain visible for review.
+A lockfile match alone does not establish application impact.
+
+The [native enrollment update](../design/native-relay-enrollment.md)
+addresses the `crypto-bigint` timing advisory. Both locks now use
+`pin-project-lite` 0.2.19 for stricter pinning checks. The shell also moves
+to `async-executor` 1.14.1 for the executor shutdown fix and Serde 1.0.230
+for consistent Rust version requirements. The standalone keyring lock
+retains Serde 1.0.228.
+
+The Station security maintainer owns the following maintenance review
+([#6513](https://github.com/kontourai/station/issues/6513)). Recheck by
+2027-01-15 or on the next native dependency refresh, whichever comes first.
+These are upstream maintenance warnings. They do not grant an advisory
+exception or establish an exploitable Station defect.
+
+- [Chrono 0.4.45](https://rustsec.org/advisories/RUSTSEC-2026-0543.html)
+  is a direct desktop dependency. The [process identity code](../../src-desktop/src/profile_process_identity.rs)
+  formats macOS and Windows process start times for compatibility with the
+  CLI. Linux reads the boot ID and process ticks. Evaluate `time` or `jiff`
+  against the live-owner and timestamp tests before changing those formats.
+- Linux tray integration through `ksni`, notifications through `notify-rust`
+  and credential storage through `secret-service` use the zbus 5 graph.
+  Tauri’s notification, opener and single-instance plugins and the Linux
+  keyring adapter also depend on zbus directly. Standalone [zvariant](https://rustsec.org/advisories/RUSTSEC-2026-0370.html),
+  [zbus_names](https://rustsec.org/advisories/RUSTSEC-2026-0371.html) and
+  [zvariant_derive](https://rustsec.org/advisories/RUSTSEC-2026-0372.html)
+  moved into zbus 6. Follow the parent crates' migrations together and
+  verify tray, notification and keyring behavior on Linux. The reviewed
+  Windows, macOS, iOS and Android graphs did not select these three crates.
 
 ## Parser and HTTP stream updates (2026-10)
 
@@ -79,30 +154,40 @@ without an orphan-stream crash and enforce EventSource field-count and
 unfinished-line limits after decompression. Each child must exit normally;
 forced cleanup or a caught fetch rejection alone cannot pass the test.
 
-These are installed-library observations, not Station endpoint exploits or
-browser, native, provider or release qualification. The updates do not repair
-the legacy Zod 3 dependency paths tracked in
-[#4210](https://github.com/kontourai/station/issues/4210), nor harden the separate
-`zod/v3` implementation shipped by Zod 4. A constrained-array check does not
-bound unconstrained input. The advisory floor still evaluates the complete
-candidate graph under its existing policy.
+These installed-library checks cover local behavior. They do not establish
+exposure through a Station endpoint or qualify a live provider or release.
 
-Zod 3.25.76 itself is blocked by
-[GHSA-mrhx-c7xc-m3w5](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5) (high).
-No 3.x release is patched; the first patched version is 4.6.6. Four packages
-keep it installed: `@gitlab/gitlab-ai-provider` 3.6.1 (which `@voltagent/core`
-requires at `^3.1.1`; the provider's latest release still declares Zod 3),
-`@voltagent/a2a-server` 2.0.3 (its latest release), `autoevals` 0.0.131
-(pinned by `@voltagent/scorers` 2.1.0; newer `autoevals` releases accept Zod 4)
-and `zod-from-json-schema` 0.0.5, which `@voltagent/core` installs under the
-alias `zod-from-json-schema-v3` beside the Zod 4 line of the same package.
-Removing Zod 3 therefore needs upstream VoltAgent and GitLab provider
-releases. The owner approved one exact exception for `root` / `zod` / that
-advisory on 2026-11-14, through **2026-12-13**, tracked by #4210. It accepts
-the risk; it does not claim the path is unreachable or fixed. The alternative,
-forcing Zod 4 on these consumers, changes their runtime contract and needs its
-own compatibility review. Remove the exception when the upstream releases drop
-Zod 3.
+### Zod 3 removal
+
+[GHSA-mrhx-c7xc-m3w5](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5)
+affects versions before 4.6.6. Oversized input can exhaust memory when a
+validator visits every element before rejecting a constrained collection.
+The workspace resolves Zod 4.6.7 and removes the expired exception from
+[#4210](https://github.com/kontourai/station/issues/4210).
+
+Review the [scoped overrides](../../pnpm-workspace.yaml) when any caller
+changes. Run the [installed dependency tests](../../scripts/__tests__/dependency-availability.test.ts)
+and `npm run audit:policy` before removing them.
+
+- GitLab AI provider 3.6.1 uses a string header map for direct access.
+  The [managed patch](../../patches/gitlab-ai-provider-3.6.1.patch) specifies
+  both record types in CommonJS and ESM and lets Zod 4 infer the object types
+  in both declaration files. Tests use synthetic responses to check valid
+  headers, extra fields and rejection of invalid headers and tokens.
+- VoltAgent Core 2.10.0 and 2.11.0 import two converter
+  names. They select the Zod 4 path when `toJSONSchema` exists. Both names
+  resolve to `zod-from-json-schema` 0.5.6. The tests require rejection of
+  oversized arrays before reading any element and check valid and mistyped input.
+  (Server Core 2.1.20 and A2A Server 2.0.3, and their overrides, left the graph
+  with `@voltagent/server-hono` in #6654.)
+- VoltAgent Scorers 2.1.0 uses five local functions from `autoevals` 0.6.2.
+  The installer denies its contributor-only package manager check and verifies
+  the scorers load. The unpruned container inventory includes this CLI dependency.
+  Other evaluators in that package still import the `zod/v3` compatibility
+  code shipped with Zod 4. The local scorer tests do not qualify those paths.
+
+The version change does not harden the separate `zod/v3` implementation
+or bound unconstrained inputs. Keep size limits at untrusted input boundaries.
 
 ## RSA signature verification (2026-10 backport, 2026-11 release)
 
@@ -284,10 +369,10 @@ policy is changed.
 
 ## Shell quoting and MCP credential issuer advisories (2026-10)
 
-The workspace pins `shell-quote` 1.11.0, `@modelcontextprotocol/client` 2.4.0
+The workspace pins `shell-quote` 1.11.0, `@modelcontextprotocol/client` 2.5.0
 in the root and Shared importer, and `@modelcontextprotocol/sdk` 1.32.2.
-Exact overrides cover transitive client/SDK consumers. The client brings its
-exact core 2.4.0 dependency; server 2.4.0 brings its exact core 2.4.0 dependency.
+Exact overrides cover transitive client/SDK consumers. The client and server
+both require `@modelcontextprotocol/core` 2.5.0.
 No Station code imports core directly.
 
 The [shell-quote advisory](https://github.com/advisories/GHSA-pqg4-j6r4-53mv)
@@ -348,6 +433,13 @@ an inert install, and validates every installed lifecycle package's locked
 identity and complete hook set before running approved commands. Keep npm for
 script execution and publication; do not use raw npm to install this workspace.
 
+Before a frozen install, Station checks direct root resolutions in the pnpm
+lockfile against approvals for the same root package path. A version mismatch
+stops the install even if a nested dependency still needs the approved version.
+Review the new package and hooks before updating the approval. Intentional
+dependency updates can still regenerate the lockfile. The full installed
+inventory check covers nested copies, aliases and unfamiliar lockfile shapes.
+
 On GitHub Actions, approved native hooks use headers bundled with the running
 Node distribution when available, avoiding a separate header download during
 compilation. An explicit `npm_config_nodedir` takes precedence. Other hosts and
@@ -381,13 +473,20 @@ settle the flush attempt while its exporter remains active, so stream completion
 is not proof that every exporter or other run resource has settled. This change
 does not extend the 2.10.0 patch or qualify cancellation and early-return paths.
 
+Station owns model discovery. The Core 2.11.0 patch removes the import-time
+development refresh of the models.dev registry from both module formats.
+Otherwise, launching without `NODE_ENV=production` can download and parse
+the full catalog and schedule recurring downloads. Built-in providers,
+existing cache reads and explicit registry refresh remain available. The
+import test below exercises both formats with an empty cache and an offline
+fetch recorder, including an explicit refresh as a control.
+
 The 2.11.0 patch also loads VoltAgent's OTLP log and trace exporters and its
 JSON serializers when they are first needed: the exporters once VoltAgent's default
 observability finds a VoltOps client, the serializers on the first export of VoltAgent's
 serverless observability, which Station does not use. Before, importing the
-module loaded them. VoltAgent's tree holds several copies of the OTLP
-transformer, each costing megabytes of heap, and Station's default
-local-only observability never exports to VoltOps. The CJS and ESM regression in
+module loaded them. Station's default local-only observability never
+exports to VoltOps, so it can avoid loading the transformer at startup. The CJS and ESM regression in
 `src-server/runtime/frameworks/__tests__/voltagent-otlp-on-first-use.process.test.ts`
 records that importing VoltAgent loads none of them. The VoltOps control cases in
 `src-server/runtime/bootstrap/__tests__/voltagent-managed-telemetry.test.ts`
@@ -396,15 +495,16 @@ no test runs the deferred serializers. An exporter package that cannot load now
 fails inside VoltAgent's existing processor setup, which drops VoltOps export
 quietly, as it already did for an exporter that could not be constructed.
 
-The process keeper audits Core 2.11.0 with the locked AI 6.0.330. Requalification
-on Node 24 and macOS verified the installed CJS/ESM entries against the official
-archive and reviewed the stream-source changes since AI 6.0.322. The newer
-array-output parser and telemetry redaction do not alter the normal text
-finish callback chain. All eight format/strategy cases passed with the
-held-processor, callback, EOF-ordering, and child/resource-settlement assertions
-intact. These cases do not qualify every structured-output or telemetry path. A
-dependency change that trips its version guard requires that source review and
-full matrix before advancing the audited pair; retain the watchdogs and assertions.
+The stream finish tests pin Core 2.11.0 and AI SDK 6.0.347. The installed
+CommonJS and ESM entry points for `ai` and `ai/test` matched the registry
+archive verified against the lockfile. Between 6.0.346 and 6.0.347, only the
+version constant changed in the `ai` entry points. The `ai/test` entry points
+were byte-identical.
+
+When either version changes, review the source delta and run all eight
+combinations of module format and flush strategy on the new pair. Retain the
+held processor, callback order, consumer EOF and cleanup assertions. These
+cases cover normal text completion only.
 
 The lifecycle allowlist still owns the stronger
 exact-hook and artifact proofs; a successful raw pnpm install is not their
@@ -784,35 +884,29 @@ independently. `Production` means the finding was present in the root
 The final 2026-07 policy run reports no unaccepted critical/high advisory in
 root, SDK, or shared. No exception was required.
 
-## 2026-10 VoltAgent production residuals
+## VoltAgent dependency controls
 
-The 2026-10-08 production audit still reaches three moderate advisories through
-VoltAgent's private dependency graph. `pnpm why --prod` identifies the pinned
-paths:
+The December 16 update removes the three expired production risk acceptances
+tracked in [#3510](https://github.com/kontourai/station/issues/3510). The
+[workspace overrides](../../pnpm-workspace.yaml) apply to VoltAgent Core
+2.10.0 and 2.11.0, Logger 2.0.2 and CLI 0.1.21. Review the resolved paths
+again when updating any of those callers.
 
-| Package / version | Production path | Advisory and patched line |
-| --- | --- | --- |
-| `@opentelemetry/core@2.0.1` | `@voltagent/core@2.10.0` → `@opentelemetry/exporter-trace-otlp-http@0.203.0` | [`GHSA-8988-4f7v-96qf`](https://github.com/advisories/GHSA-8988-4f7v-96qf), fixed at `2.8.0` |
-| `@opentelemetry/core@2.1.0` | `@voltagent/core@2.10.0` → `@voltagent/logger@2.0.2` → `@opentelemetry/exporter-logs-otlp-http@0.204.0` | [`GHSA-8988-4f7v-96qf`](https://github.com/advisories/GHSA-8988-4f7v-96qf), fixed at `2.8.0` |
-| `uuid@9.0.1` | `@voltagent/core@2.10.0` | [`GHSA-w5hq-g745-h8pq`](https://github.com/advisories/GHSA-w5hq-g745-h8pq), fixed at `11.1.1` |
+- Core's trace exporter used OpenTelemetry core 2.0.1. Its log exporter,
+  transformer and the log SDK used 2.1.0. Both versions lack the baggage
+  propagation bounds in [GHSA-8988-4f7v-96qf](https://github.com/advisories/GHSA-8988-4f7v-96qf).
+  The OTLP exporters, transformer and log packages now resolve together at
+  0.219.0, whose internal pins select core 2.8.0. VoltAgent constructs log
+  processors with the exporter as the first argument. Moving to 0.220.0
+  or later requires adapting those calls to an options object.
+- Both Core versions and the CLI call `uuid.v4()` without a buffer. They now
+  resolve 11.1.1, which retains that API and fixes the buffer checks for
+  other generators in [GHSA-w5hq-g745-h8pq](https://github.com/advisories/GHSA-w5hq-g745-h8pq).
 
-The latest published `@voltagent/core` (`2.11.0`) still declares the `0.203`
-trace exporter, the `0.204` logs exporter, and `uuid ^9.0.1`; no compatible
-VoltAgent update currently removes these resolutions. The three exact residuals
-in [`dependency-advisory-exceptions.json`](../../scripts/dependency-advisory-exceptions.json)
-carried an owner-approved, 30-day risk acceptance through **2026-11-07**, tracked
-by [issue #3510](https://github.com/kontourai/station/issues/3510). Their
-GHSA severity remains **moderate**. That acceptance expired, and the floor
-failed on these records from 2026-11-07 until the owner renewed all three,
-unchanged, on 2026-11-14 through **2026-12-13**; the 2026-11 recheck found no
-compatible upstream release (`@voltagent/core` 2.11.1 keeps the same pins).
-The issue's P1 label prioritizes removing the blocker and closing the
-residuals, not reclassifying those advisories.
-This acceptance does not claim the paths are unreachable or fixed. Remove each
-record as soon as its compatible upstream remediation lands, and run
-`npm run audit:policy` after VoltAgent or OpenTelemetry updates. Station's own
-security-sensitive identifiers use Node crypto; that narrows the uuid impact
-but does not make the dependency unreachable.
+Run [the installed dependency tests](../../scripts/__tests__/dependency-availability.test.ts)
+and the VoltOps export and telemetry policy controls above before removing
+the overrides. A patched top-level package alone does not establish what
+the nested callers load. Run `npm run audit:policy` for all six views.
 
 ## 2026-08 production residual inventory
 
@@ -859,11 +953,12 @@ The isolated [source-policy workflow](../../.github/workflows/source-verificatio
 also receives `statuses:write`. It checks out trusted policy, never candidate
 code, and publishes only `Source verification policy` from existing GitHub run
 and job evidence. `PR: CI` calls it after core source checks and before optional
-delivery work for source-changing PR events, and after `fast-checks` on merge
-groups, where it publishes on the queue head and checks out policy from the
-queue base. Both run the same verdict over the run's own completed source
-jobs, so a later lifecycle reconcile republishes the same state rather than
-replacing it. As with every merge-group job, including the title publisher,
+delivery work for source-changing PR events. On merge groups the
+`Merge-queue regression` job shares its runner with the publisher. It has
+`statuses:write`, checks out only the queue base and runs the same source
+policy script on the exact queue head after checking the job results.
+The actionlint gate pins the complete job, including its permissions and
+checkout. Both publishers read the same completed source evidence. As with every merge-group job, including the title publisher,
 the merge-group workflow definition is the queued candidate's own; only the
 script comes from the base, and the main-branch lifecycle reconcile remains
 the recovery publisher. Lifecycle reconciliation publishes pending when a
@@ -877,6 +972,14 @@ concurrency group sits on the publishing job, not the workflow, so a run whose
 job is skipped never enters it: GitHub keeps one pending run per group, and a
 skipped run waiting there would replace and cancel a pending one that would
 have published.
+
+When `STATION_PR_HEAVY_CHECKS=when-armed` defers PR platform work,
+completions of the Windows and iOS workflows can also trigger reconciliation.
+The publisher re-reads the trusted workflow IDs, exact owner, base ancestry
+and current attempt jobs. Windows must succeed. A skipped iOS build needs a
+successful classifier step confirming no native inputs. The automation
+app's release branch and fork smoke keep their existing admission paths.
+A pre-rollout success remains valid until the first new admission on the head.
 
 The policy binds the exact head, repository and every current main-target PR
 sharing that head. It checks recorded base ancestry and the current run attempt;
@@ -957,7 +1060,8 @@ Version 2 drops Node 18 and the Vercel adapter, neither of which applies, so the
 nested copy now resolves to the same 2.1.11 that Station already loads. A probe
 through VoltAgent's resolution context served a Hono app on 2.1.11 (first
 qualified on 2.1.7). The child override follows the root pin, so one copy is
-installed.
+installed. #6654 later removed `@voltagent/server-hono`, and this override with
+it.
 
 Glob 14 replaces regular expressions with a non-recursive matcher. Cacache
 21.0.2 adopted glob 14 with library code identical to 21.0.1, so the Sigstore 5
@@ -967,7 +1071,7 @@ upstream already ships. Put, verify and `rm.all` probes behaved the same on
 glob 14 and on the untouched optional cacache 19 copy. Development-only glob 10
 and minimatch 9 copies are unchanged.
 
-Two findings have no compatible upgrade and still fail the floor:
+Two groups of findings remained at the November review:
 
 - `zod` 3.25.76, [GHSA-mrhx-c7xc-m3w5](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5)
   (high), is patched only in 4.6.6. GitLab's AI provider 3.6.1, VoltAgent's A2A
@@ -980,4 +1084,6 @@ Two findings have no compatible upgrade and still fail the floor:
   which pin core 2.0.1 and 2.1.0
   ([#3510](https://github.com/kontourai/station/issues/3510)).
 
-Both need an owner decision; this change does not record one.
+The November approval expired on December 13. The [VoltAgent dependency
+controls](#voltagent-dependency-controls) now address the moderate findings.
+The [Zod 3 removal](#zod-3-removal) addresses the high finding.

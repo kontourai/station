@@ -1,0 +1,7 @@
+{
+  "revision": "229d1313a5413f80b2d2cbf61b294727fee5e428",
+
+  "notes": [
+    {"path":"docs/guides/repository-knowledge-graph.md","note":"Checked against graph.mjs/ingest.mjs/export.mjs at this branch: the guide states no record or edge limit, no fixed import deadline and no counts that the raised GRAPH_LIMITS (20,000 records, 60,000 edges, 64 MiB output) or the write-scaled deadline with --deadline-minutes contradict; it defers limits and interruption recovery to the example README, which now documents both. Its 1,149-record run is a dated observation, still accurate as history.","inputs":["docs/guides/repository-knowledge-graph.md","examples/repository-knowledge-graph/README.md","examples/repository-knowledge-graph/graph.mjs","examples/repository-knowledge-graph/ingest.mjs"]}
+  ]
+}

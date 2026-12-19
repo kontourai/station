@@ -1,0 +1,259 @@
+{
+  "revision": "dbe6eed95fec25d3844935a28643d7b8564d5ab3",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"#6048 slice 7: added 'Accept connections from this Wi-Fi' under the LAN section and checked each claim against lan-listener.ts (private 10/172.16/192.168 addresses only, same port as the API listener, 5 s recheck of addresses, preview and policy, close ends connections after a 1 s in-flight grace, EADDRINUSE retried), config.ts (operator gate, typed 404 preview refusal only when turning on, managed 403), lan-discovery.ts (transport=http with the Wi-Fi listener's port on addresses that listen, fallback to loopback-only), runtime-routes local-grant/ui-bootstrap locality (local_grant_forbidden off loopback, no home possession for a Wi-Fi bootstrap) and the unheld supervisor-link path. Live run on an isolated instance matched.","inputs":["docs/guides/connections.md","src-desktop/src/lib.rs","src-server/runtime/bootstrap/runtime-initialize.ts","src-server/runtime/bootstrap/station-runtime.ts","src-server/services/connections/lan-listener.ts"]},
+
+    {"path":"docs/guides/development.md","note":"#6048 slice 7: added the Wi-Fi listener paragraph after the concrete --host paragraph; checked against voltagent-hono-runtime.ts (same app, middleware and terminal gateway mount for each Wi-Fi listener), lan-listener.ts (5 s follow, failed bind retried) and SupervisorLink.listenUnheld (tracked for drain, refused while draining, never sent as listener.bound). The existing --host claims are unchanged.","inputs":["docs/guides/development.md","src-server/runtime/frameworks/voltagent-hono-runtime.ts"]},
+
+    {"path":"docs/reference/api.md","note":"#6048 slice 7: the managed-policy paragraph now lists lanListenerEnabled beside lanDiscoveryEnabled for the PUT /config/app 403; checked config.ts refusal mapping (code managed-policy-remote-clients with the policy sentence).","inputs":["docs/reference/api.md","packages/contracts/src/config.ts","src-desktop/src/lib.rs","src-server/routes/system/config.ts","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/config.md","note":"#6048 slice 7: new 'Wi-Fi listener' entry; checked the setting's default and schema (schemas/app.schema.json, settings-registry.ts), operator gate, typed preview 404 on enable only, managed 403, lanListenerStatus states and fields (packages/contracts/src/config.ts, LanListeners.snapshot) and that the status is absent while the preview is off.","inputs":["docs/reference/config.md","packages/contracts/src/config.ts","packages/contracts/src/settings-registry.ts","schemas/app.schema.json","src-server/routes/system/config.ts","src-server/runtime/bootstrap/runtime-initialize.ts","src-server/runtime/bootstrap/station-runtime.ts","src-server/services/connections/lan-discovery.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"#6048 slice 7: Nearby section now covers the opt-in Wi-Fi listener: loopback-only hosts only, private addresses never a wildcard, operator-only, managed refusal, closing ends connections, unencrypted traffic exposes bearer credentials on that network, socket-based classification keeps local grant and proxy attestation loopback-only and a Wi-Fi bootstrap gets no home possession (lan-listener-locality test and live local_grant_forbidden), not held across handoff.","inputs":["docs/security/remote-access-threat-model.md","src-desktop/src/lib.rs","src-server/routes/system/config.ts","src-server/runtime/bootstrap/runtime-initialize.ts","src-server/services/connections/lan-discovery.ts"]},
+
+    {"path":"docs/user/settings.md","note":"#6048 slice 7: added the lan-listener preview row and the Nearby Stations paragraph about Accept connections from this Wi-Fi; checked the preview id/label/description bound in station-runtime.ts, the NearbyDiscovery.tsx switch order and copy, and the 5 s preview recheck.","inputs":["docs/user/settings.md","src-server/runtime/bootstrap/station-runtime.ts","src-ui/src/views/station/NearbyDiscovery.tsx"]},
+
+    {"path":"docs/adr/0015-restore-desktop-owned-command-station-sidecar.md","note":"#6048 slice 7 adds only a test that a home with lanListenerEnabled still spawns the sidecar with STATION_HOST=127.0.0.1 and no other bind address; no cited claim about the desktop changes.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/architecture/module-map.md","note":"#6048 slice 7 adds only a test that a home with lanListenerEnabled still spawns the sidecar with STATION_HOST=127.0.0.1 and no other bind address; no cited claim about the desktop changes.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"#6048 slice 7 adds only a test that a home with lanListenerEnabled still spawns the sidecar with STATION_HOST=127.0.0.1 and no other bind address; no cited claim about the desktop changes.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/connection-broker.md","note":"#6048 slice 7 adds only a test that a home with lanListenerEnabled still spawns the sidecar with STATION_HOST=127.0.0.1 and no other bind address; no cited claim about the desktop changes.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/connection-list-recovery.md","note":"#6048 slice 7 adds only a test that a home with lanListenerEnabled still spawns the sidecar with STATION_HOST=127.0.0.1 and no other bind address; no cited claim about the desktop changes.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/instance-registry.md","note":"#6048 slice 7 adds only a test that a home with lanListenerEnabled still spawns the sidecar with STATION_HOST=127.0.0.1 and no other bind address; no cited claim about the desktop changes.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/mobile-credential-authority.md","note":"#6048 slice 7 adds only a test that a home with lanListenerEnabled still spawns the sidecar with STATION_HOST=127.0.0.1 and no other bind address; no cited claim about the desktop changes.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"#6048 slice 7 adds only a test that a home with lanListenerEnabled still spawns the sidecar with STATION_HOST=127.0.0.1 and no other bind address; no cited claim about the desktop changes.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"#6048 slice 7 adds only a test that a home with lanListenerEnabled still spawns the sidecar with STATION_HOST=127.0.0.1 and no other bind address; no cited claim about the desktop changes.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"#6048 slice 7 adds only a test that a home with lanListenerEnabled still spawns the sidecar with STATION_HOST=127.0.0.1 and no other bind address; no cited claim about the desktop changes.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/ssh-launched-environments.md","note":"#6048 slice 7 adds only a test that a home with lanListenerEnabled still spawns the sidecar with STATION_HOST=127.0.0.1 and no other bind address; no cited claim about the desktop changes.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/android-build.md","note":"#6048 slice 7 adds only a test that a home with lanListenerEnabled still spawns the sidecar with STATION_HOST=127.0.0.1 and no other bind address; no cited claim about the desktop changes.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/connections.md","note":"#6048 slice 7 adds only a test that a home with lanListenerEnabled still spawns the sidecar with STATION_HOST=127.0.0.1 and no other bind address; no cited claim about the desktop changes.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"#6048 slice 7 adds only a test that a home with lanListenerEnabled still spawns the sidecar with STATION_HOST=127.0.0.1 and no other bind address; no cited claim about the desktop changes.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"#6048 slice 7 adds only a test that a home with lanListenerEnabled still spawns the sidecar with STATION_HOST=127.0.0.1 and no other bind address; no cited claim about the desktop changes.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"#6048 slice 7 adds only a test that a home with lanListenerEnabled still spawns the sidecar with STATION_HOST=127.0.0.1 and no other bind address; no cited claim about the desktop changes.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"#6048 slice 7 adds only a test that a home with lanListenerEnabled still spawns the sidecar with STATION_HOST=127.0.0.1 and no other bind address; no cited claim about the desktop changes.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/native-releases.md","note":"#6048 slice 7 adds only a test that a home with lanListenerEnabled still spawns the sidecar with STATION_HOST=127.0.0.1 and no other bind address; no cited claim about the desktop changes.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"#6048 slice 7 adds only a test that a home with lanListenerEnabled still spawns the sidecar with STATION_HOST=127.0.0.1 and no other bind address; no cited claim about the desktop changes.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/nightly.md","note":"#6048 slice 7 adds only a test that a home with lanListenerEnabled still spawns the sidecar with STATION_HOST=127.0.0.1 and no other bind address; no cited claim about the desktop changes.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"#6048 slice 7 adds only a test that a home with lanListenerEnabled still spawns the sidecar with STATION_HOST=127.0.0.1 and no other bind address; no cited claim about the desktop changes.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/release-rings.md","note":"#6048 slice 7 adds only a test that a home with lanListenerEnabled still spawns the sidecar with STATION_HOST=127.0.0.1 and no other bind address; no cited claim about the desktop changes.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"#6048 slice 7 adds only a test that a home with lanListenerEnabled still spawns the sidecar with STATION_HOST=127.0.0.1 and no other bind address; no cited claim about the desktop changes.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/store-entry.md","note":"#6048 slice 7 adds only a test that a home with lanListenerEnabled still spawns the sidecar with STATION_HOST=127.0.0.1 and no other bind address; no cited claim about the desktop changes.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/store-listing.md","note":"#6048 slice 7 adds only a test that a home with lanListenerEnabled still spawns the sidecar with STATION_HOST=127.0.0.1 and no other bind address; no cited claim about the desktop changes.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/reference/api.md","note":"#6048 slice 7 adds only a test that a home with lanListenerEnabled still spawns the sidecar with STATION_HOST=127.0.0.1 and no other bind address; no cited claim about the desktop changes.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"#6048 slice 7 adds only a test that a home with lanListenerEnabled still spawns the sidecar with STATION_HOST=127.0.0.1 and no other bind address; no cited claim about the desktop changes.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/user/native-recovery.md","note":"#6048 slice 7 adds only a test that a home with lanListenerEnabled still spawns the sidecar with STATION_HOST=127.0.0.1 and no other bind address; no cited claim about the desktop changes.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"patches/android-native-keyring-store/README.md","note":"#6048 slice 7 adds only a test that a home with lanListenerEnabled still spawns the sidecar with STATION_HOST=127.0.0.1 and no other bind address; no cited claim about the desktop changes.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"src-server/services/connections/pion-peer/README.md","note":"#6048 slice 7 adds only a test that a home with lanListenerEnabled still spawns the sidecar with STATION_HOST=127.0.0.1 and no other bind address; no cited claim about the desktop changes.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"deploy/public-ingress/README.md","note":"#6048 slice 7 adds the lan-listener preview bind beside dynamic-route-publications, applies the managed refusal and saved configuration to the Wi-Fi listener controller; no other runtime composition changed, so other cited claims stand.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture.md","note":"#6048 slice 7 adds the lan-listener preview bind beside dynamic-route-publications, applies the managed refusal and saved configuration to the Wi-Fi listener controller; no other runtime composition changed, so other cited claims stand.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"#6048 slice 7 adds the lan-listener preview bind beside dynamic-route-publications, applies the managed refusal and saved configuration to the Wi-Fi listener controller; no other runtime composition changed, so other cited claims stand.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"#6048 slice 7 adds the lan-listener preview bind beside dynamic-route-publications, applies the managed refusal and saved configuration to the Wi-Fi listener controller; no other runtime composition changed, so other cited claims stand.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"#6048 slice 7 adds the lan-listener preview bind beside dynamic-route-publications, applies the managed refusal and saved configuration to the Wi-Fi listener controller; no other runtime composition changed, so other cited claims stand.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/hosted-execution-isolation.md","note":"#6048 slice 7 adds the lan-listener preview bind beside dynamic-route-publications, applies the managed refusal and saved configuration to the Wi-Fi listener controller; no other runtime composition changed, so other cited claims stand.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"#6048 slice 7 adds the lan-listener preview bind beside dynamic-route-publications, applies the managed refusal and saved configuration to the Wi-Fi listener controller; no other runtime composition changed, so other cited claims stand.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"#6048 slice 7 adds the lan-listener preview bind beside dynamic-route-publications, applies the managed refusal and saved configuration to the Wi-Fi listener controller; no other runtime composition changed, so other cited claims stand.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/plugin-installation-lifecycle.md","note":"#6048 slice 7 adds the lan-listener preview bind beside dynamic-route-publications, applies the managed refusal and saved configuration to the Wi-Fi listener controller; no other runtime composition changed, so other cited claims stand.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/principals.md","note":"#6048 slice 7 adds the lan-listener preview bind beside dynamic-route-publications, applies the managed refusal and saved configuration to the Wi-Fi listener controller; no other runtime composition changed, so other cited claims stand.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"#6048 slice 7 adds the lan-listener preview bind beside dynamic-route-publications, applies the managed refusal and saved configuration to the Wi-Fi listener controller; no other runtime composition changed, so other cited claims stand.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/registry-trust-policy.md","note":"#6048 slice 7 adds the lan-listener preview bind beside dynamic-route-publications, applies the managed refusal and saved configuration to the Wi-Fi listener controller; no other runtime composition changed, so other cited claims stand.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/task-dispatcher.md","note":"#6048 slice 7 adds the lan-listener preview bind beside dynamic-route-publications, applies the managed refusal and saved configuration to the Wi-Fi listener controller; no other runtime composition changed, so other cited claims stand.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"#6048 slice 7 adds the lan-listener preview bind beside dynamic-route-publications, applies the managed refusal and saved configuration to the Wi-Fi listener controller; no other runtime composition changed, so other cited claims stand.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"#6048 slice 7 adds the lan-listener preview bind beside dynamic-route-publications, applies the managed refusal and saved configuration to the Wi-Fi listener controller; no other runtime composition changed, so other cited claims stand.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"#6048 slice 7 adds the lan-listener preview bind beside dynamic-route-publications, applies the managed refusal and saved configuration to the Wi-Fi listener controller; no other runtime composition changed, so other cited claims stand.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"#6048 slice 7 adds the lan-listener preview bind beside dynamic-route-publications, applies the managed refusal and saved configuration to the Wi-Fi listener controller; no other runtime composition changed, so other cited claims stand.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/discord-gateway.md","note":"#6048 slice 7 adds the lan-listener preview bind beside dynamic-route-publications, applies the managed refusal and saved configuration to the Wi-Fi listener controller; no other runtime composition changed, so other cited claims stand.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"#6048 slice 7 adds the lan-listener preview bind beside dynamic-route-publications, applies the managed refusal and saved configuration to the Wi-Fi listener controller; no other runtime composition changed, so other cited claims stand.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"#6048 slice 7 adds the lan-listener preview bind beside dynamic-route-publications, applies the managed refusal and saved configuration to the Wi-Fi listener controller; no other runtime composition changed, so other cited claims stand.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"#6048 slice 7 adds the lan-listener preview bind beside dynamic-route-publications, applies the managed refusal and saved configuration to the Wi-Fi listener controller; no other runtime composition changed, so other cited claims stand.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"#6048 slice 7 adds the lan-listener preview bind beside dynamic-route-publications, applies the managed refusal and saved configuration to the Wi-Fi listener controller; no other runtime composition changed, so other cited claims stand.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"#6048 slice 7 adds the lan-listener preview bind beside dynamic-route-publications, applies the managed refusal and saved configuration to the Wi-Fi listener controller; no other runtime composition changed, so other cited claims stand.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/api.md","note":"#6048 slice 7 adds the lan-listener preview bind beside dynamic-route-publications, applies the managed refusal and saved configuration to the Wi-Fi listener controller; no other runtime composition changed, so other cited claims stand.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/config.md","note":"#6048 slice 7 adds the lan-listener preview bind beside dynamic-route-publications, applies the managed refusal and saved configuration to the Wi-Fi listener controller; no other runtime composition changed, so other cited claims stand.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"#6048 slice 7 adds the lan-listener preview bind beside dynamic-route-publications, applies the managed refusal and saved configuration to the Wi-Fi listener controller; no other runtime composition changed, so other cited claims stand.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"#6048 slice 7 adds the lan-listener preview bind beside dynamic-route-publications, applies the managed refusal and saved configuration to the Wi-Fi listener controller; no other runtime composition changed, so other cited claims stand.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"#6048 slice 7 adds the lan-listener preview bind beside dynamic-route-publications, applies the managed refusal and saved configuration to the Wi-Fi listener controller; no other runtime composition changed, so other cited claims stand.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"#6048 slice 7 adds the lan-listener preview bind beside dynamic-route-publications, applies the managed refusal and saved configuration to the Wi-Fi listener controller; no other runtime composition changed, so other cited claims stand.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/user/settings.md","note":"#6048 slice 7 adds the lan-listener preview bind beside dynamic-route-publications, applies the managed refusal and saved configuration to the Wi-Fi listener controller; no other runtime composition changed, so other cited claims stand.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"examples/fieldwork-review/README.md","note":"#6048 slice 7 adds the lan-listener preview bind beside dynamic-route-publications, applies the managed refusal and saved configuration to the Wi-Fi listener controller; no other runtime composition changed, so other cited claims stand.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture.md","note":"#6048 slice 7 only configures the Wi-Fi listener controller from the saved config and passes it to stationHonoServer; no cited claim changes.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"#6048 slice 7 only configures the Wi-Fi listener controller from the saved config and passes it to stationHonoServer; no cited claim changes.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"#6048 slice 7 only configures the Wi-Fi listener controller from the saved config and passes it to stationHonoServer; no cited claim changes.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/design/strands-migration.md","note":"#6048 slice 7 only configures the Wi-Fi listener controller from the saved config and passes it to stationHonoServer; no cited claim changes.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"#6048 slice 7 only configures the Wi-Fi listener controller from the saved config and passes it to stationHonoServer; no cited claim changes.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"#6048 slice 7 only configures the Wi-Fi listener controller from the saved config and passes it to stationHonoServer; no cited claim changes.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"#6048 slice 7 only configures the Wi-Fi listener controller from the saved config and passes it to stationHonoServer; no cited claim changes.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"#6048 slice 7 only configures the Wi-Fi listener controller from the saved config and passes it to stationHonoServer; no cited claim changes.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/reference/config.md","note":"#6048 slice 7 only configures the Wi-Fi listener controller from the saved config and passes it to stationHonoServer; no cited claim changes.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"#6048 slice 7 only configures the Wi-Fi listener controller from the saved config and passes it to stationHonoServer; no cited claim changes.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"#6048 slice 7 only configures the Wi-Fi listener controller from the saved config and passes it to stationHonoServer; no cited claim changes.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"#6048 slice 7 only configures the Wi-Fi listener controller from the saved config and passes it to stationHonoServer; no cited claim changes.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"#6048 slice 7 only configures the Wi-Fi listener controller from the saved config and passes it to stationHonoServer; no cited claim changes.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/design/process-supervisor.md","note":"#6048 slice 7 lets the provider attach optional Wi-Fi listeners after the primary listener (same app and terminal gateway, unheld link path) and passes them to discovery.bound; the api/api-local behavior cited elsewhere is unchanged.","inputs":["src-server/runtime/frameworks/voltagent-hono-runtime.ts"]},
+
+    {"path":"docs/guides/development.md","note":"#6048 slice 7 lets the provider attach optional Wi-Fi listeners after the primary listener (same app and terminal gateway, unheld link path) and passes them to discovery.bound; the api/api-local behavior cited elsewhere is unchanged.","inputs":["src-server/runtime/frameworks/voltagent-hono-runtime.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"#6048 slice 7 lets the provider attach optional Wi-Fi listeners after the primary listener (same app and terminal gateway, unheld link path) and passes them to discovery.bound; the api/api-local behavior cited elsewhere is unchanged.","inputs":["src-server/runtime/frameworks/voltagent-hono-runtime.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"#6048 slice 7 lets the provider attach optional Wi-Fi listeners after the primary listener (same app and terminal gateway, unheld link path) and passes them to discovery.bound; the api/api-local behavior cited elsewhere is unchanged.","inputs":["src-server/runtime/frameworks/voltagent-hono-runtime.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"#6048 slice 7 lets the provider attach optional Wi-Fi listeners after the primary listener (same app and terminal gateway, unheld link path) and passes them to discovery.bound; the api/api-local behavior cited elsewhere is unchanged.","inputs":["src-server/runtime/frameworks/voltagent-hono-runtime.ts"]},
+
+    {"path":"docs/design/process-supervisor.md","note":"#6048 slice 7 adds the optional ListenerLink.listenUnheld (direct and supervised) and the shared listenDirect helper; the named stable listeners, adoption, spares and drain protocol cited elsewhere are unchanged.","inputs":["src-server/runtime/bootstrap/supervisor-link.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"#6048 slice 7 adds the optional ListenerLink.listenUnheld (direct and supervised) and the shared listenDirect helper; the named stable listeners, adoption, spares and drain protocol cited elsewhere are unchanged.","inputs":["src-server/runtime/bootstrap/supervisor-link.ts"]},
+
+    {"path":"docs/design/process-supervisor.md","note":"#6048 slice 7 adds one test for an unheld listener under drain; existing cited tests unchanged.","inputs":["src-server/runtime/bootstrap/__tests__/supervisor-link.test.ts"]},
+
+    {"path":"docs/decisions/telemetry-tiers.md","note":"#6048 slice 7 adds only the lanListenerEnabled boolean property; no other schema property changed.","inputs":["schemas/app.schema.json"]},
+
+    {"path":"docs/design/plugin-installation-lifecycle.md","note":"#6048 slice 7 adds only the lanListenerEnabled boolean property; no other schema property changed.","inputs":["schemas/app.schema.json"]},
+
+    {"path":"docs/design/registry-trust-policy.md","note":"#6048 slice 7 adds only the lanListenerEnabled boolean property; no other schema property changed.","inputs":["schemas/app.schema.json"]},
+
+    {"path":"docs/guides/plugins.md","note":"#6048 slice 7 adds only the lanListenerEnabled boolean property; no other schema property changed.","inputs":["schemas/app.schema.json"]},
+
+    {"path":"docs/reference/config.md","note":"#6048 slice 7 adds only the lanListenerEnabled boolean property; no other schema property changed.","inputs":["schemas/app.schema.json"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"#6048 slice 7 adds only the lanListenerEnabled boolean property; no other schema property changed.","inputs":["schemas/app.schema.json"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"#6048 slice 7 adds only the lanListenerEnabled station setting; existing labels and help are unchanged.","inputs":["packages/contracts/src/settings-registry.ts"]},
+
+    {"path":"docs/design/settings-launch-triage.md","note":"#6048 slice 7 adds only the lanListenerEnabled station setting; existing labels and help are unchanged.","inputs":["packages/contracts/src/settings-registry.ts"]},
+
+    {"path":"docs/guides/discord-gateway.md","note":"#6048 slice 7 adds only the lanListenerEnabled station setting; existing labels and help are unchanged.","inputs":["packages/contracts/src/settings-registry.ts"]},
+
+    {"path":"docs/reference/config.md","note":"#6048 slice 7 adds only the lanListenerEnabled station setting; existing labels and help are unchanged.","inputs":["packages/contracts/src/settings-registry.ts"]},
+
+    {"path":"docs/reference/api.md","note":"#6048 slice 7 adds lanListenerEnabled to AppConfig and the LanListenerStatus type; existing types unchanged.","inputs":["packages/contracts/src/config.ts"]},
+
+    {"path":"docs/reference/config.md","note":"#6048 slice 7 adds lanListenerEnabled to AppConfig and the LanListenerStatus type; existing types unchanged.","inputs":["packages/contracts/src/config.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"#6048 slice 7 adds lanListenerEnabled to AppConfig and the LanListenerStatus type; existing types unchanged.","inputs":["packages/contracts/src/config.ts"]},
+
+    {"path":"docs/design/offline-outbound-queue.md","note":"#6048 slice 7 adds the lanListenerEnabled gates (operator, managed, preview), lanListenerStatus on the read and configures the Wi-Fi listener before discovery on save; other config route behavior unchanged.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"#6048 slice 7 adds the lanListenerEnabled gates (operator, managed, preview), lanListenerStatus on the read and configures the Wi-Fi listener before discovery on save; other config route behavior unchanged.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"#6048 slice 7 adds the lanListenerEnabled gates (operator, managed, preview), lanListenerStatus on the read and configures the Wi-Fi listener before discovery on save; other config route behavior unchanged.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/reference/api.md","note":"#6048 slice 7 adds the lanListenerEnabled gates (operator, managed, preview), lanListenerStatus on the read and configures the Wi-Fi listener before discovery on save; other config route behavior unchanged.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/reference/config.md","note":"#6048 slice 7 adds the lanListenerEnabled gates (operator, managed, preview), lanListenerStatus on the read and configures the Wi-Fi listener before discovery on save; other config route behavior unchanged.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"#6048 slice 7 adds the lanListenerEnabled gates (operator, managed, preview), lanListenerStatus on the read and configures the Wi-Fi listener before discovery on save; other config route behavior unchanged.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"#6048 slice 7 adds the lanListenerEnabled gates (operator, managed, preview), lanListenerStatus on the read and configures the Wi-Fi listener before discovery on save; other config route behavior unchanged.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/decisions/telemetry-tiers.md","note":"#6048 slice 7 adds one Wi-Fi listener route test; existing cited tests unchanged.","inputs":["src-server/routes/system/__tests__/config.routes.test.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"#6048 slice 7 adds one Wi-Fi listener route test; existing cited tests unchanged.","inputs":["src-server/routes/system/__tests__/config.routes.test.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"#6048 slice 7: discovery also advertises Wi-Fi listener addresses with their port (transport=http) and reports localOnly false while one listens; app-origin, interface and withdrawal behavior otherwise unchanged.","inputs":["src-server/services/connections/lan-discovery.ts"]},
+
+    {"path":"docs/reference/config.md","note":"#6048 slice 7: discovery also advertises Wi-Fi listener addresses with their port (transport=http) and reports localOnly false while one listens; app-origin, interface and withdrawal behavior otherwise unchanged.","inputs":["src-server/services/connections/lan-discovery.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"#6048 slice 7: discovery also advertises Wi-Fi listener addresses with their port (transport=http) and reports localOnly false while one listens; app-origin, interface and withdrawal behavior otherwise unchanged.","inputs":["src-server/services/connections/lan-discovery.ts"]},
+
+    {"path":"docs/user/settings.md","note":"#6048 slice 7 adds the Accept connections from this Wi-Fi switch and status line only when the server reports lanListenerStatus; without the preview the page is unchanged.","inputs":["src-ui/src/views/station/NearbyDiscovery.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Only a new Wi-Fi listener paragraph was added; no claim other pages cite changed.","inputs":["docs/guides/development.md"]},
+
+    {"path":"docs/design/process-supervisor.md","note":"Only a new Wi-Fi listener paragraph was added; no claim other pages cite changed.","inputs":["docs/guides/development.md"]},
+
+    {"path":"docs/guides/testing.md","note":"Only a new Wi-Fi listener paragraph was added; no claim other pages cite changed.","inputs":["docs/guides/development.md"]},
+
+    {"path":"packages/shared/README.md","note":"Only a new Wi-Fi listener paragraph was added; no claim other pages cite changed.","inputs":["docs/guides/development.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Only a new Wi-Fi listener paragraph was added; no claim other pages cite changed.","inputs":["docs/guides/development.md"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Only a new Wi-Fi listener subsection and owner link were added; anchors and claims other pages cite are unchanged.","inputs":["docs/guides/connections.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Only lanListenerEnabled was added to the managed-policy refusal sentence; nothing other pages cite changed.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Only lanListenerEnabled was added to the managed-policy refusal sentence; nothing other pages cite changed.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Only a preview row and a Nearby Stations sentence were added; nothing other pages cite changed.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Only a preview row and a Nearby Stations sentence were added; nothing other pages cite changed.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Only the new Wi-Fi listener entry was added; nothing other pages cite changed.","inputs":["docs/reference/config.md"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Only the new Wi-Fi listener entry was added; nothing other pages cite changed.","inputs":["docs/reference/config.md"]},
+
+    {"path":"docs/design/automations.md","note":"Only a Wi-Fi listener paragraph was added in the Nearby section; nothing other pages cite changed.","inputs":["docs/security/remote-access-threat-model.md"]}
+  ]
+}

@@ -408,6 +408,24 @@ describe('approval inbox notifications', () => {
     });
   });
 
+  test('the single-call Claude approval inbox card offers only Allow once and Deny', async () => {
+    await emit('orchestration:event', {
+      event: {
+        createdAt: new Date().toISOString(),
+        method: 'request.opened',
+        payload: { toolName: 'mcp__reports__read', singleCallApproval: true },
+        provider: 'claude',
+        requestId: 'req-reports',
+        eventId: 'event-reports',
+        requestType: 'approval',
+        threadId: 'thread-reports',
+        title: 'Allow Reports',
+      },
+    });
+    const [card] = await notificationService.list();
+    expect(card?.actions?.map(({ id }) => id)).toEqual(['accept', 'decline']);
+  });
+
   test('offers the session-wide grant only where the adapter marked the request, and sends the typed scope', async () => {
     const openShell = (requestId: string, payload: Record<string, unknown>) =>
       emit('orchestration:event', {
@@ -419,7 +437,7 @@ describe('approval inbox notifications', () => {
             rawInput: { action: 'shell' },
             ...payload,
           },
-          provider: 'opencode',
+          provider: 'acp',
           requestId,
           eventId: `event-${requestId}`,
           requestType: 'approval',
@@ -1008,6 +1026,157 @@ describe('approval inbox notifications', () => {
     expect(orchestrationService.dispatch).not.toHaveBeenCalled();
   });
 
+  describe('#6083: a request ID reused on a thread', () => {
+    const opening = (eventId: string) => ({
+      event: {
+        createdAt: new Date().toISOString(),
+        eventId,
+        method: 'request.opened',
+        payload: { toolName: 'bash.exec' },
+        provider: 'codex',
+        requestId: 'req-reused',
+        requestType: 'approval',
+        threadId: 'thread-reused',
+        title: 'Needs approval',
+      },
+    });
+    const resolution = (status: 'approved' | 'expired') => ({
+      event: {
+        createdAt: new Date().toISOString(),
+        method: 'request.resolved',
+        provider: 'codex',
+        requestId: 'req-reused',
+        status,
+        threadId: 'thread-reused',
+      },
+    });
+
+    test.each(['actioned', 'expired', 'dismissed'] as const)(
+      'after a %s card, the later opening gets a live card of its own, and decisions settle only it',
+      async (prior) => {
+        await emit('orchestration:event', opening('event-a'));
+        const [first] = await notificationService.list();
+        if (prior === 'dismissed') await notificationService.dismiss(first!.id);
+        else
+          await emit(
+            'orchestration:event',
+            resolution(prior === 'expired' ? 'expired' : 'approved'),
+          );
+        expect(
+          (await notificationService.list()).find(({ id }) => id === first!.id),
+        ).toMatchObject({ status: prior });
+
+        await emit('orchestration:event', opening('event-b'));
+        const cards = await notificationService.list();
+        expect(cards).toHaveLength(2);
+        const earlier = cards.find(({ id }) => id === first!.id);
+        const later = cards.find(({ id }) => id !== first!.id);
+        // The earlier card keeps its settled status and its own event.
+        expect(earlier).toMatchObject({
+          status: prior,
+          metadata: expect.objectContaining({ requestEventId: 'event-a' }),
+        });
+        expect(later).toMatchObject({
+          status: 'delivered',
+          metadata: expect.objectContaining({
+            requestEventId: 'event-b',
+            requestKey: 'orchestration:thread-reused:req-reused',
+          }),
+        });
+
+        // Decisions are bound to the later opening's event.
+        vi.mocked(orchestrationService.dispatch).mockClear();
+        await notificationService.action(later!.id, 'accept');
+        expect(orchestrationService.dispatch).toHaveBeenCalledWith({
+          type: 'respondToRequest',
+          threadId: 'thread-reused',
+          requestId: 'req-reused',
+          expectedRequestEventId: 'event-b',
+          decision: 'accept',
+        });
+        const settled = await notificationService.list();
+        expect(settled.find(({ id }) => id === later!.id)).toMatchObject({
+          status: 'actioned',
+        });
+        expect(settled.find(({ id }) => id === first!.id)).toMatchObject({
+          status: prior,
+        });
+      },
+    );
+
+    test.each(['dismissing', 'clearing activity of'] as const)(
+      '%s the superseded card declines nothing, and the live card still settles',
+      async (how) => {
+        await emit('orchestration:event', opening('event-a'));
+        const [first] = await notificationService.list();
+        await emit('orchestration:event', opening('event-b'));
+        const later = (await notificationService.list()).find(
+          ({ id }) => id !== first!.id,
+        );
+        expect(later).toMatchObject({ status: 'delivered' });
+        vi.mocked(orchestrationService.dispatch).mockClear();
+
+        if (how === 'dismissing') await notificationService.dismiss(first!.id);
+        else await notificationService.clearActivity();
+        await notificationService.drainAsyncDispatch();
+        // The live request that reused the ID is not answered for anyone.
+        expect(orchestrationService.dispatch).not.toHaveBeenCalled();
+        expect(
+          (await notificationService.list()).find(({ id }) => id === later!.id),
+        ).toMatchObject({ status: 'delivered' });
+
+        await emit('orchestration:event', resolution('approved'));
+        expect(
+          (await notificationService.list()).find(({ id }) => id === later!.id),
+        ).toMatchObject({ status: 'actioned' });
+      },
+    );
+
+    test('dismissing a live card declines only the opening it was for', async () => {
+      await emit('orchestration:event', opening('event-a'));
+      const [card] = await notificationService.list();
+      await notificationService.dismiss(card!.id);
+      await notificationService.drainAsyncDispatch();
+      expect(orchestrationService.dispatch).toHaveBeenCalledWith({
+        type: 'respondToRequest',
+        threadId: 'thread-reused',
+        requestId: 'req-reused',
+        expectedRequestEventId: 'event-a',
+        decision: 'decline',
+      });
+    });
+
+    test('a rewrite for the same opening still dedupes to its one card', async () => {
+      await emit('orchestration:event', opening('event-a'));
+      await emit('orchestration:event', opening('event-a'));
+      expect(await notificationService.list()).toHaveLength(1);
+    });
+
+    test('a later opening while the earlier card is still live expires it and delivers its own', async () => {
+      await emit('orchestration:event', opening('event-a'));
+      const [first] = await notificationService.list();
+      await emit('orchestration:event', opening('event-b'));
+      const cards = await notificationService.list();
+      expect(cards).toHaveLength(2);
+      expect(cards.find(({ id }) => id === first!.id)).toMatchObject({
+        status: 'expired',
+      });
+      expect(cards.find(({ id }) => id !== first!.id)).toMatchObject({
+        status: 'delivered',
+        metadata: expect.objectContaining({ requestEventId: 'event-b' }),
+      });
+      // Its resolution settles the live card only.
+      await emit('orchestration:event', resolution('approved'));
+      const settled = await notificationService.list();
+      expect(settled.find(({ id }) => id !== first!.id)).toMatchObject({
+        status: 'actioned',
+      });
+      expect(settled.find(({ id }) => id === first!.id)).toMatchObject({
+        status: 'expired',
+      });
+    });
+  });
+
   test('creates notifications for approval registry requests and actions them through the registry', async () => {
     const approvalPromise = approvalRegistry.register('approval-1', {
       metadata: {
@@ -1242,6 +1411,132 @@ describe('approval inbox notifications', () => {
       },
     });
   }
+
+  test.each([
+    [
+      'station-agent tool',
+      'station-agent',
+      { toolName: 'Bash' },
+      ['accept', 'decline'],
+    ],
+    [
+      'Codex MCP form',
+      'codex',
+      {
+        requestedSchema: {
+          type: 'object',
+          properties: { reason: { type: 'string' } },
+        },
+      },
+      ['decline'],
+    ],
+    [
+      'Codex URL-mode MCP request',
+      'codex',
+      {
+        serverName: 'fixture',
+        mode: 'url',
+        url: 'https://fixture.example/continue',
+        elicitationId: 'fixture-elicitation',
+      },
+      ['decline'],
+    ],
+    [
+      'Claude tool',
+      'claude',
+      { toolName: 'Bash' },
+      ['accept', 'acceptForSession', 'decline'],
+    ],
+  ] as const)(
+    'keeps only current choices on a restored %s approval notification',
+    async (_name, engine, payload, decisions) => {
+      const request = {
+        method: 'request.opened',
+        eventId: 'original-approval-event',
+        threadId: 'restored-session',
+        requestId: 'pending-approval',
+        requestType: 'approval',
+        provider: engine,
+        title: 'Review request',
+        createdAt: new Date().toISOString(),
+        payload,
+      } as const;
+      const requestKey = 'orchestration:restored-session:pending-approval';
+      const previous = await notificationService.schedule('approval-inbox', {
+        category: 'approval-request',
+        title: request.title,
+        actions: [
+          { id: 'accept', label: 'Allow once', variant: 'primary' },
+          {
+            id: 'acceptForSession',
+            label: 'Allow for this session',
+            variant: 'secondary',
+          },
+          { id: 'decline', label: 'Deny', variant: 'danger' },
+        ],
+        dedupeTag: requestKey,
+        metadata: {
+          provider: engine,
+          requestKind: 'orchestration',
+          requestKey,
+          requestEventId: request.eventId,
+          requestId: request.requestId,
+          threadId: request.threadId,
+        },
+      });
+      vi.mocked(orchestrationService.readRequestOutcome).mockReturnValue({
+        state: 'open',
+        request,
+      });
+      let signalRewriteEntered!: () => void;
+      let releaseRewrite!: () => void;
+      const rewriteEntered = new Promise<void>((resolve) => {
+        signalRewriteEntered = resolve;
+      });
+      const rewriteReleased = new Promise<void>((resolve) => {
+        releaseRewrite = resolve;
+      });
+      const schedule = notificationService.schedule.bind(notificationService);
+      const isUrl = 'mode' in payload && payload.mode === 'url';
+      const rewrite = isUrl
+        ? vi
+            .spyOn(notificationService, 'schedule')
+            .mockImplementationOnce(async (...args) => {
+              signalRewriteEntered();
+              await rewriteReleased;
+              return schedule(...args);
+            })
+        : undefined;
+      const unsubscribe = wireApprovalInboxNotifications(
+        bus,
+        provider,
+        notificationService,
+        logger,
+      );
+      try {
+        if (isUrl) {
+          await rewriteEntered;
+          const duringRewrite = await notificationService.get(previous.id);
+          expect(duringRewrite?.actions).toEqual([]);
+          await expect(
+            notificationService.action(previous.id, 'accept'),
+          ).resolves.toBe('not-actionable');
+          expect(orchestrationService.dispatch).not.toHaveBeenCalled();
+        }
+        releaseRewrite();
+        await notificationService.drainAsyncDispatch();
+        const restored = (await notificationService.list()).find(
+          ({ id }) => id === previous.id,
+        );
+        expect(restored?.status).toBe('delivered');
+        expect(restored?.actions?.map(({ id }) => id)).toEqual(decisions);
+      } finally {
+        releaseRewrite();
+        rewrite?.mockRestore();
+        unsubscribe();
+      }
+    },
+  );
 
   test.each([
     [
@@ -1526,7 +1821,7 @@ describe('approval inbox notifications', () => {
     const [orchestrationNotification] = await notificationService.list();
     await expect(
       notificationService.action(orchestrationNotification.id, 'allow-all'),
-    ).rejects.toThrow('Unsupported orchestration approval action');
+    ).resolves.toBe('not-actionable');
 
     const registryApprovalPromise = approvalRegistry.register('approval-2', {
       metadata: {
@@ -1547,7 +1842,7 @@ describe('approval inbox notifications', () => {
 
     await expect(
       notificationService.action(registryNotification.id, 'allow-all'),
-    ).rejects.toThrow('Unsupported registry approval action');
+    ).resolves.toBe('not-actionable');
 
     approvalRegistry.resolve('approval-2', false);
     await expect(registryApprovalPromise).resolves.toBe(false);

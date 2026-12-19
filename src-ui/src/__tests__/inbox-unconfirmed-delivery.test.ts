@@ -134,7 +134,7 @@ describe('an unconfirmed delivery is a flag, not a lane (#5398)', () => {
       expect(partition.recentlyFinished).toHaveLength(1);
       const row = partition.recentlyFinished[0]!;
       expect(workStatus(row, NOW, facts.get(row.id))).toMatchObject({
-        word: 'Done',
+        word: 'Idle',
         lane: 'finished',
       });
       expect(facts.get(row.id)?.unconfirmedDelivery).toEqual([
@@ -182,7 +182,7 @@ describe('an unconfirmed delivery is a flag, not a lane (#5398)', () => {
       },
     ]);
     expect(workStatus(items[0]!, NOW, facts.get(items[0]!.id)).word).toBe(
-      'Done',
+      'Idle',
     );
   });
 
@@ -265,7 +265,7 @@ describe('an unconfirmed delivery is a flag, not a lane (#5398)', () => {
     );
     expect(items).toHaveLength(1);
     expect(workStatus(items[0]!, NOW, facts.get(items[0]!.id))).toMatchObject({
-      word: 'Running',
+      word: 'Working',
       lane: 'running',
     });
     expect(facts.get(items[0]!.id)?.unconfirmedDelivery).toHaveLength(1);

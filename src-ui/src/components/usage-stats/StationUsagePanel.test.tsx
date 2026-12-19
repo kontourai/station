@@ -63,7 +63,7 @@ test('operator breakdown preserves measured zero, unknown attribution, and hides
       },
     },
   };
-  const view = render(<StationUsagePanel />);
+  const view = render(<StationUsagePanel explorer />);
   fireEvent.click(screen.getByRole('button', { name: 'View station usage' }));
   fireEvent.click(screen.getByText('Tokens & costs'));
   const provider = screen.getByRole('row', { name: /^codex/ });
@@ -75,6 +75,11 @@ test('operator breakdown preserves measured zero, unknown attribution, and hides
   expect(
     screen.getByRole('row', { name: /^Unknown \/ unallocated/ }).textContent,
   ).toContain('——');
+  fireEvent.change(screen.getByRole('searchbox', { name: 'Filter rows' }), {
+    target: { value: 'CodEX' },
+  });
+  expect(screen.queryByRole('row', { name: /^Unknown/ })).toBeNull();
+  expect(screen.getByRole('row', { name: /^codex/ })).toBeTruthy();
   fireEvent.change(screen.getByRole('combobox', { name: 'Breakdown' }), {
     target: { value: 'principal' },
   });

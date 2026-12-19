@@ -1,0 +1,7 @@
+{
+  "revision": "ff19d57d6ab73050b5d43eb99cae93ae960812ff",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Added the client/session-engine-mode SDK subpath and load it on use from the dock's chat input hook; no documented behaviour changes beyond the SDK reference line","inputs":["src-ui/src/__tests__/useChatInput.engineModelGate.test.tsx"]}
+  ]
+}

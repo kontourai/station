@@ -1,0 +1,43 @@
+.room-follow {
+  flex: none;
+  padding: var(--k-space-2) var(--k-space-4);
+  border-bottom: var(--k-border-thin) solid var(--k-line);
+  background: var(--k-panel);
+}
+
+/* Operators see the route in the copy controls above this device switch. */
+.room-standby--source + .room-follow--manual .status-summary__identity {
+  display: none;
+}
+
+.room-follow__route,
+.room-follow__switch {
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-2);
+}
+
+.room-follow__route bdi {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.room-follow__route > [aria-hidden] {
+  color: var(--k-action);
+}
+
+.room-follow .status-summary__action {
+  max-width: 100%;
+  margin-inline-start: auto;
+}
+
+.room-follow .action-row {
+  justify-content: flex-end;
+  font-size: var(--k-text-sm);
+}
+
+.room-follow__switch {
+  cursor: pointer;
+  min-height: var(--touch-target-min, var(--k-space-5));
+}

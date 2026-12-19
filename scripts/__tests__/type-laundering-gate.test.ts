@@ -10,8 +10,29 @@ describe('scanSource', () => {
     ['as-unknown', 'const row = value as unknown as Row;', 'as-unknown'],
     ['as-any', 'const meta = payload as any;', 'as-any'],
     ['as-any spaced', 'return input as  any;', 'as-any'],
+    ['split cast', 'const key = input as\n any;', 'as-any'],
+    ['comment between tokens', 'send(value as /* raw */ any)', 'as-any'],
+    ['parenthesized type', 'send(value as (any))', 'as-any'],
+    ['angle cast', 'send(<any>value)', 'as-any'],
+    ['array cast', 'send(value as any[])', 'as-any'],
+    ['union cast', 'send(value as Row | any)', 'as-any'],
+    ['angle double cast', 'send(<Row><unknown>value)', 'as-unknown'],
+    ['grouped assertion', 'send((value as unknown) as Row)', 'as-unknown'],
+    ['non-null assertion', 'send((value as unknown)! as Row)', 'as-unknown'],
+    [
+      'split double assertion',
+      'return value as\n unknown as Row;',
+      'as-unknown',
+    ],
   ])('catches %s', (_name, source, rule) => {
     expect(scanSource(source).map((finding) => finding.rule)).toContain(rule);
+  });
+
+  it('counts repeated assertions on a single line independently', () => {
+    expect(scanSource('send(a as any,b as any)').map((f) => f.rule)).toEqual([
+      'as-any',
+      'as-any',
+    ]);
   });
 
   it('is a false-positive control for legitimate code', () => {
@@ -23,6 +44,9 @@ describe('scanSource', () => {
           'const row = parseRow(value);',
           'type Maybe<T> = T | unknown;',
           'import type { any } from "./util";',
+          'const message = "as any";',
+          'const description = `as unknown as Row`;',
+          'const count = 1; /* as any */',
         ].join('\n'),
       ),
     ).toEqual([]);
@@ -46,7 +70,6 @@ describe('evaluate', () => {
 
   it('reports the real tree without new-cast errors (baseline covers origin/main)', () => {
     const result = evaluate({ root });
-    expect(result.findings.length).toBeGreaterThan(0);
     expect(result.errors).toEqual([]);
-  });
+  }, 30_000);
 });

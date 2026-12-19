@@ -94,7 +94,6 @@ export default function ReportProblemDialog({
 
   return (
     <Dialog
-      eyebrow="Feedback"
       title="Report a problem"
       subtitle="Review what will be included. Nothing is sent until you choose where it goes."
       closeLabel="Close report a problem"

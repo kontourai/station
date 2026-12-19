@@ -2,6 +2,9 @@
  * @vitest-environment jsdom
  */
 
+import type { AttentionItem } from '@kontourai/station-contracts/attention';
+import type { Notification } from '@kontourai/station-contracts/notification';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
   cleanup,
@@ -12,6 +15,7 @@ import {
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 let pendingCount = 0;
+let attentionItems: AttentionItem[] = [];
 let connectionStatus: 'connected' | 'connecting' | 'error' = 'connected';
 let connectionReason: string | null = null;
 let connectionFailureStreak = 0;
@@ -57,15 +61,26 @@ vi.mock('@kontourai/station-connect', async (importOriginal) => ({
   usePendingPairingApproval: () => pendingApprovalRecord,
 }));
 
-vi.mock('@kontourai/station-sdk', () => ({
+vi.mock('@kontourai/station-sdk', async (original) => ({
+  ...(await original<typeof import('@kontourai/station-sdk')>()),
   // #4519: the connected Station has no managed policy.
   useManagedPolicyStatusQuery: () => ({ data: { state: 'none' } }),
+  useNotificationsQuery: () => ({ isLoading: false }),
   useAttentionQuery: () => ({
-    data: { items: [], pendingCount },
+    data: {
+      items: attentionItems,
+      pendingCount,
+      needsYouCount: Math.max(0, pendingCount - 2),
+    },
   }),
 }));
 
 vi.mock('../contexts/ApiBaseContext', () => ({
+  useHostRequestAuthorityScope: () => ({
+    apiBase: 'http://station.test',
+    authorityKey: 'header-fixture',
+    isCurrent: () => true,
+  }),
   useApiBase: () => ({ apiBase: 'http://station.test' }),
 }));
 
@@ -102,7 +117,7 @@ import {
   consumePendingConnectionsModal,
   OPEN_CONNECTIONS_MODAL_EVENT,
 } from '../lib/connectionModalEvents';
-import { readRecentStations } from '../lib/stationSwitcher';
+import { readRecentStations } from '../lib/recentStations';
 
 test("the menu's header says the Station in use is reconnecting, and when it was last checked", async () => {
   connectionStatus = 'error';
@@ -129,6 +144,22 @@ test("the menu's header says the Station in use is reconnecting, and when it was
     recheck.mockClear();
     cleanup();
   }
+});
+
+test('the Station chip opens a keyboard-navigable menu and Escape returns focus', async () => {
+  renderHeader();
+  const trigger = screen.getByRole('button', { name: /Station menu$/ });
+  trigger.focus();
+  fireEvent.click(trigger);
+  await screen.findByRole('menu', { name: 'Choose Station' });
+
+  const manage = screen.getByRole('menuitem', { name: 'Manage Station' });
+  fireEvent.keyDown(document.activeElement ?? document.body, { key: 'End' });
+  expect(document.activeElement).toBe(manage);
+  fireEvent.keyDown(manage, { key: 'Escape' });
+
+  expect(screen.queryByRole('menu', { name: 'Choose Station' })).toBeNull();
+  expect(document.activeElement).toBe(trigger);
 });
 
 test('Manage Station opens the Station page and hands focus back to a surviving header opener', async () => {
@@ -239,6 +270,7 @@ function renderHeader(
   onOpenNotifications = vi.fn(),
   onOpenConnections = vi.fn(),
   onOpenStation = vi.fn(),
+  queryClient?: QueryClient,
 ) {
   render(
     <HeaderActions
@@ -257,7 +289,15 @@ function renderHeader(
       onToggleOverflow={vi.fn()}
       onViewAllNotifications={vi.fn()}
     />,
-    { wrapper: KeyboardShortcutsProvider },
+    {
+      wrapper: queryClient
+        ? ({ children }) => (
+            <QueryClientProvider client={queryClient}>
+              <KeyboardShortcutsProvider>{children}</KeyboardShortcutsProvider>
+            </QueryClientProvider>
+          )
+        : KeyboardShortcutsProvider,
+    },
   );
   return onOpenNotifications;
 }
@@ -272,6 +312,7 @@ function renderConnButton() {
 describe('HeaderActions attention badge', () => {
   beforeEach(() => {
     pendingCount = 0;
+    attentionItems = [];
     connectionStatus = 'connected';
     connectionReason = null;
     savedConnections = [SAVED_STATION];
@@ -279,12 +320,12 @@ describe('HeaderActions attention badge', () => {
     pendingApprovalRecord = null;
   });
 
-  test('exposes the projection count in the badge and accessible label', () => {
-    pendingCount = 3;
+  test('the bell uses the Needs you count while the general pending count includes updates', () => {
+    pendingCount = 5;
     const onOpenNotifications = renderHeader();
 
     const notifications = screen.getByRole('button', {
-      name: 'Notifications, 3 need attention',
+      name: 'Inbox, 3 need you',
     });
     expect(notifications.textContent).toContain('3');
 
@@ -292,10 +333,58 @@ describe('HeaderActions attention badge', () => {
     expect(onOpenNotifications).toHaveBeenCalledOnce();
   });
 
+  test('the badge ignores notifications and changes only with the server count', () => {
+    const time = '2026-12-08T12:00:00Z';
+    pendingCount = 3;
+    attentionItems = [
+      {
+        id: 'approval:badge',
+        kind: 'approval',
+        title: 'Fixture approval',
+        source: {
+          notificationId: 'badge',
+          notificationSource: 'approval-inbox',
+        },
+        actions: [],
+        createdAt: time,
+        updatedAt: time,
+      },
+    ];
+    const client = new QueryClient();
+    const key = [
+      'notifications',
+      'http://station.test',
+      'header-fixture',
+      { inbox: true },
+    ];
+    renderHeader(undefined, undefined, undefined, client);
+    expect(
+      screen.getByRole('button', { name: 'Inbox, 1 needs you' }),
+    ).toBeTruthy();
+
+    const terminal: Notification = {
+      id: 'badge',
+      source: 'approval-inbox',
+      category: 'approval-request',
+      title: 'Fixture approval',
+      status: 'expired',
+      priority: 'normal',
+      createdAt: time,
+      updatedAt: time,
+    };
+    act(() => {
+      client.setQueryData(key, [terminal]);
+      client.setQueryData(key, []);
+    });
+    expect(
+      screen.getByRole('button', { name: 'Inbox, 1 needs you' }),
+    ).toBeTruthy();
+  });
+
   test('does not render a badge when no session needs attention', () => {
     renderHeader();
 
-    expect(screen.getByRole('button', { name: 'Notifications' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Inbox' })).toBeTruthy();
     expect(screen.queryByText('0')).toBeNull();
   });
 

@@ -1,0 +1,9 @@
+{
+  "revision": "1bcf0044c18013764dd6550138dd0fedb5cc00cf",
+
+  "notes": [
+    {"path":"docs/guides/agent-configuration.md","note":"Reviewed the two changed link labels. Sentence capitalization changes the button copy only; each link keeps its existing destination, availability and authority.","inputs":["src-ui/src/components/attention/AttentionCard.tsx"]},
+
+    {"path":"docs/reference/session-api.md","note":"Reviewed the two changed link labels. Sentence capitalization changes the button copy only; each link keeps its existing destination, availability and authority.","inputs":["src-ui/src/components/attention/AttentionCard.tsx"]}
+  ]
+}

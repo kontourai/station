@@ -6,6 +6,7 @@ import {
   stationJson,
   test,
 } from './helpers/peer-chat-stations';
+import { FIRST_RENDER_TIMEOUT_MS } from './helpers/region-placement';
 
 test.setTimeout(600_000);
 
@@ -179,22 +180,26 @@ test('owner Device chats through a real Station delegation and keeps target refu
   streams[4]!.stream.text('The uncertain send ran exactly once.');
   streams[4]!.stream.finish();
   await page.reload();
-  const pendingMessages = page.getByRole('region', {
+  await page
+    .getByRole('button', { name: 'Queue · 1 pending', exact: true })
+    .click();
+  const queue = page.getByRole('dialog', { name: 'Queue', exact: true });
+  const pendingMessages = queue.getByRole('region', {
     name: 'Pending messages',
     exact: true,
   });
-  await pendingMessages
-    .getByRole('button', {
-      name: '1 pending message, needs review',
+  await expect(
+    pendingMessages.getByText('A pending message needs review', {
       exact: true,
-    })
-    .click();
+    }),
+  ).toBeAttached();
   await pendingMessages
     .getByRole('button', { name: 'Check', exact: true })
     .click();
   await expect(
     page.getByRole('button', { name: 'Check', exact: true }),
   ).toHaveCount(0);
+  await queue.getByRole('button', { name: 'Close queue', exact: true }).click();
   await page.evaluate(() =>
     window.stationConnectionFaults.disconnectObservation(false),
   );
@@ -235,6 +240,9 @@ test('owner Device chats through a real Station delegation and keeps target refu
     { enabled: true },
   );
   await page.reload();
+  await expect(
+    page.getByRole('button', { name: 'Send', exact: true }),
+  ).toBeEnabled({ timeout: FIRST_RENDER_TIMEOUT_MS });
   await expect(composer).toBeEditable();
   // Narrow the actual receiver grant, keeping its read authority for definite refusal.
   await stationJson(
@@ -300,7 +308,7 @@ test('owner Device chats through a real Station delegation and keeps target refu
 test('a settled relay chat reads only through its tunnel and is not re-negotiated by health ticks', async ({
   page,
   stations,
-}) => {
+}, testInfo) => {
   // Wide enough that the session context card (pull requests, Scheduled)
   // sits beside the transcript, as on the desktop client.
   await page.setViewportSize({ width: 1680, height: 1000 });
@@ -309,14 +317,42 @@ test('a settled relay chat reads only through its tunnel and is not re-negotiate
   page.on('response', (response) =>
     responses.push({ url: response.url(), status: response.status() }),
   );
+  const requests: string[] = [];
+  page.on('request', (request) =>
+    requests.push(new URL(request.url()).pathname),
+  );
   const receipt = await startConnectionChat(page, 'relay', 'Settle here.');
   const conversationId = receipt.conversationId!;
   await expect.poll(() => streams.length).toBe(1);
-  streams[0]!.stream.text('Settled receiver reply.');
+  streams[0]!.stream.text(
+    [
+      'Settled receiver reply.',
+      '```station-task-proposal',
+      JSON.stringify({
+        title: 'Review the release notes',
+        goal: 'Describe the new connection settings.',
+        doneWhen: ['Each step names the correct Station.'],
+        firstStep: 'Check the pairing instructions.',
+      }),
+      '```',
+    ].join('\n'),
+  );
   streams[0]!.stream.finish();
   await expect(
     page.getByRole('log', { name: 'Conversation transcript' }),
   ).toContainText('Settled receiver reply.');
+  const proposal = page.getByRole('region', { name: 'Task proposal' });
+  await expect(proposal).toContainText('Each step names the correct Station.');
+  await expect(proposal).toContainText(
+    'Open this chat on Receiver to create this Task.',
+  );
+  await expect(
+    proposal.getByRole('button', { name: 'Create Task' }),
+  ).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Good response' })).toHaveCount(
+    0,
+  );
+  await captureConnectionState(page, testInfo, 'relay-proposal');
   const negotiations = () =>
     responses.filter((entry) => entry.url.endsWith('/chat-connection')).length;
   const settled = negotiations();
@@ -340,6 +376,20 @@ test('a settled relay chat reads only through its tunnel and is not re-negotiate
       ids.some((id) => entry.url.includes(id)),
   );
   expect(refused).toEqual([]);
+  // The relay exposes the Project list and chat reads. A matching slug or
+  // turn on the sender cannot supply the receiver's details or Basis.
+  expect(
+    requests.filter(
+      (path) =>
+        /\/api\/projects\/receiver-work(?:\/chat-defaults)?$/.test(path) ||
+        /\/chat-api\/api\/orchestration\/sessions\/[^/]+\/continuity$/.test(
+          path,
+        ) ||
+        path.endsWith('/api/feedback/ratings') ||
+        /\/api\/tasks\/sessions\/[^/]+\/relations$/.test(path) ||
+        (path.endsWith('/basis') && ids.some((id) => path.includes(id))),
+    ),
+  ).toEqual([]);
   // The checkpoint read the transcript owns still reaches the receiver.
   expect(
     responses.some(

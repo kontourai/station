@@ -97,8 +97,11 @@
   color: var(--text-muted);
 }
 
+/* A plain row with a divider under it: dashed frames are for drop zones. */
 .share-target-picker__new-chat {
-  border: var(--k-border-thin) dashed var(--k-line-strong);
+  border-radius: 0;
+  border-bottom: var(--k-border-thin) solid var(--k-line);
+  margin-bottom: var(--k-space-1);
 }
 
 .share-target-picker__back {

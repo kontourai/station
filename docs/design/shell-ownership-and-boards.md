@@ -12,8 +12,9 @@
 > authenticated [layout route](../../src-server/routes/me/personal-layouts.ts),
 > [service](../../src-server/services/layouts/personal-layout-service.ts), and
 > [view](../../src-ui/src/views/PersonalBoardView.tsx); the
-> [sidebar](../../src-ui/src/components/project-sidebar/ProjectSidebarBoards.tsx)
-> consumes that surface. [Personal Board authoring](../user/personal-boards.md)
+> [Apps section](../../src-ui/src/components/project-sidebar/ProjectSidebarApps.tsx)
+> reads the list and loads [row controls](../../src-ui/src/components/project-sidebar/ProjectSidebarBoards.tsx)
+> when it has apps to show. [Personal Board authoring](../user/personal-boards.md)
 > adds templates, a visual section editor, live projections and chat proposals
 > with explicit preview and Apply. Existing Layout tabs remain supported.
 > Still unbuilt: instance-shared Boards (storage only, no route or UI), placing
@@ -199,7 +200,7 @@ address it gave a Board (#4405) and the collapsed rail's one dashboard button
 with its popup were retired with the old sidebar: the rail now shows each app
 as an icon. See [the quiet sidebar](#quiet-sidebar-first-release).
 
-The default-off **Apps library** preview adds **Browse apps** to this section's
+The default-off **Apps library** preview adds **Your apps** to this section's
 top, in the expanded sidebar and the phone drawer. It presents the same personal
 Layout inventory as searchable launch tiles, grouped by recorded plugin source,
 and edits metadata through the existing SDK mutations. Named creation opens the
@@ -342,7 +343,7 @@ quiet sidebar (`navigation-06`, `-07`, `-10`, `-11`). It was built behind a
   not back to the menu button; closing the drawer any other way still
   returns focus to the button.
 - Discover is the add path for apps. The default-off `apps-library` preview
-  still offers its launcher through **Browse apps** at the top of the expanded
+  still offers its launcher through **Your apps** at the top of the expanded
   Apps section and in the phone drawer, not on the rail, until the Apps
   destination replaces that preview.
 - Its footer reads the Customize items' signals on every page, the reads the

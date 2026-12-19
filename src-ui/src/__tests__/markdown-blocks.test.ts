@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { describe, expect, test } from 'vitest';
 import {
   markdownBlocksRequireWholeParse,
@@ -8,6 +9,44 @@ import {
   MARKDOWN_RENDER_CORPUS,
   REAL_TRANSCRIPT_DERIVED_MARKDOWN,
 } from './fixtures/incremental-markdown-corpus';
+
+/**
+ * #2721: the sampled transcripts' private names and third-party domain or
+ * brand tokens, kept only as salted SHA-256 digests so this guard does not
+ * publish the strings it keeps out. Every lower-cased window of the fixtures
+ * whose length is in range is hashed and compared, which matches the old
+ * case-insensitive substring check without spelling the identifiers.
+ */
+const SAMPLED_IDENTIFIER_SALT = 'station-transcript-fixture-guard:v1:';
+const SAMPLED_IDENTIFIER_DIGESTS = new Set([
+  'd6d4153cacab707ce56a7677759a7de20c914be745875e838b123d100ad212d7',
+  '4e84cf61f665b947fbc8762d86292517c16d34f990a0a5392e86d0cd7c892bac',
+  '7484af94e356d6bb8521de218fdaa873ebcaef80332746bb52133238d9eb2b1e',
+  'fcd3ef1f573d895f160a9b3e9ff780610289498d9d0d65b5d17ed70855ecaedb',
+]);
+const SAMPLED_IDENTIFIER_LENGTHS = { min: 3, max: 32 };
+
+/** Offsets of fixture windows whose digest is a sampled identifier's. */
+function sampledIdentifierDigestsIn(text: string): number[] {
+  const lowered = text.toLowerCase();
+  const hits: number[] = [];
+  for (let offset = 0; offset < lowered.length; offset += 1) {
+    for (
+      let length = SAMPLED_IDENTIFIER_LENGTHS.min;
+      length <= SAMPLED_IDENTIFIER_LENGTHS.max &&
+      offset + length <= lowered.length;
+      length += 1
+    ) {
+      const digest = createHash('sha256')
+        .update(
+          SAMPLED_IDENTIFIER_SALT + lowered.slice(offset, offset + length),
+        )
+        .digest('hex');
+      if (SAMPLED_IDENTIFIER_DIGESTS.has(digest)) hits.push(offset);
+    }
+  }
+  return hits;
+}
 
 const LOSSLESS_CORPUS = [
   ...MARKDOWN_RENDER_CORPUS,
@@ -141,8 +180,7 @@ describe('splitMarkdownBlocks', () => {
 
   test('derived transcript fixtures contain no sampled private identifiers', () => {
     const fixtures = REAL_TRANSCRIPT_DERIVED_MARKDOWN.join('\n');
-    expect(fixtures).not.toMatch(
-      /(?:\/Users\/|@[a-z0-9.-]+\.[a-z]{2,}|brian|fairview|clickoptimize|myftpupload)/i,
-    );
+    expect(fixtures).not.toMatch(/(?:\/Users\/|@[a-z0-9.-]+\.[a-z]{2,})/i);
+    expect(sampledIdentifierDigestsIn(fixtures)).toEqual([]);
   });
 });

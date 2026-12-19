@@ -1,0 +1,9 @@
+{
+  "revision": "3b25d06903e9bd646a6ec3e2d89937dbfd49d884",
+
+  "notes": [
+    {"path":"docs/guides/development.md","note":"Checked the long-transcript fixture and live request ownership. The fixture supplies the Conversation Worktree settlement read. The geometry traces and immediate keyboard End requirement are unchanged. This remains browser-fixture evidence.","inputs":["tests/transcript-load-stability.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the long-transcript fixture and live request ownership. The fixture supplies the Conversation Worktree settlement read. The geometry traces and immediate keyboard End requirement are unchanged. This remains browser-fixture evidence.","inputs":["tests/transcript-load-stability.spec.ts"]}
+  ]
+}

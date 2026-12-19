@@ -1,4 +1,8 @@
 import {
+  AUTOMATION_CHAT_HELD_CODE,
+  AUTOMATION_CHAT_HELD_MESSAGE,
+} from '@kontourai/station-contracts/automation';
+import {
   STATION_ENVELOPE_HEADER,
   STATION_ENVELOPE_HEADER_VALUE,
 } from '@kontourai/station-contracts/http';
@@ -12,6 +16,7 @@ import {
 import type { ConversationMessage } from '@kontourai/station-shared/conversation-message';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { createRemoteStationForwarder } from '../../../services/remote-stations/remote-station-forwarder.js';
+import { HOST_STATION_COMPATIBILITY } from '../../../services/ssh/environment-security-service.js';
 import { createPeerChatRoutes } from '../peer-chat-routes.js';
 
 const HISTORY: ConversationMessage[] = [
@@ -31,13 +36,23 @@ const HISTORY: ConversationMessage[] = [
 function fixture(
   options: {
     flags?: Record<string, unknown>;
+    handshake?: unknown;
     importReply?: () => Response;
     source?:
       | { agentSlug: string; title: string; messages: ConversationMessage[] }
       | undefined;
+    readPatch?: () => Promise<{
+      patch: string;
+      revision: string;
+      current: () => boolean;
+    }>;
     readSourceError?: Error;
+    isCurrent?: () => boolean;
     owner?: boolean;
     preview?: boolean;
+    /** Conversations an automation rule started that are held. */
+    held?: readonly string[];
+    patchPreview?: boolean;
   } = {},
 ) {
   const peer = {
@@ -52,9 +67,21 @@ function fixture(
   const peers = { get: vi.fn(() => ({ ...peer })) };
   const readSource = vi.fn(async () => {
     if (options.readSourceError) throw options.readSourceError;
-    return 'source' in options
-      ? options.source
-      : { agentSlug: 'helper', title: 'Move plan', messages: HISTORY };
+    const source =
+      'source' in options
+        ? options.source
+        : { agentSlug: 'helper', title: 'Move plan', messages: HISTORY };
+    return (
+      source && {
+        ...source,
+        completedTurn: {
+          threadId: 'source-session',
+          turnId: 'source-turn',
+          checkpoint: [{ sessionId: 'source-session', sequence: 9 }],
+        },
+        isCurrent: options.isCurrent ?? (() => true),
+      }
+    );
   });
   const app = createPeerChatRoutes({
     peers,
@@ -68,15 +95,39 @@ function fixture(
       select: (branches) =>
         options.preview === false ? branches.disabled() : branches.enabled(),
     },
-    handoff: { readSource },
+    handoff: {
+      readSource,
+      automationChatHold: {
+        forConversation: (id) =>
+          options.held?.includes(id)
+            ? { held: true, taskId: 'rule-task' }
+            : undefined,
+      },
+      readPatch: options.readPatch,
+      patchPreview: {
+        select: (branches) =>
+          options.patchPreview === false
+            ? branches.disabled()
+            : branches.enabled(),
+      },
+    },
   });
   const fetch = vi.fn(
     async (input: string | URL | Request, _init?: RequestInit) => {
       if (String(input).endsWith('/.well-known/station/v1'))
-        return Response.json({
-          environmentId: 'receiver',
-          capabilities: options.flags ?? { conversationStationHandoff: true },
-        });
+        return Response.json(
+          options.handshake ?? {
+            schemaVersion: 1,
+            environmentId: 'receiver',
+            authentication: { scheme: 'bearer', protocolVersion: 1 },
+            transports: { http: 1, sse: 1, websocket: 1 },
+            compatibility: HOST_STATION_COMPATIBILITY,
+            capabilities: options.flags ?? {
+              conversationStationHandoff: true,
+              conversationStationCheckpoint: true,
+            },
+          },
+        );
       return (
         options.importReply?.() ??
         Response.json(
@@ -121,6 +172,35 @@ function fixture(
 }
 
 afterEach(() => vi.unstubAllGlobals());
+
+describe('a chat an automation rule started (#5869)', () => {
+  test('is never continued on another Station: refused once its read is confirmed, and nothing reaches the paired Station', async () => {
+    const { call, fetch, readSource } = fixture({
+      held: ['conversation-one'],
+    });
+    const response = await call();
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({
+      success: false,
+      code: AUTOMATION_CHAT_HELD_CODE,
+      error: AUTOMATION_CHAT_HELD_MESSAGE,
+    });
+    expect(readSource).toHaveBeenCalledOnce();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  test('an ordinary chat still continues, and an unreadable held chat reads as not found', async () => {
+    const ordinary = fixture({ held: ['another-chat'] });
+    expect((await ordinary.call()).status).toBe(200);
+    const unreadable = fixture({
+      held: ['conversation-one'],
+      source: undefined,
+    });
+    const response = await unreadable.call();
+    expect(response.status).toBe(404);
+    expect(unreadable.fetch).not.toHaveBeenCalled();
+  });
+});
 
 describe('continuing a conversation on a paired Station (source side)', () => {
   test('sends the readable history, text only, to the receiver import with the stored peer credential', async () => {
@@ -170,6 +250,154 @@ describe('continuing a conversation on a paired Station (source side)', () => {
       nonTextMessages: 1,
       shortenedMessages: 0,
     });
+  });
+
+  const patch =
+    'diff --git a/one.ts b/one.ts\n--- a/one.ts\n+++ b/one.ts\n@@ -1 +1 @@\n-old\n+new\n';
+  const review = {
+    reviewKey: 'op-1',
+    conversationId: 'conversation-one',
+    targetAgent: 'helper',
+  };
+
+  test('requires Parallel worktree changes before reading a patch or chat for review or transfer', async () => {
+    const { call, fetch, readSource } = fixture({ patchPreview: false });
+    for (const request of [
+      review,
+      {
+        idempotencyKey: review.reviewKey,
+        conversationId: review.conversationId,
+        targetAgent: review.targetAgent,
+        checkpointDigest: 'a'.repeat(64),
+      },
+    ]) {
+      const reply = await call(request);
+      expect(reply.status).toBe(404);
+      expect(await reply.json()).toMatchObject({
+        code: 'feature_preview_disabled',
+        previewId: 'parallel-worktree',
+      });
+    }
+    expect(readSource).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
+    expect((await call()).status).toBe(200);
+  });
+
+  test('only the exact reviewed patch can leave after a local review, and an unconfirmed receipt is ambiguous', async () => {
+    let currentPatch = patch;
+    const readPatch = vi.fn(async () => ({
+      patch: currentPatch,
+      revision: 'a'.repeat(64),
+      current: () => true,
+    }));
+    const { call, fetch, imports } = fixture({ readPatch });
+    const response = await call(review);
+    expect(response.status).toBe(200);
+    expect(response.headers.get('Cache-Control')).toContain('no-store');
+    expect(fetch).not.toHaveBeenCalled();
+    const { data } = (await response.json()) as {
+      data: { patch: string; digest: string };
+    };
+    expect(data.patch).toEqual(patch);
+    const submit = {
+      idempotencyKey: review.reviewKey,
+      conversationId: review.conversationId,
+      targetAgent: review.targetAgent,
+      checkpointDigest: data.digest,
+    };
+    const unconfirmed = await call(submit);
+    expect(unconfirmed.status).toBe(502);
+    expect(await unconfirmed.json()).toMatchObject({
+      outcome: 'indeterminate',
+    });
+    const sent = JSON.parse(String(imports()[0]![1]?.body));
+    expect(sent.checkpoint).toMatchObject({ digest: data.digest, patch });
+    expect(JSON.stringify(sent)).not.toContain('source-session');
+    currentPatch = patch.replace('+new', '+unreviewed');
+    await call(submit);
+    const lookup = JSON.parse(String(imports()[1]![1]?.body));
+    expect(lookup).toEqual({
+      version: 1,
+      idempotencyKey: 'op-1',
+      source: { conversationId: 'conversation-one', agent: 'helper' },
+      lookupCheckpointDigest: data.digest,
+    });
+  });
+
+  test('an older receiver gets no patch, credential or chat text', async () => {
+    const { call, imports } = fixture({
+      flags: { conversationStationHandoff: true },
+      readPatch: async () => ({
+        patch,
+        revision: 'a'.repeat(64),
+        current: () => true,
+      }),
+    });
+    const reviewed = await call(review);
+    const { data } = (await reviewed.json()) as { data: { digest: string } };
+    const response = await call({
+      idempotencyKey: review.reviewKey,
+      conversationId: review.conversationId,
+      targetAgent: review.targetAgent,
+      checkpointDigest: data.digest,
+    });
+    expect(response.status).toBe(409);
+    expect(imports()).toHaveLength(0);
+  });
+
+  test.each([
+    patch.replace('+new', '+Authorization: Bearer example'),
+    patch.replaceAll('one.ts', '.env.local'),
+    `${patch}Binary files a/pic and b/pic differ`,
+    `${patch}index aaaaaaa..bbbbbbb 120000`,
+    `${patch}${'x'.repeat(12 * 1024)}`,
+    '',
+  ])(
+    'withholds an unsuitable workspace patch before any contact %#',
+    async (unsafe) => {
+      const { call, fetch } = fixture({
+        readPatch: async () => ({
+          patch: unsafe,
+          revision: 'a'.repeat(64),
+          current: () => true,
+        }),
+      });
+      const response = await call(review);
+      expect(response.status).toBe(409);
+      expect(await response.json()).toMatchObject({
+        error: 'No shareable patch for the last completed turn.',
+      });
+      expect(fetch).not.toHaveBeenCalled();
+    },
+  );
+
+  test('checks identity without a bearer and withholds history if the source changed during the handshake', async () => {
+    const { call, fetch, imports } = fixture({ isCurrent: () => false });
+    const response = await call();
+    expect(imports()).toHaveLength(0);
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({
+      code: 'conversation_handoff_predecessor_busy',
+    });
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(
+      new Headers(fetch.mock.calls[0]?.[1]?.headers).has('Authorization'),
+    ).toBe(false);
+  });
+
+  test('a matching name and capability alone cannot receive a credential or transcript', async () => {
+    const { call, fetch, imports } = fixture({
+      handshake: {
+        environmentId: 'receiver',
+        capabilities: { conversationStationHandoff: true },
+      },
+    });
+    expect((await call()).status).toBe(409);
+    expect(imports()).toHaveLength(0);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(
+      new Headers(fetch.mock.calls[0]?.[1]?.headers).has('Authorization'),
+    ).toBe(false);
   });
 
   test('refuses a paired Station that does not advertise the import, before sending history', async () => {

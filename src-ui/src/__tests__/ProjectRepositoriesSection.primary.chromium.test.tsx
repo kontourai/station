@@ -159,3 +159,35 @@ describe.skipIf(!chromiumAvailable)(
     );
   },
 );
+
+describe.skipIf(!chromiumAvailable)(
+  'Manage sources under a custom accent in a real engine',
+  () => {
+    test.each(['light', 'dark'] as const)(
+      'follows the device accent at rest and on hover, like Add repository (%s)',
+      async (theme) => {
+        const html = markup(true);
+        const browser = await chromium.launch();
+        try {
+          const page = await (
+            await browser.newContext({ viewport: { width: 900, height: 600 } })
+          ).newPage();
+          // What `applyAccentColor` writes for a custom accent.
+          await page.setContent(
+            `<!doctype html><html data-theme="${theme}" style="--st-accent:#ff4fa3;--st-on-accent:#000000"><head><style>${CSS}</style></head><body>${html}</body></html>`,
+          );
+          const link = page.getByRole('button', { name: 'Manage sources' });
+          const color = () =>
+            link.evaluate((element) => getComputedStyle(element).color);
+          const pink = 'rgb(255, 79, 163)';
+          expect(await color(), 'at rest').toBe(pink);
+          await link.hover();
+          expect(await color(), 'on hover').toBe(pink);
+        } finally {
+          await browser.close();
+        }
+      },
+      60_000,
+    );
+  },
+);

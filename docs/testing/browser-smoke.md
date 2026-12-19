@@ -1,14 +1,16 @@
 # Deterministic PR browser smoke
 
 The `fast-checks-statics` job runs `npm run test:e2e:pr-smoke` for
-same-repository source events and merge-group candidates; metadata-only edits
-do not repeat browser verification. With `STATION_PR_HEAVY_CHECKS=when-armed`
+same-repository runtime changes and viable merge-group candidates. Metadata
+edits do not repeat browser verification. On PRs only, the base classifier
+defers changes confined to documentation, changesets and UI or shared test
+sources until the queue. Unknown inputs or a classifier error run the smoke. With `STATION_PR_HEAVY_CHECKS=when-armed`
 an unarmed pull request skips the smoke until it is armed, and the source
 policy keeps that head pending
-([heavy checks when armed](../guides/testing.md#heavy-checks-when-armed)). The required
-`fast-checks` aggregator requires that job and the affected-test plan/shards to
-succeed; it validates exact-plan receipts or the independently checked empty-plan
-case. Fresh browser startup builds the candidate UI and enforces its bundle budget. Fork pull requests
+([heavy checks when armed](../guides/testing.md#heavy-checks-when-armed)). On full runs,
+`fast-checks` requires statics and the affected-test plan to succeed. It
+validates shard receipts against the plan or independently verifies that
+the plan is empty. Fresh browser startup builds the candidate UI and enforces its entry CSS budget. Fork pull requests
 use a separate isolated job. The smoke runner creates its own Station instance,
 temporary home, and dynamically allocated loopback API/UI ports, keeping it
 separate from an always-on dogfood environment on the same host.

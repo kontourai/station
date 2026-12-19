@@ -1,0 +1,87 @@
+{
+  "revision": "18d76ae5d9ef683ff796a2958a67905592f68fdf",
+
+  "notes": [
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"Reviewed the affected route, Session, authority, inbox and delivery claims. A patch comment is marked after foreground or inbox acceptance under the execution Session, including when it differs from the conversation.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Reviewed the affected route, Session, authority, inbox and delivery claims. A patch comment is marked after foreground or inbox acceptance under the execution Session, including when it differs from the conversation.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture.md","note":"Reviewed the affected route, Session, authority, inbox and delivery claims. A patch comment is marked after foreground or inbox acceptance under the execution Session, including when it differs from the conversation.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Reviewed the affected route, Session, authority, inbox and delivery claims. A patch comment is marked after foreground or inbox acceptance under the execution Session, including when it differs from the conversation.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the affected route, Session, authority, inbox and delivery claims. A patch comment is marked after foreground or inbox acceptance under the execution Session, including when it differs from the conversation.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the affected route, Session, authority, inbox and delivery claims. A patch comment is marked after foreground or inbox acceptance under the execution Session, including when it differs from the conversation.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Reviewed the affected route, Session, authority, inbox and delivery claims. A patch comment is marked after foreground or inbox acceptance under the execution Session, including when it differs from the conversation.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/acp.md","note":"Reviewed the affected route, Session, authority, inbox and delivery claims. A patch comment is marked after foreground or inbox acceptance under the execution Session, including when it differs from the conversation.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Reviewed the affected route, Session, authority, inbox and delivery claims. A patch comment is marked after foreground or inbox acceptance under the execution Session, including when it differs from the conversation.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed the affected route, Session, authority, inbox and delivery claims. A patch comment is marked after foreground or inbox acceptance under the execution Session, including when it differs from the conversation.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Reviewed the affected route, Session, authority, inbox and delivery claims. A patch comment is marked after foreground or inbox acceptance under the execution Session, including when it differs from the conversation.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Reviewed the affected route, Session, authority, inbox and delivery claims. A patch comment is marked after foreground or inbox acceptance under the execution Session, including when it differs from the conversation.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Reviewed the affected route, Session, authority, inbox and delivery claims. A patch comment is marked after foreground or inbox acceptance under the execution Session, including when it differs from the conversation.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the affected route, Session, authority, inbox and delivery claims. A patch comment is marked after foreground or inbox acceptance under the execution Session, including when it differs from the conversation.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed the affected route, Session, authority, inbox and delivery claims. A patch comment is marked after foreground or inbox acceptance under the execution Session, including when it differs from the conversation.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed the affected route, Session, authority, inbox and delivery claims. A patch comment is marked after foreground or inbox acceptance under the execution Session, including when it differs from the conversation.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the affected route, Session, authority, inbox and delivery claims. A patch comment is marked after foreground or inbox acceptance under the execution Session, including when it differs from the conversation.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Reviewed the affected route, Session, authority, inbox and delivery claims. A patch comment is marked after foreground or inbox acceptance under the execution Session, including when it differs from the conversation.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"Reviewed the affected route, Session, authority, inbox and delivery claims. A patch comment is marked after foreground or inbox acceptance under the execution Session, including when it differs from the conversation.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Reviewed the affected route, Session, authority, inbox and delivery claims. A patch comment is marked after foreground or inbox acceptance under the execution Session, including when it differs from the conversation.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Reviewed the affected route, Session, authority, inbox and delivery claims. A patch comment is marked after foreground or inbox acceptance under the execution Session, including when it differs from the conversation.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Reviewed the affected route, Session, authority, inbox and delivery claims. A patch comment is marked after foreground or inbox acceptance under the execution Session, including when it differs from the conversation.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"Reviewed the affected route, Session, authority, inbox and delivery claims. A patch comment is marked after foreground or inbox acceptance under the execution Session, including when it differs from the conversation.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Reviewed the affected route, Session, authority, inbox and delivery claims. A patch comment is marked after foreground or inbox acceptance under the execution Session, including when it differs from the conversation.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Verified the same acceptance and refusal projections with a distinct execution Session. Using the conversation id instead fails the accepted case.","inputs":["src-server/routes/orchestration/__tests__/provider-failure-projection.routes.test.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Verified the same acceptance and refusal projections with a distinct execution Session. Using the conversation id instead fails the accepted case.","inputs":["src-server/routes/orchestration/__tests__/provider-failure-projection.routes.test.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Verified the inbox receipt ordering with the real busy conversation and accepted queue path. A capacity refusal writes no queued row or sent comment; both ordering and refusal mutations were caught.","inputs":["src-server/routes/orchestration/__tests__/thread-inbox.routes.test.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Verified the inbox receipt ordering with the real busy conversation and accepted queue path. A capacity refusal writes no queued row or sent comment; both ordering and refusal mutations were caught.","inputs":["src-server/routes/orchestration/__tests__/thread-inbox.routes.test.ts"]},
+
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"Checked the send, conversation and Station authority claims against the receipt-driven refresh. The active review query refreshes under the accepted execution Session rather than the conversation id.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the send, conversation and Station authority claims against the receipt-driven refresh. The active review query refreshes under the accepted execution Session rather than the conversation id.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/design/ai-ui-bridge-expansion.md","note":"Checked the send, conversation and Station authority claims against the receipt-driven refresh. The active review query refreshes under the accepted execution Session rather than the conversation id.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the send, conversation and Station authority claims against the receipt-driven refresh. The active review query refreshes under the accepted execution Session rather than the conversation id.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/design/offline-outbound-queue.md","note":"Checked the send, conversation and Station authority claims against the receipt-driven refresh. The active review query refreshes under the accepted execution Session rather than the conversation id.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Checked the send, conversation and Station authority claims against the receipt-driven refresh. The active review query refreshes under the accepted execution Session rather than the conversation id.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/guides/commands.md","note":"Checked the send, conversation and Station authority claims against the receipt-driven refresh. The active review query refreshes under the accepted execution Session rather than the conversation id.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the send, conversation and Station authority claims against the receipt-driven refresh. The active review query refreshes under the accepted execution Session rather than the conversation id.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the send, conversation and Station authority claims against the receipt-driven refresh. The active review query refreshes under the accepted execution Session rather than the conversation id.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked the send, conversation and Station authority claims against the receipt-driven refresh. The active review query refreshes under the accepted execution Session rather than the conversation id.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"Checked the send, conversation and Station authority claims against the receipt-driven refresh. The active review query refreshes under the accepted execution Session rather than the conversation id.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the send, conversation and Station authority claims against the receipt-driven refresh. The active review query refreshes under the accepted execution Session rather than the conversation id.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"packages/sdk/README.md","note":"Checked the send, conversation and Station authority claims against the receipt-driven refresh. The active review query refreshes under the accepted execution Session rather than the conversation id.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]}
+  ]
+}

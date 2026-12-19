@@ -1,0 +1,27 @@
+{
+  "path": "schemas/open-factory/0.2.0/UPSTREAM.md",
+
+  "kind": "historical",
+
+  "state": "classified",
+
+  "summary": "Origin and pinned content of the Open Factory 0.2.0 schema subset used for the local review example.",
+
+  "limits": "This pin covers the public factory and worker formats. It excludes Warp runtime files and future revisions.",
+
+  "sources": [
+    "schemas/open-factory/0.2.0/LICENSE",
+
+    "schemas/open-factory/0.2.0/common.schema.json",
+
+    "schemas/open-factory/0.2.0/factory.schema.json",
+
+    "schemas/open-factory/0.2.0/worker.schema.json",
+
+    "scripts/open-factory-review.mjs"
+  ],
+
+  "checks": [
+    "Compared the three schema files and license with the pinned upstream revision. Checked the local validator and verified the example independently."
+  ]
+}

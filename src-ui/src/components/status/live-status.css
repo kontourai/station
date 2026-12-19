@@ -23,7 +23,9 @@
   grid-area: 1 / 1;
 }
 
-.live-status-glyph__ring {
+.live-status-glyph[data-kind="working"]::before {
+  content: "";
+  grid-area: 1 / 1;
   width: 12px;
   height: 12px;
   border: 1.5px solid currentColor;
@@ -55,16 +57,13 @@
     infinite;
 }
 
-.live-status-glyph[data-kind="reconnecting"][data-animate="true"]
-  .live-status-glyph__turn {
-  display: inline-grid;
+.live-status-glyph[data-kind="reconnecting"][data-animate="true"] > svg {
   animation: live-status-orbit var(--motion-status-pulse) var(--ease-standard)
     infinite;
 }
 
 /* One-shot: the glyph lands with a small overshoot when it first appears. */
-.live-status-glyph[data-animate="true"] .live-status-glyph__settle {
-  display: inline-grid;
+.live-status-glyph[data-kind="done"][data-animate="true"] > svg {
   animation: live-status-settle var(--motion-slow) var(--ease-spring) both;
 }
 
@@ -79,8 +78,6 @@
 :root[data-page-hidden] .live-status-glyph *,
 :root[data-page-hidden] .chat-status-pill,
 :root[data-page-hidden] .chat-status-pill *,
-:root[data-page-hidden] .workflow-plan-panel__runtime-dot--live,
-:root[data-page-hidden] .workflow-plan-panel__runtime-dot--live::after,
 :root[data-page-hidden] .voice-pill,
 :root[data-page-hidden] .voice-pill::after,
 :root[data-page-hidden] .browser-pane__chip-dot::after {
@@ -171,7 +168,7 @@ button.chat-status-pill {
   border-color: transparent;
 }
 .chat-status-pill[data-tone="active"] .live-status-glyph {
-  color: var(--accent-primary);
+  color: var(--k-active);
 }
 .chat-status-pill[data-tone="attention"] {
   border-color: color-mix(
@@ -181,7 +178,12 @@ button.chat-status-pill {
   );
   color: var(--text-primary);
 }
-.chat-status-pill[data-tone="attention"] .live-status-glyph {
+.chat-status-pill[data-tone="attention"]
+  .live-status-glyph[data-kind="needs-you"] {
+  color: var(--accent-primary);
+}
+.chat-status-pill[data-tone="attention"]
+  .live-status-glyph:not([data-kind="needs-you"]) {
   color: var(--warning-text);
 }
 .chat-status-pill[data-tone="broken"] {
@@ -220,6 +222,19 @@ button.chat-status-pill {
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
   text-align: right;
+}
+
+[data-chat-workspace] .chat-status-pill__clock {
+  min-width: 0;
+  text-align: start;
+}
+
+.chat-status-pill__clock-separator {
+  display: none;
+}
+
+[data-chat-workspace] .chat-status-pill__clock-separator {
+  display: inline;
 }
 
 /* The verb a resync pill performs, so the remedy is visible, not only named
@@ -423,8 +438,18 @@ button.chat-status-pill {
   min-width: var(--touch-target-min);
   min-height: var(--touch-target-min);
   border-radius: var(--k-radius-pill, 999px);
-  background: var(--k-panel-raised);
-  color: var(--k-text);
+  /* The composer's Stop is the one danger fill, here as everywhere: the status
+     island is where the live composer mounts it, so it draws the danger fill
+     and its on-fill ink at rest (a phone has no hover) and a darker fill on
+     hover. The neutral island fill left it reading as a plain square. */
+  background: var(--st-danger-fill);
+  color: var(--st-on-danger-fill);
+}
+.chat-status-pill__island .chat-input__stop-btn:hover:not(:disabled) {
+  background: var(--st-danger-fill-hover);
+  color: var(--st-on-danger-fill);
+  /* The composer's buttons fade on hover; Stop darkens instead. */
+  opacity: 1;
 }
 .chat-activity-caret {
   display: inline-flex;

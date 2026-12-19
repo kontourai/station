@@ -64,6 +64,7 @@ export interface SessionContextCardProps {
   /** The composer queue's own count ("N pending messages"). */
   pendingMessages: number;
   conversationId: string | null;
+  chatAgent?: { name: string; engine?: string };
   worktreeFacts?: SessionWorktreeSettlementRead;
   /** Chat details, where the linked pull requests are managed. */
   onOpenChatDetails?: () => void;
@@ -325,6 +326,7 @@ export function SessionContextRows({
   onOpenBackgroundTasks,
   pendingMessages,
   conversationId,
+  chatAgent,
   worktreeFacts,
   onOpenChatDetails,
   inventory,
@@ -365,7 +367,19 @@ export function SessionContextRows({
           icon={<FolderGlyph className="session-context-card__glyph" />}
         >
           <span className="session-context-card__primary">
-            Worktree discarded
+            {settlement.evidence.branchKept === 'checked-out-elsewhere'
+              ? 'Discarded. Its branch was kept because another folder has it checked out.'
+              : settlement.evidence.branchKept === 'rebase-in-progress'
+                ? 'Discarded. Its branch was kept for a rebase in progress.'
+                : settlement.evidence.branchKept === 'bisect-in-progress'
+                  ? 'Discarded. Its branch was kept for a bisect in progress.'
+                  : settlement.evidence.branchKept === 'recreated'
+                    ? 'Discarded. Its branch was recreated and kept.'
+                    : settlement.evidence.branchKept === 'moved'
+                      ? 'Discarded. Its branch changed and was kept.'
+                      : settlement.evidence.leftFolder
+                        ? 'Discarded. The folder at its path was left as it was.'
+                        : 'Worktree discarded'}
           </span>
           {discardedAt && discardedAgo ? (
             <time
@@ -576,7 +590,11 @@ export function SessionContextRows({
   const workFooter = (
     <>
       {conversationId ? (
-        <SessionScheduledSection conversationId={conversationId} wrap={wrap} />
+        <SessionScheduledSection
+          conversationId={conversationId}
+          chatAgent={chatAgent}
+          wrap={wrap}
+        />
       ) : null}
       {inventory || copyActions?.length ? (
         <div className="session-context-card__footer">
@@ -678,7 +696,7 @@ function SessionContextCardImpl({
   onPresentChange?: (present: boolean) => void;
   inventoryButtonRef?: Ref<HTMLButtonElement>;
   /**
-   * Leaving: kept mounted for one motion beat (`SESSION_CONTEXT_EXIT_MS`)
+   * Leaving: kept mounted for one motion beat (`SESSION_CONTEXT_EXIT`)
    * while it fades in place, so it does not vanish mid-sentence; inert
    * while it does, because it is already gone as far as the user is
    * concerned.

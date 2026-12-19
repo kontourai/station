@@ -1,6 +1,7 @@
 import type { UsageStats } from '@kontourai/station-contracts/usage-stats';
 import { expect, type Page } from '@playwright/test';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
+import { fulfillStationShellRead } from './helpers/station-shell-fixtures';
 
 const today = new Date().toISOString().slice(0, 10);
 const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
@@ -95,6 +96,14 @@ const sourceStates = new WeakMap<Page, { usage: UsageStats }>();
 async function setupRoutes(page: Page) {
   const state = { usage };
   sourceStates.set(page, state);
+  // Profile's shell reads the remote-session inventory even with diagnostics closed.
+  await page.route(
+    (url) => url.pathname === '/api/environments/ssh/sessions',
+    async (route) => {
+      if (!(await fulfillStationShellRead(route)))
+        return rejectUnexpectedFixtureRequest(route);
+    },
+  );
   await page.route(
     (url) => url.pathname === '/api/analytics/usage',
     async (route) => {
@@ -286,12 +295,23 @@ test.describe('Profile retained usage', () => {
     );
     await page.goto('/profile');
     await openDiagnostics(page);
-    await page.getByRole('button', { name: 'Feedback', exact: true }).click();
+    await page.getByRole('tab', { name: 'Feedback', exact: true }).click();
     await expect(
-      page.getByText(/^Rate agent messages to start building/),
+      page
+        .getByRole('tabpanel', { name: 'Feedback' })
+        .getByText(
+          'Rate agent messages to start building your feedback profile.',
+          {
+            exact: true,
+          },
+        ),
     ).toBeVisible();
-    await page.getByRole('button', { name: 'Usage', exact: true }).click();
-    await expect(page.getByText('8 (2 err)', { exact: true })).toBeVisible();
+    await page.getByRole('tab', { name: 'Usage', exact: true }).click();
+    await expect(
+      page
+        .getByRole('tabpanel', { name: 'Usage' })
+        .getByText('8 (2 err)', { exact: true }),
+    ).toBeVisible();
   });
 
   test('an empty retained source shows an honest empty chart and unreported cost', async ({

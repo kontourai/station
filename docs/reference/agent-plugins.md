@@ -49,7 +49,7 @@ own installation revision or grant itself permission by declaring a field.
 | `sdkVersion`, `entrypoint`, `serverModule`, `build` | same key under the Station namespace | Station host |
 | `capabilities`, `commands`, `links`, `agents`, `workspacePanes`, `workspacePaneHost` | same key under the Station namespace | Station host |
 | `operationalEventSubscriptions`, `providers`, `integrations`, `tools`, `knowledge`, `prompts` | same key under the Station namespace | Station host |
-| `chatChannels`, `automationTriggers` | same key under the Station namespace | Station host, [inert source declarations](../guides/plugins.md#operational-source-declarations) |
+| `chatChannels`, `automationTriggers`, `standingAgentTemplates` | same key under the Station namespace | Station host, [operational contribution declarations](../guides/plugins.md#operational-source-declarations) |
 | inline `skills` | fixed `skills/<name>/SKILL.md` discovery | dropped |
 | inline MCP/integration configuration | fixed root `mcp.json` | dropped |
 | `layout`, `layouts`, `providers[].layout` | none | dropped |
@@ -124,7 +124,12 @@ currently converts each declaration to an ordinary string setting with
 The [settings PUT](../../src-server/routes/plugins/plugin-config-routes.ts)
 persists submitted values through
 [`ConfigLoader.savePluginOverrides`](../../src-server/domain/config-loader.ts)
-as plaintext JSON in `<STATION_HOME>/config/plugin-overrides.json`.
+as plaintext JSON in `<STATION_HOME>/config/plugin-overrides.json`. It refuses
+a body over 256 KiB with 413 before parsing it. The settings-change event also
+withholds an undeclared field whose name, or a key nested in its object or
+array value, reads as secret-named, and warns about a credential-shaped string
+anywhere in a field's value. It warns only for fields that request changed: new
+ones, or ones whose value differs from the stored one.
 [Provider factories](../../src-server/providers/plugin-provider-loader.ts)
 receive those settings directly at construction. Masking and response
 redaction do not encrypt storage or mediate provider access.

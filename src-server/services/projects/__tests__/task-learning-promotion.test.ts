@@ -48,6 +48,7 @@ const TASK = {
 function root(name: string): KnowledgeStoreRoot {
   return {
     id: `root:project-alpha:${name}`,
+    projectId: TASK.projectId,
     scope: { kind: 'project', projectSlug: 'alpha' },
     adapterId: 'kit-default-store',
     storeRoot: `/stores/${name}`,
@@ -321,6 +322,31 @@ const promotionInto = (rootId: string) => ({
   title: 'Storage',
   text: 'Use SQLite.',
 });
+test('a Task can publish only to writable stores bound to the current Project', async () => {
+  const prior = { ...root('prior'), projectId: 'previous-project' };
+  const legacy = { ...root('legacy'), projectId: undefined };
+  const current = root('current');
+  const folder = { ...root('notes'), adapterId: 'markdown-folder' };
+  const { provider, records, open } = knowledge([
+    prior,
+    legacy,
+    folder,
+    current,
+  ]);
+  open();
+  const access = accessFor(memoryWithDecision());
+  expect((await readTaskLearning(provider, access)).stores).toEqual([
+    { rootId: current.id, displayName: current.displayName },
+  ]);
+  for (const source of [prior, legacy, folder]) {
+    expect(
+      await promoteTaskLearning(provider, access, promotionInto(source.id)),
+    ).toEqual({ kind: 'no-store' });
+  }
+  expect(records.size).toBe(1);
+  expect(records.get(current.storeRoot)?.size).toBe(0);
+});
+
 /** A provider over the same stores whose every knowledge write fails. */
 const failingWrites = (provider: KnowledgeStoreProvider) =>
   ({
@@ -332,6 +358,69 @@ const failingWrites = (provider: KnowledgeStoreProvider) =>
       },
     }),
   }) as unknown as KnowledgeStoreProvider;
+
+test('an unfinished promotion cannot redirect another reviewer’s edited text to a different registration', async () => {
+  const first = { ...root('a'), registrationId: 'first' };
+  const selected = { ...root('b'), registrationId: 'selected' };
+  const { provider, recordsIn, open } = knowledge([first, selected]);
+  const access = accessFor(memoryWithDecision());
+  open();
+  expect(
+    await promoteTaskLearning(
+      failingWrites(provider),
+      access,
+      promotionInto(first.id),
+    ),
+  ).toMatchObject({ kind: 'store-failed' });
+  expect(
+    await promoteTaskLearning(provider, access, {
+      ...promotionInto(selected.id),
+      expectedRegistrationId: selected.registrationId,
+      text: 'Only for the selected destination.',
+    }),
+  ).toEqual({ kind: 'store-changed' });
+  expect(recordsIn(first).size).toBe(0);
+  expect(recordsIn(selected).size).toBe(0);
+  expect(
+    await promoteTaskLearning(provider, access, {
+      ...promotionInto(first.id),
+      expectedRegistrationId: first.registrationId,
+    }),
+  ).toMatchObject({ kind: 'promoted', rootId: first.id });
+  expect(recordsIn(first).size).toBe(1);
+});
+
+test('replacing a store as the write adapter opens prevents the write', async () => {
+  const store = { ...root('a'), registrationId: 'original' };
+  const { provider, recordsIn, setRoots, open } = knowledge([store]);
+  open();
+  const access = accessFor(memoryWithDecision());
+  let observedClaim = false;
+  const rotating = {
+    ...provider,
+    adapterFor: async (id: string) => {
+      const adapter = await provider.adapterFor(id);
+      if (
+        access.memory.listLearningPromotions({
+          taskId: TASK.id,
+          taskCreatedAt: TASK.createdAt,
+        }).length
+      ) {
+        observedClaim = true;
+        setRoots([{ ...store, registrationId: 'replacement' }]);
+      }
+      return adapter;
+    },
+  };
+  expect(
+    await promoteTaskLearning(rotating, access, {
+      ...promotionInto(store.id),
+      expectedRegistrationId: store.registrationId,
+    }),
+  ).toEqual({ kind: 'store-changed' });
+  expect(observedClaim).toBe(true);
+  expect(recordsIn(store).size).toBe(0);
+});
 
 test('a finished promotion whose store is then removed is a closed review, and dismissing it is refused (review round 5)', async () => {
   const stores = [root('a')];

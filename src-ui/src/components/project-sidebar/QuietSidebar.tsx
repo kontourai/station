@@ -1,24 +1,38 @@
+import { useEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
+import { AfterFirstView } from '../../app-shell/AfterFirstView';
+import { idleAfterHomeStartPaint } from '../../app-shell/after-home-paint';
 import { showChatPageOrDock } from '../../app-shell/chat-placement';
-import { APP_DESTINATION_REGISTRY } from '../../app-shell/destination-registry';
+import {
+  APP_DESTINATION_REGISTRY,
+  customizeItemForView,
+} from '../../app-shell/destination-registry';
 import { resolveViewFromPath } from '../../app-shell/routing';
 import { withShortcutHint } from '../../contexts/KeyboardShortcutsContext';
 import { useNavigationActions } from '../../contexts/NavigationContext';
 import { useShortcutDisplay } from '../../hooks/useKeyboardShortcut';
 import { dispatchNewChatIntent } from '../../lib/newChatIntent';
 import { FOCUSABLE_SELECTOR } from '../../utils/focusable';
-import { useCustomizeGroups } from '../../views/customize/useCustomizeGroups';
-import { useCustomizeButtonCurrent } from '../../views/customize/useCustomizePins';
+import { useSidebarPins } from '../../views/customize/useSidebarPins';
 import { ProjectWaitingOnYouSource } from '../../views/project-page/ProjectWaitingOnYouSource';
 import { NewChatGlyph } from '../icons/Glyph';
 import { LazyBoundary } from '../LazyBoundary';
 import { UpdatesControl } from '../updates/UpdatesControl';
 import { destinationIcon } from './nav-items';
-import { ProjectSidebarBoards } from './ProjectSidebarBoards';
+import { ProjectSidebarApps } from './ProjectSidebarApps';
 import { QuietRow } from './QuietRow';
 import { SidebarAccountControl } from './SidebarAccountControl';
 import './ProjectSidebarFooter.css';
 import './QuietSidebar.css';
+
+/**
+ * Runs `use` with the route preloader, which loads once Home has painted or a
+ * row is about to be pressed, never before.
+ */
+const withRoutePreload =
+  (use: (module: typeof import('../../app-shell/route-preload')) => void) =>
+  () =>
+    void import('../../app-shell/route-preload').then(use, () => {});
 
 /**
  * The quiet sidebar's parts (`docs/design/first-release-navigation.md`,
@@ -27,6 +41,8 @@ import './QuietSidebar.css';
  * Projects list, and loads this chunk after them.
  */
 interface QuietSidebarPartProps {
+  hideHeading?: boolean;
+  shortcutsFolded?: boolean;
   part: 'new-chat' | 'places' | 'apps' | 'footer';
   collapsed: boolean;
   isMobile: boolean;
@@ -37,18 +53,12 @@ interface QuietSidebarPartProps {
   onCloseForChat?: () => void;
 }
 
-/**
- * Whether any Customize item needs attention: the same per-item dots the
- * Customize list draws (`useCustomizeGroups`), so the sidebar dot and the
- * page that explains it cannot disagree.
- */
-function useCustomizeNeedsAttention(): boolean {
-  return useCustomizeGroups().some((group) =>
-    group.items.some((item) => item.needsAttention),
-  );
-}
+const loadCustomizeAttention = () => import('./CustomizeAttention');
+/** The dot is decorative: a chunk that cannot load leaves the row without it. */
+const noAttention = () => null;
 
 function QuietFooter({
+  shortcutsFolded,
   collapsed,
   isMobile,
   navigate,
@@ -56,8 +66,12 @@ function QuietFooter({
   onAfterNavigate,
 }: Omit<QuietSidebarPartProps, 'part'>) {
   const view = resolveViewFromPath(activePath);
-  const needsAttention = useCustomizeNeedsAttention();
-  const customizeCurrent = useCustomizeButtonCurrent(view);
+  const [needsAttention, setNeedsAttention] = useState(false);
+  const { pinned } = useSidebarPins();
+  const item = customizeItemForView(view);
+  const customizeCurrent =
+    item !== null &&
+    (shortcutsFolded || !pinned.some((pin) => pin.id === item));
   const go = (path: string) => {
     navigate(path);
     if (isMobile) onAfterNavigate?.();
@@ -66,6 +80,15 @@ function QuietFooter({
   const settings = APP_DESTINATION_REGISTRY.get('settings');
   return (
     <div className="sidebar__footer sidebar__footer--quiet">
+      <AfterFirstView>
+        <LazyBoundary
+          load={loadCustomizeAttention}
+          componentProps={{ onChange: setNeedsAttention }}
+          pending={null}
+          unavailable={noAttention}
+          shareAcrossMounts
+        />
+      </AfterFirstView>
       {customize && (
         <QuietRow
           // The dot's meaning joins the name: a dot alone says nothing to
@@ -85,6 +108,7 @@ function QuietFooter({
             ) : null
           }
           onSelect={() => go(customize.route)}
+          onIntent={withRoutePreload((m) => m.preloadRoute(customize.route))}
         />
       )}
       <div className="sidebar__quiet-settings">
@@ -95,6 +119,7 @@ function QuietFooter({
             current={view.type === 'settings'}
             collapsed={collapsed}
             onSelect={() => go(settings.route)}
+            onIntent={withRoutePreload((m) => m.preloadRoute(settings.route))}
           />
         )}
         <div className="sidebar__footer-identity">
@@ -112,8 +137,6 @@ function QuietFooter({
     </div>
   );
 }
-
-const loadWaitingCount = async () => ({ default: ProjectWaitingOnYouSource });
 
 /**
  * After the phone drawer closes for New chat, focus is nowhere: the drawer
@@ -196,18 +219,31 @@ export default function QuietSidebarPart({
   if (part === 'apps') {
     return (
       <>
-        <LazyBoundary
-          load={loadWaitingCount}
-          componentProps={{}}
-          pending={null}
-          unavailable={() => null}
-          shareAcrossMounts
-        />
-        <ProjectSidebarBoards {...props} />
+        <AfterFirstView>
+          <ProjectWaitingOnYouSource />
+        </AfterFirstView>
+        <ProjectSidebarApps {...props} />
       </>
     );
   }
   if (part === 'footer') return <QuietFooter {...props} />;
+  return <QuietPlaces {...props} />;
+}
+
+/**
+ * Automations. It also warms every destination row's page once Home has
+ * painted and the browser is idle, so a first visit does not wait on its code.
+ */
+function QuietPlaces(props: Omit<QuietSidebarPartProps, 'part'>) {
+  const onHome = props.activePath === '/';
+  useEffect(
+    () =>
+      idleAfterHomeStartPaint(
+        onHome,
+        withRoutePreload((m) => m.warmDestinations()),
+      ),
+    [onHome],
+  );
   const automations = APP_DESTINATION_REGISTRY.get('schedule');
   if (!automations) return null;
   const current =
@@ -224,6 +260,7 @@ export default function QuietSidebarPart({
         props.navigate(automations.route);
         if (props.isMobile) props.onAfterNavigate?.();
       }}
+      onIntent={withRoutePreload((m) => m.preloadRoute(automations.route))}
     />
   );
 }

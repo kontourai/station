@@ -216,7 +216,9 @@
 
     "src-ui/src/components/project-sidebar/ProjectSidebarViewRows.tsx",
 
-    "src-ui/src/__tests__/dialog-history.browser.test.tsx"
+    "src-ui/src/__tests__/dialog-history.browser.test.tsx",
+
+    "src-ui/src/components/chat/transcriptChildProjection.ts"
   ],
 
   "checks": [

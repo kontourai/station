@@ -1,5 +1,9 @@
+import { isDeepStrictEqual } from 'node:util';
 import type { KnowledgeLearningScope } from '@kontourai/flow-agents/knowledge-learning-contract';
-import { LEARNING_REVIEW_PROJECT_HEADER } from '@kontourai/station-contracts/learning-review';
+import {
+  LEARNING_REVIEW_PROJECT_HEADER,
+  type PublishedLessonsView,
+} from '@kontourai/station-contracts/learning-review';
 import { type Context, Hono } from 'hono';
 import { z } from 'zod/v3';
 import { readBoundedRequestBody } from '../../security/bounded-request-body.js';
@@ -43,7 +47,13 @@ const intent = z.discriminatedUnion('action', [
       rationale: z.string().min(1).max(4096),
     })
     .strict(),
-  z.object({ ...base, action: z.literal('activate') }).strict(),
+  z
+    .object({
+      ...base,
+      action: z.literal('activate'),
+      publishToProject: z.literal(true).optional(),
+    })
+    .strict(),
   z
     .object({
       ...base,
@@ -74,7 +84,8 @@ const proposal = z
   .object({
     intentId: id,
     learningId: id,
-    expectedSourceRef: reference.optional(),
+    publishToProject: z.literal(true).optional(),
+    expectedSourceRef: reference,
     source: selection,
     kind: z.enum(['guideline', 'skill', 'claim', 'rule', 'evaluation']),
     title: z.string().min(1).max(240),
@@ -86,6 +97,10 @@ const proposal = z
 export interface ProjectLearningAdmission {
   scope: KnowledgeLearningScope;
   service: LearningReviewService;
+  published?(selected?: {
+    id: string;
+    revision: string;
+  }): Promise<PublishedLessonsView>;
   isCurrent(): boolean | Promise<boolean>;
 }
 
@@ -94,13 +109,20 @@ export function createProjectLearningReviewRoutes(deps: {
   authorize(
     request: Request,
     slug: string,
-    action: 'read' | 'write',
+    action: 'read' | 'write' | 'published',
   ): Promise<ProjectLearningAdmission | undefined>;
 }) {
   const app = new Hono();
   async function run(
     c: Context,
-    operation: 'list' | 'get' | 'prepare' | 'inspect' | 'propose' | 'apply',
+    operation:
+      | 'published'
+      | 'list'
+      | 'get'
+      | 'prepare'
+      | 'inspect'
+      | 'propose'
+      | 'apply',
   ) {
     if (!deps.enabled())
       return c.json(
@@ -120,12 +142,14 @@ export function createProjectLearningReviewRoutes(deps: {
     const access = await deps.authorize(
       c.req.raw,
       slug,
-      operation === 'list' ||
-        operation === 'get' ||
-        operation === 'inspect' ||
-        operation === 'prepare'
-        ? 'read'
-        : 'write',
+      operation === 'published'
+        ? 'published'
+        : operation === 'list' ||
+            operation === 'get' ||
+            operation === 'inspect' ||
+            operation === 'prepare'
+          ? 'read'
+          : 'write',
     );
     if (access?.scope.kind !== 'project')
       return c.json(
@@ -159,6 +183,39 @@ export function createProjectLearningReviewRoutes(deps: {
     try {
       let data: unknown;
       const learningId = c.req.param('id') ?? '';
+      if (operation === 'published') {
+        const query = z
+          .union([
+            z
+              .object({ id, revision: z.string().regex(/^[a-f0-9]{64}$/) })
+              .strict(),
+            z.object({}).strict(),
+          ])
+          .safeParse(c.req.query());
+        if (!query.success || !access.published)
+          return c.json(
+            { success: false, error: 'Invalid lesson request' },
+            400,
+          );
+        const selected = 'id' in query.data ? query.data : undefined;
+        const read = access.published;
+        const view = await read(selected);
+        // Retirement can race a queued response even while membership stays current.
+        return guardProjectResponse(
+          c.json({ success: true, data: view }),
+          async () => {
+            try {
+              return (
+                (await current()) &&
+                isDeepStrictEqual(await read(selected), view) &&
+                (await current())
+              );
+            } catch {
+              return false;
+            }
+          },
+        );
+      }
       if (operation === 'list') data = await access.service.list(access.scope);
       else if (operation === 'get') {
         if (
@@ -295,6 +352,7 @@ export function createProjectLearningReviewRoutes(deps: {
       );
     }
   }
+  app.get('/:slug/learning/published/lessons', (c) => run(c, 'published'));
   app.get('/:slug/learning', (c) => run(c, 'list'));
   app.get('/:slug/learning/:id', (c) => run(c, 'get'));
   app.post('/:slug/learning/source', (c) => run(c, 'prepare'));

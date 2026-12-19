@@ -13,8 +13,24 @@ import {
 import { engineChipLabel } from '../badges/EngineChip';
 import { FlowGatedChip } from '../flow/FlowGatedChip';
 import { AgentIcon } from '../icons/AgentIcon';
+import { LazyBoundary } from '../LazyBoundary';
 import { useChildChatTrail } from './ChildChatNavigationContext';
 import { SideChatBackLink, type SideChatParentLink } from './SideChatBackLink';
+
+const loadAutomationChatChip = () =>
+  import('../AutomationChatMarker').then(({ AutomationChatChip }) => ({
+    default: AutomationChatChip,
+  }));
+
+export function AutomationChatChip() {
+  return (
+    <LazyBoundary
+      load={loadAutomationChatChip}
+      componentProps={{}}
+      pending={null}
+    />
+  );
+}
 
 interface ChatDockActiveIdentityProps {
   session: Pick<ChatSession, 'id' | 'title'> &
@@ -49,6 +65,8 @@ interface ChatDockActiveIdentityProps {
   originLabel?: string;
   originProvider?: string;
   onDetails?: () => void;
+  /** #5869: an automation chat; shows the "Automation chat" chip. */
+  automationHeld?: boolean;
   agent?: AgentData;
   /**
    * Human label for the model this chat runs, from
@@ -107,6 +125,7 @@ export function ChatDockActiveIdentity({
   parentChat,
   onDetails,
   onClose,
+  automationHeld = false,
 }: ChatDockActiveIdentityProps) {
   const childTrail = useChildChatTrail();
   const closeTabShortcut = useShortcutDisplay('dock.closeTab');
@@ -286,6 +305,7 @@ export function ChatDockActiveIdentity({
         </button>
       )}
       {session.flowRun && <FlowGatedChip binding={session.flowRun} />}
+      {automationHeld && <AutomationChatChip />}
       {/* #1536 F: "Copy ID" was a 44px labelled button inside the identity
           row, competing with the title for the same pixels. It is a row of the
           dock header's More menu now (`useDockCopyActions`), which reports the

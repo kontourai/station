@@ -2,7 +2,6 @@ import type { InputRequestDecisionOption } from '@kontourai/station-contracts/in
 import { requestBoundCallIds } from '@kontourai/station-contracts/runtime-event-content';
 import {
   APPROVAL_SESSION_GRANTS_MENU_LABEL,
-  approvalDecisionBody,
   approvalDecisionLayout,
   decisionOptionResponse,
   inputRequestFromRequestEvent,
@@ -11,19 +10,13 @@ import {
   inputRequestUrlFromRequestEvent,
   isCardAnsweredRequestEvent,
   isInputRequestEvent,
+  publishedApprovalDecisionBody,
 } from '@kontourai/station-shared/input-request';
 import { requestIdsSettledByTurnAbort } from '@kontourai/station-shared/request-settlement';
 import {
-  SESSION_ALL_GRANT_LABEL,
-  STATION_BROWSER_SERVER_GRANT_LABEL,
-  toolRequestAllGrantFromPayload,
   toolRequestDisplayName,
   toolRequestFromPayload,
-  toolRequestGrantLabel,
   toolRequestPreviewFromPayload,
-  toolRequestRuleGrantFromPayload,
-  toolRequestServerGrantFromPayload,
-  toolRequestSessionGrantFromPayload,
 } from '@kontourai/station-shared/tool-request-preview';
 import { toolPurposeView } from '../../components/chat/tool-display-view';
 import type { StationStateScope } from '../../connections/station-state';
@@ -203,17 +196,6 @@ export function raiseRequestOpenedToast(
   const toolPreview = [purpose ? `Why: ${purpose}` : '', preview]
     .filter(Boolean)
     .join(' · ');
-  // Only name the tool in the grant label when the payload actually reported
-  // one. The `event.title` fallback is adapter display text — for Codex it is
-  // the literal shell command — and "Allow <a whole command line> for this
-  // session" would both mislead about the grant's scope and swamp the button.
-  // The inline card uses the same helper (#2316).
-  // #2915/#2916: says what a session answer grants for THIS request, and is
-  // undefined where none is offered (a plan exit, an ask rule).
-  const grantLabel = toolRequestGrantLabel(
-    payloadToolName,
-    toolRequestSessionGrantFromPayload(event.payload),
-  );
   if (
     isReplayThread(event.threadId) ||
     chat.approvalToasts?.has(event.requestId)
@@ -228,14 +210,6 @@ export function raiseRequestOpenedToast(
       toolPreview,
       agentName,
       conversationTitle: chat.title,
-      grantLabel,
-      ...(toolRequestServerGrantFromPayload(event.payload) === 'server'
-        ? { serverGrantLabel: STATION_BROWSER_SERVER_GRANT_LABEL }
-        : {}),
-      ...ruleGrantLabelView(event.payload),
-      ...(toolRequestAllGrantFromPayload(event.payload)
-        ? { allGrantLabel: SESSION_ALL_GRANT_LABEL }
-        : {}),
     },
     station,
   );
@@ -246,21 +220,7 @@ type ApprovalToastView = {
   toolPreview: string;
   agentName: string;
   conversationTitle?: string;
-  grantLabel?: string;
-  /** Set only when the request offers the Station browser server grant. */
-  serverGrantLabel?: string;
-  /** Set only when the request offers the command-prefix grant. */
-  ruleGrantLabel?: string;
-  /** Set only when the request offers the session-wide grant. */
-  allGrantLabel?: string;
 };
-
-function ruleGrantLabelView(payload: Record<string, unknown> | undefined): {
-  ruleGrantLabel?: string;
-} {
-  const ruleGrant = toolRequestRuleGrantFromPayload(payload);
-  return ruleGrant ? { ruleGrantLabel: ruleGrant.label } : {};
-}
 
 function showApprovalToast(
   apiBase: string,
@@ -309,12 +269,7 @@ function showApprovalToast(
       answer(decisionOptionResponse(option), option.sessionGrantScope),
   });
   const layout = approvalDecisionLayout(
-    approvalDecisionBody(
-      view.grantLabel,
-      view.serverGrantLabel,
-      view.ruleGrantLabel,
-      view.allGrantLabel,
-    ),
+    publishedApprovalDecisionBody(event.allowedDecisions),
   );
   const toastId = toastStore.showToolApproval({
     sessionId:
@@ -335,35 +290,39 @@ function showApprovalToast(
     // stored out of line is allowed only from its card, after the card has
     // loaded all of it. The toast offers the way there, and Deny.
     actionsMenuLabel: APPROVAL_SESSION_GRANTS_MENU_LABEL,
-    actions: needsContentLoad
-      ? [
-          // Secondary then primary, as on every approval row: Deny, then
-          // Review (open the card), which stands in for Allow once.
-          ...approvalDecisionBody(undefined)
-            .options.filter((option) => option.effect === 'deny')
-            .map((option) => toastDecision(option, 'danger')),
-          {
-            label: 'Review',
-            variant: 'primary' as const,
-            onClick: () => {
-              const chat = chatStore.getChatForExecutionSession(event.threadId);
-              navigationStore.navigate('/', {
-                chat: chat?.conversationId ?? event.threadId,
-                dock: 'open',
-              });
+    actions:
+      needsContentLoad || !event.allowedDecisions
+        ? [
+            // Secondary then primary, as on every approval row: Deny, then
+            // Review (open the card), which stands in for Allow once.
+            ...publishedApprovalDecisionBody(
+              event.allowedDecisions,
+              false,
+            ).options.map((option) => toastDecision(option, 'danger')),
+            {
+              label: event.allowedDecisions ? 'Review' : 'Open',
+              variant: 'primary' as const,
+              onClick: () => {
+                const chat = chatStore.getChatForExecutionSession(
+                  event.threadId,
+                );
+                navigationStore.navigate('/', {
+                  chat: chat?.conversationId ?? event.threadId,
+                  dock: 'open',
+                });
+              },
             },
-          },
-        ]
-      : [
-          // Deny, Allow once, then the menu: the order and tones of the
-          // card's and the sheet's ActionRow (secondary, primary, overflow).
-          ...(layout.deny ? [toastDecision(layout.deny, 'danger')] : []),
-          ...(layout.once ? [toastDecision(layout.once, 'primary')] : []),
-          ...layout.sessionGrants.map((option) => ({
-            ...toastDecision(option, 'secondary'),
-            inMenu: true,
-          })),
-        ],
+          ]
+        : [
+            // Deny, Allow once, then the menu: the order and tones of the
+            // card's and the sheet's ActionRow (secondary, primary, overflow).
+            ...(layout.deny ? [toastDecision(layout.deny, 'danger')] : []),
+            ...(layout.once ? [toastDecision(layout.once, 'primary')] : []),
+            ...layout.sessionGrants.map((option) => ({
+              ...toastDecision(option, 'secondary'),
+              inMenu: true,
+            })),
+          ],
   });
 
   const chat = chatStore.getChatForExecutionSession(event.threadId);

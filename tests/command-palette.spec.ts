@@ -1,5 +1,49 @@
 import { expect, type Page, test } from '@playwright/test';
-import { mockShellRecoveryStatus } from './helpers/station-shell-fixtures';
+import { test as auditedTest } from './helpers/fixture-audit';
+import {
+  LOCAL_UI_ACCESS_READINESS_TIMEOUT_MS,
+  waitForLocalUiAccessReadiness,
+} from './helpers/local-ui-access-readiness';
+
+import {
+  enableChatWorkspacePreview,
+  mockShellRecoveryStatus,
+} from './helpers/station-shell-fixtures';
+
+auditedTest.describe('Command palette real shell qualification', () => {
+  auditedTest.setTimeout(LOCAL_UI_ACCESS_READINESS_TIMEOUT_MS + 30_000);
+
+  auditedTest(
+    'ordinary registered shortcut opens and Escape restores focus',
+    async ({ page }) => {
+      await page.goto('/settings?view=keyboard-shortcuts');
+      await waitForLocalUiAccessReadiness(page);
+      await expect(
+        page.getByText('Open command palette', { exact: true }),
+      ).toBeVisible();
+
+      const trigger = page.getByRole('searchbox', {
+        name: 'Search keyboard shortcuts',
+      });
+      await trigger.focus();
+      await expect(trigger).toBeFocused();
+      await page.keyboard.press('ControlOrMeta+k');
+
+      const dialog = page.getByRole('dialog', { name: 'Command palette' });
+      await expect(dialog).toBeVisible();
+      const input = dialog.getByRole('combobox', { name: 'Search commands' });
+      await expect(input).toBeFocused();
+      await expect(dialog.getByRole('option', { name: /^Home/ })).toBeVisible();
+      await expect(
+        dialog.getByRole('option', { name: /^Agents/ }),
+      ).toBeVisible();
+      await input.press('Escape');
+      await expect(dialog).toHaveCount(0);
+      await expect(trigger).toBeFocused();
+      await expect(page).toHaveURL(/\/settings\?view=keyboard-shortcuts$/);
+    },
+  );
+});
 
 function json(body: unknown, status = 200) {
   return {
@@ -158,6 +202,7 @@ test.describe('Command palette', () => {
     page,
   }) => {
     await seedDeveloperTools(page);
+    await enableChatWorkspacePreview(page);
     await page.goto('/');
 
     // Palette is not mounted until opened.
@@ -187,9 +232,9 @@ test.describe('Command palette', () => {
       page.getByRole('option', { name: /Monitoring/ }),
     ).toBeVisible();
     await expect(page.getByRole('option', { name: /^Agents/ })).toHaveCount(0);
-    await expect(dialog.getByRole('option').last()).toHaveText(
-      'Ask Station about “monitoring”',
-    );
+    await expect(
+      dialog.getByRole('option', { name: /^Ask Station/ }),
+    ).toHaveCount(0);
 
     // Enter runs the highlighted command → navigates.
     await input.press('Enter');
@@ -228,11 +273,15 @@ test.describe('Command palette', () => {
     await page.goto('/');
 
     await openPalette(page);
-    const input = page.getByRole('combobox', { name: 'Search commands' });
-    await expect(input).toBeVisible();
+    const palette = page.getByRole('dialog', { name: 'Command palette' });
+    const input = palette.getByRole('combobox', {
+      name: 'Search commands, projects and chats',
+      exact: true,
+    });
+    await expect(input).toBeFocused();
 
-    // Seeded agent appears in results when searched.
     await input.fill('helper');
+    await expect(input).toHaveValue('helper');
     await expect(
       page.getByRole('option', { name: /Helper Bot/ }),
     ).toBeVisible();
@@ -247,8 +296,16 @@ test.describe('Command palette', () => {
     page,
   }) => {
     await page.goto('/');
-    await openPalette(page);
-    const input = page.getByRole('combobox', { name: 'Search commands' });
+    const openSearch = page
+      .getByRole('banner')
+      .getByRole('button', { name: 'Search or run a command' });
+    await openSearch.click();
+    const palette = page.getByRole('dialog', { name: 'Command palette' });
+    const input = palette.getByRole('combobox', {
+      name: 'Search commands, projects and chats',
+      exact: true,
+    });
+    await expect(input).toBeFocused();
 
     // Record the longer of two literal prefix matches. A small history boost
     // may reorder this tier, but it cannot escape it into a fuzzy result.
@@ -257,12 +314,14 @@ test.describe('Command palette', () => {
     await expect(page).toHaveURL(/\/automations$/);
 
     await page.reload();
-    await openPalette(page);
-    const reloadedInput = page.getByRole('combobox', {
-      name: 'Search commands',
-    });
-    await reloadedInput.fill('a');
-    const preferredOrder = await page
+    await expect(
+      page.getByRole('heading', { name: 'Automations', exact: true }),
+    ).toBeVisible();
+    await openSearch.click();
+    await expect(input).toBeFocused();
+    await input.pressSequentially('a');
+    await expect(input).toHaveValue('a');
+    const preferredOrder = await palette
       .getByRole('option')
       .evaluateAll((options) =>
         options
@@ -282,14 +341,17 @@ test.describe('Command palette', () => {
       at(preferredOrder, 'Agents'),
     );
 
-    await reloadedInput.fill('reset command history');
+    await input.press('ControlOrMeta+a');
+    await input.pressSequentially('reset command history');
     await page.getByRole('option', { name: /Reset command history/ }).click();
     await expect(
       page.getByRole('dialog', { name: 'Command palette' }).getByRole('status'),
     ).toContainText('Command history reset on this device.');
 
-    await reloadedInput.fill('a');
-    const resetOrder = await page
+    await input.press('ControlOrMeta+a');
+    await input.pressSequentially('a');
+    await expect(input).toHaveValue('a');
+    const resetOrder = await palette
       .getByRole('option')
       .evaluateAll((options) =>
         options
@@ -336,7 +398,7 @@ test.describe('Command palette entry — touch', () => {
     await page.goto('/');
     const entry = page
       .getByRole('banner')
-      .getByRole('button', { name: 'Search or jump to…' });
+      .getByRole('button', { name: 'Search or run a command' });
     await entry.tap();
     await expectGuidedEmptyState(page);
 
@@ -359,7 +421,7 @@ test.describe('Command palette entry — desktop', () => {
     await page.goto('/');
     const entry = page
       .getByRole('banner')
-      .getByRole('button', { name: 'Search or jump to…' });
+      .getByRole('button', { name: 'Search or run a command' });
     await expect(entry).toContainText(/⌘K|Ctrl\+K/);
     await entry.click();
     await expectGuidedEmptyState(page);
@@ -396,7 +458,7 @@ test.describe('Command palette entry — desktop', () => {
     await page.goto('/');
     await page
       .getByRole('banner')
-      .getByRole('button', { name: 'Search or jump to…' })
+      .getByRole('button', { name: 'Search or run a command' })
       .click();
     await expectGuidedEmptyState(page);
 

@@ -21,6 +21,7 @@ import {
 import { BUILTIN_TASKS_LAYOUT } from '@kontourai/station-contracts/layout';
 import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
 import type { ExternalEngineReadinessProjection } from '@kontourai/station-contracts/system-status';
+import type { TaskBenchmarkReplayEnginesView } from '@kontourai/station-contracts/task-benchmark-replay';
 import {
   createWorkspaceCodingDiffPaneInstance,
   createWorkspaceCodingFileBrowserPaneInstance,
@@ -93,6 +94,7 @@ import {
 } from './helpers/keyboard-emulation';
 import { pressAndHold } from './helpers/long-press';
 import { memberProjectChannelScreens } from './helpers/member-project-channel-gallery';
+import { modelPicker } from './helpers/model-picker';
 import { openChooserFromToggle } from './helpers/region-placement';
 import {
   GALLERY_DESIGN_ROOM_ID,
@@ -949,9 +951,18 @@ function fulfillScheduleGalleryJobFixture(route: Route): Promise<void> {
 
 function fulfillAgentsEmptyFixture(route: Route): Promise<void> {
   return route.fulfill({
-    status: 200,
-    contentType: 'application/json',
-    body: JSON.stringify({ success: true, data: [] }),
+    json: {
+      success: true,
+      data: [
+        {
+          slug: 'station',
+          name: 'Station Assistant',
+          available: false,
+          unavailableReason:
+            'No enabled LLM provider connection is configured.',
+        },
+      ],
+    },
   });
 }
 
@@ -1194,6 +1205,17 @@ async function cleanupNotRunnableAgentApi(page: Page): Promise<void> {
   );
 }
 
+async function editGalleryAgentName(page: Page): Promise<Locator> {
+  await page.getByRole('button', { name: 'Rename agent', exact: true }).click();
+  const name = page.getByRole('textbox', { name: 'Agent name', exact: true });
+  await name.fill('Customer Support Agent');
+  await name.press('Enter');
+  const save = page.getByRole('button', { name: 'Save', exact: true });
+  await expect(save).toHaveCount(1);
+  await expect(save).toBeEnabled();
+  return save;
+}
+
 /**
  * archive#4525: the FIRST call in every screen below that
  * touches dock-project state. `page.addInitScript` registrations ACCUMULATE
@@ -1342,6 +1364,14 @@ async function openMobileChatsFromHeader(page: Page): Promise<void> {
     .click();
 }
 
+function desktopChatsRecovery(page: Page) {
+  const inbox = page.getByRole('complementary', { name: 'Chats' });
+  const refreshError = inbox.getByText("Couldn't refresh your chats", {
+    exact: true,
+  });
+  return { inbox, refreshError };
+}
+
 /** Real ChatDock wiring: failed reads recover once, with pending responses held. */
 async function verifyConversationRecovery(page: Page): Promise<void> {
   const testInfo = test.info();
@@ -1350,6 +1380,11 @@ async function verifyConversationRecovery(page: Page): Promise<void> {
     name: 'Status unavailable — resync this conversation',
     exact: true,
   });
+  const recovery = page.locator('.conversation-open-recovery');
+  await expect(recovery).toBeVisible();
+  await expect(
+    recovery.getByRole('button', { name: 'Retry', exact: true }),
+  ).toHaveCount(0);
   const box = await resync.boundingBox();
   expect(box).not.toBeNull();
   expect(box!.x).toBeGreaterThanOrEqual(0);
@@ -1494,12 +1529,7 @@ async function verifyConversationRecovery(page: Page): Promise<void> {
         path: testInfo.outputPath(`resync-pending-${width}.png`),
       });
       releaseOpen();
-      await expect(
-        page.getByText(
-          "Station couldn't confirm Mismatch demo chat can continue.",
-          { exact: true },
-        ),
-      ).toBeHidden();
+      await expect(recovery).toBeHidden();
       await expect(pending).toBeHidden();
       expect(openReads).toBe(1);
       const historyNotice = page.getByRole('alert').filter({
@@ -1608,10 +1638,8 @@ async function verifyConversationRecovery(page: Page): Promise<void> {
         },
       );
       try {
-        await expect(
-          page.getByText('Couldn’t refresh the chats.', { exact: true }),
-        ).toBeVisible();
-        const inbox = page.getByRole('complementary', { name: 'Chats' });
+        const { inbox, refreshError } = desktopChatsRecovery(page);
+        await expect(refreshError).toBeVisible();
         // The failed read's Retry is the inbox's refresh (#5029).
         await inbox.getByRole('button', { name: 'Retry', exact: true }).click();
         const refreshing = inbox.getByRole('button', {
@@ -1621,18 +1649,17 @@ async function verifyConversationRecovery(page: Page): Promise<void> {
         await expect(refreshing).toBeVisible();
         await expect(refreshing).toBeDisabled();
         await expect.poll(() => inventoryReads).toBe(1);
-        // Each attempt reaches the real disabled Retry and must fail
-        // actionability for that reason, without issuing another read.
+        // A locator click waits for enablement. Send pointer presses to the
+        // disabled control while the response is held, then count real reads.
         for (let i = 0; i < 5; i++) {
-          await expect(refreshing.click({ timeout: 200 })).rejects.toThrow(
-            /not enabled/,
-          );
+          await expect(refreshing).toBeDisabled();
+          await refreshing.hover();
+          await page.mouse.down();
+          await page.mouse.up();
         }
         expect(inventoryReads).toBe(1);
         releaseInventory();
-        await expect(
-          page.getByText('Couldn’t refresh the chats.', { exact: true }),
-        ).toBeHidden();
+        await expect(refreshError).toBeHidden();
         // A healthy list offers no refresh control at all.
         await expect(inbox.getByRole('button', { name: /^Retry/ })).toHaveCount(
           0,
@@ -1830,21 +1857,16 @@ function overlayDockProjectMismatchHooks(
           }),
         ).toBeVisible();
         if ((page.viewportSize()?.width ?? 0) > 600) {
+          const { inbox, refreshError } = desktopChatsRecovery(page);
           await expect(
-            page
-              .getByRole('complementary', { name: 'Chats' })
-              .getByRole('button', {
-                name: 'Browse all conversations',
-                exact: true,
-              }),
+            inbox.getByRole('button', {
+              name: 'Browse all conversations',
+              exact: true,
+            }),
           ).toBeVisible();
+          await expect(refreshError).toBeVisible({ timeout: 15_000 });
           await expect(
-            page.getByText('Couldn’t refresh the chats.', { exact: true }),
-          ).toBeVisible({ timeout: 15_000 });
-          await expect(
-            page
-              .getByRole('complementary', { name: 'Chats' })
-              .getByRole('button', { name: 'Retry', exact: true }),
+            inbox.getByRole('button', { name: 'Retry', exact: true }),
           ).toBeVisible();
         }
         return;
@@ -3297,13 +3319,33 @@ function pullRequestWatchScreens(): Screen[] {
               )
             ).ok(),
           ).toBe(true);
+          // Repository discovery requires one unambiguous forge identity.
+          // A contributor's checkout can have no remote or several unrelated ones.
+          const workingDirectory = test.info().outputPath(projectSlug);
+          mkdirSync(workingDirectory, { recursive: true });
+          const gitOptions = {
+            cwd: workingDirectory,
+            windowsHide: true,
+            timeout: 5000,
+          };
+          execFileSyncBounded('git', ['init', '-q', '-b', 'main'], gitOptions);
+          execFileSyncBounded(
+            'git',
+            [
+              'config',
+              '--local',
+              'remote.origin.url',
+              'https://github.com/acme/widgets.git',
+            ],
+            gitOptions,
+          );
           const project = await projectFixture.request.post(
             `${resolveE2EApiBase()}/api/projects`,
             {
               data: {
                 name: projectSlug,
                 slug: projectSlug,
-                workingDirectory: process.cwd(),
+                workingDirectory,
               },
             },
           );
@@ -3434,6 +3476,234 @@ function pullRequestWatchScreens(): Screen[] {
   );
 }
 
+function taskBenchmarkScreens(enabled = true, replay = false): Screen[] {
+  return (['dark', 'light'] as const).flatMap((theme) =>
+    [DESKTOP, MOBILE].map((viewport): Screen => {
+      const form = viewport.width === DESKTOP.width ? 'desktop' : 'mobile';
+      const variant = replay
+        ? `replay-${theme}`
+        : enabled
+          ? theme
+          : `off-${theme}`;
+      const slug = `gallery-benchmark-${variant}-${form}`;
+      const api = resolveE2EApiBase();
+      const previewUrl = `${api}/api/feature-previews/open-factory-benchmarks`;
+      let request: ReturnType<typeof createAuthenticatedE2ERequest>;
+      let previous: boolean | undefined;
+      const replayUrl = `${api}/api/feature-previews/open-factory-benchmark-runs`;
+      let priorReplay: boolean | undefined;
+      let removeEngines: (() => Promise<void>) | undefined;
+      let projectCreated = false;
+      const screen: Screen = {
+        name: `task-benchmark-${variant}-${form}`,
+        title: `Task benchmark case — ${variant}, ${viewport.width}px`,
+        path: '/',
+        viewport,
+        captureTheme: theme,
+        async beforeGoto(page) {
+          request = createAuthenticatedE2ERequest(page.request);
+          const previews = await request.get(`${api}/api/feature-previews`);
+          expect(previews.ok()).toBe(true);
+          const all = (await previews.json()).data;
+          const entry = all.find(
+            (item: { id: string }) => item.id === 'open-factory-benchmarks',
+          );
+          expect(entry).toBeDefined();
+          previous = entry.enabled;
+          const runEntry = all.find(
+            (item: { id: string }) => item.id === 'open-factory-benchmark-runs',
+          );
+          expect(runEntry).toBeDefined();
+          priorReplay = runEntry.enabled;
+          expect(
+            (await request.put(replayUrl, { data: { enabled: replay } })).ok(),
+          ).toBe(true);
+          expect(
+            (await request.put(previewUrl, { data: { enabled } })).ok(),
+          ).toBe(true);
+          const project = await request.post(`${api}/api/projects`, {
+            data: { name: slug, slug },
+          });
+          expect(project.ok()).toBe(true);
+          projectCreated = true;
+          const task = await request.post(`${api}/api/tasks`, {
+            data: {
+              projectId: slug,
+              title: 'Prevent duplicate charges',
+              description:
+                'Make checkout retries safe after a connection drops.',
+              createdBy: 'user',
+            },
+          });
+          expect(task.ok()).toBe(true);
+          const id = encodeURIComponent((await task.json()).data.id);
+          for (const status of ['in_progress', 'done']) {
+            const updated = await request.patch(
+              `${api}/api/tasks/${id}/status`,
+              { data: { status } },
+            );
+            expect(updated.ok()).toBe(true);
+          }
+          if (replay) {
+            // Only engine discovery is synthetic. Never launch a provider.
+            const data: TaskBenchmarkReplayEnginesView = {
+              engines: ['claude', 'codex'].map((engine) => ({
+                engine,
+                models: [
+                  { id: `${engine}-fixture`, name: `${engine} example` },
+                ],
+              })),
+            };
+            removeEngines = await withRoute(
+              page,
+              `**/api/tasks/${id}/benchmark/open-factory/replay/engines?*`,
+              (route) => route.fulfill({ json: { success: true, data } }),
+            );
+          }
+          screen.path = `/tasks/${id}?taskView=plan`;
+        },
+        async afterGoto(page) {
+          const panel = page.getByRole('region', { name: 'Benchmark case' });
+          await expect(
+            page.getByRole('tabpanel', { name: 'Plan' }),
+          ).toBeVisible();
+          if (!enabled) {
+            await expect(panel).toHaveCount(0);
+            return;
+          }
+          await panel
+            .getByRole('button', { name: 'Create benchmark case' })
+            .click();
+          if (form === 'mobile') {
+            const disclosures = panel.locator('summary');
+            await expect(disclosures).toHaveCount(3);
+            for (const disclosure of await disclosures.all()) {
+              await expect(disclosure).toBeVisible();
+              expect(
+                (await disclosure.boundingBox())!.height,
+              ).toBeGreaterThanOrEqual(44);
+            }
+          }
+          const criteria = panel.getByLabel(/Success criteria/);
+          await expect(criteria).toBeEmpty();
+          await criteria.fill('Retrying a payment creates exactly one charge.');
+          await panel.getByRole('button', { name: 'Preview files' }).click();
+          const preview = panel.getByTestId('task-benchmark-preview');
+          await expect(
+            preview.getByText(/can’t be replayed reproducibly/),
+          ).toBeVisible();
+          const setup = panel.getByTestId('task-benchmark-replay');
+          if (replay) {
+            await setup.getByRole('button', { name: 'Set up a run' }).click();
+            await expect(
+              setup.getByTestId('task-benchmark-replay-arm'),
+            ).toHaveCount(2);
+            await expect(setup.getByLabel('Approvals').first()).toHaveValue(
+              'ask',
+            );
+            await expect(
+              setup.getByRole('button', { name: 'Review plan' }),
+            ).toBeEnabled();
+            await expect(
+              setup.getByRole('button', { name: /Start .* runs/ }),
+            ).toHaveCount(0);
+            await setup.evaluate((element) =>
+              element.scrollIntoView({ block: 'start' }),
+            );
+            expect(
+              await setup.evaluate(
+                (element) => element.scrollWidth <= element.clientWidth + 1,
+              ),
+            ).toBe(true);
+            return;
+          }
+          await expect(setup).toHaveCount(0);
+          const files = [];
+          for (const name of ['suite.yaml', 'prevent-duplicate-charges.yaml']) {
+            // Bound both the browser event and the write to disk. A stalled
+            // download should identify this file and leave time for cleanup.
+            const buffer = await test.step(
+              `Download ${name}`,
+              async () => {
+                const [file] = await Promise.all([
+                  page.waitForEvent('download', { timeout: 10_000 }),
+                  preview
+                    .getByRole('button', { name: `Download ${name}` })
+                    .click(),
+                ]);
+                expect(file.suggestedFilename()).toBe(name);
+                return readFileSync(await file.path());
+              },
+              { timeout: 15_000 },
+            );
+            expect(buffer.toString()).toBe(
+              await preview
+                .locator('figure')
+                .filter({ hasText: name })
+                .locator('pre')
+                .textContent(),
+            );
+            files.push({ name, mimeType: 'application/yaml', buffer });
+          }
+          await panel.getByText('Check benchmark files').click();
+          const upload = panel.getByLabel('Benchmark files', { exact: true });
+          if (form === 'mobile') {
+            await expect(upload).toBeVisible();
+            expect((await upload.boundingBox())!.height).toBeGreaterThanOrEqual(
+              44,
+            );
+          }
+          await upload.setInputFiles(files);
+          const result = panel.getByTestId('task-benchmark-inspection');
+          await expect(result.getByText('Readable')).toBeVisible();
+          await expect(
+            result.getByText('Needs a Station mapping'),
+          ).toBeVisible();
+          await criteria.fill(
+            'Retrying the same payment creates exactly one charge.',
+          );
+          await expect(preview).toHaveCount(0);
+          await panel.getByText('Check benchmark files').click();
+          await panel.getByLabel(/Suite name/).focus();
+          await panel.evaluate((element) =>
+            element.scrollIntoView({ block: 'start' }),
+          );
+          expect(
+            await panel.evaluate(
+              (element) => element.scrollWidth <= element.clientWidth + 1,
+            ),
+          ).toBe(true);
+        },
+        async cleanup() {
+          try {
+            if (projectCreated)
+              expect(
+                (await request.delete(`${api}/api/projects/${slug}`)).ok(),
+              ).toBe(true);
+          } finally {
+            await removeEngines?.();
+            if (priorReplay !== undefined)
+              expect(
+                (
+                  await request.put(replayUrl, {
+                    data: { enabled: priorReplay },
+                  })
+                ).ok(),
+              ).toBe(true);
+            if (previous !== undefined)
+              expect(
+                (
+                  await request.put(previewUrl, { data: { enabled: previous } })
+                ).ok(),
+              ).toBe(true);
+          }
+        },
+      };
+      return screen;
+    }),
+  );
+}
+
 function taskCapabilityScreens(): Screen[] {
   return (['dark', 'light'] as const).flatMap((theme) =>
     [DESKTOP, MOBILE].map((viewport): Screen => {
@@ -3555,11 +3825,41 @@ function taskCapabilityScreens(): Screen[] {
             readingPosition,
           );
           if (viewport.width === MOBILE.width) {
-            for (const width of [390, 393]) {
+            // The five default tabs should fit without a horizontal swipe.
+            for (const width of [320, 390, 393]) {
+              await page.setViewportSize({ width, height: viewport.height });
+              expect(
+                await tabs.evaluate(
+                  (strip) => strip.scrollWidth - strip.clientWidth,
+                ),
+              ).toBe(0);
+              await visibleWithinStrip();
+            }
+            await page.setViewportSize(viewport);
+          }
+          await previewRequested;
+          await expect(tabs.getByRole('tab', { name: 'Review' })).toHaveCount(
+            0,
+          );
+          releasePreview();
+          const review = tabs.getByRole('tab', { name: 'Review' });
+          await expect(review).toBeVisible();
+          await expect(details).toHaveAttribute('aria-selected', 'true');
+          await visibleWithinStrip();
+          if (viewport.width === MOBILE.width) {
+            // Review adds a sixth tab. Exercise focus and touch only with
+            // real overflow so a missing scroll cannot pass unnoticed.
+            const overflowWidths = [320, 330];
+            for (const width of overflowWidths) {
               await page.setViewportSize({ width, height: viewport.height });
               await tabs.evaluate((strip) => {
                 strip.scrollLeft = 0;
               });
+              expect(
+                await tabs.evaluate(
+                  (strip) => strip.scrollWidth - strip.clientWidth,
+                ),
+              ).toBeGreaterThan(0);
               writeFileSync(
                 join(
                   GALLERY_DIR,
@@ -3606,7 +3906,7 @@ function taskCapabilityScreens(): Screen[] {
               await cdp.send('Emulation.setTouchEmulationEnabled', {
                 enabled: true,
               });
-              for (const width of [390, 393]) {
+              for (const width of overflowWidths) {
                 await page.setViewportSize({ width, height: viewport.height });
                 const box = await tabs.boundingBox();
                 expect(box).not.toBeNull();
@@ -3653,15 +3953,6 @@ function taskCapabilityScreens(): Screen[] {
             if (touchFailure) throw touchFailure;
             await page.setViewportSize(viewport);
           }
-          await previewRequested;
-          await expect(tabs.getByRole('tab', { name: 'Review' })).toHaveCount(
-            0,
-          );
-          releasePreview();
-          const review = tabs.getByRole('tab', { name: 'Review' });
-          await expect(review).toBeVisible();
-          await expect(details).toHaveAttribute('aria-selected', 'true');
-          await visibleWithinStrip();
           await tabs.getByRole('tab', { name: 'Conversation' }).click();
           await page.keyboard.press('ArrowRight');
           await expect(review).toBeFocused();
@@ -3858,7 +4149,7 @@ function appsLibraryScreens(details = false): Screen[] {
               .getByRole('button', { name: 'Toggle menu', exact: true })
               .click();
           await page
-            .getByRole('button', { name: 'Browse apps', exact: true })
+            .getByRole('button', { name: 'Your apps', exact: true })
             .click();
           const library = page.getByRole('dialog', {
             name: 'Apps',
@@ -5075,6 +5366,18 @@ function overlaps(
   );
 }
 
+async function waitForRoomDialogHistory(page: Page) {
+  // A dialog can disappear before its cleanup Back commits.
+  await expect
+    .poll(() =>
+      page.evaluate(
+        (key) => window.history.state?.[key] ?? null,
+        DIALOG_HISTORY_KEY,
+      ),
+    )
+    .toBeNull();
+}
+
 function roomConversationScreens(): Screen[] {
   return ROOM_SCENES.flatMap(({ scene, room }) =>
     (['dark', 'light'] as const).flatMap((theme) =>
@@ -5088,7 +5391,7 @@ function roomConversationScreens(): Screen[] {
           | undefined;
         let cleanupTask: (() => Promise<void>) | undefined;
         let restoreHandshake: (() => Promise<void>) | undefined;
-        let closeChannelDialogs: (() => Promise<void>) | undefined;
+        let closeRoomDialogs: (() => Promise<void>) | undefined;
         const screen: Screen = {
           name: `room-${room === 'task' ? 'task-' : ''}${scene}-${theme}-${width}`,
           title: `${room === 'task' ? 'Task' : 'Project'} room, ${scene} — ${theme}, ${viewport.width}px`,
@@ -5145,7 +5448,7 @@ function roomConversationScreens(): Screen[] {
               await expect(page).toHaveURL(
                 (url) => url.pathname === `/projects/${slug}`,
               );
-              closeChannelDialogs = async () => {
+              closeRoomDialogs = async () => {
                 for (const name of [
                   'Close channels',
                   'Close channel options',
@@ -5159,15 +5462,7 @@ function roomConversationScreens(): Screen[] {
                     await expect(close).toBeHidden();
                   }
                 }
-                // A drawer can disappear before its cleanup Back commits.
-                await expect
-                  .poll(() =>
-                    page.evaluate(
-                      (key) => window.history.state?.[key] ?? null,
-                      DIALOG_HISTORY_KEY,
-                    ),
-                  )
-                  .toBeNull();
+                await waitForRoomDialogHistory(page);
               };
             }
             await page.evaluate(
@@ -5298,7 +5593,7 @@ function roomConversationScreens(): Screen[] {
                 conversation.getByText('Couldn’t finish'),
               ).toBeVisible();
               await expect(
-                conversation.getByText('Stopped', { exact: true }),
+                conversation.getByText('Canceled', { exact: true }),
               ).toBeVisible();
             }
             if (scene === 'keyboard') {
@@ -5601,6 +5896,13 @@ function roomConversationScreens(): Screen[] {
               }
               const picker = page.getByRole('dialog', { name: 'Add reaction' });
               await expect(picker).toBeVisible();
+              closeRoomDialogs = async () => {
+                await picker
+                  .getByRole('button', { name: 'Close reactions', exact: true })
+                  .click({ timeout: 5000 });
+                await expect(picker).toBeHidden();
+                await waitForRoomDialogHistory(page);
+              };
               await expect(
                 picker.getByRole('heading', { name: 'Recent' }),
               ).toBeVisible();
@@ -5797,18 +6099,18 @@ function roomConversationScreens(): Screen[] {
             await expectSeparateFaces();
           },
           async afterAudit() {
-            const close = closeChannelDialogs;
-            closeChannelDialogs = undefined;
+            const close = closeRoomDialogs;
+            closeRoomDialogs = undefined;
             await close?.();
           },
           async cleanup() {
-            const close = closeChannelDialogs;
-            closeChannelDialogs = undefined;
+            const close = closeRoomDialogs;
+            closeRoomDialogs = undefined;
             if (close) {
               // A failed capture still has its original error. Record a
               // secondary dialog cleanup failure with the test artifacts.
               await close().catch((error: unknown) =>
-                test.info().attach('Channel dialog cleanup failure', {
+                test.info().attach('Room dialog cleanup failure', {
                   body: String(error),
                   contentType: 'text/plain',
                 }),
@@ -5909,7 +6211,7 @@ function roomCoordinatorScreens(): Screen[] {
             name: 'Suggested Tasks, 3',
           });
           await expect(card).toBeVisible();
-          await expect(card.getByText('Done')).toBeVisible();
+          await expect(card.getByText('Idle')).toBeVisible();
           await expect(
             card.getByRole('button', {
               name: 'Start Document the redirect flag',
@@ -6043,6 +6345,8 @@ function channelNavigationScreens(): Screen[] {
                         success: true,
                         data: {
                           pendingCount: 1,
+                          needsYouCount: 1,
+                          needsYouCountByProject: { [slug]: 1 },
                           items: [
                             {
                               id: 'approval:gallery-sidebar',
@@ -6092,6 +6396,21 @@ function channelNavigationScreens(): Screen[] {
             });
             if (scene === 'conversation' || scene === 'thread') {
               await expect(room).toBeVisible();
+              if (phone) {
+                const field = room.getByRole('textbox', {
+                  name:
+                    scene === 'thread'
+                      ? 'Reply in thread'
+                      : 'Message the project',
+                  exact: true,
+                });
+                await expect(field).toBeVisible();
+                expect(
+                  await field.evaluate((el) =>
+                    parseFloat(getComputedStyle(el).fontSize),
+                  ),
+                ).toBeGreaterThanOrEqual(16);
+              }
               if (scene === 'conversation') {
                 await expect(
                   room.getByText('New checkout screens are up for review.'),
@@ -6137,6 +6456,7 @@ function channelNavigationScreens(): Screen[] {
               return;
             }
             if (scene === 'rail' || scene === 'attention') {
+              const needsYouBadge = '[title="Needs you: 1"]';
               if (scene === 'rail') {
                 const collapse = page.getByRole('button', {
                   name: 'Collapse workspace map',
@@ -6152,9 +6472,10 @@ function channelNavigationScreens(): Screen[] {
                 const project = sidebar.getByRole('button', {
                   name: /^Onboarding revamp views/,
                 });
-                await expect(project).toHaveAccessibleName(
-                  /Needs attention: 1/,
-                );
+                await expect(project).toHaveAccessibleName(/Needs you: 1/);
+                const badge = sidebar.locator(needsYouBadge);
+                await expect(badge).toBeVisible();
+                await expect(badge).toHaveText('1');
                 await project.click();
                 const views = page.getByRole('dialog', {
                   name: 'Onboarding revamp views',
@@ -6172,7 +6493,7 @@ function channelNavigationScreens(): Screen[] {
                   exact: true,
                 });
                 await expect(project).toHaveAccessibleName(
-                  /Needs attention: 1/,
+                  /Onboarding revamp.*Needs you: 1/,
                 );
                 await expect(
                   project.getByText('1', { exact: true }),
@@ -6567,9 +6888,12 @@ function childChatScreens(): Screen[] {
             theme,
           );
           const dock = page.locator('#chat-dock');
-          await expect(
-            dock.getByRole('navigation', { name: 'Chat breadcrumb' }),
-          ).toBeVisible({ timeout: 20000 });
+          const breadcrumb = dock.getByRole('navigation', {
+            name: 'Chat breadcrumb',
+          });
+          await expect(breadcrumb).toBeVisible({
+            timeout: APP_SHELL_READY_TIMEOUT_MS,
+          });
           await expect(
             dock.getByText(
               'The navigation keeps the parent draft and header controls available.',
@@ -6586,18 +6910,18 @@ function childChatScreens(): Screen[] {
           await expect(page, 'child Back retains the parent URL').toHaveURL(
             beforeBack,
           );
-          await expect(
-            dock.getByRole('navigation', { name: 'Chat breadcrumb' }),
-          ).toBeHidden();
+          await expect(breadcrumb).toBeHidden();
           await expect(
             dock.getByText('The review is ready.', { exact: true }),
           ).toBeVisible();
-          // A full navigation: the same splash wait and breadcrumb budget as
-          // this screen's first load, not the 5 s default.
-          await gotoAppShell(page, reopen.toString());
-          await expect(
-            dock.getByRole('navigation', { name: 'Chat breadcrumb' }),
-          ).toBeVisible({ timeout: 20000 });
+          // Both ways back to the parent require a full app boot on reopen.
+          const reopenChild = async () => {
+            await gotoAppShell(page, reopen.toString());
+            await expect(breadcrumb).toBeVisible({
+              timeout: APP_SHELL_READY_TIMEOUT_MS,
+            });
+          };
+          await reopenChild();
           // Real pointer actions prove the way back survives header
           // clipping: ‹ on a phone, the long ancestor crumb on a wider bar.
           for (const name of viewport.width < 600
@@ -6605,9 +6929,10 @@ function childChatScreens(): Screen[] {
             : [
                 'Plan the change across the workspace and review every navigation boundary',
               ]) {
-            const control = dock
-              .getByRole('navigation', { name: 'Chat breadcrumb' })
-              .getByRole('button', { name, exact: true });
+            const control = breadcrumb.getByRole('button', {
+              name,
+              exact: true,
+            });
             await expect(control).toBeVisible();
             const box = (await control.boundingBox())!;
             expect(box.width).toBeGreaterThanOrEqual(44);
@@ -6625,16 +6950,11 @@ function childChatScreens(): Screen[] {
               `${name} is hit-testable at its center`,
             ).toBe(true);
             await control.click();
-            await expect(
-              dock.getByRole('navigation', { name: 'Chat breadcrumb' }),
-            ).toBeHidden();
+            await expect(breadcrumb).toBeHidden();
             await expect(
               dock.getByText('The review is ready.', { exact: true }),
             ).toBeVisible();
-            await page.goto(reopen.toString());
-            await expect(
-              dock.getByRole('navigation', { name: 'Chat breadcrumb' }),
-            ).toBeVisible();
+            await reopenChild();
           }
           if (viewport.width < 600)
             await dock
@@ -6659,9 +6979,7 @@ function childChatScreens(): Screen[] {
               'The implementation preserves the parent conversation.',
             ),
           ).toBeVisible();
-          await expect(
-            dock.getByRole('navigation', { name: 'Chat breadcrumb' }),
-          ).toContainText(
+          await expect(breadcrumb).toContainText(
             'Plan the change across the workspace and review every navigation boundary',
           );
           // The child's instruction history was read for this final document
@@ -6860,6 +7178,32 @@ function agentsSheetScreens(): Screen[] {
               localStorage.setItem(key, JSON.stringify(envelope));
               // Opens on This chat whatever an earlier screen chose.
               localStorage.removeItem('station.agents-pane.scope');
+              // The fixture execution exists in the HTTP reads below.
+              // Hold its stream open so the live Station's empty snapshot
+              // cannot clear the seeded transcript as the desktop pane opens.
+              const fetchPage = window.fetch.bind(window);
+              window.fetch = async (input, init) => {
+                const url =
+                  input instanceof Request ? input.url : String(input);
+                if (
+                  new URL(url, location.href).pathname !==
+                  '/api/orchestration/events'
+                ) {
+                  return fetchPage(input, init);
+                }
+                return new Response(
+                  new ReadableStream<Uint8Array>({
+                    start(controller) {
+                      init?.signal?.addEventListener(
+                        'abort',
+                        () => controller.close(),
+                        { once: true },
+                      );
+                    },
+                  }),
+                  { headers: { 'Content-Type': 'text/event-stream' } },
+                );
+              };
             },
             { theme, parent },
           );
@@ -6924,7 +7268,13 @@ function agentsSheetScreens(): Screen[] {
           const pill = dock.getByRole('button', {
             name: '3 agents running — open Agents',
           });
-          await expect(pill).toBeVisible({ timeout: 20000 });
+          const reply = dock
+            .getByRole('log', { name: 'Conversation transcript' })
+            .getByText(
+              'Slices 1.3 and 1.7 are running. I will review them as they finish.',
+            );
+          await expect(reply).toBeVisible({ timeout: 20_000 });
+          await expect(pill).toBeVisible({ timeout: 20_000 });
           await pill.click();
           // One list wherever the chat is read: the phone sheet hosts the
           // same pane the desktop dock shows beside the chat.
@@ -6962,6 +7312,9 @@ function agentsSheetScreens(): Screen[] {
             ),
             'the Agents list fits its width',
           ).toBe(false);
+          if (viewport.width >= 600) {
+            await expect(reply).toBeVisible({ timeout: 20_000 });
+          }
           await page.mouse.move(0, 0);
         },
         cleanup: async () => {
@@ -7088,6 +7441,382 @@ function personMentionScreens(): Screen[] {
  */
 const PROJECT_SETTINGS_DESKTOP_PAGE = { width: 1440, height: 2500 } as const;
 const PROJECT_SETTINGS_PHONE_PAGE = { width: 390, height: 1200 } as const;
+
+function projectFactoryScreens(): Screen[] {
+  return ([false, true] as const).flatMap((enabled) =>
+    (['dark', 'light'] as const).flatMap((theme) =>
+      [DESKTOP, MOBILE].map((viewport): Screen => {
+        const size = viewport === MOBILE ? 'mobile' : 'desktop';
+        const name = `project-factory-${enabled ? '' : 'off-'}${theme}-${size}`;
+        const slug = `gallery-${name}`;
+        const api = resolveE2EApiBase();
+        const preview = 'open-factory-inspection';
+        const setting = `${api}/api/feature-previews/${preview}`;
+        let request: ReturnType<typeof createAuthenticatedE2ERequest>;
+        let previous: boolean | undefined;
+        let created = false;
+        let reads = 0;
+        let stopCounting: (() => void) | undefined;
+        const countRead = (req: { url(): string }) => {
+          if (
+            new URL(req.url()).pathname === `/api/projects/${slug}/open-factory`
+          )
+            reads++;
+        };
+        return {
+          name,
+          title: `Project Factory inspection ${enabled ? 'on' : 'off'} — ${theme}, ${viewport.width}px`,
+          path: `/projects/${slug}/edit?section=open-factory`,
+          viewport,
+          captureTheme: theme,
+          async beforeGoto(page) {
+            reads = 0;
+            page.on('request', countRead);
+            stopCounting = () => page.off('request', countRead);
+            request = createAuthenticatedE2ERequest(page.request);
+            const previews = await request.get(`${api}/api/feature-previews`);
+            expect(previews.ok()).toBe(true);
+            const entry = (await previews.json()).data.find(
+              (item: { id: string }) => item.id === preview,
+            );
+            expect(entry).toBeDefined();
+            previous = entry.enabled;
+            expect(
+              (await request.put(setting, { data: { enabled } })).ok(),
+            ).toBe(true);
+            const workingDirectory = test.info().outputPath(slug);
+            mkdirSync(join(workingDirectory, 'workers/foreman'), {
+              recursive: true,
+            });
+            copyFileSync(
+              new URL('../factory.yaml', import.meta.url),
+              join(workingDirectory, 'factory.yaml'),
+            );
+            copyFileSync(
+              new URL('../workers/foreman/worker.md', import.meta.url),
+              join(workingDirectory, 'workers/foreman/worker.md'),
+            );
+            const project = await request.post(`${api}/api/projects`, {
+              data: { name: 'Station review', slug, workingDirectory },
+            });
+            expect(project.ok()).toBe(true);
+            created = true;
+            if (!enabled) {
+              const denied = await request.get(
+                `${api}/api/projects/${slug}/open-factory`,
+              );
+              expect(denied.status()).toBe(404);
+              expect(await denied.json()).toMatchObject({
+                code: 'feature_preview_disabled',
+              });
+            }
+          },
+          async afterGoto(page) {
+            const section = page.locator('#section-open-factory');
+            if (!enabled) {
+              await expect(page.locator('#section-workspace')).toBeVisible();
+              await expect(section).toHaveCount(0);
+              await expect(
+                page.getByRole('link', { name: 'Factory', exact: true }),
+              ).toHaveCount(0);
+              expect(reads).toBe(0);
+              return;
+            }
+            const inspect = section.getByRole('button', {
+              name: 'Inspect factory.yaml',
+            });
+            await expect(inspect).toBeVisible();
+            expect(reads).toBe(0);
+            await inspect.click();
+            await expect(
+              section.getByText('Station change review', { exact: true }),
+            ).toBeVisible();
+            await expect(
+              section.getByText('Complete', { exact: true }),
+            ).toBeVisible();
+            await expect(
+              section
+                .getByRole('list', { name: 'Stages' })
+                .locator('.open-factory__stage-name'),
+            ).toHaveText([
+              'Scope the change',
+              'Inspect the diff and evidence',
+              'Report the decision',
+            ]);
+            await expect(
+              section.getByText('maintainer_decision', { exact: true }),
+            ).toBeVisible();
+            await expect(
+              section.getByRole('button', { name: 'Show names and commands' }),
+            ).toHaveAttribute('aria-expanded', 'false');
+            await expect(
+              section.getByText('kontourai/station', { exact: true }),
+            ).toHaveCount(0);
+            expect(reads).toBe(1);
+          },
+          async cleanup() {
+            stopCounting?.();
+            try {
+              if (created) {
+                expect(
+                  (await request.delete(`${api}/api/projects/${slug}`)).ok(),
+                ).toBe(true);
+                created = false;
+              }
+            } finally {
+              if (previous !== undefined) {
+                expect(
+                  (
+                    await request.put(setting, { data: { enabled: previous } })
+                  ).ok(),
+                ).toBe(true);
+                previous = undefined;
+              }
+            }
+          },
+        };
+      }),
+    ),
+  );
+}
+
+function factoryRehearsalScreens(): Screen[] {
+  return (['off', 'project', 'task'] as const).flatMap((mode) =>
+    (['dark', 'light'] as const).flatMap((theme) =>
+      [DESKTOP, MOBILE].map((viewport): Screen => {
+        const name = `factory-rehearsal-${mode}-${theme}-${viewport === MOBILE ? 'mobile' : 'desktop'}`;
+        const slug = `gallery-${name}`;
+        const api = resolveE2EApiBase();
+        const setting = `${api}/api/feature-previews/open-factory-runs`;
+        let request: ReturnType<typeof createAuthenticatedE2ERequest>;
+        let previous: boolean | undefined;
+        let created = false;
+        let run: { id: string; revision: number; grantId: string } | undefined;
+        let answers = 0;
+        let trackedPage: Page | undefined;
+        const countAnswer = (req: { url(): string }) => {
+          if (
+            /\/open-factory-runs\/runs\/[^/]+\/responses$/.test(
+              new URL(req.url()).pathname,
+            )
+          )
+            answers++;
+        };
+        return {
+          name,
+          title: `Factory rehearsal — ${mode}, ${theme}, ${viewport.width}px`,
+          path: `/projects/${slug}/edit?section=open-factory-runs`,
+          viewport,
+          captureTheme: theme,
+          async beforeGoto(page) {
+            created = false;
+            run = undefined;
+            answers = 0;
+            trackedPage = page;
+            page.on('request', countAnswer);
+            request = createAuthenticatedE2ERequest(page.request);
+            const previews = await request.get(`${api}/api/feature-previews`);
+            expect(previews.ok()).toBe(true);
+            const entry = (await previews.json()).data.find(
+              (item: { id: string }) => item.id === 'open-factory-runs',
+            );
+            expect(entry).toBeDefined();
+            previous = entry.enabled;
+            expect(
+              (
+                await request.put(setting, {
+                  data: { enabled: mode !== 'off' },
+                })
+              ).ok(),
+            ).toBe(true);
+            const workingDirectory = test.info().outputPath(slug);
+            mkdirSync(join(workingDirectory, 'workers/foreman'), {
+              recursive: true,
+            });
+            copyFileSync(
+              new URL('../factory.yaml', import.meta.url),
+              join(workingDirectory, 'factory.yaml'),
+            );
+            copyFileSync(
+              new URL('../workers/foreman/worker.md', import.meta.url),
+              join(workingDirectory, 'workers/foreman/worker.md'),
+            );
+            const options = {
+              cwd: workingDirectory,
+              windowsHide: true,
+              timeout: 10_000,
+            };
+            execFileSyncBounded('git', ['init', '-q', '-b', 'main'], options);
+            execFileSyncBounded(
+              'git',
+              [
+                'config',
+                '--local',
+                'remote.origin.url',
+                'https://github.com/kontourai/station.git',
+              ],
+              options,
+            );
+            execFileSyncBounded(
+              'git',
+              ['add', 'factory.yaml', 'workers/foreman/worker.md'],
+              options,
+            );
+            execFileSyncBounded(
+              'git',
+              [
+                '-c',
+                'user.name=Station fixture',
+                '-c',
+                'user.email=fixture@example.invalid',
+                '-c',
+                'commit.gpgsign=false',
+                'commit',
+                '-q',
+                '-m',
+                'Review fixture',
+              ],
+              options,
+            );
+            const project = await request.post(`${api}/api/projects`, {
+              data: { name: 'Station review', slug, workingDirectory },
+            });
+            expect(project.ok()).toBe(true);
+            created = true;
+          },
+          async afterGoto(page) {
+            const section = page.locator('#section-open-factory-runs');
+            if (mode === 'off') {
+              await expect(page.locator('#section-workspace')).toBeVisible();
+              await expect(section).toHaveCount(0);
+              await expect(
+                page.getByRole('link', { name: 'Factory runs', exact: true }),
+              ).toHaveCount(0);
+              return;
+            }
+            await expect(
+              section.getByText('Rehearsal only. No model runs.'),
+            ).toBeVisible();
+            await section
+              .getByRole('button', { name: 'New rehearsal' })
+              .click();
+            await section
+              .getByRole('button', { name: 'Check blueprint' })
+              .click();
+            await expect(
+              section.getByText('Can rehearse', { exact: true }),
+            ).toBeVisible();
+            await section
+              .getByLabel('Run foreman on')
+              .selectOption('station.read-only-review');
+            await section
+              .getByRole('button', { name: 'Use approve, revise, cancel' })
+              .click();
+            await section.getByRole('button', { name: /^Review/ }).click();
+            await expect(
+              section.getByText('Ready to grant', { exact: true }),
+            ).toBeVisible();
+            await section.getByRole('button', { name: 'Grant access' }).click();
+            const [launch] = await Promise.all([
+              page.waitForResponse(
+                (response) =>
+                  response.request().method() === 'POST' &&
+                  new URL(response.url()).pathname ===
+                    '/api/open-factory-runs/runs',
+              ),
+              section.getByRole('button', { name: 'Launch rehearsal' }).click(),
+            ]);
+            expect(launch.ok()).toBe(true);
+            run = (await launch.json()).data.run;
+            expect(run).toBeDefined();
+            await expect(
+              section.getByText('Needs your answer', { exact: true }),
+            ).toBeVisible();
+            await expect(
+              section.getByText('Model execution disabled', { exact: true }),
+            ).toHaveCount(2);
+            if (mode === 'task')
+              await section.getByRole('button', { name: 'Open Task' }).click();
+            const panel =
+              mode === 'project'
+                ? section
+                : page.getByRole('region', {
+                    name: 'Factory run',
+                    exact: true,
+                  });
+            const gate = panel.getByRole('heading', {
+              name: /^Answer maintainer_decision.*inspect · attempt 1$/,
+            });
+            await expect(gate).toBeVisible();
+            await panel.getByRole('radio', { name: /revise/ }).check();
+            await expect(
+              panel.getByRole('button', { name: 'Record answer' }),
+            ).toBeDisabled();
+            await expect(panel.getByLabel('Note (required)')).toBeEmpty();
+            if (mode === 'project' && viewport === DESKTOP) {
+              // Centering the gate alone can tuck the first tabs and All runs
+              // under the sticky header. The choices fit at the top on desktop.
+              const back = section.getByRole('button', { name: 'All runs' });
+              await back.evaluate((element) => {
+                for (
+                  let node: Element | null = element;
+                  node;
+                  node = node.parentElement
+                )
+                  node.scrollTop = 0;
+              });
+              await back.click({ trial: true });
+              await expect(
+                panel.getByRole('radio', { name: /revise/ }),
+              ).toBeInViewport();
+            } else {
+              await gate.evaluate((element) =>
+                element.scrollIntoView({ block: 'center' }),
+              );
+            }
+            expect(answers).toBe(0);
+          },
+          async cleanup() {
+            trackedPage?.off('request', countAnswer);
+            try {
+              if (run) {
+                const base = `${api}/api/open-factory-runs`;
+                const canceled = await request.post(
+                  `${base}/runs/${run.id}/cancel`,
+                  {
+                    data: {
+                      expectedRevision: run.revision,
+                      reason: 'Gallery capture finished',
+                    },
+                  },
+                );
+                expect(canceled.ok()).toBe(true);
+                expect((await canceled.json()).data.run.status).toBe(
+                  'canceled',
+                );
+                const revoked = await request.post(
+                  `${base}/grants/${run.grantId}/revoke`,
+                );
+                expect(revoked.ok()).toBe(true);
+              }
+              if (created)
+                expect(
+                  (await request.delete(`${api}/api/projects/${slug}`)).ok(),
+                ).toBe(true);
+            } finally {
+              if (previous !== undefined)
+                expect(
+                  (
+                    await request.put(setting, { data: { enabled: previous } })
+                  ).ok(),
+                ).toBe(true);
+            }
+          },
+        };
+      }),
+    ),
+  );
+}
 
 function projectCoordinationScreens(): Screen[] {
   const sections = ['brief', 'memory', 'models', 'usage'] as const;
@@ -7329,10 +8058,29 @@ function externalHistoryScreens(): Screen[] {
                 {
                   id: 'external-session-history',
                   label: 'Third-party history',
-                  description: 'Browse older conversations.',
+                  description:
+                    'Now a setting in Host options, with a choice for each engine. This switch can no longer be changed.',
                   enabled: true,
+                  graduated: true,
                 },
               ]),
+            ),
+            // A host that serves the setting: History offers only the
+            // engines turned on there.
+            await withRoute(
+              page,
+              '**/api/orchestration/external-history/settings',
+              read({
+                enabled: true,
+                providers: {
+                  claude: true,
+                  codex: false,
+                  opencode: false,
+                  grok: false,
+                  acp: false,
+                },
+                acpListing: false,
+              }),
             ),
             await withRoute(
               page,
@@ -8538,12 +9286,44 @@ function shareAnswerPairingScreens(): Screen[] {
 }
 
 const SCREENS: Screen[] = [
+  ...[DESKTOP, MOBILE].flatMap((viewport) =>
+    (['dark', 'light'] as const).map(
+      (theme): Screen => ({
+        name: `station-overview-${theme}-${viewport === MOBILE ? 'mobile' : 'desktop'}`,
+        title: 'Station overview',
+        path: '/station',
+        viewport,
+        captureTheme: theme,
+        afterGoto: async (page) => {
+          const controls = page.getByRole('group', { name: 'Server controls' });
+          await expect(
+            controls.getByRole('button', { name: 'Connect a device' }),
+          ).toBeVisible();
+          await expect(
+            controls.getByRole('button', { name: 'Server updates' }),
+          ).toBeVisible();
+        },
+        afterAudit: async (page) => {
+          await page
+            .getByRole('button', { name: 'Server updates', exact: true })
+            .click();
+          const panel = page.getByRole('dialog', { name: 'Updates' });
+          await expect(
+            panel.getByRole('button', { name: 'Check for server updates' }),
+          ).toBeVisible();
+          await panel.getByRole('button', { name: 'Close Updates' }).click();
+          await expect(panel).toBeHidden();
+        },
+      }),
+    ),
+  ),
   ...pairingReviewScreens(),
   ...pairingRequesterScreens(),
   ...pairingManagerScreens(),
   ...peerRequestScreens(),
   ...shareAnswerPairingScreens(),
   ...externalHistoryScreens(),
+  ...projectFactoryScreens(),
   ...projectCoordinationScreens(),
   ...roomConversationScreens(),
   ...roomCoordinatorScreens(),
@@ -9106,12 +9886,7 @@ const SCREENS: Screen[] = [
     viewport: MOBILE,
   },
   {
-    // archive#4521 item 4: on a touch/narrow surface DetailHeader's own
-    // sticky footer (`.detail-header__mobile-footer`, `position: fixed`) is
-    // the editor's ONE save affordance now — proves it, and only it, is
-    // present: the header row's own copy no longer mounts here (gated on
-    // `useIsMobile()`), which is what put two Save controls on screen at
-    // once before this fix.
+    // S1 only shows Save after an edit. On a phone the footer owns it.
     name: 'mobile-agent-editor-save-footer',
     title: 'Mobile — Agent editor save footer',
     path: `/agents/${GALLERY_NOT_RUNNABLE_AGENT_SLUG}`,
@@ -9120,9 +9895,15 @@ const SCREENS: Screen[] = [
     waitFor: '.detail-header__mobile-footer',
     afterGoto: async (page) => {
       try {
+        const save = await editGalleryAgentName(page);
+        const footer = page.locator('.agent-page__mobile-actions');
         await expect(
-          page.locator('.agent-editor__save-btn').filter({ visible: true }),
-        ).toHaveCount(1);
+          footer.getByRole('button', { name: 'Save', exact: true }),
+        ).toBeVisible();
+        await expect(
+          footer.getByRole('button', { name: 'Discard', exact: true }),
+        ).toBeVisible();
+        await expect(save).toBeInViewport();
       } finally {
         await cleanupNotRunnableAgentApi(page);
       }
@@ -9131,21 +9912,23 @@ const SCREENS: Screen[] = [
   {
     name: 'mobile-agent-editor-project-control',
     title: 'Mobile — Project control above the save footer',
-    path: `/agents/${GALLERY_NOT_RUNNABLE_AGENT_SLUG}`,
+    path: `/agents/${GALLERY_NOT_RUNNABLE_AGENT_SLUG}/permissions`,
     viewport: MOBILE,
     beforeGoto: seedNotRunnableAgentApi,
     waitFor: '.detail-header__mobile-footer',
     afterGoto: async (page) => {
       try {
-        await page.mouse.move(200, 600);
-        await page.mouse.wheel(0, 350);
-        const project = page.locator('#ae-project');
+        await editGalleryAgentName(page);
+        const project = page.getByRole('combobox', {
+          name: 'Belongs to project',
+        });
+        await expect(project).toHaveValue('');
         await project.click({ trial: true });
         await expect
           .poll(async () => {
             const control = await project.boundingBox();
             const footer = await page
-              .locator('.detail-header__mobile-footer')
+              .locator('.agent-page__mobile-actions')
               .boundingBox();
             return (
               !!control &&
@@ -9191,14 +9974,18 @@ const SCREENS: Screen[] = [
       },
       afterGoto: async (page) => {
         try {
-          // Stability guard: the mocked, empty `/api/agents` response can still
-          // land a beat after the generic post-navigation settle, leaving a
-          // loading skeleton on screen instead of the converged `Empty` tile.
-          // Assert the actual empty-state copy is visible immediately before the
-          // shot rather than trusting the fixed settle delay.
-          await expect(page.getByText('No agents yet')).toBeVisible({
-            timeout: 10_000,
-          });
+          const authored = page.getByRole('region', { name: 'Your agents' });
+          await expect(
+            authored.getByText('No agents of your own yet'),
+          ).toBeVisible();
+          await expect(
+            authored.getByRole('button', { name: 'New agent' }),
+          ).toBeEnabled();
+          await expect(
+            page
+              .getByRole('region', { name: 'Ready-made' })
+              .getByRole('link', { name: /Station Assistant/ }),
+          ).toBeVisible();
         } finally {
           await cleanup();
         }
@@ -9500,11 +10287,7 @@ const SCREENS: Screen[] = [
     },
   },
   {
-    // archive#4521 item 3: the "Agent actions" (Duplicate/Delete) popover,
-    // opened from its real "More actions" trigger in the agent editor's
-    // sticky header — proves it renders anchored beneath the trigger, not
-    // floating mid-screen (the orphaned-popover regression: `anchorRef`
-    // with no overlay/panel classes to spend that measurement).
+    // Capture the desktop action menu anchored to the Agent page header.
     name: 'overlay-agent-actions-menu',
     title: 'Overlay — Agent actions menu',
     path: `/agents/${GALLERY_NOT_RUNNABLE_AGENT_SLUG}`,
@@ -9513,15 +10296,34 @@ const SCREENS: Screen[] = [
     waitFor: '.agent-inline-editor',
     afterGoto: async (page) => {
       try {
-        const trigger = page.getByRole('button', { name: 'More actions' });
-        await trigger.waitFor({ timeout: 10_000 });
+        const trigger = page.getByRole('button', {
+          name: 'More actions',
+          exact: true,
+        });
         await trigger.click();
+        const menu = page.getByRole('menu', {
+          name: 'More actions',
+          exact: true,
+        });
         await expect(
-          page.getByRole('dialog', { name: 'Agent actions' }),
-        ).toBeVisible({ timeout: 10_000 });
-        await expect(
-          page.getByRole('menuitem', { name: 'Duplicate' }),
+          menu.getByRole('menuitem', { name: 'Duplicate', exact: true }),
         ).toBeVisible();
+        await expect(
+          menu.getByRole('menuitem', { name: 'Delete', exact: true }),
+        ).toBeVisible();
+        await expect
+          .poll(async () => {
+            const anchor = await trigger.boundingBox();
+            const panel = await menu.boundingBox();
+            return (
+              !!anchor &&
+              !!panel &&
+              Math.abs(panel.x + panel.width - anchor.x - anchor.width) <= 2 &&
+              panel.y >= anchor.y + anchor.height &&
+              panel.y - anchor.y - anchor.height <= 16
+            );
+          })
+          .toBe(true);
       } finally {
         await cleanupNotRunnableAgentApi(page);
       }
@@ -9775,6 +10577,11 @@ const SCREENS: Screen[] = [
             await expect(
               draft.getByRole('textbox', { name: 'What would you like done?' }),
             ).toBeVisible();
+            // The actions can be visible even when the short dock clips
+            // the setup card's bottom edge.
+            await expect(
+              draft.getByRole('region', { name: 'Set up an engine' }),
+            ).toBeInViewport({ ratio: 1 });
             const setup = draft.getByTestId('run-setup-trigger');
             const markBox = (await setup
               .locator('.composer-choice__icon')
@@ -9834,15 +10641,16 @@ const SCREENS: Screen[] = [
             await composer
               .getByRole('textbox', { name: 'Message', exact: true })
               .fill('Follow up on this');
-            const trigger = composer.getByTestId('run-setup-trigger');
+            const trigger = composer.getByRole('button', {
+              name: /^Agent & model:/,
+            });
             await expect(trigger).toHaveAccessibleName(new RegExp(agent));
-            await expect(trigger).toHaveAttribute(
-              'title',
-              new RegExp(
-                names === 'long'
-                  ? 'Reasoning Model With A Very Long Version Id 2026'
-                  : model,
-              ),
+            await expect(
+              trigger.locator('.agent-model-trigger__model'),
+            ).toHaveText(
+              names === 'long'
+                ? /reasoning.model.with.a.very.long.version.id.2026/i
+                : model,
             );
             const send = composer.locator('.chat-input__send-btn');
             const controlBox = (await trigger.boundingBox())!;
@@ -9867,11 +10675,11 @@ const SCREENS: Screen[] = [
             expect(
               await composer.evaluate((el) => el.scrollWidth <= el.clientWidth),
             ).toBe(true);
-            if (width === 412 && names === 'long') {
+            if (width === 1440 && names === 'long') {
               // Read glyph geometry through every clipping ancestor. textContent
               // alone includes the Agent and separator even when neither paints.
               const firstVisibleGlyph = await trigger
-                .locator('.composer-run-control__label')
+                .locator('.agent-model-trigger__model')
                 .evaluate((label) => {
                   const walker = document.createTreeWalker(
                     label,
@@ -9911,17 +10719,21 @@ const SCREENS: Screen[] = [
               expect(firstVisibleGlyph).not.toBeNull();
               expect(firstVisibleGlyph).not.toBe('·');
             }
-            if (width === 320)
+            if (width <= 412) {
+              // The one-row phone bar shows the chip's marks, not its label.
               await expect(
-                trigger.locator('.chat-input__chip-stack'),
+                trigger.locator('.agent-model-trigger__marks'),
+              ).toBeVisible();
+              await expect(
+                trigger.locator('.agent-model-trigger__model'),
               ).toBeHidden();
+            }
             if (width === 320 && names === 'short') {
-              await composer
-                .getByRole('button', {
-                  name: 'More draft options',
-                  exact: true,
-                })
-                .click();
+              const actions = composer.getByRole('button', {
+                name: 'Composer actions',
+                exact: true,
+              });
+              await actions.click();
               await page
                 .getByRole('menuitem', { name: 'Saved drafts', exact: true })
                 .click();
@@ -9936,12 +10748,8 @@ const SCREENS: Screen[] = [
                   exact: true,
                 })
                 .click();
-              await composer
-                .getByRole('button', {
-                  name: 'More draft options',
-                  exact: true,
-                })
-                .click();
+              await expect(drafts).toBeHidden();
+              await actions.click();
               await page
                 .getByRole('menuitem', { name: 'Clear message', exact: true })
                 .click();
@@ -9958,7 +10766,7 @@ const SCREENS: Screen[] = [
               page
                 .getByTestId('inbox-row')
                 .getByRole('button', {
-                  name: /^Toolbar layout.*Waiting on you.*No project.*unsent draft$/,
+                  name: /^Toolbar layout.*Needs you.*No project.*unsent draft$/,
                 })
                 .first(),
             ).toBeAttached();
@@ -10054,7 +10862,7 @@ const SCREENS: Screen[] = [
   ...[390, 412].map(
     (width): Screen => ({
       name: `run-setup-full-access-${width}`,
-      title: 'Run setup — full access',
+      title: 'Composer settings — full access',
       path: '/?dock=open',
       viewport: { width, height: 915 },
       ...withGalleryProjectsList(
@@ -10062,7 +10870,9 @@ const SCREENS: Screen[] = [
         async (page) => {
           const draft = await openGalleryNewChatDraft(page);
           const trigger = draft.getByTestId('run-setup-trigger');
-          await expect(trigger).toContainText('⚠');
+          const warning = trigger.locator('.composer-run-control__safety svg');
+          await expect(warning).toBeVisible();
+          await expect(warning).toBeInViewport();
           await expect(trigger).toHaveAccessibleName(/Full access/);
           await expect(trigger).toBeInViewport();
           const model = trigger.locator('.composer-run-control__model');
@@ -10140,7 +10950,7 @@ const SCREENS: Screen[] = [
             await expect(trigger).toBeInViewport();
             await expect(
               page.getByRole('dialog', {
-                name: 'Agent & model',
+                name: 'Run settings',
                 exact: true,
               }),
             ).toBeHidden();
@@ -10157,7 +10967,7 @@ const SCREENS: Screen[] = [
       (viewport): Screen => ({
         captureTheme: theme,
         name: `run-setup-${theme}-${viewport.width}`,
-        title: `Run setup — ${theme}, ${viewport.width}px`,
+        title: `Composer settings — ${theme}, ${viewport.width}px`,
         path: '/?dock=open',
         viewport,
         ...withGalleryProjectsList(
@@ -10174,15 +10984,19 @@ const SCREENS: Screen[] = [
             expect(bounds!.width).toBeLessThan(viewport.width);
             await trigger.click();
             await expect(
-              page.getByRole('dialog', { name: 'Agent & model' }),
+              page.getByRole('dialog', { name: 'Run settings', exact: true }),
             ).toBeVisible();
             await expect(
               page.getByRole('button', { name: /^Agent:/ }),
             ).toBeVisible();
             await expect(
-              page.getByRole('button', { name: /^Model:/ }),
+              page.getByRole('button', {
+                name: 'Agent & model: Station, Gallery model',
+                exact: true,
+              }),
             ).toBeVisible();
           },
+          true,
         ),
       }),
     ),
@@ -10209,25 +11023,28 @@ const SCREENS: Screen[] = [
             expect(bounds!.width).toBeLessThan(viewport.width);
             await trigger.click();
             await expect(
-              page.getByRole('dialog', { name: 'Agent & model' }),
+              page.getByRole('dialog', { name: 'Run settings', exact: true }),
             ).toBeVisible();
             await expect(
               page.getByRole('button', { name: /^Agent:/ }),
             ).toBeVisible();
             await expect(
-              page.getByRole('button', { name: /^Model:/ }),
+              page.getByRole('button', {
+                name: 'Agent & model: Station, Gallery model',
+                exact: true,
+              }),
             ).toBeVisible();
             await page
               .getByRole('dialog', {
-                name: 'Agent & model',
+                name: 'Run settings',
                 exact: true,
               })
-              .getByRole('button', { name: /^Model:/ })
+              .getByRole('button', {
+                name: 'Agent & model: Station, Gallery model',
+                exact: true,
+              })
               .click();
-            const picker = page.getByRole('dialog', {
-              name: /^(Model|Engine & model)$/,
-              exact: true,
-            });
+            const picker = modelPicker(page);
             await expect(picker).toBeVisible();
             await picker.evaluate(async (panel) => {
               await Promise.allSettled(
@@ -10239,6 +11056,18 @@ const SCREENS: Screen[] = [
             const box = await picker.boundingBox();
             expect(box!.x).toBeGreaterThanOrEqual(0);
             expect(box!.y + box!.height).toBeLessThanOrEqual(viewport.height);
+            // The picker owns its styles: opened from New chat (no reply chip
+            // loaded), its Agent rail is still a narrow column beside the
+            // models, not full-width rows.
+            const rail = picker.getByRole('navigation', { name: 'Agents' });
+            const railBox = (await rail.boundingBox())!;
+            const modelsBox = (await picker
+              .getByRole('region', { name: 'Models', exact: true })
+              .boundingBox())!;
+            expect(railBox.width).toBeLessThan(80);
+            expect(railBox.x + railBox.width).toBeLessThanOrEqual(
+              modelsBox.x + 0.5,
+            );
           },
           true,
         ),
@@ -10410,6 +11239,7 @@ const SCREENS: Screen[] = [
         hasText: 'Toast with an action',
       });
       await expect(toast).toBeVisible({ timeout: 10_000 });
+      await expect(toast).not.toHaveAttribute('role', 'button');
       await expect(toast.getByRole('button', { name: 'View' })).toBeVisible();
     },
   },
@@ -10549,8 +11379,14 @@ const SCREENS: Screen[] = [
   ...childChatScreens(),
   ...agentsSheetScreens(),
   ...stationSwitcherScreens(),
+  ...taskBenchmarkScreens(false),
+  ...taskBenchmarkScreens(),
+  ...taskBenchmarkScreens(true, true),
   ...taskCapabilityScreens(),
   ...pullRequestWatchScreens(),
+  // Canceling a rehearsal retains Task history even after Project deletion.
+  // Run these after the fresh Home and single-chat captures on this Station.
+  ...factoryRehearsalScreens(),
 ];
 
 async function statusRasterState(page: Page) {

@@ -1,0 +1,15 @@
+{
+  "revision": "c7dfe5a567a74a000f2875bc0741d0a7667b1d3c",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked NewChatModal, ChatSetupHelper, and the phone rules in index.css against the New chat layout guidance. The single-row setup card uses less padding in a short dock so both edges fit above the composer. Longer desktop setup lists still scroll above the Station row, and phones still keep setup actions together. Inspected the light and dark Gallery renders at desktop and both phone widths.","inputs":["src-ui/src/components/chat-start/ChatStart.css"]},
+
+    {"path":"docs/design/motion.md","note":"Reviewed the New chat Gallery project fixture, ChatSetupHelper region, and existing Task tab and composer alignment checks. The six New chat cases now require the entire engine setup card to fit in view alongside the existing Station row check. No fixture data, actions, navigation, or runtime behavior changes in this test. Compared the light and dark renders for New chat and both Task screens.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Reviewed the New chat Gallery project fixture, ChatSetupHelper region, and existing Task tab and composer alignment checks. The six New chat cases now require the entire engine setup card to fit in view alongside the existing Station row check. No fixture data, actions, navigation, or runtime behavior changes in this test. Compared the light and dark renders for New chat and both Task screens.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Reviewed the New chat Gallery project fixture, ChatSetupHelper region, and existing Task tab and composer alignment checks. The six New chat cases now require the entire engine setup card to fit in view alongside the existing Station row check. No fixture data, actions, navigation, or runtime behavior changes in this test. Compared the light and dark renders for New chat and both Task screens.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Reviewed the New chat Gallery project fixture, ChatSetupHelper region, and existing Task tab and composer alignment checks. The six New chat cases now require the entire engine setup card to fit in view alongside the existing Station row check. No fixture data, actions, navigation, or runtime behavior changes in this test. Compared the light and dark renders for New chat and both Task screens.","inputs":["tests/screenshots.spec.ts"]}
+  ]
+}

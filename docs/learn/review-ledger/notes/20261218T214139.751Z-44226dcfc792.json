@@ -1,0 +1,7 @@
+{
+  "revision": "80a1e636f5f0d397634507d62a26b0d1cb9f525c",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked after runtime-routes-task-room-members.test.ts gained shared answer history and pending target cases. The module map's ownership rows for shared Task routes and their route tests are unchanged.","inputs":["docs/architecture/module-map.md","src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts"]}
+  ]
+}

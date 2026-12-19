@@ -1,0 +1,29 @@
+{
+  "revision": "dedd68798dbf4d52760a2be6cb94b2afdab1a0bb",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked dock entry and placement, the active Session and Station scope of the hold read, successor restrictions, and fork refusal wording. The hold assets load on demand. #5869","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Checked dock entry and placement, the active Session and Station scope of the hold read, successor restrictions, and fork refusal wording. The hold assets load on demand. #5869","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Checked dock entry and placement, the active Session and Station scope of the hold read, successor restrictions, and fork refusal wording. The hold assets load on demand. #5869","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Checked dock entry and placement, the active Session and Station scope of the hold read, successor restrictions, and fork refusal wording. The hold assets load on demand. #5869","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Checked dock entry and placement, the active Session and Station scope of the hold read, successor restrictions, and fork refusal wording. The hold assets load on demand. #5869","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked dock entry and placement, the active Session and Station scope of the hold read, successor restrictions, and fork refusal wording. The hold assets load on demand. #5869","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked dock entry and placement, the active Session and Station scope of the hold read, successor restrictions, and fork refusal wording. The hold assets load on demand. #5869","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Checked dock entry and placement, the active Session and Station scope of the hold read, successor restrictions, and fork refusal wording. The hold assets load on demand. #5869","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Checked dock entry and placement, the active Session and Station scope of the hold read, successor restrictions, and fork refusal wording. The hold assets load on demand. #5869","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked dock entry and placement, the active Session and Station scope of the hold read, successor restrictions, and fork refusal wording. The hold assets load on demand. #5869","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked dock entry and placement, the active Session and Station scope of the hold read, successor restrictions, and fork refusal wording. The hold assets load on demand. #5869","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Checked dock entry and placement, the active Session and Station scope of the hold read, successor restrictions, and fork refusal wording. The hold assets load on demand. #5869","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]}
+  ]
+}

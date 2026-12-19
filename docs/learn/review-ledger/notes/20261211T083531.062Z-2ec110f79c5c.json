@@ -1,0 +1,47 @@
+{
+  "revision": "447e298f846f78833d73eaf7bbaface7667fd74b",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Checked the new Remote delegation recovery entry against the bound personal preview, the documented request eligibility, grant-pinned lookups, and the existing model wake costs. Turning it off keeps read-only recovery for previously recorded attempts.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Rechecked the paired sender and exact receiver read after pinning recovery calls to the original origin. Provider redirects cannot move the managed initial POST or later proof reads. Existing explicit attempts retain their documented flow.","inputs":["docs/guides/delegation-attempt-claims.md","src-server/services/orchestration/peer-delegation-recovery.ts","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the bounded delta that refuses redirects for preview-managed portable creates, their handshake, exact claim lookups and pinned result reads. This preserves the cited behavior for ordinary Station Control calls, SSH paths and explicit attempts.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/design/remote-execution-preparation.md","note":"Reviewed the bounded delta that refuses redirects for preview-managed portable creates, their handshake, exact claim lookups and pinned result reads. This preserves the cited behavior for ordinary Station Control calls, SSH paths and explicit attempts.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/design/station-peer-pairing.md","note":"Reviewed the bounded delta that refuses redirects for preview-managed portable creates, their handshake, exact claim lookups and pinned result reads. This preserves the cited behavior for ordinary Station Control calls, SSH paths and explicit attempts.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Reviewed the bounded delta that refuses redirects for preview-managed portable creates, their handshake, exact claim lookups and pinned result reads. This preserves the cited behavior for ordinary Station Control calls, SSH paths and explicit attempts.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Reviewed the bounded delta that refuses redirects for preview-managed portable creates, their handshake, exact claim lookups and pinned result reads. This preserves the cited behavior for ordinary Station Control calls, SSH paths and explicit attempts.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed the bounded delta that refuses redirects for preview-managed portable creates, their handshake, exact claim lookups and pinned result reads. This preserves the cited behavior for ordinary Station Control calls, SSH paths and explicit attempts.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Reviewed the bounded delta that refuses redirects for preview-managed portable creates, their handshake, exact claim lookups and pinned result reads. This preserves the cited behavior for ordinary Station Control calls, SSH paths and explicit attempts.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Reviewed the bounded delta that refuses redirects for preview-managed portable creates, their handshake, exact claim lookups and pinned result reads. This preserves the cited behavior for ordinary Station Control calls, SSH paths and explicit attempts.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Reviewed the bounded delta that refuses redirects for preview-managed portable creates, their handshake, exact claim lookups and pinned result reads. This preserves the cited behavior for ordinary Station Control calls, SSH paths and explicit attempts.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"Reviewed the bounded delta that refuses redirects for preview-managed portable creates, their handshake, exact claim lookups and pinned result reads. This preserves the cited behavior for ordinary Station Control calls, SSH paths and explicit attempts.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"Reviewed the bounded delta that refuses redirects for preview-managed portable creates, their handshake, exact claim lookups and pinned result reads. This preserves the cited behavior for ordinary Station Control calls, SSH paths and explicit attempts.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"Reviewed the bounded delta that refuses redirects for preview-managed portable creates, their handshake, exact claim lookups and pinned result reads. This preserves the cited behavior for ordinary Station Control calls, SSH paths and explicit attempts.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Reviewed the bounded delta that refuses redirects for preview-managed portable creates, their handshake, exact claim lookups and pinned result reads. This preserves the cited behavior for ordinary Station Control calls, SSH paths and explicit attempts.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Reviewed the bounded delta that refuses redirects for preview-managed portable creates, their handshake, exact claim lookups and pinned result reads. This preserves the cited behavior for ordinary Station Control calls, SSH paths and explicit attempts.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"Reviewed the bounded delta that refuses redirects for preview-managed portable creates, their handshake, exact claim lookups and pinned result reads. This preserves the cited behavior for ordinary Station Control calls, SSH paths and explicit attempts.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Reviewed the bounded delta that refuses redirects for preview-managed portable creates, their handshake, exact claim lookups and pinned result reads. This preserves the cited behavior for ordinary Station Control calls, SSH paths and explicit attempts.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the bounded delta that refuses redirects for preview-managed portable creates, their handshake, exact claim lookups and pinned result reads. This preserves the cited behavior for ordinary Station Control calls, SSH paths and explicit attempts.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed the bounded delta that refuses redirects for preview-managed portable creates, their handshake, exact claim lookups and pinned result reads. This preserves the cited behavior for ordinary Station Control calls, SSH paths and explicit attempts.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Reviewed the bounded delta that refuses redirects for preview-managed portable creates, their handshake, exact claim lookups and pinned result reads. This preserves the cited behavior for ordinary Station Control calls, SSH paths and explicit attempts.","inputs":["src-server/tools/station-control-delegation.ts"]}
+  ]
+}

@@ -141,16 +141,27 @@ test('proposal sources are resolved at the host seam, and restricted comparisons
     key: 'key',
     version: 3,
   };
-  const response = await app.request(
+  const draft = {
+    intentId: 'intent-proposal',
+    learningId: 'learning-one',
+    source: selection,
+    kind: 'guideline',
+    title: 'Keep evidence',
+    body: 'Edited by reviewer',
+    expectedEffect: 'Fewer lost receipts',
+  };
+  expect((await app.request(post('proposals', draft))).status).toBe(400);
+  const stale = await app.request(
     post('proposals', {
-      intentId: 'intent-proposal',
-      learningId: 'learning-one',
-      source: selection,
-      kind: 'guideline',
-      title: 'Keep evidence',
-      body: 'Edited by reviewer',
-      expectedEffect: 'Fewer lost receipts',
+      ...draft,
+      expectedSourceRef: { ...evidence, revision: 'previous' },
     }),
+  );
+  expect(stale.status).toBe(409);
+  expect(await stale.json()).toMatchObject({ code: 'stale' });
+  expect(apply).not.toHaveBeenCalled();
+  const response = await app.request(
+    post('proposals', { ...draft, expectedSourceRef: evidence }),
   );
   expect(response.status).toBe(200);
   expect(source).toHaveBeenCalledWith(selection, scope);

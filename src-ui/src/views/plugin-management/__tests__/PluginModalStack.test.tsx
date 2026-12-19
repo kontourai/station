@@ -2,7 +2,7 @@ import { ConnectionsProvider } from '@kontourai/station-connect';
 import type { PreviewData } from '../types';
 /** @vitest-environment jsdom */
 
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 const browseMock = vi.fn();
@@ -45,6 +45,7 @@ function renderFolderPicker(
     onSelectFolder: (value: string) => void;
     onCloseFolderPicker: () => void;
     removeConfirm: string;
+    removeReturnFocus: HTMLElement;
     removalRetainsData: boolean;
     showFolderPicker: boolean;
     previewData: PreviewData;
@@ -64,6 +65,7 @@ function renderFolderPicker(
         installMessage={null}
         message={null}
         removeConfirm={overrides.removeConfirm ?? null}
+        removeReturnFocus={overrides.removeReturnFocus}
         removalRetainsData={overrides.removalRetainsData}
         layoutAssignment={null}
         projects={[]}
@@ -105,6 +107,24 @@ describe('PluginModalStack folder picker (plugin management)', () => {
       screen.getByText(/stored data and code versions will be retained/),
     ).toBeTruthy();
     expect(screen.queryByText(/This cannot be undone/)).toBeNull();
+  });
+
+  test('returns focus to the persistent action trigger after closing removal', async () => {
+    const { getByRole } = render(
+      <button type="button">More plugin actions</button>,
+    );
+    const trigger = getByRole('button', { name: 'More plugin actions' });
+    const { unmount } = renderFolderPicker({
+      removeConfirm: 'fixture',
+      removeReturnFocus: trigger,
+      showFolderPicker: false,
+    });
+    const dialog = screen.getByRole('dialog', { name: 'Remove plugin' });
+    await waitFor(() => expect(document.activeElement).toBe(dialog));
+
+    unmount();
+
+    await waitFor(() => expect(document.activeElement).toBe(trigger));
   });
 
   test('renders with the original plugin-management classnames', () => {

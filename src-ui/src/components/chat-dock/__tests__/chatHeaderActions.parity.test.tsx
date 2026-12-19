@@ -25,6 +25,14 @@ function fullInput(
     taskContext: { checked: false, onToggle: vi.fn() },
     browseTurns: vi.fn(),
     history: vi.fn(),
+    chatCommands: [
+      {
+        key: 'private-memory',
+        label: 'Private memory',
+        haspopup: 'dialog',
+        onSelect: vi.fn(),
+      },
+    ],
     turnIntoTask: { shaping: false, onSelect: vi.fn() },
     saveToProject: vi.fn(),
     inventory: { ready: true, open: false, onSelect: vi.fn() },
@@ -100,6 +108,19 @@ beforeEach(() => {
 });
 
 describe('the one chat action list', () => {
+  test('eligible chats replace the inventory command with Work on both surfaces', () => {
+    const actions = buildChatActions(
+      fullInput({
+        workspacePreview: true,
+        inventory: { work: true, ready: true, open: false, onSelect: vi.fn() },
+      }),
+    );
+    for (const names of [desktopNames(actions), phoneNames(actions)]) {
+      expect(names.filter((name) => name === 'Work')).toEqual(['Work']);
+      expect(names).not.toContain('Chat inventory');
+    }
+  });
+
   test('the rows both surfaces share are the same rows in both, in the same order', () => {
     const actions = buildChatActions(fullInput());
     // The provenance note is a note on the sheet, not a menu row, so it is
@@ -113,6 +134,7 @@ describe('the one chat action list', () => {
     const desktop = desktopNames(actions);
     const phone = phoneNames(actions);
 
+    expect(shared).toContain('Private memory');
     // Every shared row is on both surfaces...
     for (const label of shared) {
       expect(desktop, `desktop is missing "${label}"`).toContain(label);
@@ -195,6 +217,23 @@ describe('the one chat action list', () => {
       expect(inventory.getAttribute('aria-expanded')).toBe('true');
     },
   );
+
+  test('openInCoding is shared across surfaces and openTerminal stays desktop-only', () => {
+    const onCoding = vi.fn();
+    const onTerminal = vi.fn();
+    const actions = buildChatActions(
+      fullInput({
+        openInCoding: { label: 'Open in Coding', onSelect: onCoding },
+        openTerminal: { onSelect: onTerminal },
+      }),
+    );
+    const desktop = desktopNames(actions);
+    const phone = phoneNames(actions);
+    expect(desktop).toContain('Open in Coding');
+    expect(phone).toContain('Open in Coding');
+    expect(desktop).toContain('Open terminal');
+    expect(phone).not.toContain('Open terminal');
+  });
 
   test('the sheet omits keyboard shortcuts and keeps action details', () => {
     render(

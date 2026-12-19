@@ -1,0 +1,31 @@
+{
+  "revision": "99e8734d252209441da3a7db2683d38854798813",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Traced both start callbacks through draft reservation, authority checks, delivery feedback and cancellation. The dock still owns those decisions. Receiving the reporter from the composer changes only when its code loads.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Traced both start callbacks through draft reservation, authority checks, delivery feedback and cancellation. The dock still owns those decisions. Receiving the reporter from the composer changes only when its code loads.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Traced both start callbacks through draft reservation, authority checks, delivery feedback and cancellation. The dock still owns those decisions. Receiving the reporter from the composer changes only when its code loads.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Traced both start callbacks through draft reservation, authority checks, delivery feedback and cancellation. The dock still owns those decisions. Receiving the reporter from the composer changes only when its code loads.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Traced both start callbacks through draft reservation, authority checks, delivery feedback and cancellation. The dock still owns those decisions. Receiving the reporter from the composer changes only when its code loads.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Traced both start callbacks through draft reservation, authority checks, delivery feedback and cancellation. The dock still owns those decisions. Receiving the reporter from the composer changes only when its code loads.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Traced both start callbacks through draft reservation, authority checks, delivery feedback and cancellation. The dock still owns those decisions. Receiving the reporter from the composer changes only when its code loads.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Traced both start callbacks through draft reservation, authority checks, delivery feedback and cancellation. The dock still owns those decisions. Receiving the reporter from the composer changes only when its code loads.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Traced both start callbacks through draft reservation, authority checks, delivery feedback and cancellation. The dock still owns those decisions. Receiving the reporter from the composer changes only when its code loads.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Traced both start callbacks through draft reservation, authority checks, delivery feedback and cancellation. The dock still owns those decisions. Receiving the reporter from the composer changes only when its code loads.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Traced both start callbacks through draft reservation, authority checks, delivery feedback and cancellation. The dock still owns those decisions. Receiving the reporter from the composer changes only when its code loads.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Traced both start callbacks through draft reservation, authority checks, delivery feedback and cancellation. The dock still owns those decisions. Receiving the reporter from the composer changes only when its code loads.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked that multi-model selection and Start another bind the reporter alongside the sequence runner before a send. The production build places the reporter in the on-demand composer chunk. Draft behavior and available actions are unchanged.","inputs":["src-ui/src/components/chat-dock/DockStartComposer.tsx"]}
+  ]
+}

@@ -67,6 +67,7 @@ import {
   retirePendingExchangeAfterReview,
   type ScannedPairingOffer,
   savePendingExchange,
+  stopWaitingForPendingExchange,
 } from '../core/devicePairing';
 import { normalizeHostInput } from '../core/hostInput';
 import { MOBILE_APP_DOWNLOADS } from '../core/mobileAppDownloads';
@@ -574,22 +575,14 @@ export function JoinDevicePairingPanel({
         ? decodeDevicePairingPayload(initialPairingPayload)
         : null,
   );
-  // station#1711 — a caller-known endpoint (a re-authorize target, or
-  // the page origin itself) is the only kind of endpoint this panel can know
-  // before any user action, so it is the only one restoration can check at
-  // mount. The QR/manual-code flows persist their own pending exchange too
-  // (see `begin`/`beginManual` below), but restoring THOSE requires the user
-  // to re-enter the same endpoint first — there is nothing to look up yet.
-  //
-  // Gated on `initialMode === 'direct'` for that reason alone now: the
-  // pending-exchange storage key is origin-AND-kind-scoped
-  // (`pendingExchangeStorageKey`), so a scan/manual panel mounted at the same
-  // origin a direct request-access panel already used
-  // (`ConnectionManagerModalContent`'s 'pair-device' and 'request-access'
-  // panels both default to `window.location.origin`) computes a different
-  // key and cannot restore or delete the direct flow's record even if it
-  // tried. A caller mounted in any other mode simply has no restorable
-  // endpoint to look up yet.
+  // A prefilled web card can recover a held code for its own origin.
+  // Only direct requests may resume an ordinary wait on mount.
+  const reviewCode =
+    layout === 'card' &&
+    initialMode === 'manual' &&
+    originIsStation &&
+    typeof window !== 'undefined' &&
+    initialManualEndpoint === window.location.origin;
   const restorableEndpoint =
     initialMode === 'direct'
       ? directEndpoint
@@ -597,10 +590,12 @@ export function JoinDevicePairingPanel({
         : originIsStation && typeof window !== 'undefined'
           ? window.location.origin
           : undefined
-      : undefined;
+      : reviewCode
+        ? initialManualEndpoint
+        : undefined;
   const [recoveryWarning, setRecoveryWarning] = useState(false);
   const [pending, setPending] = useState<PendingPairingExchange | null>(() =>
-    restorableEndpoint
+    restorableEndpoint && !reviewCode
       ? loadPendingExchange(restorableEndpoint, 'direct')
       : null,
   );
@@ -616,6 +611,7 @@ export function JoinDevicePairingPanel({
       if (!disposed) setRecoveryWarning(status !== 'available');
       const current = held.find(
         (entry) =>
+          entry.requestKind === (reviewCode ? 'code' : 'direct') &&
           new URL(entry.endpoint).origin === new URL(restorableEndpoint).origin,
       );
       if (!disposed && current) setPending(current);
@@ -623,7 +619,7 @@ export function JoinDevicePairingPanel({
     return () => {
       disposed = true;
     };
-  }, [restorableEndpoint]);
+  }, [restorableEndpoint, reviewCode]);
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
     if (!pending) return;
@@ -848,6 +844,8 @@ export function JoinDevicePairingPanel({
           setPending(null);
           return;
         }
+        if (completion.status === 'expired' && pending.requestKind === 'code')
+          setManualCode('');
         const message =
           completion.status === 'declined'
             ? pairingStateCopy('declined-access-request', pendingLabel).message
@@ -979,6 +977,12 @@ export function JoinDevicePairingPanel({
       savePendingExchange(nextPending);
       handOffPending(nextPending);
     } catch (requestError) {
+      if (
+        requestError instanceof Error &&
+        'code' in requestError &&
+        requestError.code === 'offer_expired'
+      )
+        setManualCode('');
       setError(describePairingRequestFailure(requestError));
     }
   };
@@ -1193,19 +1197,36 @@ export function JoinDevicePairingPanel({
   };
 
   if (pending?.exchangeAttempt) {
-    const heldLabel = pendingLabel || 'The Station';
+    const needsCode = pending.requestKind === 'code';
     return (
-      <div className="pairing-wait" role="alert">
-        <strong>Pairing outcome needs review</strong>
-        <p>
-          {heldLabel} may have approved this device, but this device could not
-          save that access. It will not be sent again automatically.
-        </p>
-        <p>
-          Connect again to send a new request. Once it is approved, it replaces
-          the unsaved access; you do not need to remove anything on the computer
-          first.
-        </p>
+      <div className="pairing-wait pairing-review">
+        <div className="pairing-warning" role="alert">
+          <h3>
+            <svg
+              aria-hidden="true"
+              width="22"
+              height="22"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M10.3 4a2 2 0 0 1 3.4 0l8 14a2 2 0 0 1-1.7 3H4a2 2 0 0 1-1.7-3zM12 9v5m0 3v.1" />
+            </svg>
+            Pairing interrupted
+          </h3>
+          <p>
+            This device couldn’t confirm access to{' '}
+            {pendingLabel || 'your Station'}.
+          </p>
+          <p>
+            {needsCode
+              ? 'Create a fresh code on your computer, then enter it here.'
+              : 'Approve a new request on your computer. You can leave existing devices in place.'}
+          </p>
+        </div>
         <button
           type="button"
           onClick={() => {
@@ -1226,18 +1247,20 @@ export function JoinDevicePairingPanel({
                 void beginDirect();
                 return;
               }
-              setNotice(
-                `Create a new pairing code on ${heldLabel === 'The Station' ? 'the Station' : heldLabel}, then enter it here. Approving it replaces the unsaved access.`,
-              );
+              setManualCode('');
+              setMode('manual');
+              setNotice('Enter a fresh code from your computer.');
             });
           }}
           style={primaryBtnStyle}
         >
-          Connect again
+          {needsCode ? 'Use a new code' : 'Connect again'}
         </button>
-        <button type="button" onClick={onCancel} style={secondaryBtnStyle}>
-          Close
-        </button>
+        {layout === 'dialog' && (
+          <button type="button" onClick={onCancel} style={secondaryBtnStyle}>
+            Close
+          </button>
+        )}
         {error && <p className="pairing-error">{error}</p>}
       </div>
     );
@@ -1360,16 +1383,33 @@ export function JoinDevicePairingPanel({
             </>
           )}
         </p>
+        <div
+          className="pairing-wait__deadline"
+          data-urgent={pending.expiresAt - now <= 60_000}
+        >
+          <span className="pairing-wait__timer" aria-live="off">
+            {requestExpiryLabel(pending.expiresAt, now)}
+          </span>
+          {pending.browserSession && (
+            <span>Keep this page open until you’re connected.</span>
+          )}
+        </div>
         {matchNumber ? (
           <>
             <MatchNumber
               value={matchNumber}
-              note={pairingApprovalCopy.numberNote}
+              note={
+                accountBoundDeviceRequest
+                  ? 'Share this number only with the Station owner.'
+                  : pairingApprovalCopy.numberNote
+              }
             />
-            <MatchNumberApprovalLocations stationName={target} />
+            {!accountBoundDeviceRequest && (
+              <MatchNumberApprovalLocations stationName={target} />
+            )}
           </>
         ) : null}
-        {matchNumber && (
+        {matchNumber && !accountBoundDeviceRequest && (
           // Closed by default: this is available when no other
           // trusted session is available, not the instruction. The command
           // itself gets a Copy button — the wrapped monospace text beneath
@@ -1424,13 +1464,9 @@ export function JoinDevicePairingPanel({
         )}
         {pending.browserSession && (
           <span className="pairing-wait__help">
-            After approval, this browser stays connected until it is removed
-            from the Station or you clear its site data.
+            If you close this tab, you may need to pair again.
           </span>
         )}
-        <span className="pairing-wait__timer" aria-live="off">
-          {requestExpiryLabel(pending.expiresAt, now)}
-        </span>
         <button
           type="button"
           onClick={() => {
@@ -1441,7 +1477,7 @@ export function JoinDevicePairingPanel({
             // is the user explicitly abandoning the request, so only this
             // action clears the stored record.
             onApprovalCancelled?.(pending);
-            clearPendingExchange(pending.endpoint, pending.requestKind);
+            stopWaitingForPendingExchange(pending);
             onCancel();
           }}
           style={secondaryBtnStyle}
@@ -1497,7 +1533,7 @@ export function JoinDevicePairingPanel({
     <div className="pairing-field-group">
       <label className="pairing-field-label">
         <span className={layout === 'card' ? 'pairing-card-label' : undefined}>
-          Name this device
+          {accountBoundDeviceRequest ? 'Browser name' : 'Name this device'}
         </span>
         <input
           value={deviceName}
@@ -1514,7 +1550,9 @@ export function JoinDevicePairingPanel({
         />
       </label>
       <small id={deviceNameHintId} className="pairing-field-hint">
-        Shown on the Station so you can tell your devices apart.
+        {accountBoundDeviceRequest
+          ? 'Choose a name the Station owner will recognize.'
+          : 'Shown on the Station so you can tell your devices apart.'}
       </small>
     </div>
   );
@@ -1530,12 +1568,15 @@ export function JoinDevicePairingPanel({
     autoComplete: 'one-time-code',
     enterKeyHint: 'go',
     value: layout === 'card' ? formatTypedCode(manualCode) : manualCode,
-    onChange: (event) =>
+    onChange: (event) => {
+      setError(null);
+      setNotice(null);
       setManualCode(
         layout === 'card'
           ? normalizeTypedCode(event.target.value)
           : event.target.value,
-      ),
+      );
+    },
   };
   const codeBlock = (
     <div className="pairing-field-group">
@@ -1574,6 +1615,30 @@ export function JoinDevicePairingPanel({
     addressCheck !== null &&
     addressCheck !== 'checking' &&
     (addressCheck.state === 'accepted' || addressCheck.state === 'unchecked');
+
+  const requestButton = !ownAddressTarget && (
+    <button
+      type="button"
+      onClick={beginDirect}
+      disabled={requestingAccess || !httpConsent.allowed}
+      style={
+        requestingAccess || !httpConsent.allowed
+          ? { ...primaryBtnStyle, ...DISABLED_BTN_STYLE }
+          : primaryBtnStyle
+      }
+    >
+      {requestingAccess
+        ? 'Sending request…'
+        : error
+          ? 'Retry'
+          : 'Request access'}
+    </button>
+  );
+  const backButton = (
+    <button type="button" onClick={onCancel} style={secondaryBtnStyle}>
+      Back
+    </button>
+  );
 
   return (
     <div style={{ display: 'grid', gap: 12 }}>
@@ -1633,7 +1698,7 @@ export function JoinDevicePairingPanel({
               }}
             >
               {accountBoundDeviceRequest ? (
-                'Ask the Station owner to approve this browser for shared Projects.'
+                'The Station owner must approve this browser before it can open shared Projects.'
               ) : (
                 <>
                   {directLabel
@@ -1697,34 +1762,24 @@ export function JoinDevicePairingPanel({
               )}
             </div>
           ) : (
+            error && (
+              <div className="pairing-error" role="alert">
+                <strong>Connection request failed</strong>
+                <p>{error}</p>
+              </div>
+            )
+          )}
+          {accountBoundDeviceRequest ? (
+            <div className="pairing-account__actions">
+              {backButton}
+              {requestButton}
+            </div>
+          ) : (
             <>
-              {error && (
-                <div className="pairing-error" role="alert">
-                  <strong>Connection request failed</strong>
-                  <p>{error}</p>
-                </div>
-              )}
-              <button
-                type="button"
-                onClick={beginDirect}
-                disabled={requestingAccess || !httpConsent.allowed}
-                style={
-                  requestingAccess || !httpConsent.allowed
-                    ? { ...primaryBtnStyle, ...DISABLED_BTN_STYLE }
-                    : primaryBtnStyle
-                }
-              >
-                {requestingAccess
-                  ? 'Sending request…'
-                  : error
-                    ? 'Retry'
-                    : 'Request access'}
-              </button>
+              {requestButton}
+              {backButton}
             </>
           )}
-          <button type="button" onClick={onCancel} style={secondaryBtnStyle}>
-            Back
-          </button>
         </div>
       ) : mode === 'scan' ? (
         <div style={{ display: 'grid', gap: 8 }}>
@@ -1807,6 +1862,11 @@ export function JoinDevicePairingPanel({
               Paste pairing code
             </button>
           )}
+          {error && (
+            <div className="pairing-error" role="alert">
+              {error}
+            </div>
+          )}
           {layout === 'card' && codeBlock}
           <div className="pairing-field-group">
             {layout === 'card' && (
@@ -1855,11 +1915,6 @@ export function JoinDevicePairingPanel({
           </div>
           {layout === 'dialog' && codeBlock}
           {showDeviceName && deviceNameField}
-          {error && (
-            <div className="pairing-error" role="alert">
-              {error}
-            </div>
-          )}
           {/* While the address is refused or unanswered, Check again is the one
               way forward and Connect is not offered. */}
           {!addressRefused && (

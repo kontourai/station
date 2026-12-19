@@ -1,0 +1,7 @@
+{
+  "revision": "9db8523fd46b97ccf1fa9b208943b692f3853964",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Checked that the public guide points to the Browser workspace guide on GitHub. The Build guide settings link and draft instructions are unchanged.","inputs":["docs/user/html-replies.md"]}
+  ]
+}

@@ -12,6 +12,7 @@ import {
 } from '../../services/evidence/veritas-readiness-service.js';
 import type { FlowReadinessBridge } from '../../services/flow/flow-readiness-bridge.js';
 import {
+  FLOW_GATE_EXCEPTION_SETTLED,
   FlowRunInvalidError,
   FlowRunNotFoundError,
   type FlowRunService,
@@ -48,7 +49,10 @@ export interface FlowRunRouteDeps {
 function errorStatus(error: unknown): 400 | 404 | 409 | 500 {
   if (error instanceof FlowRunNotFoundError) return 404;
   if (error instanceof FlowRunInvalidError)
-    return error.code === 'flow.run_head.stale' ? 409 : 400;
+    return error.code === 'flow.run_head.stale' ||
+      error.code === FLOW_GATE_EXCEPTION_SETTLED
+      ? 409
+      : 400;
   return 500;
 }
 

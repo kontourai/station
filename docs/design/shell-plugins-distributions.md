@@ -217,18 +217,14 @@ fixture replacement layout, and a growth-only import ratchet guards
 **Owner answers to the open items (2026-10-20).** Later the same day the
 owner answered three items this record had left open:
 
-- **OPEN-14: pre-approved by lock.** Each `plugins.lock` entry lists the
-  plugin's capabilities. A `kontour`-provenance plugin listed in the lock
-  gets exactly those capabilities with no prompt.
-  - *Engineering reading, for owner confirmation:* anything beyond the
-    listed capabilities prompts.
-  - *Engineering reading, for owner confirmation (the coordinator's
-    implementation of the answer):* capabilities in the high-risk class
-    (for example `approvals.render`, `agents.invoke`) are **excluded** from
-    lock pre-approval. Even when listed, they are decided on the consent
-    listener, as d3 requires for every high-risk grant. See
-    [the bundled-set exception](#trust-and-grants) under
-    Trust and grants.
+- **OPEN-14: pre-approved by lock.** The owner clarified the limits on
+  2026-12-16. Only ordinary capabilities listed in a reviewed lock entry
+  can be pre-approved for a `kontour` plugin. Any additional access needs
+  separate consent. High-risk capabilities such as `approvals.render` and
+  `agents.invoke` always require separate consent through the consent
+  listener, even when listed. Until required owner review is configured,
+  keep explicit installation approval and the existing Board fallback.
+  See [decision 3](#decision-3-pluginslock-and-the-offline-default-set).
 - **OPEN-12: "wait for Ghostty".** In the owner's words, j waits for
   Ghostty: there is no interim. This record maps that to the SDK
   `TerminalView`, which [terminal.md](terminal.md) builds on its Ghostty
@@ -635,8 +631,10 @@ behavior.
   `layoutOwner()` ([layout.ts](../../packages/contracts/src/layout.ts)). A
   Layout has no subject field.
 - Boards exist:
-  - The section stays visible when no Board exists, with its hint and Discover
-    ([ProjectSidebarBoards.tsx](../../src-ui/src/components/project-sidebar/ProjectSidebarBoards.tsx)).
+  - The [Apps section](../../src-ui/src/components/project-sidebar/ProjectSidebarApps.tsx)
+    shows a hint and Discover when expanded with no Boards. It loads
+    [row menus](../../src-ui/src/components/project-sidebar/ProjectSidebarBoards.tsx)
+    when there are apps to show.
     (When this was verified it carried a `+` that created an "Untitled Board"
     and entered rename; the quiet sidebar removed it.)
   - The palette has no "New Board" entry; the Apps library's New Board button
@@ -864,7 +862,7 @@ An **install trust record** is kept per installed plugin:
     lock change stands in for the prompt
     ([decision 3](#decision-3-pluginslock-and-the-offline-default-set)).
     High-risk capabilities are excluded and still go through the consent
-    listener (an engineering reading for owner confirmation). Any capability
+    listener (confirmed 2026-12-16). Any capability
     not in the lock entry re-prompts as above.
 - **Who is affected.** On a shared Station, trust and grant prompts list the
   scope of effect: all members and all paired devices, because in-process
@@ -1112,8 +1110,12 @@ Safe mode is a kernel boot state. Station enters it when:
 
 - the operator requests it: a CLI flag, a Settings action, or a reserved URL
   that plugins cannot claim;
-- or no required slot and no working layout can be resolved even after
-  default-filler fallback.
+- a required default cannot load or be selected after fallback;
+- a render failure sequence in a required default continues through two
+  failed explicit retries.
+
+A healthy commit resets the sequence, including a loading state that commits
+before an asynchronous failure.
 
 It mounts:
 
@@ -1383,14 +1385,12 @@ record on 2026-09-29. It is a proposal awaiting the owner, not a decision.
 - **OPEN-13. File preview and PR review: answered 2026-10-20.** Each ships
   as its own plugin in the bundled default set (slices jF and jP), used by
   chat and Coding alike.
-- **OPEN-14. Grants for bundled plugins: answered 2026-10-20.** The owner's
-  answer: pre-approved by lock. Each lock entry lists the plugin's
-  capabilities, and a `kontour` plugin listed in the lock gets exactly those
-  with no prompt. Engineering readings, for owner confirmation: anything
-  beyond them prompts, and high-risk capabilities are excluded from
-  pre-approval and decided on the consent listener. Because the lock now
-  grants authority, it needs the owner-performed required reviewer rule
-  first ([decision 3](#decision-3-pluginslock-and-the-offline-default-set)).
+- **OPEN-14. Grants for bundled plugins.** Answered 2026-10-20 and
+  clarified 2026-12-16. A protected lock may pre-approve ordinary listed
+  capabilities for a `kontour` plugin. High-risk capabilities and access
+  beyond the lock always require separate consent. Owner-configured
+  required review must precede any pre-approval
+  ([decision 3](#decision-3-pluginslock-and-the-offline-default-set)).
 
 ## Delivery plan
 
@@ -2205,28 +2205,18 @@ or release qualification.
 
 Implementation note (#3002): [required slots](../guides/plugins.md#required-home-and-inboxchat-slots)
 now models the built-in Home and shared Inbox/Chat pane as defaults. Existing
-Home-role grants are adapted on every installation read; the original consent
-file is retained. The shared UI host reports non-authoritative default-failure diagnostics;
-slice f must establish its own kernel-owned recovery channel.
-Distribution preferences do not assign roles, and bundled extraction remains
-k/l. OPEN-1's approval-slot split remains undecided. Source and focused tests
-are separate from independent security and hosted qualification.
+Home-role grants are adapted on every installation read and retain the original
+consent file. Distribution preferences do not assign roles. Bundled extraction
+remains in #3010 and #3011. OPEN-1's approval-slot split remains undecided.
 
 - One resolver for the required slots (OPEN-1). It is derived on every read
   from the live installation.
 - Overrides can be added and removed. The default filler can be neither
   uninstalled nor disabled.
-- The resolver returns the safe-mode result for an unavailable default. Home
-  computes selection refusal; Chat mounts its built-in directly. Neither
-  production caller computes a module-load failure. Default render errors retain the pane frame’s recovery actions. Renderer
-  diagnostics report the third default boundary catch per pane occurrence,
-  including render/effect/update crashes and a failing remount after Chat’s
-  Close clears the conversation. The count persists across healthy renders,
-  elapsed time, and conversation changes; the third catch emits once. Removing
-  the occurrence from the host document, or switching the host to another
-  document, prunes its history. A standalone frame retains history until that
-  frame unmounts; Chat placements without a pane frame report no repeated-render
-  diagnostic. Home’s Close navigates away.
+- The resolver returns the safe-mode result for an unavailable default. The
+  boot check owns module loading and selection before plugin admission.
+  Broken overrides fall back locally. The built-in content has its own
+  render boundary, including when it is shown after a Home override fails.
 
 Acceptance:
 
@@ -2237,8 +2227,8 @@ Acceptance:
   - disabling a default filler.
 - A broken, disabled or uninstalled override resolves to the default filler.
 
-Proof: resolver unit tests and route tests for the refusals. A resolver
-that can return an empty slot must fail them.
+Proof uses resolver and route tests for refusals and a Chromium journey for
+the live installation and legacy consent read-through.
 
 ### f. Safe mode [security]
 
@@ -2246,24 +2236,30 @@ The current implementation checks the built-in Home and Inbox/Chat module
 loads and Home renderer selection before admitting any plugin bundles. The
 CLI boot option, Settings action and reserved `/safe-mode` URL open the
 kernel's recovery manager. Browser-code disablement keeps the package,
-installation state and grants intact. Existing pane render Retry and Close
-continue to work locally. Escalation after two failed explicit render retries
-still needs an independent observation channel after in-page plugins have
-been admitted. See [Safe mode](../guides/plugins.md#safe-mode) for the operator flow.
+installation state and grants intact. The
+[shell render boundary](../../src-ui/src/app-shell/RequiredSlotRenderRecovery.tsx)
+tracks explicit retries of the built-ins. See
+[Safe mode](../guides/plugins.md#safe-mode) for the operator flow.
 
 - Kernel boot state with explicit entry: a CLI flag, a Settings action and a
   reserved URL.
-- Automatic entry when no working layout resolves, a default cannot load or
-  be selected, or the initial default render failure is followed by two failed
-  explicit retries. Two retries allow transient recovery without an endless
-  crash loop; a successful render resets the count and Close remains usable.
-- Recovery signals and retry accounting must come from a kernel-owned channel.
-  Never consume `station:required-slot-safe-mode` window events or the slice e
-  renderer diagnostic callbacks as authority. A granted in-page Home plugin
-  can forge or suppress same-realm observations; module privacy does not solve
-  that trust boundary. Slice e removed the window event and exposes only
-  module-local diagnostics. Slice f must validate kernel-owned failure state
-  independently, including the claimed pane and retry sequence.
+- Automatic entry when a required default cannot load or be selected, or
+  when two explicit retries fail in the same render failure sequence.
+- The shell installs one capture listener at module load. It accepts
+  browser-trusted clicks on recovery buttons registered by the built-in
+  boundary of the active kernel and keeps its priority across kernel
+  remounts. A healthy commit clears the sequence. Close and an unmount end
+  it. The shell replaces the document with `/safe-mode` when the second
+  explicit retry fails.
+- The boot imports register the Home and Chat boundaries before the shell
+  opens the app. Registration closes before the first plugin runs, so a live
+  plugin cannot register its renderer as a required default.
+- Window events, renderer diagnostics, synthetic clicks and page-supplied
+  click callbacks carry no recovery authority. The browser supplies trusted
+  activation, and the shell supplies the protected subtree and attempt state.
+  A same-realm plugin can still alter the DOM, interfere with React, or
+  navigate to the public recovery URL directly. Isolation begins at the clean
+  recovery document, where plugin browser code is never admitted.
 - It loads no plugin browser code.
 - Add its path to the reserved plugin identities.
 
@@ -2278,9 +2274,10 @@ Acceptance:
 - An operator can disable a plugin and leave.
 - A plugin claiming the safe-mode path is refused at install.
 
-Proof: a real-browser spec with a broken plugin set, asserting both the
-rendered surface and zero bundle requests. Removing the automatic entry must
-fail it.
+Proof uses `tests/shell-safe-mode.spec.ts` to assert live fallback, the visible
+recovery screen and zero installed or draft plugin bundle requests in the new
+document. Home and Inbox/Chat still run as built-ins. #3010 and #3011 must
+preserve boot and render failure ownership when they replace those fillers.
 
 ### g. Distribution manifest, precedence and reset [security]
 

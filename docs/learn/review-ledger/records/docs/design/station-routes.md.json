@@ -26,7 +26,17 @@
 
     "src-ui/src/platform/native/stationProfileStorage.ts",
 
-    "src-ui/src/views/settings/StationRoutesSection.tsx"
+    "src-ui/src/views/settings/StationRoutesSection.tsx",
+
+    "src-ui/src/components/StationLaunchChecks.tsx",
+
+    "src-ui/src/components/connections/__tests__/StationRouteLearning.test.tsx",
+
+    "src-ui/src/views/settings/RemoteAccessGuide.tsx",
+
+    "src-ui/src/views/settings/StationRoutesSection.css",
+
+    "src-ui/src/views/settings/__tests__/StationRoutesSection.test.tsx"
   ],
 
   "checks": []

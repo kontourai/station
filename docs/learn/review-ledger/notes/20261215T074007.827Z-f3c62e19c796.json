@@ -1,0 +1,15 @@
+{
+  "revision": "c9302b8cbb974df999100f41968e8a429246dd87",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked the personal Project chat avatar in both layouts. Only eligible settled answers load the profile control. The avatar remains visible during loading and offers a retry if loading fails. Attribution, preview settings, turn actions and workspace restore controls are unchanged.","inputs":["src-ui/src/components/chat/MessageBubble.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Checked the personal Project chat avatar in both layouts. Only eligible settled answers load the profile control. The avatar remains visible during loading and offers a retry if loading fails. Attribution, preview settings, turn actions and workspace restore controls are unchanged.","inputs":["src-ui/src/components/chat/MessageBubble.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the personal Project chat avatar in both layouts. Only eligible settled answers load the profile control. The avatar remains visible during loading and offers a retry if loading fails. Attribution, preview settings, turn actions and workspace restore controls are unchanged.","inputs":["src-ui/src/components/chat/MessageBubble.tsx"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Checked the personal Project chat avatar in both layouts. Only eligible settled answers load the profile control. The avatar remains visible during loading and offers a retry if loading fails. Attribution, preview settings, turn actions and workspace restore controls are unchanged.","inputs":["src-ui/src/components/chat/MessageBubble.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Verified that the mounted chat waits for the profile control, shows only the attributed answer and closes the profile when the conversation becomes read-only. The preview and current Station checks are unchanged.","inputs":["src-ui/src/__tests__/ChatMessageList.test.tsx"]}
+  ]
+}

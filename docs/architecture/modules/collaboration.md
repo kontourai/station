@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | [SharedWorkingState](#sharedworkingstate) | Converge one authorized text document through versioned causal operations and bounded resync. | `src-server/domain/shared-working-state.ts` |
 | [LiveWorkSession](#liveworksession) | Project bounded, separately authorized ephemeral work presence for one exact Project/Task/surface/session. | `src-server/domain/live-work-session.ts` |
-| [SharedWorkingStateEditingCapability](#sharedworkingstateeditingcapability) | Plan exact text-edit operation batches from #2889 atom snapshots and prove preview/operation identity. | `src-server/domain/shared-working-state-editing.ts` |
+| [SharedWorkingStateEditingCapability](#sharedworkingstateeditingcapability) | Plan exact text-edit operation batches from archive#2889 atom snapshots and prove preview/operation identity. | `src-server/domain/shared-working-state-editing.ts` |
 
 ## SharedWorkingState
 
@@ -169,18 +169,18 @@ Keep those layers distinct when changing planning, retry or browser payloads.
 
 ## Evidence-gated and retained internal work
 
-### Project-resource resolver evidence: #1501 and #1775
+### Project-resource resolver evidence: archive#1501 and archive#1775
 
 The project-resource shadow report is an evidence gate, not a cutover signal. Its own
 report says a passing record has no versioned current-resolver provenance and does not
 cover caller-supplied-cwd precedence, the home/ACP terminus, or final effective-cwd
-existence. Keep #1501 slice 3c and #1775 explicitly gated until a versioned
+existence. Keep archive#1501 slice 3c and archive#1775 explicitly gated until a versioned
 current-resolver observation and the remaining owner decisions exist. Do not use
 accumulated shadow populations as proof that a resolver migration is safe. See
 [`scripts/project-resource-shadow-report.ts`](../../../scripts/project-resource-shadow-report.ts)
 and [portable project identity](../../design/portable-project-identity.md).
 
-### #2525 retained internal boundaries
+### archive#2525 retained internal boundaries
 
 Turn deduplication, adoption, recovery, and private credential application are completed
 behavioural ledgers. Remaining EventStore details are retained on purpose: command
@@ -216,8 +216,12 @@ integrity-checked EventStore receipt read. EventStore returns one immutable
 receipt and its stored digest; callers receive no SQLite or receipt-list access.
 The [controller guide](../../guides/home-transfer-controller.md) owns setup,
 private integration contracts, recovery limits, and reproducible checks.
-Production control-session transport, operator reconciliation transport,
-provider admission, and target activation
+The [Task replica](../../../src-server/services/orchestration/project-task-room-replica.ts)
+reserves an empty destination and copies retained history, receipts, Task
+memory, document revisions and linked files under time-limited operator
+approvals. A separate target approval lets the controller open that verified
+copy for edits while the source stays sealed. Production control-session
+transport, operator reconciliation transport and provider admission
 remain integration requirements under the
 [channel home authority design](../../design/channel-home-authority.md).
 

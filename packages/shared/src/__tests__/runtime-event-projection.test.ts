@@ -3076,6 +3076,58 @@ describe('#2316 retired and cancelled cards, and subagent requests', () => {
     });
   });
 
+  // #6170: a call that never ran is ended by what settled it, so its tool
+  // group's duration has an end.
+  it.each([
+    [
+      'denied',
+      {
+        method: 'request.resolved',
+        requestId: 'req-c1',
+        status: 'denied',
+      },
+    ],
+    [
+      'settled as cancelled',
+      {
+        method: 'request.resolved',
+        requestId: 'req-c1',
+        status: 'cancelled',
+      },
+    ],
+    [
+      'retired by its turn end',
+      { method: 'turn.aborted', turnId: 't-1', reason: 'interrupted' },
+    ],
+  ] as const)('ends a card %s at the settling event', (_name, settle) => {
+    const settledAt = '2026-06-27T00:00:14.000Z';
+    expect(
+      card([...opened({}), ev({ ...settle, createdAt: settledAt } as never)]),
+    ).toMatchObject({ completedAt: settledAt });
+  });
+
+  it('keeps the end a tool result already recorded on a denied card', () => {
+    expect(
+      card([
+        ...opened({}),
+        ev({
+          method: 'tool.completed',
+          turnId: 't-1',
+          toolCallId: 'c1',
+          status: 'error',
+          error: 'denied',
+          createdAt: '2026-06-27T00:00:09.000Z',
+        }),
+        ev({
+          method: 'request.resolved',
+          requestId: 'req-c1',
+          status: 'denied',
+          createdAt: '2026-06-27T00:00:14.000Z',
+        }),
+      ]),
+    ).toMatchObject({ completedAt: '2026-06-27T00:00:09.000Z' });
+  });
+
   it('keeps a subagent request open across the main turn completion only', () => {
     const subagent = opened({ agentId: 'agent-bg' });
     expect(
@@ -3441,10 +3493,8 @@ describe('turn-less content after a session resume', () => {
   });
 });
 
-// A started call with no outcome is in flight only while its turn is live —
-// which the event window alone cannot know. The caller supplies liveness
-// (`liveOpenTurn`); without it, or for any other turn, the call stays
-// `'call'` and the row reads "No result recorded".
+// Only an exact live turn can distinguish a running call from one whose
+// outcome is still unknown. Other turns keep their recorded state.
 describe('projectRuntimeEventsToMessages — calls in a live open turn', () => {
   const openTurn = (extra: CanonicalRuntimeEvent[] = []) => [
     ev({ method: 'turn.started', turnId: 'live', prompt: 'go' }),
@@ -3483,7 +3533,11 @@ describe('projectRuntimeEventsToMessages — calls in a live open turn', () => {
 
   it('projects an outcome-less call in the live open turn as running, with its start', () => {
     const messages = projectRuntimeEventsToMessages(openTurn(), {
-      liveOpenTurn: { threadId: 't1', turnId: 'live' },
+      liveOpenTurn: {
+        threadId: 't1',
+        turnId: 'live',
+        runningCallIds: new Set(['busy', 'done']),
+      },
     });
     expect(callState(messages, 'busy')).toMatchObject({
       state: 'running',
@@ -3493,6 +3547,31 @@ describe('projectRuntimeEventsToMessages — calls in a live open turn', () => {
     expect(callState(messages, 'done')?.state).toBe('result');
   });
 
+  it('distinguishes an unknown outcome from cancellation on reconnect', () => {
+    const options = {
+      liveOpenTurn: {
+        threadId: 't1',
+        turnId: 'live',
+        runningCallIds: new Set<string>(),
+      },
+    };
+    const fresh = projectRuntimeEventsToMessages(openTurn(), options);
+    expect(callState(fresh, 'busy')?.state).toBe('outcome-unknown');
+    const cancelled = projectRuntimeEventsToMessages(
+      openTurn([
+        ev({
+          method: 'tool.completed',
+          turnId: 'live',
+          toolCallId: 'busy',
+          toolName: 'Bash',
+          status: 'cancelled',
+        }),
+      ]),
+      options,
+    );
+    expect(callState(cancelled, 'busy')?.state).toBe('cancelled');
+  });
+
   it('keeps the call unproven when the caller reports no live turn', () => {
     const messages = projectRuntimeEventsToMessages(openTurn());
     expect(callState(messages, 'busy')?.state).toBe('call');
@@ -3500,14 +3579,22 @@ describe('projectRuntimeEventsToMessages — calls in a live open turn', () => {
 
   it('keeps the call unproven when the live turn is a different one', () => {
     const messages = projectRuntimeEventsToMessages(openTurn(), {
-      liveOpenTurn: { threadId: 't1', turnId: 'other' },
+      liveOpenTurn: {
+        threadId: 't1',
+        turnId: 'other',
+        runningCallIds: new Set(['busy']),
+      },
     });
     expect(callState(messages, 'busy')?.state).toBe('call');
   });
 
   it('keeps the call unproven when the live turn belongs to another session', () => {
     const messages = projectRuntimeEventsToMessages(openTurn(), {
-      liveOpenTurn: { threadId: 't2', turnId: 'live' },
+      liveOpenTurn: {
+        threadId: 't2',
+        turnId: 'live',
+        runningCallIds: new Set(['busy', 'done']),
+      },
     });
     expect(callState(messages, 'busy')?.state).toBe('call');
   });
@@ -3517,7 +3604,13 @@ describe('projectRuntimeEventsToMessages — calls in a live open turn', () => {
       openTurn([
         ev({ method: 'turn.completed', turnId: 'live', finishReason: 'stop' }),
       ]),
-      { liveOpenTurn: { threadId: 't1', turnId: 'live' } },
+      {
+        liveOpenTurn: {
+          threadId: 't1',
+          turnId: 'live',
+          runningCallIds: new Set(['busy', 'done']),
+        },
+      },
     );
     expect(callState(messages, 'busy')?.state).toBe('call');
   });
@@ -3525,7 +3618,13 @@ describe('projectRuntimeEventsToMessages — calls in a live open turn', () => {
   it("keeps the call unproven when the open turn's session already exited", () => {
     const messages = projectRuntimeEventsToMessages(
       openTurn([ev({ method: 'session.exited' })]),
-      { liveOpenTurn: { threadId: 't1', turnId: 'live' } },
+      {
+        liveOpenTurn: {
+          threadId: 't1',
+          turnId: 'live',
+          runningCallIds: new Set(['busy', 'done']),
+        },
+      },
     );
     expect(callState(messages, 'busy')?.state).toBe('call');
   });

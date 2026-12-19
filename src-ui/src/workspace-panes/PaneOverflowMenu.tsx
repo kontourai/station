@@ -8,10 +8,10 @@ import {
   useRef,
   useState,
 } from 'react';
-import { createPortal } from 'react-dom';
+import { AnchoredMenu } from '../components/AnchoredMenu';
+import { Button } from '../components/Button';
 import { IconButton } from '../components/IconButton';
 import { ArrowLeftGlyph } from '../components/icons/Glyph';
-import { useMenuFocus } from '../hooks/useMenuFocus';
 import './PaneOverflowMenu.css';
 
 /**
@@ -114,6 +114,7 @@ export function PaneOverflowMenu({
   label,
   items,
   children,
+  triggerLabel,
   triggerRef: givenTriggerRef,
   triggerProps,
 }: {
@@ -122,6 +123,8 @@ export function PaneOverflowMenu({
   items: PaneMenuItem[];
   /** The trigger's glyph. */
   children: ReactNode;
+  /** A visible action label, such as Capture, instead of an icon-only trigger. */
+  triggerLabel?: string;
   /** The trigger, for a host that returns focus to it. */
   triggerRef?: RefObject<HTMLButtonElement | null>;
   /** Extra trigger attributes, e.g. a toolbar's roving `tabIndex`. */
@@ -137,7 +140,7 @@ export function PaneOverflowMenu({
     setOpen(false);
     setListId(null);
   };
-  const menuRef = useMenuFocus<HTMLDivElement>(open, close);
+  const menuRef = useRef<HTMLDivElement>(null);
   const menuId = useId();
 
   useEffect(() => {
@@ -146,17 +149,8 @@ export function PaneOverflowMenu({
       setOpen(false);
       setListId(null);
     };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
-      event.stopPropagation();
-      shut();
-    };
-    document.addEventListener('keydown', onKeyDown, true);
     window.addEventListener('resize', shut);
-    return () => {
-      document.removeEventListener('keydown', onKeyDown, true);
-      window.removeEventListener('resize', shut);
-    };
+    return () => window.removeEventListener('resize', shut);
   }, [open]);
 
   // Entering or leaving a sub-list moves focus to its first row.
@@ -219,7 +213,10 @@ export function PaneOverflowMenu({
     const height = Math.max(chromeHeight, Math.min(menu.height, maxHeight));
     setStyle({
       position: 'fixed',
-      right: Math.max(EDGE_PX, window.innerWidth - trigger.right),
+      left: Math.max(
+        EDGE_PX,
+        Math.min(trigger.right, window.innerWidth - EDGE_PX) - menu.width,
+      ),
       top: Math.max(
         viewportTop,
         Math.min(
@@ -230,14 +227,14 @@ export function PaneOverflowMenu({
       maxHeight,
       maxWidth: `calc(100vw - ${EDGE_PX * 2}px)`,
     });
-  }, [open, listId, menuRef, triggerRef]);
+  }, [open, listId, triggerRef]);
 
   useEffect(() => {
     if (!open || style.visibility === 'hidden') return;
     menuRef.current
       ?.querySelector<HTMLElement>(FIRST_ENABLED_ROW)
       ?.focus({ preventScroll: true });
-  }, [open, style.visibility, menuRef]);
+  }, [open, style.visibility]);
 
   const list = items.find(
     (item): item is Extract<PaneMenuItem, { kind: 'list' }> =>
@@ -257,142 +254,136 @@ export function PaneOverflowMenu({
     run();
   };
 
+  const buttonProps = {
+    ref: triggerRef,
+    'aria-label': label,
+    title: label,
+    'aria-haspopup': 'menu' as const,
+    'aria-expanded': open,
+    tabIndex: triggerProps?.tabIndex,
+    'aria-controls': open ? menuId : undefined,
+    onClick: () => (open ? close() : setOpen(true)),
+  };
+
   return (
     <>
-      <IconButton
-        ref={triggerRef}
-        aria-label={label}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        tabIndex={triggerProps?.tabIndex}
-        aria-controls={open ? menuId : undefined}
-        onClick={() => (open ? close() : setOpen(true))}
+      {triggerLabel ? (
+        <Button
+          {...buttonProps}
+          className="pane-menu__trigger"
+          size="sm"
+          variant="ghost"
+        >
+          {children}
+          {triggerLabel}
+        </Button>
+      ) : (
+        <IconButton {...buttonProps}>{children}</IconButton>
+      )}
+      <AnchoredMenu
+        open={open}
+        anchorRef={triggerRef}
+        panelRef={menuRef}
+        id={menuId}
+        label={list ? list.label : label}
+        className="menu-surface pane-menu"
+        layer="--layer-surface-popover"
+        backdropLabel="Close menu"
+        backdropClassName="pane-menu__backdrop"
+        style={style}
+        onClose={close}
       >
-        {children}
-      </IconButton>
-      {open
-        ? createPortal(
-            <>
-              {/* A pointer convenience, not a tab stop (see ToolbarMenuSurface). */}
+        {list ? (
+          <>
+            <button
+              type="button"
+              role="menuitem"
+              aria-label={`Back from ${list.label}`}
+              className="menu-row pane-menu__row"
+              onClick={() => showList(null)}
+            >
+              <Row glyph={<ArrowLeftGlyph />} label={list.label} />
+            </button>
+            {list.choices.map((choice) => (
               <button
+                key={choice.id}
                 type="button"
-                tabIndex={-1}
-                className="pane-menu__backdrop"
-                aria-label="Close menu"
-                onPointerDown={(event) => event.preventDefault()}
-                onPointerUp={close}
-                onClick={close}
-              />
-              <div
-                ref={menuRef}
-                id={menuId}
-                role="menu"
-                aria-label={list ? list.label : label}
-                tabIndex={-1}
-                className="menu-surface pane-menu"
-                style={style}
+                role="menuitemradio"
+                aria-checked={choice.checked}
+                disabled={choice.disabled}
+                className="menu-row pane-menu__row"
+                onClick={() => choose(choice.onSelect)}
               >
-                {list ? (
-                  <>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      aria-label={`Back from ${list.label}`}
-                      className="menu-row pane-menu__row"
-                      onClick={() => showList(null)}
-                    >
-                      <Row glyph={<ArrowLeftGlyph />} label={list.label} />
-                    </button>
-                    {list.choices.map((choice) => (
-                      <button
-                        key={choice.id}
-                        type="button"
-                        role="menuitemradio"
-                        aria-checked={choice.checked}
-                        disabled={choice.disabled}
-                        className="menu-row pane-menu__row"
-                        onClick={() => choose(choice.onSelect)}
-                      >
-                        <Row
-                          glyph={choice.checked ? '✓' : undefined}
-                          label={choice.label}
-                        />
-                      </button>
-                    ))}
-                  </>
+                <Row
+                  glyph={choice.checked ? '✓' : undefined}
+                  label={choice.label}
+                />
+              </button>
+            ))}
+          </>
+        ) : (
+          groupsOf(items).map((group) => (
+            // biome-ignore lint/a11y/useSemanticElements: a fieldset is not a valid child of role="menu"; ARIA menus group with role="group".
+            <div
+              key={group.id}
+              role="group"
+              aria-label={group.label || undefined}
+              className="pane-menu__group"
+            >
+              {group.label ? (
+                <div className="pane-menu__heading" aria-hidden="true">
+                  {group.label}
+                </div>
+              ) : null}
+              {group.rows.map((item) =>
+                item.kind === 'list' ? (
+                  <button
+                    key={item.id}
+                    type="button"
+                    role="menuitem"
+                    aria-haspopup="menu"
+                    aria-label={
+                      item.hint ? `${item.label}: ${item.hint}` : item.label
+                    }
+                    disabled={item.disabled}
+                    className="menu-row pane-menu__row"
+                    onClick={() => showList(item.id)}
+                  >
+                    <Row
+                      glyph={item.glyph}
+                      label={item.label}
+                      hint={item.hint}
+                    />
+                  </button>
                 ) : (
-                  groupsOf(items).map((group) => (
-                    // biome-ignore lint/a11y/useSemanticElements: a fieldset is not a valid child of role="menu"; ARIA menus group with role="group".
-                    <div
-                      key={group.id}
-                      role="group"
-                      aria-label={group.label || undefined}
-                      className="pane-menu__group"
-                    >
-                      {group.label ? (
-                        <div className="pane-menu__heading" aria-hidden="true">
-                          {group.label}
-                        </div>
-                      ) : null}
-                      {group.rows.map((item) =>
-                        item.kind === 'list' ? (
-                          <button
-                            key={item.id}
-                            type="button"
-                            role="menuitem"
-                            aria-haspopup="menu"
-                            aria-label={
-                              item.hint
-                                ? `${item.label}: ${item.hint}`
-                                : item.label
-                            }
-                            disabled={item.disabled}
-                            className="menu-row pane-menu__row"
-                            onClick={() => showList(item.id)}
-                          >
-                            <Row
-                              glyph={item.glyph}
-                              label={item.label}
-                              hint={item.hint}
-                            />
-                          </button>
-                        ) : (
-                          <button
-                            key={item.id}
-                            type="button"
-                            role="menuitem"
-                            aria-label={
-                              item.kind === 'action' &&
-                              item.hint &&
-                              !item.hintKeys
-                                ? `${item.label}: ${item.hint}`
-                                : item.label
-                            }
-                            aria-keyshortcuts={
-                              item.kind === 'action' ? item.hintKeys : undefined
-                            }
-                            disabled={item.disabled}
-                            className={`menu-row pane-menu__row${item.kind === 'danger' ? ' pane-menu__row--danger' : ''}`}
-                            onClick={() => choose(item.onSelect)}
-                          >
-                            <Row
-                              glyph={item.glyph}
-                              label={item.label}
-                              hint={
-                                item.kind === 'action' ? item.hint : undefined
-                              }
-                            />
-                          </button>
-                        ),
-                      )}
-                    </div>
-                  ))
-                )}
-              </div>
-            </>,
-            document.body,
-          )
-        : null}
+                  <button
+                    key={item.id}
+                    type="button"
+                    role="menuitem"
+                    aria-label={
+                      item.kind === 'action' && item.hint && !item.hintKeys
+                        ? `${item.label}: ${item.hint}`
+                        : item.label
+                    }
+                    aria-keyshortcuts={
+                      item.kind === 'action' ? item.hintKeys : undefined
+                    }
+                    disabled={item.disabled}
+                    className={`menu-row pane-menu__row${item.kind === 'danger' ? ' pane-menu__row--danger' : ''}`}
+                    onClick={() => choose(item.onSelect)}
+                  >
+                    <Row
+                      glyph={item.glyph}
+                      label={item.label}
+                      hint={item.kind === 'action' ? item.hint : undefined}
+                    />
+                  </button>
+                ),
+              )}
+            </div>
+          ))
+        )}
+      </AnchoredMenu>
     </>
   );
 }

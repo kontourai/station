@@ -1,0 +1,119 @@
+{
+  "revision": "9eb4614ad00e3f41af530186b3c27cec9f573370",
+
+  "notes": [
+    {"path":"docs/user/appearance.md","note":"Compared the Display labels and device-local text control with the current Appearance page. The saved answer widths and text scale values remain compatible.","inputs":["docs/user/appearance.md","src-ui/src/pages/AppearancePage.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the three visible Answer width choices in Display. Narrow is the existing comfortable value and Wide remains the default.","inputs":["docs/design/chat-composer.md"]},
+
+    {"path":"docs/design/settings-launch-triage.md","note":"Checked the dated Text size entry against the device settings contract and the inline control in Settings.","inputs":["docs/design/settings-launch-triage.md","src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Verified which preferences follow the account and which stay on this device. Display groups width, density, mode and motion while the Text size control also appears in Settings.","inputs":["docs/design/settings-architecture.md","docs/reference/settings-deep-links.md","src-ui/src/pages/AppearancePage.tsx","src-ui/src/views/SettingsView.tsx","src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Checked the packaged macOS key preparation recipe against the isolated two-launch fixture. The separate relay approval, sidecar, broker and local collaboration procedures retain their existing entry points.","inputs":["docs/guides/native-shell-verification.md","scripts/run-tauri-shell-e2e.mjs"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the weekly browser suite selections, preview restoration and macOS job boundaries. The focused-test, coverage and agent verification commands cited by other guides still apply.","inputs":["docs/guides/testing.md","docs/guides/native-shell-verification.md","scripts/__tests__/ci-workflow-contract.test.ts","scripts/run-tauri-shell-e2e.mjs"]},
+
+    {"path":"docs/reference/settings-deep-links.md","note":"Checked the text-size highlight example against the catalog and the focus path for the currently selected radio button. Existing section ids still resolve.","inputs":["docs/reference/settings-deep-links.md","src-server/generated/settings-registry.json","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/adr/0015-restore-desktop-owned-command-station-sidecar.md","note":"Checked the packaged macOS key preparation recipe against the isolated two-launch fixture. The separate relay approval, sidecar, broker and local collaboration procedures retain their existing entry points.","inputs":["docs/guides/native-shell-verification.md"]},
+
+    {"path":"docs/design/connection-broker.md","note":"Checked the packaged macOS key preparation recipe against the isolated two-launch fixture. The separate relay approval, sidecar, broker and local collaboration procedures retain their existing entry points.","inputs":["docs/guides/native-shell-verification.md"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Checked the packaged macOS key preparation recipe against the isolated two-launch fixture. The separate relay approval, sidecar, broker and local collaboration procedures retain their existing entry points.","inputs":["docs/guides/native-shell-verification.md"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"Checked the packaged macOS key preparation recipe against the isolated two-launch fixture. The separate relay approval, sidecar, broker and local collaboration procedures retain their existing entry points.","inputs":["docs/guides/native-shell-verification.md"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the packaged macOS key preparation recipe against the isolated two-launch fixture. The separate relay approval, sidecar, broker and local collaboration procedures retain their existing entry points.","inputs":["docs/guides/native-shell-verification.md"]},
+
+    {"path":"src-desktop/AGENTS.md","note":"Checked the packaged macOS key preparation recipe against the isolated two-launch fixture. The separate relay approval, sidecar, broker and local collaboration procedures retain their existing entry points.","inputs":["docs/guides/native-shell-verification.md"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Checked the weekly browser suite selections, preview restoration and macOS job boundaries. The focused-test, coverage and agent verification commands cited by other guides still apply.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Checked the weekly browser suite selections, preview restoration and macOS job boundaries. The focused-test, coverage and agent verification commands cited by other guides still apply.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Checked the weekly browser suite selections, preview restoration and macOS job boundaries. The focused-test, coverage and agent verification commands cited by other guides still apply.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Checked the weekly browser suite selections, preview restoration and macOS job boundaries. The focused-test, coverage and agent verification commands cited by other guides still apply.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked the weekly browser suite selections, preview restoration and macOS job boundaries. The focused-test, coverage and agent verification commands cited by other guides still apply.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Checked the weekly browser suite selections, preview restoration and macOS job boundaries. The focused-test, coverage and agent verification commands cited by other guides still apply.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Checked the text-size highlight example against the catalog and the focus path for the currently selected radio button. Existing section ids still resolve.","inputs":["docs/reference/settings-deep-links.md"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked daily-driver coverage against the workflow. Local speech and packaged key recovery run independently and the paid voice probe remains manual on main.","inputs":["scripts/__tests__/ci-workflow-contract.test.ts"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Checked that native-relay-key-prepare selects a packaged macOS WebDriver app. Existing default shell tests and the separate recovery and approval paths keep their previous selection.","inputs":["scripts/run-tauri-shell-e2e.mjs"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked that native-relay-key-prepare selects a packaged macOS WebDriver app. Existing default shell tests and the separate recovery and approval paths keep their previous selection.","inputs":["scripts/run-tauri-shell-e2e.mjs"]},
+
+    {"path":"docs/user/native-recovery.md","note":"Checked that native-relay-key-prepare selects a packaged macOS WebDriver app. Existing default shell tests and the separate recovery and approval paths keep their previous selection.","inputs":["scripts/run-tauri-shell-e2e.mjs"]},
+
+    {"path":"docs/reference/settings-deep-links.md","note":"Verified the device-scoped text-size entry uses section appearance and preserves the established Settings highlight URL format.","inputs":["src-server/generated/settings-registry.json"]},
+
+    {"path":"docs/design/offline-outbound-queue.md","note":"Reviewed the startup delay for service worker registration. It does not change the offline reading boundary, outbound queue storage, or sign-in requirements.","inputs":["src-ui/src/components/WebOfflineShell.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the startup delay for service worker registration. It does not change the offline reading boundary, outbound queue storage, or sign-in requirements.","inputs":["src-ui/src/components/WebOfflineShell.tsx"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Checked that opening a claimed approval through the chat still lists all pending decisions. Event delivery moves to the eager wrapper while notification storage and dismissal remain unchanged.","inputs":["src-ui/src/components/notifications/NotificationContainer.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Compared Display and Text rows with the user and architecture guides. The new labels retain the existing saved values and preference scopes.","inputs":["src-ui/src/pages/AppearancePage.tsx"]},
+
+    {"path":"docs/user/appearance.md","note":"Compared Display and Text rows with the user and architecture guides. The new labels retain the existing saved values and preference scopes.","inputs":["src-ui/src/pages/AppearancePage.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed Appearance search, highlight focus and Text size in Settings. Browser workspace, telemetry and navigation ownership are unchanged.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Reviewed Appearance search, highlight focus and Text size in Settings. Browser workspace, telemetry and navigation ownership are unchanged.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Reviewed Appearance search, highlight focus and Text size in Settings. Browser workspace, telemetry and navigation ownership are unchanged.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/reference/settings-deep-links.md","note":"Reviewed Appearance search, highlight focus and Text size in Settings. Browser workspace, telemetry and navigation ownership are unchanged.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Reviewed Appearance search, highlight focus and Text size in Settings. Browser workspace, telemetry and navigation ownership are unchanged.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the shared section padding and phone field width against their consumers. Existing sections retain the previous header and body spacing. Only Appearance opts into aligned headings and the new choice and font controls use the phone width. The project, task, connections and knowledge captures show none of these controls.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Checked the shared section padding and phone field width against their consumers. Existing sections retain the previous header and body spacing. Only Appearance opts into aligned headings and the new choice and font controls use the phone width. The project, task, connections and knowledge captures show none of these controls.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked the shared section padding and phone field width against their consumers. Existing sections retain the previous header and body spacing. Only Appearance opts into aligned headings and the new choice and font controls use the phone width. The project, task, connections and knowledge captures show none of these controls.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"Checked the shared section padding and phone field width against their consumers. Existing sections retain the previous header and body spacing. Only Appearance opts into aligned headings and the new choice and font controls use the phone width. The project, task, connections and knowledge captures show none of these controls.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"Checked the shared section padding and phone field width against their consumers. Existing sections retain the previous header and body spacing. Only Appearance opts into aligned headings and the new choice and font controls use the phone width. The project, task, connections and knowledge captures show none of these controls.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Checked the shared section padding and phone field width against their consumers. Existing sections retain the previous header and body spacing. Only Appearance opts into aligned headings and the new choice and font controls use the phone width. The project, task, connections and knowledge captures show none of these controls.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Checked the shared section padding and phone field width against their consumers. Existing sections retain the previous header and body spacing. Only Appearance opts into aligned headings and the new choice and font controls use the phone width. The project, task, connections and knowledge captures show none of these controls.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/project-with-task.png","note":"Checked the shared section padding and phone field width against their consumers. Existing sections retain the previous header and body spacing. Only Appearance opts into aligned headings and the new choice and font controls use the phone width. The project, task, connections and knowledge captures show none of these controls.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge-narrow.png","note":"Checked the shared section padding and phone field width against their consumers. Existing sections retain the previous header and body spacing. Only Appearance opts into aligned headings and the new choice and font controls use the phone width. The project, task, connections and knowledge captures show none of these controls.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge.png","note":"Checked the shared section padding and phone field width against their consumers. Existing sections retain the previous header and body spacing. Only Appearance opts into aligned headings and the new choice and font controls use the phone width. The project, task, connections and knowledge captures show none of these controls.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Checked the shared section padding and phone field width against their consumers. Existing sections retain the previous header and body spacing. Only Appearance opts into aligned headings and the new choice and font controls use the phone width. The project, task, connections and knowledge captures show none of these controls.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Checked the shared section padding and phone field width against their consumers. Existing sections retain the previous header and body spacing. Only Appearance opts into aligned headings and the new choice and font controls use the phone width. The project, task, connections and knowledge captures show none of these controls.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Checked the shared section padding and phone field width against their consumers. Existing sections retain the previous header and body spacing. Only Appearance opts into aligned headings and the new choice and font controls use the phone width. The project, task, connections and knowledge captures show none of these controls.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Checked the shared section padding and phone field width against their consumers. Existing sections retain the previous header and body spacing. Only Appearance opts into aligned headings and the new choice and font controls use the phone width. The project, task, connections and knowledge captures show none of these controls.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the shared section padding and phone field width against their consumers. Existing sections retain the previous header and body spacing. Only Appearance opts into aligned headings and the new choice and font controls use the phone width. The project, task, connections and knowledge captures show none of these controls.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"examples/knowledge-library/README.md","note":"Checked the shared section padding and phone field width against their consumers. Existing sections retain the previous header and body spacing. Only Appearance opts into aligned headings and the new choice and font controls use the phone width. The project, task, connections and knowledge captures show none of these controls.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Verified that text-size has a device-scoped Appearance row. Theme and accent links retain their ids and other search destinations are unchanged.","inputs":["src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/design/settings-launch-triage.md","note":"Verified that text-size has a device-scoped Appearance row. Theme and accent links retain their ids and other search destinations are unchanged.","inputs":["src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Verified that text-size has a device-scoped Appearance row. Theme and accent links retain their ids and other search destinations are unchanged.","inputs":["src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Verified that text-size has a device-scoped Appearance row. Theme and accent links retain their ids and other search destinations are unchanged.","inputs":["src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"tests/AGENTS.md","note":"Reviewed the isolated browser pairing helper and its support for a runner-owned home. Existing runner ownership and cleanup requirements remain intact.","inputs":["tests/live/helpers/station-instance.mjs"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the desktop keyboard, saved-size and phone reload tests against the Settings coverage matrix. The tests exercise the product route from a paired browser.","inputs":["tests/settings.spec.ts"]}
+  ]
+}

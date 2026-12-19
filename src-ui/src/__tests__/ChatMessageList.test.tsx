@@ -80,9 +80,16 @@ vi.mock('../components/icons/UserIcon', () => ({
   UserIcon: () => <span aria-hidden="true">U</span>,
 }));
 
+const previewFlags = vi.hoisted(() => new Set<string>());
+vi.mock('../hooks/useSurfaceVisibilityFlags', () => ({
+  useSurfaceVisibilityFlags: () => previewFlags,
+}));
+
 import { BrowserActivityContext } from '../components/chat/BrowserActivityContext';
 import { ChatMessageList } from '../components/chat/ChatMessageList';
 import { CHAT_READER_RESTORE_EVENT } from '../components/chat/chatScrollAnchor';
+import { conversationConnection } from '../components/conversation/__tests__/fixtures';
+import { ConversationConnectionProvider } from '../components/conversation/ConversationConnectionContext';
 import { activeChatsStore } from '../contexts/active-chats-store';
 import { deviceSettingsStore } from '../lib/device-settings-store';
 
@@ -1060,6 +1067,98 @@ describe('ChatMessageList', () => {
       <QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>,
     );
   }
+
+  test('only attributed personal Project answers on the current host offer profiles', async () => {
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const tree = (kind: 'host' | 'record' | 'direct' | 'relay' = 'host') => {
+      const station = conversationConnection(kind === 'record' ? 'host' : kind);
+      return (
+        <QueryClientProvider client={client}>
+          <ConversationConnectionProvider
+            value={{
+              apiBase: station.targetApiBase,
+              station,
+              requestScope: {
+                apiBase: station.targetApiBase,
+                authorityKey: station.authorityNamespace,
+                isCurrent: station.isCurrent,
+              },
+              ...(kind === 'record' ? { record: { readOnly: true } } : {}),
+            }}
+          >
+            <ChatMessageList
+              activeSession={{
+                id: 'after-switch',
+                stationBinding: station.binding,
+                conversationId: 'conversation',
+                agentSlug: agentId('builder'),
+                agentName: 'Builder',
+                projectSlug: 'store',
+                title: 'Store',
+                input: '',
+                attachments: [],
+                queuedMessages: [],
+                inputHistory: [],
+                status: 'idle',
+                createdAt: 1,
+                updatedAt: 2,
+                source: 'manual',
+                messages: [
+                  {
+                    role: 'assistant',
+                    content: 'First answer',
+                    timestamp: 1,
+                    agentSlug: agentId('investigator'),
+                    agentDisplayName: 'Investigator',
+                    sessionId: 'before-switch',
+                  },
+                  {
+                    role: 'assistant',
+                    content: 'No attribution',
+                    timestamp: 2,
+                  },
+                ],
+              }}
+              fontSize={14}
+              showReasoning
+              showToolDetails
+            />
+          </ConversationConnectionProvider>
+        </QueryClientProvider>
+      );
+    };
+    const mounted = render(tree());
+    expect(await screen.findByText('First answer')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /View profile/ })).toBeNull();
+    previewFlags.add('task-collaboration');
+    try {
+      mounted.rerender(tree());
+      const triggers = await screen.findAllByRole('button', {
+        name: /View profile/,
+      });
+      expect(triggers).toHaveLength(1);
+      fireEvent.click(
+        screen.getByRole('button', { name: 'View profile for Investigator' }),
+      );
+      expect(
+        await screen.findByRole('dialog', { name: 'Agent profile' }),
+      ).toBeTruthy();
+      for (const kind of ['direct', 'relay', 'record'] as const) {
+        mounted.rerender(tree(kind));
+        expect(await screen.findByText('First answer')).toBeTruthy();
+        expect(
+          screen.queryByRole('button', { name: /View profile/ }),
+        ).toBeNull();
+        expect(
+          screen.queryByRole('dialog', { name: 'Agent profile' }),
+        ).toBeNull();
+      }
+    } finally {
+      previewFlags.clear();
+    }
+  });
 
   test('station#1424 review fix (M2a): a real assistant row wires the owner prop through to the rendered "Managed by …" chip — removing the owner prop, or the MessageAttribution block that renders it, fails this test', () => {
     renderWithQueryClient(

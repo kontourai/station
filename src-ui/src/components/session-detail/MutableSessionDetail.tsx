@@ -42,7 +42,10 @@ import {
 import { Button } from '../Button';
 import { DelegationLauncher } from '../chat-dock/DelegationLauncher';
 import { ConversationBody } from '../conversation/ConversationBody';
-import { useOptionalConversationConnection } from '../conversation/ConversationConnectionContext';
+import {
+  useAutomationChatHold,
+  useOptionalConversationConnection,
+} from '../conversation/ConversationConnectionContext';
 import { WorkflowStatusLineList } from '../flow/WorkflowStatusLine';
 import { LazyBoundary } from '../LazyBoundary';
 import { SkeletonBlock } from '../state';
@@ -83,6 +86,7 @@ export function MutableSessionDetail({
   apiBase,
   session,
   onTaskChanged,
+  onOwnedWorkRemoved,
   events,
   visualViewport,
   evidenceReveal,
@@ -99,6 +103,7 @@ export function MutableSessionDetail({
   conversationSession?: OrchestrationSessionSummary;
   conversationWritable?: boolean;
   onTaskChanged: () => void;
+  onOwnedWorkRemoved?: () => void;
   events: OrchestrationEvent[];
   connected: boolean;
   visualViewport: ReturnType<typeof useMobileVisualViewport>;
@@ -320,11 +325,28 @@ export function MutableSessionDetail({
     Number.isFinite(createdAtMs) ? relativeTime(createdAtMs, Date.now()) : null,
   ];
 
+  // #5869: a held chat's content stays in it, so its record lists New Task
+  // disabled, with the reason.
+  const automationChatHeld = useAutomationChatHold(
+    session.threadId,
+    connection,
+  );
   const parentTaskId = session.delegation?.taskId ?? threadId;
   const delegationProjectSlug =
     session.delegation?.projectSlug ?? session.projectSlug;
   const menuActions = [
-    ...(chatOpenTarget
+    ...(chatOpenTarget && automationChatHeld
+      ? [
+          {
+            key: 'turn-into-task',
+            label: 'New Task from this',
+            disabled: true,
+            disabledReason: automationChatHeld,
+            onSelect: () => {},
+          },
+        ]
+      : []),
+    ...(chatOpenTarget && !automationChatHeld
       ? [
           {
             key: 'turn-into-task',
@@ -357,25 +379,29 @@ export function MutableSessionDetail({
       : []),
   ];
 
+  const headerScrollsWithCleanup = session.ownedWork?.state === 'unknown';
+  const detailHeader = (
+    <SessionDetailHeader
+      session={session}
+      agents={agents}
+      title={title}
+      meta={meta}
+      isStopped={isStopped}
+      connected={livePhase === 'caught-up'}
+      connectionLabel={connectionLabel}
+      currentActivity={currentTool ? `Using ${currentTool}` : undefined}
+      onOpenInChat={openInChat}
+      menuActions={menuActions}
+    />
+  );
+
   return (
     <section
       className={`sessions-detail${viewportIsCompact ? ' sessions-detail--viewport-compact' : ''}`}
       data-testid="session-detail"
       style={visualViewport.style}
     >
-      <SessionDetailHeader
-        session={session}
-        agents={agents}
-        title={title}
-        meta={meta}
-        isStopped={isStopped}
-        connected={livePhase === 'caught-up'}
-        connectionLabel={connectionLabel}
-        currentActivity={currentTool ? `Using ${currentTool}` : undefined}
-        onOpenInChat={openInChat}
-        menuActions={menuActions}
-      />
-
+      {!headerScrollsWithCleanup && detailHeader}
       <ConversationBody
         density="record"
         connection={connection}
@@ -411,8 +437,12 @@ export function MutableSessionDetail({
         }
         beforeTranscript={
           <>
+            {headerScrollsWithCleanup && detailHeader}
             <SessionDetailErrors
               failureText={failureText}
+              failureCode={
+                failureText ? session.terminalAttribution?.code : undefined
+              }
               failureNote={failureNote}
               onDismissFailure={acknowledgeFailure}
               dismissFailurePending={acknowledgeFailurePending}
@@ -422,7 +452,7 @@ export function MutableSessionDetail({
             <OwnedWorkCleanup
               session={session}
               apiBase={apiBase}
-              onRemoved={onTaskChanged}
+              onRemoved={onOwnedWorkRemoved ?? onTaskChanged}
             />
 
             <SessionDetailAttention
@@ -569,22 +599,24 @@ export function MutableSessionDetail({
                   )}
                 </dl>
 
-                <LazyBoundary
-                  load={loadConversationPullRequestLinks}
-                  // The durable conversation, not this Session's own thread: a
-                  // successor Session (after a context reset or a handoff) is not
-                  // a conversation id, and the links belong to the conversation.
-                  componentProps={{
-                    conversationId: session.conversationId ?? threadId,
-                    linkFormCollapsed: true,
-                  }}
-                  pending={
-                    <SkeletonBlock
-                      label="Reading linked pull requests"
-                      count={1}
-                    />
-                  }
-                />
+                {!isPeerRecord && (
+                  <LazyBoundary
+                    load={loadConversationPullRequestLinks}
+                    // The durable conversation, not this Session's own thread: a
+                    // successor Session (after a context reset or a handoff) is not
+                    // a conversation id, and the links belong to the conversation.
+                    componentProps={{
+                      conversationId: session.conversationId ?? threadId,
+                      linkFormCollapsed: true,
+                    }}
+                    pending={
+                      <SkeletonBlock
+                        label="Reading linked pull requests"
+                        count={1}
+                      />
+                    }
+                  />
+                )}
 
                 <SessionDetailDiagnostics
                   eventCount={events.length}

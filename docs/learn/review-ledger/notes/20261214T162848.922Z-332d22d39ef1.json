@@ -1,0 +1,7 @@
+{
+  "revision": "ef08bb3eced36b72c1f30b14949a8fbc3cdea576",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Reviewed initial history delivery before the transcript assertion. The replay requires a successful completed response for the visible conversation and then the rendered seed text. The measured typing phase, key windows, payload checks and documentation remain unchanged.","inputs":["tests/helpers/five-stream-typing.ts"]}
+  ]
+}

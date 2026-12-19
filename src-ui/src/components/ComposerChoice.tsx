@@ -9,7 +9,7 @@ import {
   ComposerChoiceSummary,
   ComposerRunSetupClose,
 } from './ComposerChoiceSummary';
-import { ArrowDownGlyph } from './icons/Glyph';
+import { ArrowDownGlyph, WarningGlyph } from './icons/Glyph';
 import './ComposerChoice.css';
 
 type ComposerChoiceProps = Omit<
@@ -25,7 +25,7 @@ type ComposerChoiceProps = Omit<
   valueClassName?: string;
   safetyLabel?: string;
   changedForConversation?: boolean;
-  /** Close the Run setup panel this choice sits in when it is chosen. */
+  /** Close the composer settings panel this choice sits in when it is chosen. */
   closesRunSetup?: boolean;
 };
 
@@ -77,7 +77,7 @@ export function ComposerChoice({
         </span>
       </span>
       {notice}
-      {/* The same mark the closed Run setup trigger carries, so the open
+      {/* The same mark the closed composer settings trigger carries, so the open
           panel shows which choice raised it. Outside the value, so the
           visible label (and its Label-in-Name match) stays the value alone. */}
       {safetyLabel && (
@@ -86,7 +86,7 @@ export function ComposerChoice({
           aria-hidden="true"
           title={safetyLabel}
         >
-          ⚠
+          <WarningGlyph />
         </span>
       )}
       <ArrowDownGlyph className="choice-caret" />

@@ -104,7 +104,7 @@ function enrollmentPage(
 </div>
 <div id="done" hidden>
 <div class="notice">Passkey saved.</div>
-<p>Add a second passkey, such as a security key or another device, so losing one does not lock you out. Each passkey needs its own confirmation on the host.</p>
+<p>Add a second passkey, such as a security key or another device, so losing one does not lock you out. Within 5 minutes of the host's confirmation, the second passkey needs no new confirmation.</p>
 <button id="another" class="secondary" type="button">Add another passkey</button>
 </div>
 <div id="problem" class="notice error" role="alert" hidden></div>

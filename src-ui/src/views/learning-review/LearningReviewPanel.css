@@ -1,6 +1,6 @@
 .learning-review,
 .learning-review form,
-.learning-review label {
+.learning-review label:not(.cb) {
   display: grid;
   gap: var(--k-space-3);
 }
@@ -34,7 +34,7 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.learning-review input,
+.learning-review input:not([type="checkbox"]),
 .learning-review textarea,
 .learning-review select,
 .learning-review button {
@@ -46,11 +46,12 @@
   resize: vertical;
 }
 .learning-review__proposal {
+  margin-top: var(--k-space-3);
   padding: var(--k-space-4);
   border: 1px solid var(--k-line);
   border-radius: var(--k-radius-md);
 }
-.learning-review input,
+.learning-review input:not([type="checkbox"]),
 .learning-review textarea,
 .learning-review select {
   color: var(--k-text);
@@ -80,4 +81,46 @@
   top: 50%;
   transform: translateY(-50%);
   pointer-events: none;
+}
+.learning-review__proposal dl {
+  margin: 0;
+}
+.learning-review__wording {
+  display: grid;
+  gap: var(--k-space-3);
+}
+.learning-review__proposal dt,
+.published-lessons dt {
+  color: var(--k-text-muted);
+}
+
+.published-lessons ul {
+  display: grid;
+  gap: var(--k-space-3);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.published-lessons li {
+  display: grid;
+  justify-items: start;
+  gap: var(--k-space-1);
+  min-width: 0;
+}
+.published-lessons li > div {
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+.published-lessons button {
+  white-space: normal;
+  text-align: start;
+}
+.published-lessons article {
+  overflow-wrap: anywhere;
+  padding: var(--k-space-4);
+  border: 1px solid var(--k-line);
+  border-radius: var(--k-radius-md);
+}
+.published-lessons article p {
+  white-space: pre-wrap;
 }

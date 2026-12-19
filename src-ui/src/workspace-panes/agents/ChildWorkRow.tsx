@@ -11,11 +11,14 @@ import {
   useStopProviderTaskMutation,
 } from '@kontourai/station-sdk';
 import { type CSSProperties, useMemo, useState } from 'react';
+import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview';
 import { ChildWorkActivity } from '../../components/chat/ChildWorkActivity';
 import { ChildWorkIdentity } from '../../components/chat/ChildWorkIdentity';
+import { DelegatedWorkCard } from '../../components/chat/DelegatedWorkCard';
 import { useOptionalConversationConnection } from '../../components/conversation/ConversationConnectionContext';
 import { ConversationStopControl } from '../../components/conversation/ConversationStopControl';
 import {
+  ArrowDownGlyph,
   ArrowRightGlyph,
   TerminalGlyph,
   WarningGlyph,
@@ -101,18 +104,21 @@ export function ChildWorkRow({
   agent,
   stationName,
   station,
+  inChatPanel,
 }: {
   /** The chat's Station when the list is that chat's sheet (see the pane). */
   station?: StationConnection;
   row: ChildWorkRowModel;
   stationName?: string;
   agent?: SessionIconAgent;
+  inChatPanel?: boolean;
   now: number;
   showProvenance: boolean;
   onOpenSession: (threadId: string) => void;
   onOpenChild?: (item: ChildWorkItem, title: string) => void;
 }) {
   const target = useOptionalConversationConnection();
+  const chatWorkspace = useChatWorkspacePreview().enabled;
   const owningStationName = target?.station?.binding.stationName ?? stationName;
   const [expanded, setExpanded] = useState(false);
   const { item } = row;
@@ -189,6 +195,47 @@ export function ChildWorkRow({
     if (onOpenChild) onOpenChild(item, row.title);
     else onOpenSession(sessionHandle?.threadId ?? item.childId);
   };
+  const stopControl = row.stop && (
+    <ConversationStopControl
+      intent={isDelegate ? { kind: 'task', name: row.title } : { kind: 'turn' }}
+      iconLabel={
+        unavailableHint('stop this work') ??
+        (row.stopEndsParentTurn
+          ? `Stop ${row.title} and the turn that started it`
+          : `Stop ${row.title}`)
+      }
+      onCancel={stop}
+      stopPending={stopRequested}
+      disabled={unavailable}
+    />
+  );
+  const delegateActivity = running && isDelegate && (
+    <DelegateActivity threadId={item.childId} progress={item.progress} />
+  );
+  const stopHint = noActiveTask && (
+    <span className="child-work-row__hint" role="status">
+      Nothing to stop yet — try again.
+    </span>
+  );
+  if (chatWorkspace && inChatPanel) {
+    return (
+      <li>
+        <DelegatedWorkCard
+          item={item}
+          provider={row.provider}
+          stationName={owningStationName}
+          title={row.title}
+          agent={agent}
+          runningActivity={delegateActivity || undefined}
+          observedElapsedMs={elapsedMs}
+          onOpen={open}
+          openUnavailable={!openable}
+          actions={stopControl}
+        />
+        {stopHint}
+      </li>
+    );
+  }
   // A finished delegate whose reply stopped at the output limit keeps its own
   // styling hook: it is not a finished child.
   const status = childWorkCutOff(item)
@@ -255,10 +302,7 @@ export function ChildWorkRow({
             </span>
           )}
           {running && isDelegate ? (
-            <DelegateActivity
-              threadId={item.childId}
-              progress={item.progress}
-            />
+            delegateActivity
           ) : running ? (
             <ChildWorkActivity
               tool={item.latestTool}
@@ -292,33 +336,14 @@ export function ChildWorkRow({
         </span>
         {(openable || expandable) && (
           <span className="child-work-row__chevron" aria-hidden="true">
-            {openable ? <ArrowRightGlyph /> : expanded ? '▾' : '▸'}
+            {expanded && !openable ? <ArrowDownGlyph /> : <ArrowRightGlyph />}
           </span>
         )}
       </button>
-      {row.stop && (
-        <span className="child-work-row__stop">
-          <ConversationStopControl
-            intent={
-              isDelegate ? { kind: 'task', name: row.title } : { kind: 'turn' }
-            }
-            iconLabel={
-              unavailableHint('stop this work') ??
-              (row.stopEndsParentTurn
-                ? `Stop ${row.title} and the turn that started it`
-                : `Stop ${row.title}`)
-            }
-            onCancel={stop}
-            stopPending={stopRequested}
-            disabled={unavailable}
-          />
-        </span>
+      {stopControl && (
+        <span className="child-work-row__stop">{stopControl}</span>
       )}
-      {noActiveTask && (
-        <span className="child-work-row__hint" role="status">
-          Nothing to stop yet — try again.
-        </span>
-      )}
+      {stopHint}
       {expanded && !openable && (
         <div className="child-work-row__detail">
           {summary && (

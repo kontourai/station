@@ -1,0 +1,45 @@
+{
+  "revision": "6ccd3632761081fe19cc2bd130beaaf31bc81ce2",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"Checked the foreground continuation client with its accepted and verified refusal responses. The decoder is loaded at module evaluation, so losing assets after the request preserves the provider turn ID, refusal proof, and client key.","inputs":["docs/reference/sdk.md","packages/sdk/src/client/execution.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the linked SDK guidance against the browser tests for accepted and refused replies. Eager response handling requires no extra asset after dispatch and keeps the existing marked response contract.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Checked the linked SDK guidance against the browser tests for accepted and refused replies. Eager response handling requires no extra asset after dispatch and keeps the existing marked response contract.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"docs/guides/agent-development.md","note":"Checked eager decoding on the foreground start, continuation, and handoff paths. The response markers, exact provider turn ID, and prior-key custody still reach their callers, including with assets unavailable after dispatch.","inputs":["packages/sdk/src/client/execution.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Checked eager decoding on the foreground start, continuation, and handoff paths. The response markers, exact provider turn ID, and prior-key custody still reach their callers, including with assets unavailable after dispatch.","inputs":["packages/sdk/src/client/execution.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked eager decoding on the foreground start, continuation, and handoff paths. The response markers, exact provider turn ID, and prior-key custody still reach their callers, including with assets unavailable after dispatch.","inputs":["packages/sdk/src/client/execution.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked eager decoding on the foreground start, continuation, and handoff paths. The response markers, exact provider turn ID, and prior-key custody still reach their callers, including with assets unavailable after dispatch.","inputs":["packages/sdk/src/client/execution.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked eager rendering of the same authority-scoped recovery link and shared failure alert. The conversation route opens with its fixed provider reason and eligible action, with no load placeholder in the first refused bubble.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked eager rendering of the same authority-scoped recovery link and shared failure alert. The conversation route opens with its fixed provider reason and eligible action, with no load placeholder in the first refused bubble.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Checked eager rendering of the same authority-scoped recovery link and shared failure alert. The conversation route opens with its fixed provider reason and eligible action, with no load placeholder in the first refused bubble.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Checked eager rendering of the same authority-scoped recovery link and shared failure alert. The conversation route opens with its fixed provider reason and eligible action, with no load placeholder in the first refused bubble.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked eager rendering of the same authority-scoped recovery link and shared failure alert. The conversation route opens with its fixed provider reason and eligible action, with no load placeholder in the first refused bubble.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked that the outbox displays the shared fixed refusal immediately in its delivery-note slot. Its retry and original-key custody decisions remain driven by Station evidence.","inputs":["src-ui/src/components/chat/OutboundQueuedMessages.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Checked that the outbox displays the shared fixed refusal immediately in its delivery-note slot. Its retry and original-key custody decisions remain driven by Station evidence.","inputs":["src-ui/src/components/chat/OutboundQueuedMessages.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the cold application journey that observes the first rendered refusal paragraph, its complete reason, and the provider link. The phone case measures inline line spacing and hit-tests the link.","inputs":["tests/chat-settings-and-task-notices.spec.ts"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Checked that the toast shows the named cause and Station-scoped provider action on first render. Its phone layout keeps the complete refusal and the existing Open chat action.","inputs":["src-ui/src/components/notifications/NotificationContainer.tsx"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked that Inbox recovery is available at the first session-failed render for an authorized viewer. The session destination, closed diagnostic disclosure, and source authority remain part of the same card contract.","inputs":["src-ui/src/components/attention/AttentionCard.tsx"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked that Inbox recovery is available at the first session-failed render for an authorized viewer. The session destination, closed diagnostic disclosure, and source authority remain part of the same card contract.","inputs":["src-ui/src/components/attention/AttentionCard.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the stored provider cause in the desktop hover and phone long-press views. On a phone the link keeps one label and a touch target without enlarging the sentence line box.","inputs":["src-ui/src/components/chat-dock/ChatInboxHoverCard.tsx"]},
+
+    {"path":"docs/reference/shared.md","note":"Checked the coded notification action against the serving Station's authority and exact session target. The recovery link is available as part of the first row render.","inputs":["src-ui/src/components/notifications/NotificationEnvelopeControls.tsx"]}
+  ]
+}

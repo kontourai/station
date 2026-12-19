@@ -1,0 +1,23 @@
+{
+  "revision": "6911c63fc3b2720807c64050aea23ace4060a890",
+
+  "notes": [
+    {"path":"docs/design/pnpm-workspace-installation.md","note":"Reviewed the full package script delta. The example typecheck now includes the Ops Cockpit project and its tests. Dependency lifecycle, launch, code hygiene, repository graph and verification commands retain their existing behavior.","inputs":["package.json#/scripts"]},
+
+    {"path":"docs/guides/code-hygiene.md","note":"Reviewed the full package script delta. The example typecheck now includes the Ops Cockpit project and its tests. Dependency lifecycle, launch, code hygiene, repository graph and verification commands retain their existing behavior.","inputs":["package.json#/scripts"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Reviewed the full package script delta. The example typecheck now includes the Ops Cockpit project and its tests. Dependency lifecycle, launch, code hygiene, repository graph and verification commands retain their existing behavior.","inputs":["package.json#/scripts"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Reviewed the full package script delta. The example typecheck now includes the Ops Cockpit project and its tests. Dependency lifecycle, launch, code hygiene, repository graph and verification commands retain their existing behavior.","inputs":["package.json#/scripts"]},
+
+    {"path":"docs/guides/development.md","note":"Reviewed the full package script delta. The example typecheck now includes the Ops Cockpit project and its tests. Dependency lifecycle, launch, code hygiene, repository graph and verification commands retain their existing behavior.","inputs":["package.json#/scripts"]},
+
+    {"path":"docs/guides/repository-knowledge-graph.md","note":"Reviewed the full package script delta. The example typecheck now includes the Ops Cockpit project and its tests. Dependency lifecycle, launch, code hygiene, repository graph and verification commands retain their existing behavior.","inputs":["package.json#/scripts"]},
+
+    {"path":"docs/guides/testing.md","note":"Reviewed the full package script delta. The example typecheck now includes the Ops Cockpit project and its tests. Dependency lifecycle, launch, code hygiene, repository graph and verification commands retain their existing behavior.","inputs":["package.json#/scripts"]},
+
+    {"path":"docs/guides/ui-copy.md","note":"Reviewed the full package script delta. The example typecheck now includes the Ops Cockpit project and its tests. Dependency lifecycle, launch, code hygiene, repository graph and verification commands retain their existing behavior.","inputs":["package.json#/scripts"]},
+
+    {"path":"docs/reference/verification-receipts.md","note":"Reviewed the full package script delta. The example typecheck now includes the Ops Cockpit project and its tests. Dependency lifecycle, launch, code hygiene, repository graph and verification commands retain their existing behavior.","inputs":["package.json#/scripts"]}
+  ]
+}

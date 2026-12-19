@@ -10,6 +10,13 @@
  * (pid and birth fingerprint), so another process abandons it only once
  * that owner is provably gone.
  */
+const CLEANUP_PRESERVATIONS_SCHEMA = `
+CREATE TABLE IF NOT EXISTS worktree_cleanup_preservations (
+  session_id TEXT PRIMARY KEY CHECK (length(session_id) BETWEEN 1 AND 512),
+  reason TEXT NOT NULL CHECK (reason IN ('submodules', 'unsafe-config', 'status-unavailable'))
+);
+`;
+
 export const WORKTREE_OUTPUT_SETTLEMENTS_MIGRATION = `
 CREATE TABLE IF NOT EXISTS worktree_output_settlements (
   session_id TEXT PRIMARY KEY CHECK (length(session_id) BETWEEN 1 AND 512),
@@ -33,10 +40,7 @@ CREATE TABLE IF NOT EXISTS worktree_output_settlements (
   CHECK (state = 'settled' OR outcome = 'discarded'),
   CHECK ((actor_kind = 'station') = (outcome = 'cleaned-up-without-decision'))
 );
-CREATE TABLE IF NOT EXISTS worktree_cleanup_preservations (
-  session_id TEXT PRIMARY KEY CHECK (length(session_id) BETWEEN 1 AND 512),
-  reason TEXT NOT NULL CHECK (reason = 'submodules')
-);
+${CLEANUP_PRESERVATIONS_SCHEMA}
 CREATE TRIGGER IF NOT EXISTS worktree_output_settlements_final_update
 BEFORE UPDATE ON worktree_output_settlements
 WHEN OLD.state = 'settled'
@@ -73,5 +77,36 @@ export function ensureWorktreeOutputSettlementOwnerColumn(db: {
     );
   } catch (error) {
     if (!hasColumn()) throw error;
+  }
+}
+
+/** Add cleanup preservation reasons without losing records from earlier builds. */
+export function ensureWorktreeCleanupPreservationReasons(db: {
+  prepare(sql: string): { get(): unknown };
+  exec(sql: string): void;
+}): void {
+  const upgraded = () =>
+    (
+      db
+        .prepare(
+          "SELECT sql FROM sqlite_schema WHERE type = 'table' AND name = 'worktree_cleanup_preservations'",
+        )
+        .get() as { sql?: string } | undefined
+    )?.sql?.includes("'status-unavailable'");
+  if (upgraded()) return;
+  db.exec('SAVEPOINT cleanup_preservation_reasons');
+  try {
+    db.exec(`
+      ALTER TABLE worktree_cleanup_preservations RENAME TO old_worktree_cleanup_preservations;
+      ${CLEANUP_PRESERVATIONS_SCHEMA}
+      INSERT INTO worktree_cleanup_preservations SELECT session_id, reason FROM old_worktree_cleanup_preservations;
+      DROP TABLE old_worktree_cleanup_preservations;
+    `);
+    db.exec('RELEASE cleanup_preservation_reasons');
+  } catch (error) {
+    db.exec(
+      'ROLLBACK TO cleanup_preservation_reasons; RELEASE cleanup_preservation_reasons',
+    );
+    if (!upgraded()) throw error;
   }
 }

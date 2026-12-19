@@ -1,0 +1,7 @@
+{
+  "revision": "80a1e636f5f0d397634507d62a26b0d1cb9f525c",
+
+  "notes": [
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Checked after GuestTaskPresence.tsx gained the Show when I’m typing choice and a local typing label helper with the same wording as Project rooms. The guest header, presence client, dialog and reply box description at the guest section still match.","inputs":["docs/architecture/modules/workspace-surfaces.md","src-ui/src/views/account/GuestTaskPresence.tsx","src-ui/src/views/account/GuestTaskReply.tsx"]}
+  ]
+}

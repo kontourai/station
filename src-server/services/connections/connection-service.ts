@@ -20,6 +20,7 @@ import type {
   UsageLimitContinueOnProfile,
 } from '@kontourai/station-contracts/connection-recovery';
 import { resolveCredentialProfileApplicationCapability } from '@kontourai/station-contracts/connection-recovery';
+import { connectionUnusableReason } from '@kontourai/station-contracts/connection-usability';
 import type { FleetContributionManifest } from '@kontourai/station-contracts/fleet-contribution';
 import {
   declaredContributionConnectionIds,
@@ -179,6 +180,7 @@ import {
   MemoryConnectionSmokeEvidenceStore,
   type StoredConnectionSmokeResult,
 } from './connection-smoke-evidence-store.js';
+import { keepUnchangedInvalidProgram } from './engine-program.js';
 import { projectFleetContributionManifest } from './fleet-contribution-manifest.js';
 import type {
   AppConfigLaunchabilitySnapshot,
@@ -757,12 +759,9 @@ const MODEL_LIST_HIDDEN_REASON =
 
 type ModelCheckOutcome = {
   status: ModelCheckStatus;
-  reason?: string;
-  /**
-   * What a check before a save may say of this outcome: fixed sentences chosen
-   * by the failure's kind (`provider-check-words.ts`), never text taken from
-   * the failure. `reason` stays for the saved record's own redacted receipt.
-   */
+  /** Redacted transport detail for local diagnostics only. */
+  diagnostic?: string;
+  /** Only fixed sentences may enter responses or check receipts. */
   publicReason?: string;
   /** The models a live catalogue listed, when the check read one. */
   models?: Array<{ id: string; name: string }>;
@@ -992,6 +991,19 @@ export class ConnectionService {
       register: (id: EngineConnectionId) => Promise<AgentRegistry>;
       unregister: (id: EngineConnectionId) => Promise<AgentRegistry>;
       /**
+       * Writes a native engine's settings and registers it in one registry
+       * state (#5832): an identity registered under another source, or one
+       * that can never be registered, is refused before `writeSettings`
+       * runs, and nothing after it can refuse. An identity already
+       * registered natively only has its settings written. A registry
+       * without it (a test composition) reads, writes and registers in three
+       * steps.
+       */
+      saveNative?: (
+        id: EngineConnectionId,
+        writeSettings: () => Promise<void>,
+      ) => Promise<unknown>;
+      /**
        * Refuses an identity that can never be registered (a retired id, an
        * Agent that owns it) without writing. Run before settings are saved.
        */
@@ -1090,7 +1102,12 @@ export class ConnectionService {
       configurationFingerprint,
       checkedAt,
       status: MODEL_CHECK_STATUS_BY_REASON_KIND[discovered.reasonKind],
-      reason: this.redactProviderReason(discovered.reason, connection),
+      reason:
+        connectionUnusableReason(connection) ??
+        providerCheckFlattenedCatalogWords(
+          discovered.reasonKind,
+          discovered.reason,
+        ),
       source: 'catalog-discovery',
     });
   }
@@ -2397,75 +2414,50 @@ export class ConnectionService {
         throw new EngineRouteRequiredError(current.name);
       }
 
-      // Everything else that can refuse this save is read before anything is
-      // written, so a refusal never leaves half the change on disk.
-      const registered = binding
-        ? (await this.agentRegistry?.load())?.engineConnections.find(
-            (item) => String(item.id) === String(binding.id),
-          )
-        : undefined;
-      if (
-        binding &&
-        registered &&
-        (registered.source?.kind ?? 'native') !== 'native'
-      ) {
-        // A native engine's id already bound to a different runtime.
-        throw new EngineConnectionBindingCollisionError(String(binding.id));
-      }
-
-      const registering = binding && !registered ? binding : undefined;
-      // An identity that can never be registered is refused before anything
-      // is written.
-      if (registering)
-        await this.agentRegistry?.assertRegistrable?.(registering.id);
-
       // Refuse unusable settings before the write begins, so the refusal is
       // one that stored nothing.
       const config = sanitizeRuntimeConfig(settingsId, connection.config);
-      // The settings go first: an engine the person turned off must never be
-      // registered on its default (on) settings, so a settings write that
-      // fails registers nothing.
-      let previousSettings:
-        | NonNullable<AppConfig['agentConnections']>[string]
-        | undefined;
-      let hadPreviousSettings = false;
-      let hadSettingsMap = false;
-      options.onWriteBegin?.();
-      await this.mutateRuntimeConnections((agentConnections, stored) => {
-        hadSettingsMap = stored;
-        hadPreviousSettings = settingsId in agentConnections;
-        previousSettings = agentConnections[settingsId];
-        return {
+      const writeSettings = async () => {
+        options.onWriteBegin?.();
+        await this.mutateRuntimeConnections((agentConnections) => ({
           ...agentConnections,
           [settingsId]: {
             ...(agentConnections[settingsId] ?? {}),
             name: connection.name,
             enabled: connection.enabled,
-            config,
+            config: keepUnchangedInvalidProgram(
+              settingsId,
+              config,
+              connection.config,
+              agentConnections[settingsId]?.config,
+            ),
           },
-        };
-      });
-      // An identity that is already registered is never registered again: the
-      // registration is the identity's, and a second one under another source
-      // is the collision above. Settings and registration move together: a
-      // registration that still fails here puts the settings back.
-      if (registering) {
-        try {
-          await this.agentRegistry?.register(registering.id);
-        } catch (error) {
-          await this.mutateRuntimeConnections((agentConnections) => {
-            const restored = { ...agentConnections };
-            if (hadPreviousSettings && previousSettings) {
-              restored[settingsId] = previousSettings;
-            } else {
-              delete restored[settingsId];
-            }
-            return hadSettingsMap || Object.keys(restored).length > 0
-              ? restored
-              : undefined;
-          });
-          throw error;
-        }
+        }));
+      };
+      // The settings go first: an engine the person turned off must never be
+      // registered on its default (on) settings, so a settings write that
+      // fails registers nothing. Everything that can refuse the registration
+      // is checked before the write, inside the same registry state as the
+      // registration, so a refusal never leaves half the change on disk and
+      // a written save never has its settings put back (#5832).
+      if (binding && this.agentRegistry?.saveNative) {
+        await this.agentRegistry.saveNative(binding.id, writeSettings);
+      } else if (binding && this.agentRegistry) {
+        // Test compositions only: production always wires saveNative, so this
+        // three-step path (with no put-back) never runs against a real home.
+        const registered = (
+          await this.agentRegistry.load()
+        ).engineConnections.find(
+          (item) => String(item.id) === String(binding.id),
+        );
+        if (registered && (registered.source?.kind ?? 'native') !== 'native')
+          throw new EngineConnectionBindingCollisionError(String(binding.id));
+        if (!registered)
+          await this.agentRegistry.assertRegistrable?.(binding.id);
+        await writeSettings();
+        if (!registered) await this.agentRegistry.register(binding.id);
+      } else {
+        await writeSettings();
       }
       this.invalidateUnobservedMutation();
       configOps.add(1, {
@@ -3716,7 +3708,7 @@ export class ConnectionService {
         // information the user needs and never got: "✗ Connection failed" with
         // no reason, no HTTP code and no remediation (RT-06). On the failure
         // path only, re-ask the same question so the answer can be classified
-        // and quoted.
+        // without quoting the transport error.
         outcome = (await this.providerService.checkHealth(
           llmProvider,
           providerConnection.type,
@@ -3726,14 +3718,24 @@ export class ConnectionService {
       } else if (hasRequiredMissing(connection.prerequisites)) {
         outcome = {
           status: 'failed',
-          reason:
+          publicReason:
             'This connection is missing required setup, so Station cannot reach the provider.',
         };
       } else {
         outcome = { status: 'passed' };
       }
       const healthy = outcome.status === 'passed';
-      const reason = outcome.reason;
+      const reason = healthy
+        ? undefined
+        : (connectionUnusableReason(providerConnection) ??
+          outcome.publicReason);
+      if (!healthy && outcome.diagnostic) {
+        logger.debug('A saved provider check did not pass', {
+          type: providerConnection.type,
+          status: outcome.status,
+          diagnostic: outcome.diagnostic,
+        });
+      }
       // RT-06: the outcome is recorded against the configuration it observed,
       // so the connection view, the hub card and the provider page all read
       // one derivation instead of the prerequisite guess.
@@ -4252,7 +4254,8 @@ export class ConnectionService {
       typeof candidate.config.baseUrl === 'string'
         ? candidate.config.baseUrl.trim()
         : '';
-    if (address) await assertProviderCheckDestination(address);
+    if (address)
+      await assertProviderCheckDestination(address, undefined, options.signal);
     // One policed `fetch` for every request this check makes, the format probes
     // included: a custom address cannot reach what the policy refuses.
     const checkFetch = createProviderCheckFetch();
@@ -4287,13 +4290,9 @@ export class ConnectionService {
       candidate,
       signal,
     );
-    // What this answer says of a failure is only ever a fixed sentence chosen
-    // by the failure's kind. `outcome.reason` is the saved record's redacted
-    // diagnostic and is not read here: redaction removes the values Station
-    // knows, and a transport error carries hosts, paths and tokens it does not.
     let { status, testMessage } = outcome;
     let reason = outcome.publicReason;
-    let diagnostic = outcome.reason;
+    let diagnostic = outcome.diagnostic;
     const namedModel =
       typeof candidate.config.defaultModel === 'string' &&
       candidate.config.defaultModel.trim() !== '';
@@ -4446,7 +4445,7 @@ export class ConnectionService {
     signal?: AbortSignal,
   ): Promise<ModelCheckOutcome> {
     let catalogNote: string;
-    // The same note in the words a check before a save may show.
+    // The same note in words a response or receipt may show.
     let catalogWords: string;
     try {
       const catalog = provider.listModelCatalog
@@ -4475,7 +4474,7 @@ export class ConnectionService {
           status: catalog.reasonKind
             ? MODEL_CHECK_STATUS_BY_REASON_KIND[catalog.reasonKind]
             : 'unreachable',
-          reason: this.redactProviderReason(
+          diagnostic: this.redactProviderReason(
             catalog.reason ??
               'Station could not complete a model-catalog request with these settings.',
             connection,
@@ -4499,7 +4498,7 @@ export class ConnectionService {
       if (reasonKind !== 'no-catalog') {
         return {
           status: MODEL_CHECK_STATUS_BY_REASON_KIND[reasonKind],
-          reason: this.redactProviderReason(message, connection),
+          diagnostic: this.redactProviderReason(message, connection),
           publicReason,
         };
       }
@@ -4514,7 +4513,7 @@ export class ConnectionService {
       return {
         status: 'failed',
         testMessage: 'failed',
-        reason: this.redactProviderReason(
+        diagnostic: this.redactProviderReason(
           chat.reason ?? 'The minimal chat request did not succeed.',
           connection,
         ),
@@ -4523,7 +4522,7 @@ export class ConnectionService {
     }
     return {
       status: 'catalog-unavailable',
-      reason: this.redactProviderReason(
+      diagnostic: this.redactProviderReason(
         `${catalogNote} ${chat.reason ?? ''}`.trim(),
         connection,
       ),
@@ -4685,19 +4684,15 @@ export class ConnectionService {
   }
 
   /**
-   * Everything a recorded reason must not carry, in one place.
+   * Remove known credentials and provider identifiers before local logging.
    *
    * Two passes, because they remove different things and neither can do the
    * other's job. `redactConnectionSecretEchoes` scrubs values this connection
    * HOLDS — see `connection-refusal-redaction.ts` for what that covers and
    * cannot. `redactProviderIdentifiers` scrubs identity the PROVIDER supplies:
    * an AWS refusal quotes the account, the principal and the resource, none of
-   * which are in the config and all of which end up in a stored receipt and a
-   * rendered notice (archive#3654 review, H3).
-   *
-   * Every reason a check records goes through here — catalogue and chat probe
-   * alike. Redacting where each reason is built is what left the chat probe
-   * uncovered in the first place.
+   * which are in the config (archive#3654 review, H3). These diagnostics can
+   * still carry unknown transport values, so never use them as public reasons.
    *
    * ORDER MATTERS, and the integration test for this found it the hard way:
    * the provider pass runs FIRST, on the text the provider actually produced.

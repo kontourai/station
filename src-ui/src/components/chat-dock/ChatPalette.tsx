@@ -5,7 +5,6 @@ import {
   useRef,
   useState,
 } from 'react';
-import { createPortal } from 'react-dom';
 import { useOptionalKeyboardShortcuts } from '../../contexts/KeyboardShortcutsContext';
 import { useAnchoredPopover } from '../../hooks/useAnchoredPopover';
 import { useCoarsePointer } from '../../hooks/useCoarsePointer';
@@ -14,6 +13,7 @@ import type { HomeWorkItem } from '../../views/home/home-view-model';
 import { Button } from '../Button';
 import { CommandPaletteOverlay, CommandPalettePanel } from '../CommandPalette';
 import { NewChatGlyph, SearchGlyph } from '../icons/Glyph';
+import { Keycap } from '../Keycap';
 import { Empty, ErrorState, SkeletonBlock } from '../state';
 import {
   ChatWorkspaceScope,
@@ -73,7 +73,7 @@ export function ChatPalette({
   const coarsePointer = useCoarsePointer();
   const isMac = useOptionalKeyboardShortcuts()?.isMac;
   const listId = useId();
-  const panel = useRef<HTMLDivElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
   const [selectedId, setSelectedId] = useState<string>();
   const actions: PaletteAction[] = [
     {
@@ -109,27 +109,7 @@ export function ChatPalette({
       ?.scrollIntoView?.({ block: 'nearest' });
   }, [activeOptionId]);
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (isComposingKeyEvent(event)) return;
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      event.stopPropagation();
-      onClose();
-      return;
-    }
-    if (event.key === 'Tab' && panel.current) {
-      const controls = [
-        ...panel.current.querySelectorAll<HTMLElement>(
-          'input, button:not([disabled]):not([tabindex="-1"])',
-        ),
-      ];
-      const next = event.shiftKey ? controls[controls.length - 1] : controls[0];
-      const edge = event.shiftKey ? controls[0] : controls[controls.length - 1];
-      if (event.target === edge) {
-        event.preventDefault();
-        next?.focus();
-      }
-      return;
-    }
+    if (isComposingKeyEvent(event)) return true;
     if (!(event.target instanceof HTMLInputElement)) return;
     const count = options.length;
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
@@ -149,7 +129,7 @@ export function ChatPalette({
   };
 
   let offset = 0;
-  return createPortal(
+  return (
     <CommandPaletteOverlay onClose={onClose}>
       <CommandPalettePanel
         id={id}
@@ -157,14 +137,14 @@ export function ChatPalette({
         onKeyDown={onKeyDown}
         bounds={bounds}
         coarsePointer={coarsePointer}
-        panelRef={panel}
+        searchRef={searchRef}
+        restoreFocusOnClose={false}
       >
         <div className="command-palette__input-row">
           <div className="command-palette__search-field">
             <SearchGlyph className="command-palette__search-icon" />
             <input
-              // biome-ignore lint/a11y/noAutofocus: the user opened the chat search.
-              autoFocus
+              ref={searchRef}
               className="command-palette__input"
               type="text"
               role="combobox"
@@ -195,11 +175,11 @@ export function ChatPalette({
           {loadError && (
             <ErrorState
               variant="compact"
-              title="Couldn't load chats"
+              title="Couldn't load your chats"
               action={
                 retry && (
                   <Button size="sm" onClick={retry}>
-                    Retry
+                    Try again
                   </Button>
                 )
               }
@@ -275,21 +255,20 @@ export function ChatPalette({
             aria-label="Palette keys"
           >
             <li>
-              <kbd>↑</kbd> <kbd>↓</kbd> Move
+              <Keycap>↑</Keycap> <Keycap>↓</Keycap> Move
             </li>
             <li>
-              <kbd>Enter</kbd> Open
+              <Keycap>Enter</Keycap> Open
             </li>
             <li>
-              <kbd>{isMac ? '⌘Enter' : 'Ctrl+Enter'}</kbd> Open in dock
+              <Keycap>{isMac ? '⌘Enter' : 'Ctrl+Enter'}</Keycap> Open in dock
             </li>
             <li>
-              <kbd>Esc</kbd> Close
+              <Keycap>Esc</Keycap> Close
             </li>
           </ul>
         )}
       </CommandPalettePanel>
-    </CommandPaletteOverlay>,
-    document.body,
+    </CommandPaletteOverlay>
   );
 }

@@ -58,7 +58,7 @@ export function InputRequestUrlCard({
       <p className="input-request-card__provenance" role="status">
         {done === 'accept'
           ? `Opened ${request.requester}’s link`
-          : `Cancelled ${request.requester}’s request`}
+          : `Canceled ${request.requester}’s request`}
       </p>
     );
 

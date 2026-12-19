@@ -12,7 +12,6 @@ import {
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import { useMutation } from '@tanstack/react-query';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { formatDuration } from '../utils/relativeTime';
 
 /** Rows revealed per step when reading back through loaded history. */
 const HISTORY_WINDOW = 50;
@@ -27,8 +26,10 @@ import {
 } from '../components/conversation/SharedTaskHistoryList';
 import { createTaskConversationActions } from '../components/conversation/task-conversation-actions';
 import { taskHistoryReadDenied } from '../components/conversation/task-history-policy';
+import { ElapsedDuration } from '../components/ElapsedDuration';
 import { IconButton } from '../components/IconButton';
-import { CloseGlyph } from '../components/icons/Glyph';
+import { CloseGlyph, MessageGlyph } from '../components/icons/Glyph';
+import { RoomAgentProfile } from '../components/room/RoomAgentProfile';
 import { RoomAvatar } from '../components/room/RoomAvatar';
 import { RoomComposer } from '../components/room/RoomComposer';
 import {
@@ -38,11 +39,10 @@ import {
 import { RoomThreadSummary } from '../components/room/RoomThreadSummary';
 import { useMarkRoomRead } from '../components/room/useMarkRoomRead';
 import { roomDraftKey, useRoomDraft } from '../components/room/useRoomDraft';
-import { SplitPaneCompanion } from '../components/SplitPaneLayout';
-import { SkeletonBlock } from '../components/state';
+import { SplitPaneCompanion } from '../components/SplitPaneCompanion';
+import { Empty, SkeletonBlock } from '../components/state';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 import { openChatsStore } from '../contexts/open-chats-store';
-import { useElapsedClock } from '../hooks/useElapsedClock';
 import { useSurfaceVisibilityFlags } from '../hooks/useSurfaceVisibilityFlags';
 import { useTaskRoomAttachments } from '../hooks/useTaskRoomAttachments';
 import { useUnsavedGuard } from '../hooks/useUnsavedGuard';
@@ -104,6 +104,26 @@ function RoomAnswer({
         </Button>
       )}
     </div>
+  );
+}
+
+/**
+ * A running Agent's work name and elapsed time. The time ticks here, in a
+ * leaf, so a running Agent does not re-render the whole room every second.
+ */
+function TaskRoomRunningMeta({
+  work,
+}: {
+  work: { workName?: string; startedAt?: number };
+}) {
+  const workName =
+    work.workName && work.workName !== 'Project task work' ? work.workName : '';
+  return (
+    <span className="task-room-running__meta">
+      {workName}
+      {workName && work.startedAt ? ' · ' : null}
+      {work.startedAt ? <ElapsedDuration since={work.startedAt} /> : null}
+    </span>
   );
 }
 
@@ -198,8 +218,12 @@ export function ProjectTaskRoomConversation({
     return () => window.clearTimeout(timer);
   }, [notice]);
   const openRun = async (sessionId: string) => {
+    if (!scope?.isCurrent()) return;
     setNotice('');
-    if (!(await openChatsStore.openConversation(sessionId)))
+    if (
+      !(await openChatsStore.openConversation(sessionId, scope.isCurrent)) &&
+      scope.isCurrent()
+    )
       setNotice(
         'This run could not be opened. Try again when the chat dock is ready.',
       );
@@ -234,7 +258,6 @@ export function ProjectTaskRoomConversation({
         participant.work.workState !== 'blocked',
     )?.actor.label;
   const [historyWindow, setHistoryWindow] = useState(HISTORY_WINDOW);
-  const now = useElapsedClock(running.length > 0);
   // The history contract pages forward through a fixed checkpoint. Read to that
   // checkpoint before presenting its newest messages; reveal older rows locally.
   useEffect(() => {
@@ -385,6 +408,18 @@ export function ProjectTaskRoomConversation({
     },
     onError: (error) => setNotice(describeStationFailure(error).body),
   });
+  // Task actor IDs identify participants, not catalog entries. The request
+  // binds the published session to the chosen profile, even on another engine.
+  const profiles = new Map<string, string>();
+  if (
+    collaborationEnabled &&
+    readable &&
+    !requests.isError &&
+    shared?.stream !== 'terminal'
+  )
+    for (const request of requests.data?.records ?? [])
+      if (request.state === 'dispatched')
+        profiles.set(request.sessionId, request.agentId);
   const roots = new Map<string, number>();
   for (const record of records)
     if (record.execution && !roots.has(record.execution.sessionId))
@@ -479,6 +514,7 @@ export function ProjectTaskRoomConversation({
         ? 'Teammate'
         : record.actor.label;
     const execution = record.execution;
+    const agentId = execution && profiles.get(execution.sessionId);
     const replies = execution
       ? records.filter(
           (item) =>
@@ -504,6 +540,19 @@ export function ProjectTaskRoomConversation({
         id: record.actor.id ?? `${record.actor.kind}:${record.actor.label}`,
         label: authorLabel,
         agent: record.actor.kind === 'agent',
+        avatar:
+          agentId && projectSlug && scope && record.actor.kind === 'agent' ? (
+            <RoomAgentProfile
+              name={authorLabel}
+              scope={scope}
+              projectSlug={projectSlug}
+              agentId={agentId}
+              startedBy={record.startedBy?.label}
+              onViewWork={
+                execution && (() => void openRun(execution.sessionId))
+              }
+            />
+          ) : undefined,
       },
       at: record.occurredAt,
       own: !!viewerId && record.actor.id === viewerId,
@@ -613,8 +662,7 @@ export function ProjectTaskRoomConversation({
         >
           <RoomAvatar name={participant.actor.label} agent />
           <div className="task-room-running__main">
-            {participant.work.workState === 'blocked' &&
-            participant.work.workName === "Answer couldn't be posted" ? (
+            {participant.work.workState === 'blocked' ? (
               <span className="task-room-running__line">
                 <strong>{participant.actor.label}</strong>
                 <span>Answer couldn't be posted</span>
@@ -630,24 +678,11 @@ export function ProjectTaskRoomConversation({
                     <span />
                   </span>
                 </span>
-                <span className="task-room-running__meta">
-                  {[
-                    participant.work.workName &&
-                    participant.work.workName !== 'Project task work'
-                      ? participant.work.workName
-                      : '',
-                    participant.work.startedAt
-                      ? formatDuration(now - participant.work.startedAt)
-                      : '',
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </span>
+                <TaskRoomRunningMeta work={participant.work} />
               </span>
             )}
             <span className="task-room-running__actions">
-              {participant.work.workState === 'blocked' &&
-              participant.work.workName === "Answer couldn't be posted" ? (
+              {participant.work.workState === 'blocked' ? (
                 <Button
                   variant="ghost"
                   size="sm"
@@ -699,6 +734,7 @@ export function ProjectTaskRoomConversation({
       else setLocalThread(next);
     });
   };
+  const canCompose = writable && !!projectSlug && !!taskCreatedAt;
   const canReply =
     writable &&
     (!!reply.trim() || replyAttachments.files.length > 0) &&
@@ -818,7 +854,7 @@ export function ProjectTaskRoomConversation({
               : history.refetch())
           }
           label="Task room history"
-          emptyLabel="Start the conversation"
+          emptyLabel="No messages yet"
           renderList={(list) => (
             <RoomConversation
               label={list.label}
@@ -827,7 +863,19 @@ export function ProjectTaskRoomConversation({
               rows={list.records.map((record) => toRow(record))}
               loading={list.pending}
               status={list.status}
-              empty={list.empty}
+              empty={
+                !runningRows && list.empty && canCompose ? (
+                  <Empty
+                    variant="prominent"
+                    className="task-room-welcome"
+                    icon={<MessageGlyph />}
+                    label="What’s next for this Task?"
+                    description="Leave a note for the room or ask an agent to work on this Task."
+                  />
+                ) : runningRows ? undefined : (
+                  list.empty
+                )
+              }
               hasOlder={list.hasEarlier}
               loadingOlder={list.loadingEarlier}
               onLoadOlder={list.onLoadEarlier}
@@ -879,7 +927,7 @@ export function ProjectTaskRoomConversation({
           taskId={taskId}
           projectSlug={projectSlug ?? ''}
           taskCreatedAt={taskCreatedAt ?? ''}
-          writable={writable && !!projectSlug && !!taskCreatedAt}
+          writable={canCompose}
           readable={capabilities?.historyRead === true}
         />
       </SplitPaneCompanion>

@@ -1,0 +1,7 @@
+{
+  "revision": "0358a0844977f6fb083eaa06ac084788c9f0b79e",
+
+  "notes": [
+    {"path":"docs/design/ended-task-resume.md","note":"The page only says Task resume's authority composition lives in runtime-routes.ts and names runtime-routes tests. This PR's runtime-routes.ts change replaces the inline audit-logging ternary with logRuntimeSecurityAudit and does not touch resume composition.","inputs":["docs/design/ended-task-resume.md","src-server/runtime/routes/runtime-routes.ts"]}
+  ]
+}

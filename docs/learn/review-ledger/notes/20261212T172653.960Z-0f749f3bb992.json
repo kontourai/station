@@ -1,0 +1,9 @@
+{
+  "revision": "2eecae163787400f8da0b0fef732481c63c748a6",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the mounted short-dock browser assertions. The fixture waits for the draft size to settle, then exercises Details and Send at two heights that can fit them and a lower height that cannot.","inputs":["src-ui/src/__tests__/composer-sizing.browser.test.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the mounted short-dock browser assertions. The fixture waits for the draft size to settle, then exercises Details and Send at two heights that can fit them and a lower height that cannot.","inputs":["src-ui/src/__tests__/composer-sizing.browser.test.tsx"]}
+  ]
+}

@@ -30,11 +30,16 @@ function renderHeader(
       title="A chat"
       isMobile={false}
       fullscreen={false}
-      paletteOpen={false}
-      paletteId="palette"
       paletteAnchor={createRef()}
-      onSwitchChat={vi.fn()}
-      onBack={vi.fn()}
+      inbox={{
+        column: true,
+        open: false,
+        needsYou: 0,
+        working: 0,
+        unread: 0,
+        trigger: createRef(),
+        onToggle: vi.fn(),
+      }}
       actions={[]}
     />,
   );
@@ -62,5 +67,43 @@ describe('ChatWorkspaceHeader dock toggle', () => {
     expect(toggle.hasAttribute('data-collapsed')).toBe(true);
     fireEvent.click(toggle);
     expect(chrome.setRegionOpen).toHaveBeenCalledWith(true);
+  });
+
+  test('renders a one-tap Coding layout button when provided', () => {
+    const onSelect = vi.fn();
+    const fullChrome = {
+      canMaximize: true,
+      isDockMaximized: false,
+      availableDockSlotPlacements: ['bottom'],
+      effectiveDockSlotPlacement: 'bottom',
+      toggleDockMaximize: vi.fn(),
+      setRegionOpen: vi.fn(),
+      isDockOpen: true,
+    } as unknown as DockShellChrome;
+    render(
+      <ChatWorkspaceHeader
+        chrome={fullChrome}
+        title="A chat"
+        isMobile={false}
+        fullscreen={false}
+        paletteAnchor={createRef()}
+        inbox={{
+          column: true,
+          open: false,
+          needsYou: 0,
+          working: 0,
+          unread: 0,
+          trigger: createRef(),
+          onToggle: vi.fn(),
+        }}
+        codingLayout={{ label: 'Open in Coding', onSelect }}
+        actions={[]}
+      />,
+    );
+    const codingButton = screen.getByRole('button', {
+      name: 'Open in Coding',
+    });
+    fireEvent.click(codingButton);
+    expect(onSelect).toHaveBeenCalledOnce();
   });
 });

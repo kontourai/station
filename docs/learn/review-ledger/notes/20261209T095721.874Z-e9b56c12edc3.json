@@ -1,0 +1,65 @@
+{
+  "revision": "d38643f2151aff7836a1f09b24965c867f325ba7",
+
+  "notes": [
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"Compared managed notices and runtime request-open events with the historical route record. The terminal still projects both from their existing streams and shares only the offered-choice formatter.","inputs":["docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","packages/cli/src/commands/session-client.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked Task status and Station Control delegation in the module map. The observed request still owns its grant facts, and the compact status projection uses the same per-request classifier as chat.","inputs":["docs/architecture/module-map.md","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Traced both Claude request kinds through the in-app prompt, toast, bulk sheet, terminal and notification publisher. The matrix verifies the shared choices, including bulk tool consent only when every request supports it.","inputs":["docs/conformance/tool-policy-delivery.md","src-server/services/approvals/approval-inbox.ts","src-ui/src/components/chat/ApprovalSheetProvider.tsx"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Checked approval creation, delivery and inbox/bell ownership. The publisher translates shared decisions into the same action IDs and retains content gating, dedupe and settlement.","inputs":["docs/design/notification-delivery.md","src-server/services/approvals/approval-inbox.ts"]},
+
+    {"path":"docs/design/remote-execution-preparation.md","note":"Checked preparation and Task attempt tracking against the status projection. Only observation of an already-open request supplies the terminal choice scope, after the original dispatch and custody checks.","inputs":["docs/design/remote-execution-preparation.md","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/design/station-peer-pairing.md","note":"Checked the paired-Station Task read and answer path. The compact approval projection changes only available tool-response choices; authority and route binding still belong to the receiving Station.","inputs":["docs/design/station-peer-pairing.md","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Compared the Task Room request shape and routing with the exact open-request projection. The existing optional field suppresses standing consent without changing operation classification or ownership.","inputs":["docs/design/task-room-agent-requests.md","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Rechecked authoring and the approval contract. A bound peer request still offers Allow and Deny, and a tool request reflects the grant scope it can honour.","inputs":["docs/guides/agent-configuration.md","src-server/tools/station-control-delegation.ts","src-ui/src/components/attention/AttentionCard.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the Connection and delegation distinctions. The delegated request observes choices without rewriting the selected engine, Connection or target.","inputs":["docs/guides/connections.md","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Checked attempt claiming and response identity against the Task status projection. Choice scope is derived from the observed request and does not modify the claim or exact answer.","inputs":["docs/guides/delegation-attempt-claims.md","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Checked the request, approval and exchange flow. The approval formatter applies to delegated tool requests; the transfer controller retains its own owner approval and exchange.","inputs":["docs/guides/home-transfer-controller.md","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked that the peer request reply still goes through the owning Station. The scope projection records a property of the observed request and does not grant cross-machine authority.","inputs":["docs/guides/machine-relationships.md","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"Checked the runner and Station Control boundaries. The same authorized status read derives tool-approval scope without changing where an attempt runs or where its answer is written.","inputs":["docs/guides/private-runner-partition.md","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"Checked the evidence boundaries and delegated verification examples. Shared offered decisions use current request facts without changing routing, evidence ownership or approval receipts.","inputs":["docs/guides/product-law-authoring.md","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"Reviewed CLI, shared and server package ownership. The decision formatter sits in the shared tool-request presentation module and the existing CLI and Station Control command owners remain in their packages.","inputs":["docs/guides/repository-layout.md","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked delegated Task status and respond_to_task_request against the authority and approval sections. Only the one-call observation is projected, while policies and answer routes still control execution.","inputs":["docs/guides/self-configuring-agent.md","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked the exact-request inspection controls against the bound request path. The dialog still shows Deny and Approve once and retains loading, identity checks and guarded responses.","inputs":["docs/guides/starter-work.md","src-ui/src/components/attention/RequestInspectionDialog.tsx"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Checked the board-owner and delegate-request boundaries. Reading a grant classification in Task status does not grant a board operation or bypass its authorizer.","inputs":["docs/guides/work-board-security.md","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"Checked the shared and server integration boundary. Grant eligibility uses a shared helper while delegated Task status and response routing stay server-owned.","inputs":["docs/guides/workspace-packages.md","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Compared the existing request inspector walkthrough with the dialog source and focused suite. Its decision labels, identity expansion and Close path remain accurate.","inputs":["docs/learn/walkthroughs.md","src-ui/src/components/attention/RequestInspectionDialog.tsx"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Checked Task status projection against the stated smoke evidence. Rendering a permitted decision still gives no evidence of an actual tool call or provider effect.","inputs":["docs/reference/agent-smoke-confidence.md","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the delegated read and exact answer contracts. The existing optional one-call scope is populated from the observed request and response syntax, target authority and parity are unchanged.","inputs":["docs/reference/api.md","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Checked the chat and delegate hints and station operate key table. Terminal offers and key intents use the shared list, including omission of the session decision for one-call requests.","inputs":["docs/reference/cli.md","packages/cli/src/commands/operate/derive.ts","packages/cli/src/commands/operate/render.ts","packages/cli/src/commands/operate/state.ts","packages/cli/src/commands/session-client.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the delegated request status shape and response vocabulary. The existing optional single-call field is derived by a shared classifier, and the accepted wire decision type is unchanged.","inputs":["docs/reference/contracts.md","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked the matched approval action and peer-bound answer paths. The UI still posts only one-time allow or deny through the same scoped request owner.","inputs":["docs/reference/session-api.md","src-ui/src/components/attention/AttentionCard.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the existing inspector guidance against the decision labels and exact-request flow. The current inspection still offers one-time approval or denial after the read.","inputs":["docs/user/getting-started.md","src-ui/src/components/attention/RequestInspectionDialog.tsx"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Checked the example approval wording against the delegated status projection. A displayed choice carries no approval and tool execution still requires the caller authority and an accepted response.","inputs":["examples/self-configuring-agent/README.md","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"packages/cli/README.md","note":"Checked the CLI overview and linked commands. The terminal hints use the observed approval scope, with the same command grammar and locations.","inputs":["packages/cli/README.md","packages/cli/src/commands/session-client.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Source-reviewed the dialog against this historical illustration. It still shows Deny and Approve once with the request scope. This note preserves the original capture and its older chrome.","inputs":["docs/learn/media/inspect-request.png","src-ui/src/components/attention/RequestInspectionDialog.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Source-reviewed the inspector against the historical recording. The identity expansion, Close action and two decision labels are intact. This note preserves the original recording and its older chrome.","inputs":["docs/learn/media/inspect-request.webm","src-ui/src/components/attention/RequestInspectionDialog.tsx"]}
+  ]
+}

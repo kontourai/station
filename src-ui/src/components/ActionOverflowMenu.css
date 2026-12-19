@@ -41,6 +41,16 @@
 /* Standing alone, the trigger carries a word (see `triggerText`) and is drawn
    as the shared small secondary `.button`, so it is sized, themed and given
    its touch height by the same rules as the button it stands in for. */
+.action-overflow__trigger--labelled.action-overflow__trigger {
+  width: auto;
+  height: auto;
+}
+
+.action-overflow__trigger--primary > span > svg {
+  width: var(--k-space-4);
+  height: var(--k-space-4);
+}
+
 .action-overflow__trigger--labelled {
   position: relative;
   display: inline-flex;

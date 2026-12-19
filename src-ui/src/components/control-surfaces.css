@@ -294,26 +294,6 @@
   color: var(--accent-primary);
 }
 
-.app-toolbar__notification-badge {
-  min-width: 18px;
-  height: 18px;
-  padding: 0 5px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: var(--st-radius-pill);
-  /* Danger as a solid fill under white text is --error-fill's job, not
-     --status-error's: --status-error aliases the FOREGROUND token, and white
-     on dark's #ff6b6b measures 2.78:1 (station#1125's exact defect, reached
-     via the alias rather than via --error-text, which is why the #1125 sweep
-     did not reach it). --error-fill is 4.98:1 in both themes. */
-  background: var(--error-fill);
-  color: white;
-  font-size: var(--k-text-xs);
-  font-weight: var(--st-w-strong);
-  line-height: 1;
-}
-
 /* A held status dot must reach the name hint rather than WebKit's
    text-selection callout. Keep scrolling and pinch zoom available. */
 .app-toolbar__conn {
@@ -332,6 +312,10 @@
   max-width: calc(100vw - 24px);
   opacity: 1;
   visibility: visible;
+  /* The kit (1.21) offsets a hidden bubble toward its trigger and eases it
+     out from there on hover; this tip is shown while it exists, so it
+     rests where its own style places it. */
+  translate: none;
   white-space: normal;
   overflow-wrap: anywhere;
 }
@@ -901,6 +885,10 @@
   color: var(--text-secondary);
 }
 
+.pull-request-reference-menu__meta {
+  color: var(--k-text-muted);
+}
+
 .session-reference-picker__list .file-mention-picker__option {
   min-height: 44px;
 }
@@ -1057,6 +1045,53 @@
    The class is DOUBLED so this beats index.css's single-class base rule on
    specificity rather than on which sheet the bundler emitted last. */
 @media (max-width: 768px), (pointer: coarse) {
+  /* Mobile Safari zooms the whole page when an editable control below 16px
+     receives focus. Keep browser/user pinch zoom enabled and prevent only
+     that focus-triggered jump. Attribute/not selectors intentionally outrank
+     compact component classes without an !important override. index.css
+     carries the same floor for phone-sized screens, so pages that never load
+     this sheet keep it; this copy adds wider coarse-pointer screens. */
+  :root
+    :is(
+      input:not([type]),
+      input[type="text"],
+      input[type="search"],
+      input[type="email"],
+      input[type="password"],
+      input[type="url"],
+      input[type="tel"],
+      input[type="number"],
+      input[type="time"],
+      select:not([multiple])
+    ),
+  textarea:not([readonly]) {
+    font-size: max(var(--st-field-floor), var(--st-heading));
+  }
+
+  /* Chat text size is user-configurable from 10–24px. Preserve larger choices
+     while applying the iOS focus floor on touch screens. */
+  :root .chat-input textarea {
+    font-size: max(
+      var(--st-field-floor),
+      var(--composer-font-size, var(--st-prose))
+    );
+  }
+
+  .app-toolbar__region-btn {
+    width: 44px;
+    height: 44px;
+  }
+  /* Touch targets: shared toolbar controls must clear 44x44px on touch screens. */
+  .app-toolbar__icon-btn {
+    min-width: 44px;
+    min-height: 44px;
+    /* station#1401: the 44px above is a floor, so glyph-only controls stay
+       touchable regardless of their padding. The vertical 6px -> 4px is
+       inert for the same reason `min-height` floors it, and the dock's own
+       connection chip overrides padding entirely (`index.css`,
+       `.chat-dock__mobile-conn`). */
+    padding: 4px 6px;
+  }
   .message-delivery--inline
     :is(
       .message-delivery__action,
@@ -1361,7 +1396,7 @@
   overflow-wrap: anywhere;
 }
 
-/* The next-send destination stays visible while Run setup is closed. */
+/* The next-send destination stays visible while composer settings is closed. */
 .chat-input__next-turn-notice,
 .chat-input__composer-notice {
   display: block;
@@ -1454,15 +1489,7 @@
      breakpoint from 382 to 374. The font-size half stayed deleted: it only
      shrinks the glyph, which is a visible cost with nothing to show for it.
      So this block's two declarations are still correctly gone, and the row
-     they described is 8px narrower than when they were written.
-
-     This rule is the block's live one: its base sits EARLIER in this sheet,
-     so it wins the tie. A finger needs the same 44px floor the composer
-     controls get; the glyph does not grow. */
-  .app-toolbar__region-btn {
-    width: 44px;
-    height: 44px;
-  }
+     they described is 8px narrower than when they were written. */
 
   /* The footer is a column now, so the narrow-screen decision that these
      controls sit at the reading edge is expressed on the cross axis. It was
@@ -1547,6 +1574,7 @@
    the transcript than its rows need. */
 .composer-popover-panel.composer-mode-sheet {
   --composer-popover-width: 340px;
+  --responsive-header-padding: var(--k-space-3);
 }
 .chat-input__model-popover-panel .session-model-picker {
   position: relative;
@@ -2109,15 +2137,24 @@
   font-size: var(--k-text-sm);
 }
 
+/* Stop is the one danger fill in the composer: white on the darkened danger
+   tone (4.98:1 in both themes) at rest, so a phone, which has no hover, still
+   reads it as a button, and a darker opaque fill on hover. A tint (the raised
+   panel, or the tone at 14%) left the glyph at 1.18:1 and the fill barely off
+   the composer. */
 .chat-input .chat-input__stop-btn {
-  border: var(--k-border-thin) solid var(--k-line);
+  border: var(--k-border-thin) solid transparent;
   border-radius: var(--k-radius-control);
-  background: var(--k-panel-raised);
-  color: var(--st-danger-ink);
+  background: var(--st-danger-fill);
+  color: var(--st-on-danger-fill);
   margin-inline-end: var(--k-space-1);
+  opacity: 1;
 }
 .chat-input .chat-input__stop-btn:hover:not(:disabled) {
-  background: var(--st-danger-soft);
+  background: var(--st-danger-fill-hover);
+  color: var(--st-on-danger-fill);
+  /* The composer's buttons fade on hover; Stop darkens instead. */
+  opacity: 1;
 }
 /* Trailing Stop (phone layout, see ChatInputArea): its gap sits before it. */
 .chat-input
@@ -2144,6 +2181,8 @@
     color-mix(in srgb, currentColor 28%, transparent);
   border-start-start-radius: var(--k-radius-control);
   border-end-start-radius: var(--k-radius-control);
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
   background: var(--k-panel-raised);
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
@@ -2173,19 +2212,13 @@
   flex: 0 0 auto;
 }
 /* A phone's empty draft has nothing to send or steer, so Send and its
-   Steer/Queue segment take no room until there is text: the toolbar's Run
-   setup label gets the width. Stop trails them, so it does not move when
+   Steer/Queue segment take no room until there is text: the toolbar's
+   composer settings label gets the width. Stop trails them, so it does not move when
    they appear. */
 .chat-input__submit-controls[data-concealed] {
   display: none;
 }
 @media (max-width: 768px), (max-height: 540px) and (pointer: coarse) {
-  .chat-input
-    .chat-controls-row:has([data-follow-up-mode])
-    .composer-run-control__label {
-    display: none;
-  }
-
   /* A phone composer clips what overflows it (index.css), which would clip
      the status row floating above it too (see `data-status-floats` below).
      So the room the row floats in is the composer's own: the composer's box
@@ -2212,17 +2245,6 @@
   }
   .app-toolbar__overflow-btn.app-toolbar__overflow-btn {
     display: flex;
-  }
-  /* Touch targets: shared toolbar controls must clear 44x44px on mobile. */
-  .app-toolbar__icon-btn {
-    min-width: 44px;
-    min-height: 44px;
-    /* station#1401: the 44px above is a floor, so glyph-only controls stay
-       touchable regardless of their padding. The vertical 6px -> 4px is
-       inert for the same reason `min-height` floors it, and the dock's own
-       connection chip overrides padding entirely (`index.css`,
-       `.chat-dock__mobile-conn`). */
-    padding: 4px 6px;
   }
   /* A phone's chip is the dot and the chevron: the name and the state are in
      its accessible name, and holding the chip reveals the name. */
@@ -2270,11 +2292,6 @@
     max-height: none;
   }
 
-  .chat-settings-modal {
-    min-width: unset;
-    width: 90vw;
-  }
-
   .chat-dock__header-actions button {
     padding: 6px 8px;
     font-size: var(--k-text-sm);
@@ -2282,12 +2299,6 @@
 
   .chat-input textarea {
     min-height: 40px;
-    /* Prevents iOS zoom on focus, and keeps a larger chat size: the same size
-       index.css gives this textarea, so load order cannot change it. */
-    font-size: max(
-      var(--st-field-floor),
-      var(--composer-font-size, var(--st-prose))
-    );
   }
 
   /* The row's only gap declaration at this breakpoint — the `--space-1` copy
@@ -2490,13 +2501,17 @@
 
 .chat-input__activity:has(.agent-schedule-notes) {
   flex: 1 1 100%;
-  align-items: flex-end;
+  flex-wrap: wrap;
 }
 
 .chat-input__activity > .agent-schedule-notes {
-  flex: 1 1 auto;
+  flex: 1 1 0;
   min-width: 0;
   margin: 0;
+}
+
+.chat-input__activity > .agent-schedule-notes:has(.agent-schedule-card) {
+  flex-basis: 100%;
 }
 
 .chat-input__activity .agent-schedule-notes__note,
@@ -2509,8 +2524,8 @@
   flex: 0 0 auto;
   width: var(--k-space-6);
   height: var(--k-space-6);
-  min-width: 32px;
-  min-height: 32px;
+  min-width: var(--touch-target-min, 32px);
+  min-height: var(--touch-target-min, 32px);
   border: 1px solid var(--k-line-strong);
   border-radius: var(--k-radius-md);
   background: var(--k-panel);
@@ -2520,6 +2535,16 @@
 }
 
 @container (max-width: 640px) {
+  .chat-input[data-touch] .chat-input__send-btn:not([data-submit-action]) {
+    width: 44px;
+    min-width: 44px;
+    padding-inline: 0;
+  }
+  .chat-input[data-touch]
+    .chat-input__send-btn:not([data-submit-action])
+    .chat-input__send-label {
+    display: none;
+  }
   /* A long model label can reserve a full line before Send is placed. */
   .chat-input
     .chat-controls-row:has(> .autopilot-chip):has(
@@ -2527,7 +2552,7 @@
         .chat-input__submit-controls:not([data-concealed])
     )
     > .composer-choices.chat-input__settings {
-    flex: 1 1 min(50%, 210px);
+    flex: 1 1 var(--chat-setup-basis, min(50%, 210px));
   }
 
   :root:has(.windows-caption)
@@ -2567,7 +2592,9 @@
 
   .chat-input__activity:not(
     :has(
-      .chat-status-pill,
+      .chat-status-pill__island[data-active],
+      .chat-input__whisper-controls,
+      .chat-input__autopilot-whisper,
       .chat-scroll-to-bottom,
       .agent-schedule-notes,
       .chat-check-backs
@@ -2580,7 +2607,13 @@
      shown (see data-composer-priority), so it cannot hold this row open. */
   .chat-dock__body[data-composer-priority]
     .chat-input__activity:not(
-      :has(.chat-status-pill, .agent-schedule-notes, .chat-check-backs)
+      :has(
+        .chat-status-pill__island[data-active],
+        .chat-input__whisper-controls,
+        .chat-input__autopilot-whisper,
+        .agent-schedule-notes,
+        .chat-check-backs
+      )
     ) {
     display: none;
   }
@@ -2614,6 +2647,22 @@
   box-shadow: none;
   background: var(--k-panel-raised);
 }
+.chat-input__activity .chat-scroll-to-bottom[data-quiet] {
+  border-color: transparent;
+  background: transparent;
+  color: var(--k-text-muted);
+}
+
+.chat-input__activity .chat-scroll-to-bottom[data-quiet]:hover {
+  background: var(--k-panel-raised);
+  color: var(--k-text);
+}
+
+.chat-input__activity .chat-scroll-to-bottom[data-quiet]:focus-visible {
+  outline: var(--k-focus-ring-width) solid var(--k-focus);
+  outline-offset: var(--k-focus-ring-offset);
+}
+
 .composer-popover-panel.chat-input__queued-retry-confirm {
   padding: var(--k-space-3);
 }
@@ -2643,9 +2692,10 @@
 div.chat-input
   .chat-controls-row
   > .composer-choices.chat-input__settings:has(
-    > .choice-trigger.composer-run-control
+    > .choice-trigger.agent-model-trigger
   ) {
   flex: 0 1 auto;
+  justify-content: flex-start;
   min-width: 44px;
   max-width: 100%;
   overflow: visible;
@@ -2654,43 +2704,13 @@ div.chat-input
   margin-inline-start: 0;
 }
 
-@container (max-width: 420px) {
-  .composer-choices.chat-input__settings
-    > .choice-trigger.composer-choice.chat-input__model-btn--workspace {
-    flex: 0 1 auto;
-    min-width: var(--touch-target-min, 44px);
-  }
-
-  .composer-choices:has(> .chat-input__model-btn--workspace)
-    > .choice-trigger.composer-run-control {
-    flex: none;
-    gap: var(--k-space-1);
-  }
-
-  .composer-choices:has(> .chat-input__model-btn--workspace)
-    > .composer-run-control
-    > :is(.chat-input__chip-stack, .composer-run-control__notice) {
-    display: none;
-  }
-
-  .composer-choices:has(> .chat-input__model-btn--workspace)
-    > .composer-run-control:has(.composer-run-control__notice)
-    .composer-run-control__marks::after {
-    position: absolute;
-    inset-block-start: 0;
-    inset-inline-end: 0;
-    width: var(--k-space-1);
-    aspect-ratio: 1;
-    border-radius: var(--st-radius-pill);
-    background: var(--k-caution);
-    content: "";
-  }
-}
 .chat-input__meta:not(
   :has(
     .chat-input__next-turn-notice,
     .chat-input__composer-notice,
     .chat-status-pill,
+    .chat-input__whisper-controls,
+    .chat-input__autopilot-whisper,
     .agent-schedule-notes,
     .chat-check-backs,
     .chat-scroll-to-bottom
@@ -2709,6 +2729,8 @@ div.chat-input
     :has(
       .chat-input__next-turn-notice,
       .chat-input__composer-notice,
+      .chat-input__whisper-controls,
+      .chat-input__autopilot-whisper,
       .agent-schedule-notes,
       .chat-check-backs,
       .chat-scroll-to-bottom
@@ -2743,12 +2765,36 @@ div.chat-input
   width: 44px;
   min-width: 44px;
   padding-inline: 0;
+}
+
+.chat-input [data-follow-up-mode] .chat-input__send-btn--active,
+.chat-input [data-follow-up-mode] .chat-input__send-mode--active {
   background: var(--follow-up-fill);
   color: var(--follow-up-ink);
 }
 
-.chat-input [data-follow-up-mode] .chat-input__send-btn:not(:disabled):hover,
-.chat-input [data-follow-up-mode] .chat-input__send-mode:not(:disabled):hover {
+.chat-input [data-follow-up-mode] .chat-input__send-btn--inactive,
+.chat-input
+  [data-follow-up-mode]
+  .chat-input__send-mode:not(.chat-input__send-mode--active) {
+  background: color-mix(
+    in srgb,
+    var(--follow-up-fill) 12%,
+    var(--k-panel-raised)
+  );
+  color: var(--follow-up-fill);
+}
+
+.chat-input [data-follow-up-mode] .chat-input__send-btn--inactive {
+  opacity: 1;
+}
+
+.chat-input
+  [data-follow-up-mode]
+  .chat-input__send-btn--active:not(:disabled):hover,
+.chat-input
+  [data-follow-up-mode]
+  .chat-input__send-mode--active:not(:disabled):hover {
   background: color-mix(in srgb, var(--follow-up-fill) 85%, var(--k-text));
 }
 
@@ -2756,11 +2802,218 @@ div.chat-input
   width: 18px;
   height: 18px;
 }
-.chat-scroll-to-bottom[data-labelled] {
+
+/* Compact phone composer. The bar sits inset from the screen's side edges
+   so its rounded border and focus ring are drawn whole, not cut by the
+   viewport. It takes no bottom inset: above the keyboard in a half dock,
+   every pixel below the bar comes out of the draft's two-line floor. */
+.chat-input[data-phone-compact] .chat-input__capsule {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 0;
+  margin-inline: var(--k-space-2);
+  padding: var(--k-space-1);
+  border-radius: var(--st-radius-card);
+}
+
+/* An empty draft at rest shows Mic, not Send (Mic yields when text arrives),
+   so a send group holding nothing visible takes no room: otherwise it leaves
+   a blank target after the Agent chip. The repeated class outranks the
+   toolbar's `.chat-controls-row > :not(…)` display reset. */
+.chat-input[data-phone-compact]
+  .chat-controls-row
+  > .chat-input__send-group.chat-input__send-group:not(
+    :has(
+      .chat-input__stop-btn,
+      .chat-input__submit-controls:not([data-concealed]),
+      .chat-input__queue-slot > *
+    )
+  ) {
+  display: none;
+}
+
+.chat-input[data-phone-compact]
+  .chat-input__capsule:has(
+    .composer-attachments,
+    .chat-input__attachment-error,
+    .chat-input__attachment-notice,
+    .chat-input__send-failure,
+    .composer-mentions
+  ) {
+  grid-template-columns: auto minmax(0, 1fr);
+  row-gap: var(--k-space-1);
+}
+
+.chat-input[data-phone-compact]
+  .chat-input__capsule:has(
+    .composer-attachments,
+    .chat-input__attachment-error,
+    .chat-input__attachment-notice,
+    .chat-input__send-failure,
+    .composer-mentions
+  )
+  > .chat-input__textarea-wrapper {
+  grid-column: 1 / -1;
+  order: -1;
+}
+
+.chat-input[data-phone-compact]
+  .chat-input__capsule:has(
+    .composer-attachments,
+    .chat-input__attachment-error,
+    .chat-input__attachment-notice,
+    .chat-input__send-failure,
+    .composer-mentions
+  )
+  > .chat-controls-row {
+  justify-content: flex-end;
+}
+
+.chat-input__phone-leading {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+}
+
+.chat-input__phone-leading > button,
+.chat-input__phone-leading .attachment-btn {
   display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: calc(var(--st-radius-card) - var(--k-space-1));
+  color: var(--k-text-muted);
+  font-size: var(--k-text-lg);
+}
+
+.chat-input[data-phone-compact] .chat-input__textarea-wrapper {
   width: auto;
-  min-height: 28px;
+  min-width: 0;
+  max-height: 100%;
+}
+
+.chat-input[data-phone-compact] .chat-input__textarea-wrapper > textarea {
+  min-height: var(--touch-target-min, 44px);
+  padding-inline: var(--k-space-1);
+  line-height: 1.4;
+  padding-block: max(
+    var(--k-space-1),
+    (var(--touch-target-min, 44px) - 1lh) /
+    2
+  );
+}
+
+.chat-input[data-phone-compact] .composer-run-control .composer-choice__value {
+  display: none;
+}
+
+/* The phone bar hides the label at every width, so a hint beside the marks
+   (Default differs) drops its separator here too, not only below the
+   label's width collapse. */
+.chat-input[data-phone-compact] .composer-run-control__notice-separator {
+  max-width: 0;
+}
+
+.chat-input[data-phone-compact] .composer-run-control {
   gap: var(--k-space-1);
-  padding-inline: var(--k-space-2);
+  padding-inline: var(--k-space-1);
+  min-width: 44px;
+  border-radius: calc(var(--st-radius-card) - var(--k-space-1));
+}
+
+.chat-input[data-phone-compact] .chat-input__send-group .chat-input__send-btn,
+.chat-input[data-phone-compact] .chat-input__send-group .chat-input__stop-btn {
+  border-radius: calc(var(--st-radius-card) - var(--k-space-1));
+}
+
+.chat-input[data-phone-compact] .chat-controls-row {
+  gap: 0;
+  padding: 0;
+  background: transparent;
+}
+
+.chat-input[data-phone-compact] .chat-controls-row__spacer {
+  display: none;
+}
+
+.chat-input[data-phone-compact] .chat-input__activity {
+  justify-content: flex-start;
+  width: 100%;
+  gap: var(--k-space-1);
+  padding-inline: 0;
+}
+
+.chat-input[data-phone-compact] .chat-status-pill__island[data-active] {
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+}
+
+.chat-input[data-phone-compact] .chat-status-pill {
+  padding-inline: 0;
+}
+
+.chat-input[data-phone-compact]
+  .chat-status-pill__island[data-active]:has([data-tone="attention"]) {
+  padding: var(--k-space-1);
+  border-color: var(--k-caution);
+  background: var(--k-panel);
+}
+
+.chat-input__autopilot-whisper {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--k-space-1);
+  color: var(--st-warning-ink);
+  font-size: var(--k-text-sm);
+  white-space: nowrap;
+  pointer-events: auto;
+}
+
+.chat-input__autopilot-whisper::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.chat-input__whisper-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--k-space-2);
+  margin-inline-start: auto;
+  pointer-events: auto;
+}
+
+/* Inset the visible pills while keeping the full touch target. */
+.chat-input
+  .chat-input__whisper-controls
+  :is(.chat-input__stop-btn, .chat-input__send-mode--whisper) {
+  min-width: var(--touch-target-min, 44px);
+  min-height: var(--touch-target-min, 44px);
+  margin-inline: 0;
+  border: 0 solid transparent;
+  border-block-width: var(--k-space-1);
   border-radius: var(--st-radius-pill);
+  background: color-mix(in srgb, currentColor 12%, var(--k-panel)) padding-box;
+}
+
+.chat-input .chat-input__whisper-controls .chat-input__stop-btn {
+  color: var(--st-danger-ink);
+}
+
+.chat-input .chat-input__whisper-controls .chat-input__send-mode--whisper {
+  width: auto;
+  padding-inline: var(--k-space-3);
+  color: var(--follow-up-fill);
+}
+
+.chat-input
+  .chat-input__whisper-controls
+  .chat-input__send-mode--whisper
+  .chat-input__mode-label {
+  display: inline;
 }

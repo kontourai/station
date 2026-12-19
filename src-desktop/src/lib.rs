@@ -4,9 +4,15 @@ use tauri::Manager;
 
 #[cfg(target_os = "android")]
 mod android_dns;
+#[cfg(any(target_os = "macos", target_os = "linux", windows))]
+mod audio_activity;
 #[cfg(not(mobile))]
 mod bundled_server_state;
 mod channel_ports_generated;
+#[cfg(target_os = "macos")]
+mod chat_close_shortcut;
+#[cfg(not(mobile))]
+mod custom_frontend;
 #[cfg(not(mobile))]
 mod desktop_companion;
 #[cfg(any(target_os = "windows", target_os = "macos"))]
@@ -18,12 +24,18 @@ mod desktop_update;
 mod html_reply_protocol;
 mod ios_background_task;
 mod ios_network_path;
+#[cfg(test)]
+mod ipc_contract;
 #[cfg(target_os = "linux")]
 mod linux_webkit;
 #[cfg(not(mobile))]
 mod local_access_watch;
 #[cfg(all(not(mobile), unix))]
 mod login_shell;
+#[cfg(all(not(mobile), feature = "managed-host"))]
+mod managed_host;
+#[cfg(all(not(mobile), feature = "managed-host"))]
+mod managed_update;
 #[cfg(not(mobile))]
 mod managed_update_policy;
 #[cfg(any(target_os = "ios", test))]
@@ -36,11 +48,15 @@ mod native_enrollment_peer;
 #[cfg(test)]
 mod native_http_performance_tests;
 mod native_http_transport;
+#[cfg(any(target_os = "ios", test))]
+mod native_previews;
 mod native_relay_ice;
 mod native_requester_consent;
 mod native_route_authorization;
 #[cfg(not(mobile))]
 mod notification_feed;
+#[cfg(not(target_os = "android"))]
+mod project_browser;
 // Proof keys remain host-only; bounded account and Device operations are IPC.
 mod native_account_operations;
 pub(crate) mod native_account_proof_key;
@@ -62,7 +78,16 @@ mod native_station_key_custody;
 mod pairing_deep_link_channels_generated;
 mod panic_log;
 #[cfg(not(mobile))]
+mod pinned_host;
+#[cfg(not(mobile))]
+mod pinned_local_service;
+#[cfg(not(mobile))]
 mod plugin_bundle_protocol;
+#[cfg(all(
+    not(mobile),
+    any(feature = "remote-client", feature = "managed-host", test)
+))]
+mod profile_process_identity;
 mod relay_grant_vault;
 mod service_state;
 #[cfg(not(mobile))]
@@ -313,6 +338,16 @@ fn compile_target_capability_report(identifier: &str) -> NativeCapabilityReport 
         },
         image_share_intake_capability(cfg!(target_os = "android")),
         clipboard_image_capability(cfg!(mobile)),
+        #[cfg(any(target_os = "macos", target_os = "linux", windows))]
+        NativeCapabilityStatus {
+            id: "audio-input-activity",
+            state: if audio_activity::available() {
+                "permission-required"
+            } else {
+                "unsupported"
+            },
+            reason: "Browser and communication input activity requires device consent.",
+        },
     ];
 
     #[cfg(mobile)]
@@ -700,6 +735,9 @@ struct PendingPairingCredential {
     /// never re-read from renderer state at commit time.
     device_id: String,
     device_kind: String,
+    /// Set only by host enrollment (#6019): the credential then goes only
+    /// to a listener proving this identity key.
+    host_binding: Option<native_device_custody::HostBinding>,
     expires_at: SystemTime,
     phase: NativePairingPhase,
 }
@@ -3258,9 +3296,22 @@ pub(crate) fn native_credential_for_origin(
         .ok_or_else(|| "Station native authority is unavailable".to_string())?;
     let reference = authorized_profile_for_origin(app, &authority, origin)
         .map_err(|error| error.to_string())?;
+    // Every caller sends this over an unpinned connection.
+    refuse_unpinned_credential(&reference)?;
     credential_entry(&reference)?
         .get_password()
         .map_err(|error| format!("read OS credential store: {error}"))
+}
+
+/// Refuses a host-enrolled credential (#6019) on a path that does not pin
+/// the local listener. Mobile apps never hold one.
+pub(crate) fn refuse_unpinned_credential(
+    reference: &NativeCredentialReference,
+) -> Result<(), String> {
+    #[cfg(not(mobile))]
+    pinned_local_service::refuse_unpinned(reference)?;
+    let _ = reference;
+    Ok(())
 }
 
 /// Rust-internal current Device identity resolution for the host-authorized
@@ -4509,6 +4560,106 @@ struct NativeHttpPoolKey {
     reference: NativeCredentialReference,
     profile_revision: u64,
     credential_digest: [u8; 32],
+    /// The identity pin and port of a pinned local listener. A changed port
+    /// or key never reuses a connection opened for the earlier one.
+    pinned: Option<(String, u16)>,
+}
+
+/// Where a host-enrolled credential goes (#6019): only to a listener that
+/// proves the identity key recorded beside it in the keychain. No other
+/// credential has one, and none can be made on mobile.
+#[derive(Clone)]
+struct NativePinnedTarget {
+    #[cfg(not(mobile))]
+    host: pinned_host::PinnedHost,
+    #[cfg(mobile)]
+    never: std::convert::Infallible,
+}
+
+impl NativePinnedTarget {
+    fn pool_key(&self) -> (String, u16) {
+        #[cfg(not(mobile))]
+        {
+            (self.host.pin.clone(), self.host.tls_port)
+        }
+        #[cfg(mobile)]
+        {
+            match self.never {}
+        }
+    }
+
+    /// The renderer's URL, sent to the pinned listener's current origin.
+    fn rebase(&self, url: &str) -> Option<String> {
+        #[cfg(not(mobile))]
+        {
+            pinned_host::rebase(url, &self.host)
+        }
+        #[cfg(mobile)]
+        {
+            let _ = url;
+            match self.never {}
+        }
+    }
+
+    fn agent(&self) -> ureq::Agent {
+        self.agent_from(native_http_agent_config())
+    }
+
+    /// An agent from `builder`, narrowed to the pinned listener.
+    fn agent_from(
+        &self,
+        builder: ureq::config::ConfigBuilder<ureq::typestate::AgentScope>,
+    ) -> ureq::Agent {
+        #[cfg(not(mobile))]
+        {
+            native_http_agent_with(pinned_host::pin_anchor(&self.host, builder).build())
+        }
+        #[cfg(mobile)]
+        {
+            let _ = builder;
+            match self.never {}
+        }
+    }
+}
+
+/// The pinned target of a host-enrolled credential, or `None` for every
+/// other credential. A host-enrolled credential whose binding cannot be read
+/// or whose listener cannot be found is refused, never sent unpinned.
+fn native_http_pinned_target(
+    app: &AppHandle,
+    reference: &NativeCredentialReference,
+    credential: &str,
+) -> Result<Option<NativePinnedTarget>, &'static str> {
+    #[cfg(not(mobile))]
+    if pinned_local_service::is_host_enrolled(reference) {
+        let owner = native_device_custody::NativeDeviceCustodyOwner::for_app(app)
+            .map_err(|_| "request_binding_stale")?;
+        return native_http_pinned_target_with(
+            &owner,
+            reference,
+            credential,
+            &native_device_custody::DesktopCustodyMetadataStore,
+        );
+    }
+    let _ = (app, reference, credential);
+    Ok(None)
+}
+
+#[cfg(not(mobile))]
+fn native_http_pinned_target_with(
+    owner: &native_device_custody::NativeDeviceCustodyOwner,
+    reference: &NativeCredentialReference,
+    credential: &str,
+    metadata: &dyn native_device_custody::CustodyMetadataStore,
+) -> Result<Option<NativePinnedTarget>, &'static str> {
+    if !pinned_local_service::is_host_enrolled(reference) {
+        return Ok(None);
+    }
+    let binding = native_device_custody::host_binding_for(owner, reference, credential, metadata)
+        .map_err(|_| "request_binding_stale")?;
+    let host = pinned_local_service::pinned_host_for(&binding)
+        .map_err(pinned_local_service::broker_refusal)?;
+    Ok(Some(NativePinnedTarget { host }))
 }
 
 #[derive(Default)]
@@ -4518,7 +4669,16 @@ struct NativeHttpAgentPool {
 }
 
 impl NativeHttpAgentPool {
+    #[cfg(test)]
     fn agent(&mut self, key: NativeHttpPoolKey) -> ureq::Agent {
+        self.agent_for(key, None)
+    }
+
+    fn agent_for(
+        &mut self,
+        key: NativeHttpPoolKey,
+        pinned: Option<&NativePinnedTarget>,
+    ) -> ureq::Agent {
         let epoch = native_http_transport::network_epoch();
         if self.network_epoch != epoch {
             self.current = None;
@@ -4529,7 +4689,10 @@ impl NativeHttpAgentPool {
                 return agent.clone();
             }
         }
-        let agent = native_http_agent();
+        let agent = match pinned {
+            Some(target) => target.agent(),
+            None => native_http_agent(),
+        };
         self.current = Some((key, agent.clone()));
         agent
     }
@@ -4542,22 +4705,25 @@ fn native_http_agent_for_profile(
     origin: &str,
     reference: &NativeCredentialReference,
     credential: &str,
+    pinned: Option<&NativePinnedTarget>,
 ) -> Result<ureq::Agent, NativeCommandError> {
     let store = native_http_profile_snapshot(app).map_err(NativeCommandError::from)?;
     let mut state = authority
         .0
         .lock()
         .map_err(|_| native_request_binding_stale())?;
-    native_http_agent_in_store(
+    native_http_agent_in_store_for(
         &mut state,
         &store,
         expected_binding_id,
         origin,
         reference,
         credential,
+        pinned,
     )
 }
 
+#[cfg(test)]
 fn native_http_agent_in_store(
     state: &mut NativeProfileAuthorityState,
     store: &CredentialProfileStore,
@@ -4565,6 +4731,26 @@ fn native_http_agent_in_store(
     origin: &str,
     reference: &NativeCredentialReference,
     credential: &str,
+) -> Result<ureq::Agent, NativeCommandError> {
+    native_http_agent_in_store_for(
+        state,
+        store,
+        expected_binding_id,
+        origin,
+        reference,
+        credential,
+        None,
+    )
+}
+
+fn native_http_agent_in_store_for(
+    state: &mut NativeProfileAuthorityState,
+    store: &CredentialProfileStore,
+    expected_binding_id: Option<&str>,
+    origin: &str,
+    reference: &NativeCredentialReference,
+    credential: &str,
+    pinned: Option<&NativePinnedTarget>,
 ) -> Result<ureq::Agent, NativeCommandError> {
     let current = match expected_binding_id {
         Some(binding_id) => scoped_profile_for_origin_in_store(state, store, binding_id, origin)?,
@@ -4582,13 +4768,17 @@ fn native_http_agent_in_store(
     let digest = ring::digest::digest(&ring::digest::SHA256, credential.as_bytes());
     let mut credential_digest = [0; 32];
     credential_digest.copy_from_slice(digest.as_ref());
-    Ok(state.http_pool.agent(NativeHttpPoolKey {
-        origin: origin.to_owned(),
-        binding_id,
-        reference: reference.clone(),
-        profile_revision: store.revision,
-        credential_digest,
-    }))
+    Ok(state.http_pool.agent_for(
+        NativeHttpPoolKey {
+            origin: origin.to_owned(),
+            binding_id,
+            reference: reference.clone(),
+            profile_revision: store.revision,
+            credential_digest,
+            pinned: pinned.map(NativePinnedTarget::pool_key),
+        },
+        pinned,
+    ))
 }
 
 fn native_request_transport_detail(error: &ureq::Error) -> NativeHttpTransportDetail {
@@ -4909,9 +5099,17 @@ fn station_native_http_request_to_sink_blocking(
             } else {
                 None
             };
+        let pinned = native_http_pinned_target(&app, &reference, &credential)
+            .map_err(NativeHttpBrokerFailure::coded)?;
+        let target_url = match &pinned {
+            Some(target) => target
+                .rebase(&request.url)
+                .ok_or_else(|| NativeHttpBrokerFailure::coded("request_binding_stale"))?,
+            None => request.url.clone(),
+        };
         let mut builder = ureq::http::Request::builder()
             .method(parsed_method)
-            .uri(&request.url)
+            .uri(&target_url)
             .header("Authorization", format!("Bearer {credential}"));
         for (name, value) in &request.headers {
             builder = builder.header(name, value);
@@ -4931,6 +5129,7 @@ fn station_native_http_request_to_sink_blocking(
             &origin,
             &reference,
             &credential,
+            pinned.as_ref(),
         )
         .map_err(|error| NativeHttpBrokerFailure::coded(error.code))?;
         let response_body_budget =
@@ -4958,16 +5157,27 @@ fn station_native_http_request_to_sink_blocking(
             slot,
             &cancel,
             move || {
-                native_http_transport::run(&agent, request, &retry_cancel, body_deadline, || {
-                    revalidate_native_http_profile(
-                        &retry_app,
-                        &retry_authority,
-                        retry_binding.as_deref(),
-                        &retry_origin,
-                        &retry_reference,
-                    )
-                    .map_err(|error| NativeHttpBrokerFailure::coded(error.code))
-                })
+                native_http_transport::run_with(
+                    &agent,
+                    request,
+                    &retry_cancel,
+                    body_deadline,
+                    || {
+                        revalidate_native_http_profile(
+                            &retry_app,
+                            &retry_authority,
+                            retry_binding.as_deref(),
+                            &retry_origin,
+                            &retry_reference,
+                        )
+                        .map_err(|error| NativeHttpBrokerFailure::coded(error.code))
+                    },
+                    // A replay of a pinned request is pinned too.
+                    move || match &pinned {
+                        Some(target) => target.agent(),
+                        None => native_http_agent(),
+                    },
+                )
             },
             |result| {
                 let mut response = result?;
@@ -5415,12 +5625,29 @@ fn station_native_consent_review_blocking(
                 )
             }
         })?;
-    let agent: ureq::Agent = ureq::Agent::config_builder()
-        .max_redirects(0)
-        .timeout_global(Some(std::time::Duration::from_secs(20)))
-        .http_status_as_error(false)
-        .build()
-        .into();
+    // A host-enrolled credential goes only to its pinned listener (#6019).
+    let pinned = native_http_pinned_target(&app, &reference, &credential).map_err(|code| {
+        NativeCommandError::new(code, "the local Station could not be reached safely")
+    })?;
+    let send_origin = match &pinned {
+        Some(target) => target
+            .rebase(&origin)
+            .map(|url| url.trim_end_matches('/').to_string())
+            .ok_or_else(|| {
+                NativeCommandError::new("request_binding_stale", "request_binding_stale")
+            })?,
+        None => origin.clone(),
+    };
+    let consent_config = || {
+        ureq::Agent::config_builder()
+            .max_redirects(0)
+            .timeout_global(Some(std::time::Duration::from_secs(20)))
+            .http_status_as_error(false)
+    };
+    let agent: ureq::Agent = match &pinned {
+        Some(target) => target.agent_from(consent_config()),
+        None => consent_config().build().into(),
+    };
     let scope_query = requester
         .as_ref()
         .and_then(|entry| entry.scope.as_ref())
@@ -5441,7 +5668,7 @@ fn station_native_consent_review_blocking(
         }
     }
     let review_url =
-        format!("{origin}/api/consent/requests/{request_id}/native-review{scope_query}");
+        format!("{send_origin}/api/consent/requests/{request_id}/native-review{scope_query}");
     let (status, body) = consent_broker_post(
         &agent,
         &review_url,
@@ -5498,7 +5725,7 @@ fn station_native_consent_review_blocking(
         }
     }
     let decide_url =
-        format!("{origin}/api/consent/requests/{request_id}/native-decide{scope_query}");
+        format!("{send_origin}/api/consent/requests/{request_id}/native-decide{scope_query}");
     let decide_body = serde_json::json!({
         "decision": if approved { "approve" } else { "deny" },
         "nonce": review.nonce,
@@ -5854,6 +6081,7 @@ fn station_native_pairing_exchange_blocking(
             client_instance_id,
             device_id: device.id.clone(),
             device_kind: device.kind.clone(),
+            host_binding: None,
             expires_at: now + Duration::from_secs(120),
             phase: NativePairingPhase::AwaitingRequiresAuth,
         },
@@ -6093,6 +6321,7 @@ fn publish_authenticated_native_enrollment(
         client_instance_id: route.surface.client_instance_id.clone(),
         device_id: authenticated.device_id().into(),
         device_kind: "device".into(),
+        host_binding: None,
         expires_at: SystemTime::now() + Duration::from_secs(120),
         phase: if resumed {
             NativePairingPhase::RequiresAuthPersisted {
@@ -6401,7 +6630,11 @@ fn credential_vault_commit_pairing_with_custody(
         &entry.client_instance_id,
         &entry.device_id,
         &entry.device_kind,
-    );
+    )
+    .and_then(|metadata| match &entry.host_binding {
+        Some(binding) => metadata.with_host_binding(binding),
+        None => Ok(metadata),
+    });
     let metadata = match custody_metadata {
         Ok(metadata) => metadata,
         Err(error) => {
@@ -6551,13 +6784,24 @@ fn native_profile_lock_birth<R: Runtime>(
 ) -> Result<Option<String>, String> {
     static CURRENT_BIRTH: std::sync::OnceLock<(u32, String)> = std::sync::OnceLock::new();
     profile_lock_birth_with_current_process_cache(pid, &CURRENT_BIRTH, || {
-        let resource_dir = desktop_runtime_resource_dir(app)
-            .map_err(|error| format!("locate packaged process identity authority: {error}"))?;
-        profile_lock_birth_observation(pid, profile_lock_birth_bridge(&resource_dir, pid))
+        #[cfg(any(feature = "remote-client", feature = "managed-host"))]
+        {
+            let _ = app;
+            return Ok(profile_process_identity::birth(pid));
+        }
+        #[cfg(not(any(feature = "remote-client", feature = "managed-host")))]
+        {
+            let resource_dir = desktop_runtime_resource_dir(app)
+                .map_err(|error| format!("locate packaged process identity authority: {error}"))?;
+            profile_lock_birth_observation(pid, profile_lock_birth_bridge(&resource_dir, pid))
+        }
     })
 }
 
-#[cfg(not(mobile))]
+#[cfg(all(
+    not(mobile),
+    any(not(any(feature = "remote-client", feature = "managed-host")), test)
+))]
 fn profile_lock_birth_observation(
     pid: u32,
     result: Result<String, RegistryBridgeFailure>,
@@ -7440,6 +7684,8 @@ async fn station_profile_store_read(
     app: AppHandle,
     authority: State<'_, NativeProfileAuthority>,
 ) -> Result<String, String> {
+    #[cfg(all(not(mobile), feature = "managed-host"))]
+    managed_host::wait(&app).await;
     let authority = authority.inner().clone();
     run_saved_station_command(move || station_profile_store_read_blocking(&app, &authority)).await
 }
@@ -8087,6 +8333,9 @@ fn station_ensure_bundled_local_profile_blocking(
     authority: NativeProfileAuthority,
     pending: NativePendingPairingCredentials,
 ) -> Result<Option<String>, String> {
+    if desktop_client_only(&app) {
+        return Ok(None);
+    }
     let state = app
         .try_state::<DesktopServerState>()
         .ok_or_else(|| "Desktop startup readiness is not initialized.".to_string())?;
@@ -8760,6 +9009,12 @@ fn station_local_self_provision_blocking(
     pending: NativePendingPairingCredentials,
     profile_name: String,
 ) -> Result<(), NativeCommandError> {
+    if desktop_client_only(&app) {
+        return Err(NativeCommandError::new(
+            "local_profile_not_owned",
+            "This app has no active local host.",
+        ));
+    }
     let store = parse_station_profile_store(&read_station_profile_contents(&app)?)?;
     let profile = selected_profile_from_store(&store, &profile_name)?;
     // A local-service-shaped profile is not necessarily owned by this desktop
@@ -8770,6 +9025,13 @@ fn station_local_self_provision_blocking(
             "local_profile_not_owned",
             "only this desktop channel's local Station may self-provision",
         ));
+    }
+    // The probe and exchange below send a credential over plain loopback
+    // HTTP. A host-enrolled credential (#6019) never takes that path, even if
+    // its saved Station was edited to look like this channel's own.
+    if let Some(reference) = &profile.credential_ref {
+        refuse_unpinned_credential(reference)
+            .map_err(|message| NativeCommandError::new("local_profile_not_owned", message))?;
     }
     let state = app.try_state::<DesktopServerState>().ok_or_else(|| {
         NativeCommandError::new(
@@ -8888,6 +9150,7 @@ fn station_local_self_provision_blocking(
                     client_instance_id: client_instance_id.clone(),
                     device_id: device.id,
                     device_kind: device.kind,
+                    host_binding: None,
                     expires_at: now + Duration::from_secs(120),
                     phase: NativePairingPhase::AwaitingRequiresAuth,
                 },
@@ -9762,6 +10025,7 @@ async fn open_workspace_pane_pop_out(
     let label = format!("workspace-pane-pop-out-{}", uuid::Uuid::new_v4());
     WebviewWindowBuilder::new(&app, &label, WebviewUrl::App("index.html".into()))
         .title("Station workspace pane")
+        .browser_accelerator_keys(false)
         .decorations(!cfg!(target_os = "windows"))
         .initialization_script(format!(
             "window.history.replaceState(null, '', {route_json});"
@@ -9783,6 +10047,11 @@ struct RegistryInstanceEntry {
     port: Option<u16>,
     pid: Option<u32>,
     pid_alive: Option<bool>,
+    /// Fail-closed: the process is proven to be the one that registered.
+    /// `pid_alive` fences a second writer and stays fail-open; trusting a
+    /// service needs this (#6020 L10). An older bridge omits it.
+    #[serde(default)]
+    identity_verified: Option<bool>,
 }
 
 #[cfg(not(mobile))]
@@ -10146,10 +10415,12 @@ fn ensure_home_schema_and_supervisor_birth(
         .ok_or(RegistryBridgeFailure::SupervisorIdentity)
 }
 
-/// The packaged Node bridge owns the cross-platform process-birth authority.
-/// Native lock code deliberately asks that same authority rather than adding a
-/// second Rust-specific liveness probe with different PID-reuse semantics.
-#[cfg(not(mobile))]
+/// Host bundles keep using the shared process-identity implementation.
+/// The remote client has no Node binary and checks native parity in tests.
+#[cfg(all(
+    not(mobile),
+    not(any(feature = "remote-client", feature = "managed-host"))
+))]
 fn profile_lock_birth_bridge(
     resource_dir: &Path,
     pid: u32,
@@ -10361,13 +10632,32 @@ fn packaged_node_from_executable_observation(
 }
 
 #[cfg(not(mobile))]
-fn desktop_node_command(shell_path: &str) -> std::io::Result<Command> {
-    let executable = if cfg!(debug_assertions) {
+fn desktop_node_command(resource_dir: &Path, shell_path: &str) -> std::io::Result<Command> {
+    if cfg!(feature = "managed-host") && !resource_dir.is_absolute() {
+        return Err(std::io::Error::other("No verified local host is active."));
+    }
+    let executable = if cfg!(feature = "managed-host") {
+        resource_dir.join("runtime").join(if cfg!(windows) {
+            "node.exe"
+        } else {
+            "bin/node"
+        })
+    } else if cfg!(debug_assertions) {
         PathBuf::from("node")
     } else {
         desktop_node_executable(&std::env::current_exe()?, false)?
     };
     let mut command = Command::new(&executable);
+    if cfg!(feature = "managed-host") {
+        command
+            .env_remove("NODE_OPTIONS")
+            .env_remove("NODE_PATH")
+            .env_remove("NODE_COMPILE_CACHE")
+            .env_remove("LD_PRELOAD")
+            .env_remove("LD_LIBRARY_PATH")
+            .env_remove("DYLD_INSERT_LIBRARIES")
+            .env_remove("DYLD_LIBRARY_PATH");
+    }
     command.env("PATH", shell_path);
     Ok(command)
 }
@@ -10380,7 +10670,7 @@ fn build_registry_bridge_command(
     operation: &str,
     shell_path: &str,
 ) -> std::io::Result<Command> {
-    let mut command = desktop_node_command(shell_path)?;
+    let mut command = desktop_node_command(resource_dir, shell_path)?;
     command
         .arg(registry_bridge_script_path(resource_dir))
         .arg(operation)
@@ -10457,7 +10747,7 @@ fn build_sidecar_command(
     boot_id: &str,
     explicit_station_root: Option<std::ffi::OsString>,
 ) -> std::io::Result<Command> {
-    let mut command = desktop_node_command(&context.shell_path)?;
+    let mut command = desktop_node_command(&context.resource_dir, &context.shell_path)?;
     command
         // The same young-generation cap the process supervisor gives each
         // core it forks: V8 otherwise sizes new space from host memory and
@@ -10517,6 +10807,15 @@ fn build_sidecar_command(
             command.env_remove("STATION_DESKTOP_CHANNEL");
         }
     }
+    command.env_remove("STATION_DESKTOP_UPDATE_BOOT");
+    #[cfg(feature = "managed-host")]
+    command
+        .env("STATION_DESKTOP_UPDATE_BOOT", boot_id)
+        .env(
+            "STATION_DESKTOP_CHANNEL",
+            context.channel.as_deref().unwrap_or("dev"),
+        )
+        .stdin(Stdio::piped());
     match context.pinned_port {
         Some(port) => {
             command
@@ -13853,7 +14152,12 @@ struct SidecarRuntimeContext {
 
 #[cfg(not(mobile))]
 enum SupervisorMessage {
-    Listening { generation: u64, port: u16 },
+    #[cfg(feature = "managed-host")]
+    Update(managed_update::Event),
+    Listening {
+        generation: u64,
+        port: u16,
+    },
     Restart,
     Shutdown,
 }
@@ -13993,6 +14297,7 @@ fn attached_service_status(app: &AppHandle, id: &str, port: u16) -> BundledServe
         desktop_log_path,
         fail_closed: false,
         ownership: ServerOwnership::Service,
+        managed_host: false,
         can_run_in_background: false,
         message,
         detail,
@@ -14046,6 +14351,7 @@ fn unowned_home_status_fields(
         // Determinate, not fail-closed: we read the registry and it answered.
         fail_closed: false,
         ownership: ServerOwnership::None,
+        managed_host: false,
         can_run_in_background: false,
         message,
         detail: Some(detail),
@@ -14075,6 +14381,7 @@ fn unavailable_status(app: &AppHandle, message: String, detail: String) -> Bundl
         desktop_log_path,
         fail_closed: true,
         ownership: ServerOwnership::None,
+        managed_host: false,
         can_run_in_background: false,
         message,
         detail: Some(detail),
@@ -14177,6 +14484,17 @@ pub(crate) fn invalidate_home_ownership<R: tauri::Runtime>(app: &AppHandle<R>) {
 
 #[cfg(not(mobile))]
 fn refresh_home_ownership_if_stale(state: &DesktopServerState) {
+    if cfg!(feature = "remote-client")
+        || state
+            .supervisor
+            .context
+            .launch
+            .resource_dir
+            .as_os_str()
+            .is_empty()
+    {
+        return;
+    }
     refresh_home_ownership_with(state, || {
         owner_for_decision(decide_home_ownership_from_runtime(
             &state.supervisor.context.launch.resource_dir,
@@ -14267,6 +14585,13 @@ pub(crate) fn desktop_owner_snapshot(app: &AppHandle) -> DesktopOwnerSnapshot {
 
 #[cfg(not(mobile))]
 fn unified_server_status(app: &AppHandle) -> BundledServerStatus {
+    if desktop_client_only(app) {
+        return unowned_home_status(
+            app,
+            "Connect to a Station.".into(),
+            "This client does not start a local Station.".into(),
+        );
+    }
     let Some(state) = app.try_state::<DesktopServerState>() else {
         return unavailable_status(
             app,
@@ -14301,8 +14626,39 @@ fn unified_server_status(app: &AppHandle) -> BundledServerStatus {
 }
 
 #[cfg(not(mobile))]
+fn desktop_client_only<R: Runtime>(app: &AppHandle<R>) -> bool {
+    #[cfg(feature = "managed-host")]
+    if app.try_state::<managed_host::Setup>().is_some() {
+        return true;
+    }
+    let _ = app;
+    cfg!(feature = "remote-client")
+}
+
+#[cfg(not(mobile))]
+#[tauri::command]
+async fn desktop_setup(
+    window: tauri::WebviewWindow,
+    app: AppHandle,
+    action: String,
+) -> Result<&'static str, &'static str> {
+    if window.label() != "main" {
+        return Ok("unavailable");
+    }
+    #[cfg(feature = "managed-host")]
+    return managed_host::handle(app, action).await;
+    #[cfg(not(feature = "managed-host"))]
+    {
+        let _ = (app, action);
+        Ok("unavailable")
+    }
+}
+
+#[cfg(not(mobile))]
 #[tauri::command]
 async fn bundled_server_status(app: AppHandle) -> BundledServerStatus {
+    #[cfg(all(not(mobile), feature = "managed-host"))]
+    managed_host::wait(&app).await;
     unified_server_status(&app)
 }
 
@@ -14369,6 +14725,7 @@ fn apply_supervisor_input(
 #[cfg(not(mobile))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum SidecarSpawnFailureAction {
+    UnconfirmedExit,
     Fatal,
     Retry,
 }
@@ -14436,7 +14793,12 @@ fn spawn_sidecar_child(
         &context.registry_id,
         serde_json::json!({"type":"sidecar","status":"starting","port":context.launch.pinned_port.unwrap_or(0),"pid":child.id()}),
     )) {
-        terminate_desktop_child(&mut child);
+        if !terminate_desktop_child(&mut child) {
+            return Err(SidecarSpawnFailure {
+                action: SidecarSpawnFailureAction::UnconfirmedExit,
+                detail: "Station could not confirm the unfenced server stopped.".into(),
+            });
+        }
         return Err(SidecarSpawnFailure {
             action: SidecarSpawnFailureAction::Retry,
             detail: "Station could not fence its spawned sidecar; the child was stopped.".into(),
@@ -14456,6 +14818,15 @@ fn spawn_sidecar_stdout_reader(
         .spawn(move || {
             for line in BufReader::new(stdout).lines() {
                 let Ok(line) = line else { break };
+                #[cfg(feature = "managed-host")]
+                if line.len() <= 512 && line.starts_with("{\"event\":\"desktop-restart\",") {
+                    if let Ok(frame) = serde_json::from_str(&line) {
+                        let _ = tx.send(SupervisorMessage::Update(managed_update::Event::Reply(
+                            generation, frame,
+                        )));
+                    }
+                    continue;
+                }
                 if let Some(listening) = parse_generation_tagged_listening(generation, &line) {
                     let _ = tx.send(SupervisorMessage::Listening {
                         generation: listening.generation,
@@ -14579,7 +14950,7 @@ fn drain_sidecar_stderr_reader(reader: thread::JoinHandle<()>, complete: Receive
 }
 
 #[cfg(not(mobile))]
-fn terminate_desktop_child(child: &mut Child) {
+fn terminate_desktop_child(child: &mut Child) -> bool {
     #[cfg(unix)]
     {
         let _ = Command::new("/bin/kill")
@@ -14595,25 +14966,28 @@ fn terminate_desktop_child(child: &mut Child) {
     }
     for _ in 0..20 {
         if child.try_wait().ok().flatten().is_some() {
-            return;
+            return true;
         }
         thread::sleep(Duration::from_millis(50));
     }
     let _ = child.kill();
-    let _ = child.wait();
+    child.wait().is_ok()
 }
 
 #[cfg(not(mobile))]
-fn reap_sidecar(supervisor: &Arc<ServerSupervisor>) {
-    if let Some(mut child) = supervisor
+fn reap_sidecar(supervisor: &Arc<ServerSupervisor>) -> bool {
+    let stopped = if let Some(mut child) = supervisor
         .child
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner())
         .take()
     {
-        terminate_desktop_child(&mut child);
-    }
+        terminate_desktop_child(&mut child)
+    } else {
+        false
+    };
     drain_sidecar_stderr(supervisor);
+    stopped
 }
 
 #[cfg(not(mobile))]
@@ -14623,6 +14997,29 @@ fn run_sidecar_supervisor(
     rx: Receiver<SupervisorMessage>,
 ) {
     let mut generation = 0_u64;
+    #[cfg(feature = "managed-host")]
+    let mut trial: Option<managed_update::Trial> = None;
+    #[cfg(feature = "managed-host")]
+    let recover = |stopped: bool| {
+        if !stopped {
+            exit_desktop_home_preparation_failure(
+                &app, "Station couldn’t stop the local host", "Recovery paused.",
+                "Station could not confirm the trial server exited. Close it before reopening Station.",
+            );
+            return false;
+        }
+        if let Err(reason) = managed_update::recover(&app, &supervisor.context.launch.station_home)
+        {
+            exit_desktop_home_preparation_failure(
+                &app,
+                "Station couldn’t recover the local host",
+                "Startup stopped safely.",
+                reason,
+            );
+            return false;
+        }
+        true
+    };
     loop {
         if supervisor.shutting_down.load(Ordering::SeqCst) {
             return;
@@ -14664,6 +15061,8 @@ fn run_sidecar_supervisor(
                     .child
                     .lock()
                     .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(child);
+                #[cfg(feature = "managed-host")]
+                managed_update::spawned(&app, generation);
                 apply_supervisor_input(&supervisor, SupervisorInput::Spawned);
                 {
                     let mut status = supervisor
@@ -14678,6 +15077,22 @@ fn run_sidecar_supervisor(
                 true
             }
             Err(error) => {
+                if error.action == SidecarSpawnFailureAction::UnconfirmedExit {
+                    exit_desktop_home_preparation_failure(
+                        &app,
+                        "Station couldn’t stop the local host",
+                        "Startup stopped safely.",
+                        &error.detail,
+                    );
+                    return;
+                }
+                #[cfg(feature = "managed-host")]
+                if trial.take().is_some() {
+                    if !recover(true) {
+                        return;
+                    }
+                    continue;
+                }
                 if error.action == SidecarSpawnFailureAction::Fatal {
                     let _ = release_sidecar_registry_bridge(
                         &supervisor.context.launch.resource_dir,
@@ -14733,7 +15148,25 @@ fn run_sidecar_supervisor(
             } else {
                 Duration::from_millis(150)
             };
+            #[cfg(feature = "managed-host")]
+            if trial.as_ref().is_some_and(managed_update::Trial::expired) {
+                trial = None;
+                if !recover(reap_sidecar(&supervisor)) {
+                    return;
+                }
+                break;
+            }
             match rx.recv_timeout(interval) {
+                #[cfg(feature = "managed-host")]
+                Ok(SupervisorMessage::Update(event)) => {
+                    if trial.is_none() && running {
+                        managed_update::receive(&app, &supervisor, event);
+                    } else {
+                        managed_update::offline(&app, event);
+                    }
+                }
+                #[cfg(feature = "managed-host")]
+                Ok(SupervisorMessage::Restart) if trial.is_some() => continue,
                 Ok(SupervisorMessage::Shutdown) => {
                     reap_sidecar(&supervisor);
                     let _ = release_sidecar_registry_bridge(
@@ -14795,6 +15228,16 @@ fn run_sidecar_supervisor(
                         crate::tray::kick(&app);
                         return;
                     }
+                    #[cfg(feature = "managed-host")]
+                    if let Some(candidate) = trial.take() {
+                        if !managed_update::confirm(&app, &supervisor, &candidate, generation, port)
+                        {
+                            if !recover(reap_sidecar(&supervisor)) {
+                                return;
+                            }
+                            break;
+                        }
+                    }
                     // Running is published only after its registry claim is
                     // durable; otherwise the UI would assert ownership that
                     // no other process can observe.
@@ -14839,6 +15282,43 @@ fn run_sidecar_supervisor(
                         // fail-closed marker written immediately before exit
                         // must win over retry classification.
                         drain_sidecar_stderr(&supervisor);
+                        #[cfg(feature = "managed-host")]
+                        {
+                            if trial.take().is_some() {
+                                if !recover(true) {
+                                    return;
+                                }
+                                break;
+                            }
+                            if !supervisor.shutting_down.load(Ordering::SeqCst) {
+                                match managed_update::begin(
+                                    &app,
+                                    &supervisor.context.launch.station_home,
+                                    code,
+                                ) {
+                                    Ok(Some(candidate)) => {
+                                        apply_supervisor_input(
+                                            &supervisor,
+                                            SupervisorInput::ManualRestart,
+                                        );
+                                        observe_startup_loss(&app, generation);
+                                        trial = Some(candidate);
+                                        crate::tray::kick(&app);
+                                        break;
+                                    }
+                                    Ok(None) => {}
+                                    Err(reason) => {
+                                        exit_desktop_home_preparation_failure(
+                                            &app,
+                                            "Station couldn’t recover the local host",
+                                            "Startup stopped safely.",
+                                            reason,
+                                        );
+                                        return;
+                                    }
+                                }
+                            }
+                        }
                         let _ = release_sidecar_registry_bridge(
                             &supervisor.context.launch.resource_dir,
                             &supervisor.context.launch.station_home,
@@ -14909,6 +15389,11 @@ fn drive_supervisor_effects(
                         return true;
                     }
                     Err(RecvTimeoutError::Timeout) => return true,
+                    #[cfg(feature = "managed-host")]
+                    Ok(SupervisorMessage::Update(event)) => {
+                        managed_update::offline(app, event);
+                        return true;
+                    }
                     Ok(SupervisorMessage::Listening { .. }) => return true,
                 }
             }
@@ -14933,6 +15418,10 @@ fn drive_supervisor_effects(
                                 return true;
                             }
                             Ok(SupervisorMessage::Shutdown) | Err(_) => return false,
+                            #[cfg(feature = "managed-host")]
+                            Ok(SupervisorMessage::Update(event)) => {
+                                managed_update::offline(app, event)
+                            }
                             Ok(SupervisorMessage::Listening { .. }) => crate::tray::kick(app),
                         }
                     }
@@ -15178,6 +15667,26 @@ pub fn run() {
         std::process::exit(1);
     }
 
+    // #6060: a person may replace the bundled interface with a pinned build
+    // folder on this device. Offered from this machine's facts alone; when it
+    // is not offered, the bundled assets are served exactly as before.
+    #[cfg(not(mobile))]
+    let custom_frontend_offered = custom_frontend::offered(
+        native_app_channel(&context.config().identifier, cfg!(debug_assertions)),
+        cfg!(target_os = "macos"),
+        !tauri::is_dev(),
+        managed_update_policy::installed_anywhere(
+            std::env::var(managed_update_policy::TEST_FILE_ENV)
+                .ok()
+                .as_deref(),
+        ),
+    );
+    #[cfg(not(mobile))]
+    let mut context = context;
+    #[cfg(not(mobile))]
+    let custom_frontend_state = custom_frontend_offered
+        .then(|| custom_frontend::CustomFrontend::new(custom_frontend::install(&mut context)));
+
     // Dev-build narration, BEFORE any plugin exists. A `tauri dev` build
     // shares its single-instance scope with the installed stable app (both
     // use the base `tauri.conf.json` identifier; only nightly's differs), so
@@ -15219,6 +15728,10 @@ If a stable instance is running, this launch will focus its window and exit.",
     let updater_endpoints = desktop_updater_endpoints(&context.config().plugins.0);
     #[cfg(not(mobile))]
     let updater_channel = native_app_channel(&context.config().identifier, cfg!(debug_assertions));
+    // Development host downloads use Nightly and must respect a policy
+    // excluding Nightly even when the app itself has no updater feed.
+    #[cfg(all(not(mobile), feature = "managed-host"))]
+    let updater_channel = managed_host::release_channel(updater_channel);
     #[cfg(mobile)]
     let log_dir_writable = true;
 
@@ -15429,7 +15942,9 @@ If a stable instance is running, this launch will focus its window and exit.",
     // iOS-only, with its own capability file (ios-fold.json) for the same
     // ACL reason as the plugins above.
     #[cfg(target_os = "ios")]
-    let builder = builder.plugin(tauri_plugin_station_fold::init());
+    let builder = builder
+        .plugin(tauri_plugin_station_fold::init())
+        .plugin(tauri_plugin_station_project_browser::init());
     let builder = builder
         .manage(NativeProfileAuthority::default())
         .manage(NativePendingPairingCredentials::default())
@@ -15457,11 +15972,21 @@ If a stable instance is running, this launch will focus its window and exit.",
         .manage(ssh_launcher::SshLaunches::default());
 
     #[cfg(not(mobile))]
-    let builder = desktop_companion::with_desktop_menu(builder);
+    let builder = match custom_frontend_state {
+        Some(state) => builder.manage(state),
+        None => builder,
+    };
+    #[cfg(not(mobile))]
+    let builder = desktop_companion::with_desktop_menu(builder, custom_frontend_offered);
 
     #[cfg(not(mobile))]
     let desktop_invoke_handler: fn(tauri::ipc::Invoke<tauri::Wry>) -> bool = tauri::generate_handler![
+        #[cfg(any(target_os = "macos", target_os = "linux", windows))]
+        audio_activity::station_audio_activity,
         desktop_companion::station_desktop_quit,
+        project_browser::station_project_browser,
+        #[cfg(target_os = "linux")]
+        tray::station_linux_tray_actions,
         #[cfg(target_os = "linux")]
         desktop_companion::station_desktop_open_devtools,
         #[cfg(target_os = "windows")]
@@ -15535,6 +16060,8 @@ If a stable instance is running, this launch will focus its window and exit.",
         native_route_authorization::station_profile_refresh_routes,
         station_ensure_bundled_local_profile,
         station_local_self_provision,
+        pinned_local_service::station_local_service_offer,
+        pinned_local_service::station_local_service_connect,
         station_native_http_request,
         station_native_public_handshake,
         station_native_http_cancel,
@@ -15553,6 +16080,9 @@ If a stable instance is running, this launch will focus its window and exit.",
         open_local_browser_preview_window,
         open_workspace_pane_pop_out,
         bundled_server_status,
+        desktop_setup,
+        #[cfg(feature = "managed-host")]
+        managed_update::managed_host_update,
         open_desktop_tray_menu,
         tray::take_pending_tray_navigation,
         tray::ack_pending_tray_navigation,
@@ -15592,6 +16122,10 @@ If a stable instance is running, this launch will focus its window and exit.",
     #[cfg(mobile)]
     let builder = builder.invoke_handler(tauri::generate_handler![
         native_capability_report,
+        #[cfg(target_os = "ios")]
+        native_previews::station_attention_badge,
+        #[cfg(target_os = "ios")]
+        project_browser::station_project_browser,
         ios_network_path::station_native_network_path,
         native_relay_redemption::station_native_device_binding_candidate,
         native_relay_redemption::station_native_device_binding_self_receipt,
@@ -15668,6 +16202,11 @@ If a stable instance is running, this launch will focus its window and exit.",
 
     let app = builder
         .setup(move |app| {
+            #[cfg(target_os = "macos")]
+            chat_close_shortcut::install(
+                app.handle().clone(),
+                objc2::MainThreadMarker::new().expect("Tauri setup runs on the main thread"),
+            );
             {
                 let app = app.handle().clone();
                 let _ = tauri::async_runtime::spawn_blocking(move || {
@@ -15720,7 +16259,16 @@ If a stable instance is running, this launch will focus its window and exit.",
                 &updater_endpoints,
             );
             #[cfg(not(mobile))]
+            #[cfg(feature = "managed-host")]
+            let allow_host_download = matches!(managed_update_route, managed_update_policy::UpdateRoute::Default);
+            #[cfg(not(mobile))]
             desktop_update::manage(app.handle(), updater_configured, managed_update_route);
+            // Starts on the bundled frontend; a saved custom frontend loads
+            // only once its person confirms it again (#6060).
+            #[cfg(not(mobile))]
+            if custom_frontend_offered {
+                custom_frontend::resume_at_launch(app.handle());
+            }
 
             #[cfg(not(mobile))]
             {
@@ -15751,11 +16299,11 @@ If a stable instance is running, this launch will focus its window and exit.",
                         }
                     }
                 }
-                let resource_dir = desktop_runtime_resource_dir(app.handle())?;
                 let packaged_channel = admit_native_startup_channel(
                     &app.config().identifier,
                     cfg!(debug_assertions),
                 ).map_err(|error| std::io::Error::new(std::io::ErrorKind::PermissionDenied, error))?;
+                let finish = move |app: &AppHandle, resource_dir: PathBuf| -> Result<(), Box<dyn std::error::Error>> {
                 let station_home = service_state::resolve_station_home_for_channel(
                     packaged_channel.map(std::ffi::OsStr::new),
                 );
@@ -15768,75 +16316,99 @@ If a stable instance is running, this launch will focus its window and exit.",
                     station_root.display(),
                     station_home.display()
                 );
-                let mut supervisor_birth = None;
-                let mut supervisor_identity_failed = false;
-                let prepared_home = prepare_desktop_station_storage(
-                    &app.config().identifier,
-                    cfg!(debug_assertions),
-                    station_home.clone(),
-                    &station_root,
-                    |home| {
-                        ensure_home_schema_and_supervisor_birth(&resource_dir, home)
-                            .map(|birth| { supervisor_birth = Some(birth); })
-                            .map_err(|error| match error {
-                                RegistryBridgeFailure::SupervisorIdentity => {
-                                    supervisor_identity_failed = true;
-                                    "The local process helper could not establish this desktop process's birth identity. Check the desktop logs and relaunch Station.".to_string()
-                                },
-                                RegistryBridgeFailure::HomeSchema => "This folder contains data without a compatible Station schema. Keep it intact and select a new empty folder or restore a compatible Station home.".to_string(),
-                                RegistryBridgeFailure::Invocation => NODE_RUNTIME_FAILURE.to_string(),
-                                RegistryBridgeFailure::Timeout => NODE_BRIDGE_TIMEOUT.to_string(),
-                                _ => "The local storage helper did not return a valid result. Check the desktop logs before changing this folder.".to_string(),
-                            })
-                    },
-                    |fresh_schema| ensure_station_profile_store_genesis_after_schema(&app.handle(), &station_root, fresh_schema),
-                );
-                let station_home = match prepared_home {
-                    Ok(home) => home,
-                    Err(error) => {
+                // Profiles are shared with the CLI. A remote client needs only
+                // this store, even when an unrelated local home already exists.
+                let (station_home, preparation_kind, supervisor_birth) = if desktop_client_only(app) {
+                    if let Err(error) = ensure_station_profile_store_genesis(app, &station_root) {
                         if error.starts_with("saved Station metadata is missing from an initialized or in-progress shared root") {
-                            offer_legacy_profile_store_recovery(app.handle(), station_root.clone());
+                            offer_legacy_profile_store_recovery(app, station_root.clone());
+                        } else {
+                            let (title, message) = desktop_home_preparation_failure_copy(&error);
+                            exit_desktop_home_preparation_failure(app, title, message, &error);
+                        }
+                        return Ok(());
+                    }
+                    let birth = native_profile_lock_birth(app, std::process::id())?;
+                    (station_home, None, birth)
+                } else {
+                    let mut supervisor_birth = None;
+                    let mut supervisor_identity_failed = false;
+                    let prepared_home = prepare_desktop_station_storage(
+                        &app.config().identifier,
+                        cfg!(debug_assertions),
+                        station_home.clone(),
+                        &station_root,
+                        |home| {
+                            ensure_home_schema_and_supervisor_birth(&resource_dir, home)
+                                .map(|birth| { supervisor_birth = Some(birth); })
+                                .map_err(|error| match error {
+                                    RegistryBridgeFailure::SupervisorIdentity => {
+                                        supervisor_identity_failed = true;
+                                        "The local process helper could not establish this desktop process's birth identity. Check the desktop logs and relaunch Station.".to_string()
+                                    },
+                                    RegistryBridgeFailure::HomeSchema => "This folder contains data without a compatible Station schema. Keep it intact and select a new empty folder or restore a compatible Station home.".to_string(),
+                                    RegistryBridgeFailure::Invocation => NODE_RUNTIME_FAILURE.to_string(),
+                                    RegistryBridgeFailure::Timeout => NODE_BRIDGE_TIMEOUT.to_string(),
+                                    _ => "The local storage helper did not return a valid result. Check the desktop logs before changing this folder.".to_string(),
+                                })
+                        },
+                        |fresh_schema| ensure_station_profile_store_genesis_after_schema(app, &station_root, fresh_schema),
+                    );
+                    let station_home = match prepared_home {
+                        Ok(home) => home,
+                        Err(error) => {
+                            if error.starts_with("saved Station metadata is missing from an initialized or in-progress shared root") {
+                                offer_legacy_profile_store_recovery(app, station_root.clone());
+                                return Ok(());
+                            }
+                            let (title, message) = desktop_home_preparation_failure_copy(&error);
+                            exit_desktop_home_preparation_failure(
+                                app,
+                                if supervisor_identity_failed { "Station could not establish supervisor identity" } else { title },
+                                if supervisor_identity_failed { "Station could not verify its desktop process identity. Review the desktop logs, then relaunch Station." } else { message },
+                                &error,
+                            );
                             return Ok(());
                         }
-                        let (title, message) = desktop_home_preparation_failure_copy(&error);
-                        exit_desktop_home_preparation_failure(
-                            app.handle(),
-                            if supervisor_identity_failed { "Station could not establish supervisor identity" } else { title },
-                            if supervisor_identity_failed { "Station could not verify its desktop process identity. Review the desktop logs, then relaunch Station." } else { message },
-                            &error,
-                        );
-                        return Ok(());
-                    }
+                    };
+                    let preparation_kind = match prepare_runtime_registry_bridge(
+                        &resource_dir,
+                        &station_root,
+                        &station_home,
+                    ) {
+                        Ok(kind) => kind,
+                        Err(error) => {
+                            let detail = runtime_bridge_failure_detail(&error);
+                            let (title, message) = desktop_home_preparation_failure_copy(detail);
+                            exit_desktop_home_preparation_failure(app, title, message, detail);
+                            return Ok(());
+                        }
+                    };
+                    log::info!(
+                        "desktop runtime preparation completed: kind={}",
+                        preparation_kind.as_str()
+                    );
+                    (station_home, Some(preparation_kind), supervisor_birth)
                 };
-                let preparation_kind = match prepare_runtime_registry_bridge(
-                    &resource_dir,
-                    &station_root,
-                    &station_home,
-                ) {
-                    Ok(kind) => kind,
-                    Err(error) => {
-                        let detail = runtime_bridge_failure_detail(&error);
-                        let (title, message) = desktop_home_preparation_failure_copy(detail);
-                        exit_desktop_home_preparation_failure(app.handle(), title, message, detail);
-                        return Ok(());
-                    }
-                };
-                log::info!(
-                    "desktop runtime preparation completed: kind={}",
-                    preparation_kind.as_str()
-                );
                 let home = std::env::var("HOME").unwrap_or_default();
                 let log_dir = app.path().app_log_dir().unwrap_or_else(|_| std::env::temp_dir());
                 let stdout_log = log_dir.join("station-sidecar.log").to_string_lossy().to_string();
                 let stderr_log = log_dir.join("station-sidecar-err.log").to_string_lossy().to_string();
                 let (tx, rx) = channel();
                 let mut status = BundledServerStatus::initial(stdout_log, stderr_log);
+                #[cfg(feature = "managed-host")]
+                {
+                    status.managed_host = app.try_state::<managed_host::InstalledHost>().is_some();
+                }
                 status.desktop_log_path = app.path().app_log_dir().ok().map(|dir| desktop_log_file_path_within(&dir));
-                let pinned_port = resolve_pinned_desktop_port(
-                    std::env::var("STATION_DESKTOP_PORT").ok().as_deref(),
-                    packaged_channel,
-                )
-                .map_err(|error| format!("invalid desktop sidecar port: {error}"))?;
+                let pinned_port = if preparation_kind.is_some() {
+                    resolve_pinned_desktop_port(
+                        std::env::var("STATION_DESKTOP_PORT").ok().as_deref(),
+                        packaged_channel,
+                    ).map_err(|error| format!("invalid desktop sidecar port: {error}"))?
+                } else {
+                    None
+                };
                 let supervisor_birth = supervisor_birth.ok_or("Desktop could not establish supervisor identity.")?;
                 let supervisor = Arc::new(ServerSupervisor {
                     child: Mutex::new(None), status: Arc::new(Mutex::new(status)), stderr_reader: Mutex::new(None), shutting_down: AtomicBool::new(false), tx, thread: Mutex::new(None),
@@ -15845,7 +16417,7 @@ If a stable instance is running, this launch will focus its window and exit.",
                         // it owns one live child claim. `instance_id` is the
                         // server's public identity and therefore remains stable
                         // across that child's supervised boot rotations.
-                        launch: SidecarLaunchContext { resource_dir: resource_dir.clone(), station_root: station_root.clone(), station_home: station_home.clone(), home, shell_path: resolve_login_shell_path(), channel: packaged_channel.map(str::to_owned), pinned_port, supervisor_birth, instance_id: desktop_sidecar_instance_id(packaged_channel, &app.config().identifier) },
+                        launch: SidecarLaunchContext { resource_dir: resource_dir.clone(), station_root: station_root.clone(), station_home: station_home.clone(), home, shell_path: preparation_kind.map(|_| resolve_login_shell_path()).unwrap_or_default(), channel: packaged_channel.map(str::to_owned), pinned_port, supervisor_birth, instance_id: desktop_sidecar_instance_id(packaged_channel, &app.config().identifier) },
                         registry_id: format!("desktop-sidecar-{}", std::process::id()),
                     },
                 });
@@ -15854,10 +16426,24 @@ If a stable instance is running, this launch will focus its window and exit.",
                 // lock — refusing any other live sidecar or service — and
                 // returns the winner, so there is no separate ownership read
                 // for a service to slip past (#2961).
-                let owner = launch_owner(
-                    preparation_kind, &resource_dir, &station_home, &supervisor.context.registry_id,
-                );
+                let owner = if let Some(preparation_kind) = preparation_kind {
+                    launch_owner(
+                        preparation_kind, &resource_dir, &station_home, &supervisor.context.registry_id,
+                    )
+                } else {
+                    DesktopOwner::Unowned
+                };
                 log::info!("desktop atomic host claim selected {owner:?}");
+                #[cfg(feature = "managed-host")]
+                if preparation_kind.is_some() && !owner_owns_reapable_child(owner.clone()) {
+                    exit_desktop_home_preparation_failure(
+                        app,
+                        "Station couldn’t start the local host",
+                        "This app needs exclusive use of the local Station.",
+                        "Check for another running app or service using this home. Station will not connect to it automatically.",
+                    );
+                    return Ok(());
+                }
                 let (readiness, effects) = startup_readiness::transition(
                     &startup_readiness::StartupReadiness::default(),
                     startup_readiness::ReadinessInput::Begin {
@@ -15868,30 +16454,43 @@ If a stable instance is running, this launch will focus its window and exit.",
                     },
                 );
                 #[cfg(target_os = "macos")]
-                if let Some(dispatcher) = native_cover_dispatcher(app.handle().clone()) {
+                if let Some(dispatcher) = native_cover_dispatcher(app.clone()) {
                     app.manage(dispatcher);
                 }
                 app.manage(DesktopServerState { owner: Mutex::new(owner.clone()), supervisor: supervisor.clone(), readiness: Mutex::new(readiness), startup_commit_claim: Mutex::new(StartupCommitClaim::default()), ownership_refresh: Mutex::new(OwnershipRefresh::new()) });
-                replay_native_startup_renderer_observations(app.handle());
-                replay_pending_main_window_activation(app.handle(), &pending_activation);
+                replay_native_startup_renderer_observations(app);
+                replay_pending_main_window_activation(app, &pending_activation);
                 // The tray poll reads this managed ownership state. Starting
                 // it earlier allowed its first poll to see only the
                 // fail-closed initialization placeholder and then stop before
                 // the sidecar could publish its healthy state.
-                tray::init(app.handle())?;
+                tray::init(app)?;
                 // The desktop's single consumer of the notification delivery
                 // feed (#2608); the webview defers to it.
-                notification_feed::start(app.handle())?;
-                if effects.contains(&startup_readiness::ReadinessEffect::RevealMainWindow) { reveal_main_window(app.handle()); }
-                if !cfg!(debug_assertions) { arm_startup_deadline(app.handle().clone(), 1); }
+                notification_feed::start(app)?;
+                if effects.contains(&startup_readiness::ReadinessEffect::RevealMainWindow) { reveal_main_window(app); }
+                if !cfg!(debug_assertions) { arm_startup_deadline(app.clone(), 1); }
                 if let Some(handle) = start_owned_sidecar(owner.clone(), || {
-                    let app_handle = app.handle().clone();
+                    let app_handle = app.clone();
                     let handle = thread::Builder::new().name("station-sidecar-supervisor".into()).spawn(move || run_sidecar_supervisor(supervisor, app_handle, rx))
                         .expect("failed to start Station sidecar supervisor thread");
                     handle
                 }) {
                     *app.state::<DesktopServerState>().supervisor.thread.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(handle);
                 }
+                Ok(())
+                };
+                #[cfg(not(feature = "managed-host"))]
+                finish(app.handle(), desktop_runtime_resource_dir(app.handle())?)?;
+                #[cfg(feature = "managed-host")]
+                managed_host::start(
+                    app.handle().clone(),
+                    updater_channel,
+                    allow_host_download,
+                    service_state::resolve_station_home_for_channel(packaged_channel.map(std::ffi::OsStr::new)),
+                    finish,
+                );
+
             }
 
             let _ = app;
@@ -16072,6 +16671,7 @@ mod tests {
                 client_instance_id: "11111111-1111-4111-8111-111111111111".into(),
                 device_id: "55555555-5555-4555-8555-555555555555".into(),
                 device_kind: "device".into(),
+                host_binding: None,
                 expires_at: SystemTime::now() + Duration::from_secs(120),
                 phase: NativePairingPhase::AwaitingRequiresAuth,
             },
@@ -16372,6 +16972,7 @@ mod tests {
                 client_instance_id: client_instance_id.into(),
                 device_id: "66666666-6666-4666-8666-666666666666".into(),
                 device_kind: "device".into(),
+                host_binding: None,
                 expires_at: SystemTime::now() + Duration::from_secs(120),
                 phase: NativePairingPhase::AwaitingRequiresAuth,
             },
@@ -17272,7 +17873,7 @@ mod tests {
             .find("app.manage(DesktopServerState {")
             .expect("desktop ownership management exists");
         let tray_initialization = source
-            .find("tray::init(app.handle())?;")
+            .find("tray::init(app)?;")
             .expect("tray initialization exists");
 
         assert!(
@@ -17828,7 +18429,7 @@ mod tests {
             .map(|offset| recovery + offset)
             .expect("recovery exits setup successfully instead of returning a Tauri setup error");
         let ownership = source[preparation..]
-            .find("let owner = launch_owner(")
+            .find("launch_owner(")
             .map(|offset| preparation + offset)
             .expect("setup selects ownership only on the prepared path");
         let supervisor = source[preparation..]
@@ -17836,7 +18437,7 @@ mod tests {
             .map(|offset| preparation + offset)
             .expect("setup creates the supervisor on its normal path");
         let tray = source[preparation..]
-            .find("tray::init(app.handle())?;")
+            .find("tray::init(app)?;")
             .map(|offset| preparation + offset)
             .expect("setup initializes the tray on its normal path");
 
@@ -18085,7 +18686,7 @@ mod tests {
             .expect("setup prepares the admitted runtime home");
         let call = &source[preparation
             ..source[preparation..]
-                .find("};\n                log::info!(")
+                .find("desktop runtime preparation completed: kind=")
                 .map(|offset| preparation + offset)
                 .expect("runtime preparation match ends before setup continues")];
         assert!(root < preparation);
@@ -18996,6 +19597,43 @@ mod tests {
         assert!(!finish_startup_commit_claim(&claim, new_epoch, new_epoch));
     }
 
+    #[cfg(not(mobile))]
+    pub(super) fn sidecar_state_fixture(root: &Path) -> DesktopServerState {
+        let (tx, _rx) = channel();
+        let supervisor = Arc::new(ServerSupervisor {
+            child: Mutex::new(None),
+            status: Arc::new(Mutex::new(BundledServerStatus::initial(
+                "out".into(),
+                "err".into(),
+            ))),
+            stderr_reader: Mutex::new(None),
+            shutting_down: AtomicBool::new(false),
+            tx,
+            thread: Mutex::new(None),
+            context: SidecarRuntimeContext {
+                launch: SidecarLaunchContext {
+                    resource_dir: root.into(),
+                    station_root: root.into(),
+                    station_home: root.into(),
+                    home: root.display().to_string(),
+                    shell_path: String::new(),
+                    channel: None,
+                    pinned_port: None,
+                    supervisor_birth: "test-birth".into(),
+                    instance_id: "desktop-sidecar-test".into(),
+                },
+                registry_id: "desktop-sidecar-test".into(),
+            },
+        });
+        DesktopServerState {
+            owner: Mutex::new(DesktopOwner::Sidecar),
+            supervisor,
+            readiness: Mutex::default(),
+            startup_commit_claim: Mutex::default(),
+            ownership_refresh: Mutex::new(OwnershipRefresh::new()),
+        }
+    }
+
     #[test]
     #[cfg(not(mobile))]
     fn successful_proof_releases_the_slot_before_renderer_mount_or_server_loss() {
@@ -19044,39 +19682,11 @@ mod tests {
         assert_eq!(readiness.phase, startup_readiness::ReadinessPhase::Waiting);
 
         let temp = tempfile::tempdir().expect("test home");
-        let (tx, _rx) = channel();
-        let supervisor = Arc::new(ServerSupervisor {
-            child: Mutex::new(None),
-            status: Arc::new(Mutex::new(BundledServerStatus::initial(
-                "out".into(),
-                "err".into(),
-            ))),
-            stderr_reader: Mutex::new(None),
-            shutting_down: AtomicBool::new(false),
-            tx,
-            thread: Mutex::new(None),
-            context: SidecarRuntimeContext {
-                launch: SidecarLaunchContext {
-                    resource_dir: temp.path().into(),
-                    station_root: temp.path().into(),
-                    station_home: temp.path().into(),
-                    home: temp.path().display().to_string(),
-                    shell_path: String::new(),
-                    channel: None,
-                    pinned_port: None,
-                    supervisor_birth: "test-birth".into(),
-                    instance_id: "desktop-sidecar-test".into(),
-                },
-                registry_id: "desktop-sidecar-test".into(),
-            },
-        });
         let app = tauri::test::mock_app();
         assert!(app.manage(DesktopServerState {
-            owner: Mutex::new(DesktopOwner::Sidecar),
-            supervisor,
             readiness: Mutex::new(readiness),
             startup_commit_claim: claim,
-            ownership_refresh: Mutex::new(OwnershipRefresh::new()),
+            ..sidecar_state_fixture(temp.path())
         }));
 
         complete_startup_commit(app.handle(), epoch, |_| {
@@ -19373,7 +19983,28 @@ mod tests {
             port,
             pid,
             pid_alive,
+            identity_verified: pid_alive,
         }
+    }
+
+    #[cfg(not(mobile))]
+    pub(super) fn stage_fixture_node(resources: &Path) {
+        if !cfg!(feature = "managed-host") {
+            return;
+        }
+        let output = Command::new("node")
+            .args(["-p", "process.execPath"])
+            .output()
+            .unwrap();
+        assert!(output.status.success());
+        let executable = String::from_utf8(output.stdout).unwrap();
+        let dest = resources.join("runtime").join(if cfg!(windows) {
+            "node.exe"
+        } else {
+            "bin/node"
+        });
+        std::fs::create_dir_all(dest.parent().unwrap()).unwrap();
+        std::fs::copy(executable.trim(), dest).unwrap();
     }
 
     #[cfg(all(not(mobile), unix))]
@@ -19384,6 +20015,7 @@ mod tests {
         let home = tempfile::tempdir().expect("home");
         std::fs::set_permissions(home.path(), std::fs::Permissions::from_mode(0o700)).unwrap();
         let checkout = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+        stage_fixture_node(resources.path());
         std::fs::create_dir(resources.path().join("dist-server")).unwrap();
         let loader = checkout.join("node_modules/tsx/dist/esm/api/index.cjs");
         let source = checkout.join("src-server/tools/instance-registry-bridge.ts");
@@ -20163,7 +20795,7 @@ mod tests {
     #[cfg(not(mobile))]
     fn sample_sidecar_context(pinned_port: Option<u16>) -> SidecarLaunchContext {
         SidecarLaunchContext {
-            resource_dir: PathBuf::from("/bundle/resources"),
+            resource_dir: std::env::temp_dir().join("bundle/resources"),
             station_root: PathBuf::from("/home/example/.station"),
             station_home: PathBuf::from("/home/example/.station-nightly"),
             home: "/home/example".to_string(),
@@ -20194,7 +20826,20 @@ mod tests {
         let context = sample_sidecar_context(None);
         let command =
             build_sidecar_command(&context, "018f8f10-1df4-7d5b-b1f1-3a5c5dc7a111", None).unwrap();
-        assert_eq!(command.get_program(), "node");
+        if cfg!(feature = "managed-host") {
+            let node =
+                std::env::temp_dir()
+                    .join("bundle/resources/runtime")
+                    .join(if cfg!(windows) {
+                        "node.exe"
+                    } else {
+                        "bin/node"
+                    });
+            assert_eq!(command.get_program(), node);
+            assert!(command_env(&command).contains(&("NODE_OPTIONS".into(), None)));
+        } else {
+            assert_eq!(command.get_program(), "node");
+        }
         assert_eq!(
             command.get_args().collect::<Vec<_>>(),
             vec![
@@ -20203,6 +20848,10 @@ mod tests {
             ]
         );
         let env = command_env(&command);
+        assert!(env.contains(&(
+            "STATION_DESKTOP_UPDATE_BOOT".into(),
+            cfg!(feature = "managed-host").then(|| "018f8f10-1df4-7d5b-b1f1-3a5c5dc7a111".into())
+        )));
         // Removed, not merely unset: the desktop's own environment, such as a
         // development launch from a shell, must not give the server a cache.
         assert!(env.contains(&("NODE_COMPILE_CACHE".into(), None)));
@@ -20233,11 +20882,48 @@ mod tests {
             .ends_with("dist-server/command-station.js"));
     }
 
+    /// #6048: the Wi-Fi listener is the server's own saved setting
+    /// (`lanListenerEnabled`), read from the home. It adds listeners beside
+    /// the loopback one; it never moves the sidecar off loopback, so a home
+    /// that turned it on still gets exactly `STATION_HOST=127.0.0.1` and no
+    /// other bind address.
+    #[cfg(not(mobile))]
+    #[test]
+    fn sidecar_listener_stays_loopback_when_the_home_accepts_wifi_connections() {
+        let temp = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(temp.path().join("config")).unwrap();
+        std::fs::write(
+            temp.path().join("config/app.json"),
+            r#"{"lanListenerEnabled":true,"lanDiscoveryEnabled":true}"#,
+        )
+        .unwrap();
+        let mut context = sample_sidecar_context(None);
+        context.station_home = temp.path().into();
+        let command =
+            build_sidecar_command(&context, "018f8f10-1df4-7d5b-b1f1-3a5c5dc7a111", None).unwrap();
+        let env = command_env(&command);
+        let hosts: Vec<_> = env
+            .iter()
+            .filter(|(name, _)| name.contains("HOST"))
+            .collect();
+        assert_eq!(
+            hosts,
+            vec![&("STATION_HOST".to_string(), Some("127.0.0.1".to_string()))],
+            "the sidecar's only bind address is loopback"
+        );
+        assert!(
+            !env.iter()
+                .any(|(name, _)| name.contains("LAN") || name.contains("LISTEN")),
+            "the desktop passes no Wi-Fi listener preference; the server reads its own setting"
+        );
+    }
+
     #[cfg(not(mobile))]
     #[test]
     fn sidecar_spawn_publishes_child_before_listening() {
         let temp = tempfile::tempdir().unwrap();
         let resources = temp.path().join("resources");
+        stage_fixture_node(&resources);
         std::fs::create_dir_all(resources.join("dist-server")).unwrap();
         std::fs::write(
             resources.join("dist-server/command-station.js"),
@@ -20413,16 +21099,30 @@ mod tests {
     #[test]
     fn registry_bridge_uses_the_recovered_login_shell_path() {
         let command = build_registry_bridge_command(
-            Path::new("/bundle/resources"),
+            &std::env::temp_dir().join("bundle/resources"),
             "read",
             "/custom/node/bin:/usr/bin",
         )
         .unwrap();
-        assert_eq!(command.get_program(), "node");
+        if cfg!(feature = "managed-host") {
+            let node =
+                std::env::temp_dir()
+                    .join("bundle/resources/runtime")
+                    .join(if cfg!(windows) {
+                        "node.exe"
+                    } else {
+                        "bin/node"
+                    });
+            assert_eq!(command.get_program(), node);
+            assert!(command_env(&command).contains(&("NODE_OPTIONS".into(), None)));
+        } else {
+            assert_eq!(command.get_program(), "node");
+        }
         assert_eq!(
             command.get_args().collect::<Vec<_>>(),
             vec![
-                registry_bridge_script_path(Path::new("/bundle/resources")).as_os_str(),
+                registry_bridge_script_path(&std::env::temp_dir().join("bundle/resources"))
+                    .as_os_str(),
                 std::ffi::OsStr::new("read"),
             ]
         );
@@ -23443,6 +24143,7 @@ mod tests {
             client_instance_id: "11111111-1111-4111-8111-111111111111".to_string(),
             device_id: "55555555-5555-4555-8555-555555555555".to_string(),
             device_kind: "device".to_string(),
+            host_binding: None,
             expires_at: SystemTime::now() + Duration::from_secs(60),
             phase: NativePairingPhase::RequiresAuthPersisted {
                 profile_name: "pending".to_string(),

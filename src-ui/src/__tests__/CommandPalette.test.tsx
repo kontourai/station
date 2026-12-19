@@ -1,3 +1,4 @@
+import type { ApprovalAttentionItem } from '@kontourai/station-contracts/attention';
 /**
  * @vitest-environment jsdom
  */
@@ -12,7 +13,14 @@ import {
 } from '@kontourai/station-contracts/workspace-coding-panels';
 import { paneAdaptationFromLayoutTab } from '@kontourai/station-contracts/workspace-pane-layout-adapter';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { useSyncExternalStore } from 'react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { commandFrecencyStorage } from '../components/command-frecency-storage';
@@ -48,6 +56,7 @@ let paneCatalogMock: any = {
 };
 let selectedProjectLayoutMock: string | null = null;
 let messageSearchMock: any = { matches: [], instances: [] };
+let attentionProjection: unknown;
 // The operator read the palette asks for Device hosts: no answer by default,
 // as a refusal or a failed read leaves it.
 const NO_OPERATOR_ANSWER = { data: undefined, isError: true };
@@ -94,6 +103,7 @@ vi.mock('../components/command-palette-utils', async (importOriginal) => {
 vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@kontourai/station-sdk')>()),
   useAgentsQuery: () => ({ data: agentsMock }),
+  useAttentionQuery: () => ({ data: attentionProjection }),
   useProjectsQuery: () => ({ data: projectsMock }),
   useSkillsQuery: () => ({ data: skillsMock }),
   usePersonalLayoutsQuery: () => ({ data: appsMock }),
@@ -129,7 +139,9 @@ const showSurfacePageMock = vi.fn();
 const setProjectMock = vi.fn();
 const setDockStateMock = vi.fn();
 
-vi.mock('../contexts/NavigationContext', () => ({
+vi.mock('../contexts/NavigationContext', async () => ({
+  navigationStore: (await import('../contexts/navigation-store'))
+    .navigationStore,
   // #1418/#1419 review, MEDIUM: `activeChat`/`activeConversation`/
   // `isDockOpen` are read live off the REAL navigationStore singleton
   // (subscribed, so a test's `navigationStore.setActiveChat`/`setDockState`
@@ -308,6 +320,7 @@ afterEach(() => {
   paneCatalogMock = { descriptors: [], instances: [], availability: [] };
   selectedProjectLayoutMock = null;
   messageSearchMock = { matches: [], instances: [] };
+  attentionProjection = undefined;
   pluginVisibilityMock = NO_OPERATOR_ANSWER;
   registeredShortcutAvailability = {};
   registeredShortcutIdentity = {
@@ -380,7 +393,11 @@ function open() {
  * connection through the real provider boundary. Keep this harness aligned
  * with the application instead of replacing the hook under test.
  */
-async function renderCommandPalette() {
+async function renderCommandPalette(
+  options: { chatWorkspace?: boolean; composer?: React.ReactNode } = {},
+) {
+  const { ChatWorkspacePreviewContext, DEFAULT_CHAT_WORKSPACE_PREVIEW } =
+    await import('../app-shell/chat-workspace-preview');
   const values = new Map<string, string>();
   const store = new ConnectionStore({
     storage: {
@@ -404,8 +421,16 @@ async function renderCommandPalette() {
     render(
       <QueryClientProvider client={queryClient}>
         <ConnectionsProvider store={store}>
-          <DesktopWindowShortcuts />
-          <CommandPalette />
+          <ChatWorkspacePreviewContext.Provider
+            value={{
+              ...DEFAULT_CHAT_WORKSPACE_PREVIEW,
+              enabled: options.chatWorkspace ?? false,
+            }}
+          >
+            <DesktopWindowShortcuts />
+            {options.composer}
+            <CommandPalette />
+          </ChatWorkspacePreviewContext.Provider>
         </ConnectionsProvider>
       </QueryClientProvider>,
     );
@@ -414,6 +439,34 @@ async function renderCommandPalette() {
     });
   });
 }
+
+test('opens the command palette when cached attention has no items field', async () => {
+  attentionProjection = [];
+  await renderCommandPalette({ chatWorkspace: true });
+  open();
+  expect(screen.getByRole('option', { name: /^New chat/ })).toBeTruthy();
+  expect(
+    screen.queryByRole('option', { name: /Review pending approvals/ }),
+  ).toBeNull();
+});
+
+test.each([false, true])(
+  'reads cached attention only in an open palette with Chat workspace %s',
+  async (chatWorkspace) => {
+    const readItems = vi.fn(() => []);
+    attentionProjection = {
+      get items() {
+        return readItems();
+      },
+    };
+    await renderCommandPalette({ chatWorkspace });
+    expect(readItems).not.toHaveBeenCalled();
+
+    open();
+    expect(screen.getByRole('option', { name: /^New chat/ })).toBeTruthy();
+    expect(readItems.mock.calls.length > 0).toBe(chatWorkspace);
+  },
+);
 
 test('runs the desktop quit command from the command palette', async () => {
   inDesktopApp = true;
@@ -681,23 +734,33 @@ describe('CommandPalette', () => {
     );
   });
 
-  test('loads a catalog-backed Settings target on search and keeps its canonical deep link', async () => {
-    await renderCommandPalette();
-    open();
-    fireEvent.change(screen.getByRole('combobox'), {
-      target: { value: 'terminal shell' },
-    });
-
-    const command = await screen.findByRole('option', {
-      name: /Settings: Terminal shell/i,
-    });
-    fireEvent.click(command);
-
-    expect(navigateMock).toHaveBeenCalledWith('/settings', {
-      view: 'host-runtime',
-      highlight: 'terminal-shell',
-    });
-  });
+  test.each([
+    ['terminal shell', 'Terminal shell', 'host-runtime', 'terminal-shell'],
+    [
+      'username and password',
+      'Accounts and sign-in',
+      'system',
+      'local-accounts',
+    ],
+  ])(
+    'opens the matching Settings control for %s',
+    async (query, title, view, highlight) => {
+      await renderCommandPalette();
+      open();
+      fireEvent.change(screen.getByRole('combobox'), {
+        target: { value: query },
+      });
+      fireEvent.click(
+        await screen.findByRole('option', {
+          name: (name) => name.startsWith(`Settings: ${title}`),
+        }),
+      );
+      expect(navigateMock).toHaveBeenCalledWith('/settings', {
+        view,
+        highlight,
+      });
+    },
+  );
 
   test('identifies Your knowledge as personal and opens its Settings row', async () => {
     await renderCommandPalette();
@@ -936,6 +999,61 @@ describe('CommandPalette', () => {
     unregister();
   });
 
+  test('uses the Station id for an unnamed remote message and hides a source missing its id', async () => {
+    const hit = {
+      conversationId: 'collision',
+      messageId: 'm',
+      agentSlug: 'claude',
+      role: 'assistant' as const,
+      excerpt: 'cobalt unnamed',
+    };
+    messageSearchMock = {
+      matches: [
+        { ...hit, sourceInstanceId: 'peer' },
+        { ...hit, excerpt: 'cobalt invalid', sourceInstanceName: 'remote' },
+        { ...hit, excerpt: 'cobalt invalid id', sourceInstanceId: 42 },
+        {
+          ...hit,
+          excerpt: 'cobalt malformed label',
+          sourceInstanceId: 'other-peer',
+          sourceInstanceName: {},
+        },
+      ],
+      instances: [],
+      deferredInstanceCount: 0,
+    };
+    const focus = vi.fn();
+    const focusRemote = vi.fn();
+    const unregister = openChatsStore.registerNavigation({
+      focus,
+      focusRemote,
+    });
+    try {
+      await renderCommandPalette();
+      open();
+      fireEvent.change(screen.getByRole('combobox'), {
+        target: { value: 'co' },
+      });
+      expect(
+        screen.queryByRole('option', { name: /cobalt invalid/ }),
+      ).toBeNull();
+      expect(
+        screen.getByRole('option', { name: /cobalt malformed label/ })
+          .textContent,
+      ).toContain('On other-peer');
+      fireEvent.click(screen.getByRole('option', { name: /cobalt unnamed/ }));
+      expect(focus).not.toHaveBeenCalled();
+      expect(focusRemote).toHaveBeenCalledWith(
+        expect.objectContaining({
+          sourceInstanceId: 'peer',
+          sourceInstanceName: 'peer',
+        }),
+      );
+    } finally {
+      unregister();
+    }
+  });
+
   test('summarizes deferred Stations instead of rendering one status span per peer', async () => {
     messageSearchMock = {
       matches: [],
@@ -1100,6 +1218,17 @@ describe('CommandPalette', () => {
     }
   });
 
+  test('a skill called new opens its saved detail from search', async () => {
+    skillsMock = [{ name: 'new' }];
+    await renderCommandPalette();
+    open();
+    fireEvent.change(screen.getByRole('combobox'), {
+      target: { value: 'new' },
+    });
+    fireEvent.click(screen.getByText('new', { exact: true }));
+    expect(navigateMock).toHaveBeenCalledWith('/skills/new%2Foverview');
+  });
+
   test('Enter runs the highlighted command then closes', async () => {
     await renderCommandPalette();
     open();
@@ -1108,6 +1237,31 @@ describe('CommandPalette', () => {
     fireEvent.change(input, { target: { value: 'schedule' } });
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Enter' });
     expect(navigateMock).toHaveBeenCalledWith('/automations');
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  test('Home search offers its destination and Enter requests the Home page', async () => {
+    await renderCommandPalette();
+    open();
+    fireEvent.change(screen.getByRole('combobox'), {
+      target: { value: 'Home' },
+    });
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('status', { name: 'Loading additional commands' }),
+      ).toBeNull(),
+    );
+    expect(
+      screen.queryByText('Additional commands are unavailable.'),
+    ).toBeNull();
+    expect(screen.getByRole('option', { name: /^Home/ })).toBeTruthy();
+
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Enter' });
+
+    expect(showSurfacePageMock).toHaveBeenCalledTimes(1);
+    expect(showSurfacePageMock).toHaveBeenCalledWith('home');
+    expect(showSurfaceMock).not.toHaveBeenCalled();
+    expect(navigateMock).not.toHaveBeenCalled();
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
@@ -1657,13 +1811,19 @@ describe('CommandPalette active-option announcement', () => {
  */
 describe('CommandPalette return focus (station#1245)', () => {
   function stubFrame() {
-    const frame: { callback: FrameRequestCallback | null } = { callback: null };
+    const callbacks = new Map<number, FrameRequestCallback>();
+    let nextId = 0;
     vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
-      frame.callback = cb;
-      return 1;
+      const id = ++nextId;
+      callbacks.set(id, cb);
+      return id;
     });
-    vi.stubGlobal('cancelAnimationFrame', () => {});
-    return frame;
+    vi.stubGlobal('cancelAnimationFrame', (id: number) => callbacks.delete(id));
+    return () => {
+      const queued = [...callbacks.values()];
+      callbacks.clear();
+      for (const callback of queued) callback(0);
+    };
   }
 
   function mountTrigger() {
@@ -1690,7 +1850,7 @@ describe('CommandPalette return focus (station#1245)', () => {
    * `<body>`.
    */
   test('restores focus to the element that opened it', async () => {
-    const frame = stubFrame();
+    const flushFrame = stubFrame();
     const { list, trigger } = mountTrigger();
 
     await renderCommandPalette();
@@ -1698,9 +1858,7 @@ describe('CommandPalette return focus (station#1245)', () => {
     expect(document.activeElement).not.toBe(trigger);
 
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
-    act(() => {
-      frame.callback?.(0);
-    });
+    act(flushFrame);
 
     expect(document.activeElement).toBe(trigger);
     expect(trigger.hasAttribute('tabindex')).toBe(false);
@@ -1713,7 +1871,7 @@ describe('CommandPalette return focus (station#1245)', () => {
    * this left `activeElement` on `<body>` — archive#1126, with no guard at all.
    */
   test('falls back to a surviving ancestor when the command unmounted the trigger', async () => {
-    const frame = stubFrame();
+    const flushFrame = stubFrame();
     const { list, row, trigger } = mountTrigger();
 
     await renderCommandPalette();
@@ -1723,9 +1881,7 @@ describe('CommandPalette return focus (station#1245)', () => {
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Enter' });
     // The destination view replaced the row the trigger lived on.
     row.remove();
-    act(() => {
-      frame.callback?.(0);
-    });
+    act(flushFrame);
 
     expect(navigateMock).toHaveBeenCalledWith('/automations');
     expect(document.activeElement).toBe(list);
@@ -1736,7 +1892,7 @@ describe('CommandPalette return focus (station#1245)', () => {
 
   /** Gap 1: the destination's own initial focus must not be overridden. */
   test('leaves focus alone when the destination already claimed it', async () => {
-    const frame = stubFrame();
+    const flushFrame = stubFrame();
     const { list, row } = mountTrigger();
     const destination = document.createElement('input');
     document.body.append(destination);
@@ -1746,9 +1902,7 @@ describe('CommandPalette return focus (station#1245)', () => {
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
     row.remove();
     destination.focus();
-    act(() => {
-      frame.callback?.(0);
-    });
+    act(flushFrame);
 
     expect(document.activeElement).toBe(destination);
     expect(list.hasAttribute('tabindex')).toBe(false);
@@ -2009,7 +2163,10 @@ describe('CommandPalette plugin commands (#1418/#1419)', () => {
     }
   });
 
-  test("seed-composer captures the navigationStore-active chat's draft and applies through its CAS", async () => {
+  test.each([
+    { edited: false, outcome: 'seeds the active draft' },
+    { edited: true, outcome: 'preserves an edit made before dispatch' },
+  ])('seed-composer $outcome', async ({ edited }) => {
     activeChatsStore.initChat('chat-1', {
       agentSlug: 'demo-agent',
       agentName: 'Demo',
@@ -2041,6 +2198,12 @@ describe('CommandPalette plugin commands (#1418/#1419)', () => {
       await typeQuery('Draft with demo');
       fireEvent.click(screen.getByRole('option', { name: /^Draft with demo/ }));
 
+      // Stay in the click's turn, before even a cached import can resolve.
+      if (edited) {
+        act(() => {
+          activeChatsStore.updateChat('chat-1', { input: 'My newer draft' });
+        });
+      }
       await vi.waitFor(() =>
         expect(pluginCommandRunMock).toHaveBeenCalledTimes(1),
       );
@@ -2056,9 +2219,9 @@ describe('CommandPalette plugin commands (#1418/#1419)', () => {
         sessionId: 'chat-1',
         text: 'Hello from demo',
       });
-      expect(applied).toBe(true);
+      expect(applied).toBe(!edited);
       expect(activeChatsStore.getSnapshot()['chat-1'].input).toBe(
-        'Hello from demo',
+        edited ? 'My newer draft' : 'Hello from demo',
       );
     } finally {
       activeChatsStore.removeChat('chat-1');
@@ -2344,50 +2507,96 @@ describe('CommandPalette regrouped (navigation-22)', () => {
     expect(screen.queryByRole('option', { name: /^Ask Station/ })).toBeNull();
   });
 
-  // Change 5: Ask.
-  test('a typed query ends with "Ask Station about …", which puts the text in a new chat', async () => {
-    const { OPEN_NEW_CHAT_EVENT } = await import('../lib/newChatIntent');
-    const received: Array<{ initialPrompt?: string }> = [];
-    const listener = (event: Event) => {
-      received.push((event as CustomEvent).detail);
-      event.preventDefault();
-    };
-    window.addEventListener(OPEN_NEW_CHAT_EVENT, listener);
-    try {
-      await renderCommandPalette();
-      open();
-      expect(screen.queryByRole('option', { name: /^Ask Station/ })).toBeNull();
-
-      fireEvent.change(screen.getByRole('combobox'), {
-        target: { value: 'why is my engine offline' },
-      });
-      expect(optionLabels().at(-1)).toBe(
-        'Ask Station about “why is my engine offline”',
-      );
-      const ask = screen.getByRole('option', {
-        name: 'Ask Station about “why is my engine offline”',
-      });
-      fireEvent.click(ask);
-
-      expect(received).toEqual([
-        expect.objectContaining({ initialPrompt: 'why is my engine offline' }),
-      ]);
-      expect(screen.queryByRole('dialog')).toBeNull();
-      // Asking is not a command the palette remembers.
-      expect(commandFrecencyStorage.read()).toEqual([]);
-    } finally {
-      window.removeEventListener(OPEN_NEW_CHAT_EVENT, listener);
-    }
-  });
-
-  test('Ask is the last row even when nothing else matches', async () => {
-    await renderCommandPalette();
+  test('Enter opens the exact app match ahead of weaker Settings matches', async () => {
+    appsMock = [{ id: appId, slug: 'permis', name: 'Permis' }];
+    await renderCommandPalette({ chatWorkspace: true });
     open();
-    fireEvent.change(screen.getByRole('combobox'), {
-      target: { value: 'qqzzxx' },
-    });
-    expect(optionLabels()).toEqual(['Ask Station about “qqzzxx”']);
+    await typeQuery('permis');
+    const settings = await screen.findByRole('group', { name: 'Settings' });
+    expect(
+      within(settings).getByRole('option', { name: /^Permissions/ }),
+    ).toBeTruthy();
+    const best = screen.getByRole('option', { name: /^Permis\s*App/ });
+    const input = screen.getByRole('combobox');
+    expect(screen.getAllByRole('option')[0]).toBe(best);
+    expect(input.getAttribute('aria-activedescendant')).toBe(best.id);
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(navigateMock).toHaveBeenCalledExactlyOnceWith('/boards/permis');
   });
+
+  test.each([
+    [true, 'click'],
+    [true, 'Enter'],
+    [true, 'Meta+Enter'],
+    [true, 'Ctrl+Enter'],
+    [false, 'click'],
+  ] as const)(
+    'Ask Station honors Chat workspace (%s) and opens a new chat draft with %s',
+    async (chatWorkspace, activation) => {
+      const { OPEN_NEW_CHAT_EVENT } = await import('../lib/newChatIntent');
+      const received: Array<{ initialPrompt?: string }> = [];
+      const listener = (event: Event) => {
+        received.push((event as CustomEvent).detail);
+        event.preventDefault();
+      };
+      window.addEventListener(OPEN_NEW_CHAT_EVENT, listener);
+      try {
+        await renderCommandPalette({ chatWorkspace });
+        open();
+        expect(
+          screen.queryByRole('option', { name: /^Ask Station/ }),
+        ).toBeNull();
+
+        await typeQuery('p');
+        await screen.findByRole('option', {
+          name: /^Settings: Default approval mode/,
+        });
+        expect(
+          Boolean(screen.queryByRole('option', { name: /^Ask Station/ })),
+        ).toBe(!chatWorkspace);
+
+        fireEvent.change(screen.getByRole('combobox'), {
+          target: { value: 'why is my engine offline' },
+        });
+        const ask = await screen.findByRole('option', {
+          name: chatWorkspace
+            ? /^Ask Station: “why is my engine offline”/
+            : 'Ask Station about “why is my engine offline”',
+        });
+        expect(screen.getAllByRole('option')).toEqual([ask]);
+        if (chatWorkspace) {
+          expect(
+            within(ask).getByText('Open a new chat draft with your question'),
+          ).toBeTruthy();
+          expect(within(ask).getByText(/^(⌘|Ctrl\+)Enter$/)).toBeTruthy();
+          const input = screen.getByRole('combobox');
+          expect(input.getAttribute('aria-activedescendant')).toBe(ask.id);
+          fireEvent.keyDown(input, { key: 'Enter', isComposing: true });
+          expect(received).toEqual([]);
+        }
+        if (activation === 'click') {
+          fireEvent.click(ask);
+        } else {
+          fireEvent.keyDown(screen.getByRole('combobox'), {
+            key: 'Enter',
+            metaKey: activation === 'Meta+Enter',
+            ctrlKey: activation === 'Ctrl+Enter',
+          });
+        }
+
+        expect(received).toEqual([
+          expect.objectContaining({
+            initialPrompt: 'why is my engine offline',
+          }),
+        ]);
+        expect(screen.queryByRole('dialog')).toBeNull();
+        // Asking is not a command the palette remembers.
+        expect(commandFrecencyStorage.read()).toEqual([]);
+      } finally {
+        window.removeEventListener(OPEN_NEW_CHAT_EVENT, listener);
+      }
+    },
+  );
 
   // Change 6: ⌘Enter opens beside, where a row can.
   test.each([false, true])(
@@ -2476,10 +2685,12 @@ describe('CommandPalette regrouped (navigation-22)', () => {
     const chord = row.querySelector('kbd');
     expect(chord?.textContent).toMatch(/^(⌘T|Ctrl\+T)$/);
     expect(chord?.className).toBe('command-palette__key');
+    await screen.findByRole('list', { name: 'Palette keys' });
     const keycaps = Array.from(document.querySelectorAll('kbd'));
     expect(keycaps.length).toBeGreaterThan(4);
+    // The palette's `command-palette__key` is the shared Keycap rule's alias.
     for (const keycap of keycaps) {
-      expect(keycap.className).toBe('command-palette__key');
+      expect(['keycap', 'command-palette__key']).toContain(keycap.className);
     }
   });
 
@@ -2487,12 +2698,220 @@ describe('CommandPalette regrouped (navigation-22)', () => {
   test('the footer names Move, Open, Open beside and ">" for actions only', async () => {
     await renderCommandPalette();
     open();
-    const footer = screen.getByRole('list', { name: 'Palette keys' });
+    const footer = await screen.findByRole('list', { name: 'Palette keys' });
     expect(footer.textContent).toContain('↑↓ Move');
     expect(footer.textContent).toContain('Enter Open');
     expect(footer.textContent).toMatch(/(⌘|Ctrl\+)Enter Open beside/);
     expect(footer.textContent).toContain('Type > for actions only');
   });
+});
+
+test.each([false, true])(
+  'groups permission results and reports waiting chats only for resolvable approvals (unknown approval: %s)',
+  async (unknownApproval) => {
+    const chatId = 'waiting-chat';
+    const conversationId = 'waiting-conversation';
+    const approval = (
+      id: string,
+      sessionId?: string,
+    ): ApprovalAttentionItem => ({
+      id,
+      kind: 'approval',
+      title: 'Allow command',
+      createdAt: '2026-12-12T00:00:00Z',
+      updatedAt: '2026-12-12T00:00:00Z',
+      sessionId,
+      source: { notificationId: id, notificationSource: 'approval-inbox' },
+      actions: [{ id: 'approve', label: 'Approve' }],
+    });
+    activeChatsStore.initChat(chatId, {
+      agentSlug: 'demo-agent',
+      agentName: 'Demo',
+      conversationId,
+      title: 'Waiting chat',
+    });
+    attentionProjection = {
+      items: [
+        approval('approval-1', chatId),
+        approval('approval-2', conversationId),
+        ...(unknownApproval ? [approval('approval-3', 'unknown')] : []),
+      ],
+    };
+    try {
+      await renderCommandPalette({ chatWorkspace: true });
+      open();
+      await typeQuery('permis');
+      const groups = screen.getAllByRole('group');
+      expect(groups[0]).toBe(screen.getByRole('group', { name: 'Settings' }));
+      expect(groups[1]).toBe(screen.getByRole('group', { name: 'Actions' }));
+      expect(
+        within(groups[0]).getByRole('option', {
+          name: /^Permissions.*default mode, allowed commands, network/,
+        }),
+      ).toBeTruthy();
+      expect(
+        within(groups[1]).getByRole('option', {
+          name: unknownApproval
+            ? /Review pending approvals.*3 approvals are waiting on you/
+            : /Review pending approvals.*1 chat is waiting on you/,
+        }),
+      ).toBeTruthy();
+      expect(screen.queryByRole('option', { name: /^Ask Station/ })).toBeNull();
+
+      await typeQuery('>permis');
+      const input = screen.getByRole('combobox');
+      expect(screen.queryByRole('group', { name: 'Settings' })).toBeNull();
+      expect(input.getAttribute('aria-activedescendant')).toBe(
+        screen.getByRole('option', { name: /^Review pending approvals/ }).id,
+      );
+      fireEvent.keyDown(input, { key: 'Enter' });
+      expect(navigateMock).toHaveBeenCalledExactlyOnceWith('/notifications', {
+        category: 'approval',
+      });
+    } finally {
+      activeChatsStore.removeChat(chatId);
+    }
+  },
+);
+
+test('permission search finds the Settings page and opens the active chat’s existing mode picker', async () => {
+  const chatId = 'palette-permission-chat';
+  const conversationId = 'palette-permission-conversation';
+  const onChange = vi.fn();
+  const { ApprovalModeChip } = await import(
+    '../components/badges/ApprovalModeChip'
+  );
+  const { registerFullscreenChatSurface } = await import(
+    '../hooks/orchestration/chatForeground'
+  );
+  const unmountChatSurface = registerFullscreenChatSurface();
+  activeChatsStore.initChat(chatId, {
+    agentSlug: 'demo-agent',
+    agentName: 'Demo',
+    title: 'Permission search chat',
+    conversationId,
+  });
+  const previousPath = navigationStore.getSnapshot().pathname;
+  navigationStore.navigate(`/chats/${conversationId}`, { chat: null });
+  try {
+    await renderCommandPalette({
+      chatWorkspace: true,
+      composer: (
+        <ApprovalModeChip
+          paletteChatId={chatId}
+          engineConnectionId="codex"
+          sessionOverride="ask"
+          onChange={onChange}
+        />
+      ),
+    });
+    open();
+    await typeQuery('permis');
+    expect(screen.getByRole('option', { name: /^Permissions/ })).toBeTruthy();
+    expect(
+      screen.queryByRole('option', {
+        name: /Haptic feedback|Desktop app updates|Keep terminal history/i,
+      }),
+    ).toBeNull();
+    fireEvent.click(
+      screen.getByRole('option', {
+        name: /Change this chat’s permission mode/,
+      }),
+    );
+    const picker = await screen.findByRole('dialog', { name: 'Approval mode' });
+    fireEvent.click(within(picker).getByRole('radio', { name: /^Auto/ }));
+    expect(onChange).toHaveBeenCalledExactlyOnceWith('auto');
+  } finally {
+    unmountChatSurface();
+    navigationStore.navigate(previousPath, { chat: null });
+    activeChatsStore.removeChat(chatId);
+  }
+});
+
+test.each([false, true])(
+  'Settings fuzzy matching respects Chat workspace (%s)',
+  async (chatWorkspace) => {
+    await renderCommandPalette({ chatWorkspace });
+    open();
+    await typeQuery('terminal shell');
+    const terminal = { name: /Settings: Terminal shell/i };
+    expect(screen.getByRole('option', terminal)).toBeTruthy();
+
+    await typeQuery('trmnl shll');
+    if (chatWorkspace) {
+      expect(screen.queryByRole('option', terminal)).toBeNull();
+    } else {
+      expect(screen.getByRole('option', terminal)).toBeTruthy();
+    }
+  },
+);
+
+test('Arrow keys and Enter open a Settings page found by synonym', async () => {
+  await renderCommandPalette({ chatWorkspace: true });
+  open();
+  await typeQuery('sandbox');
+  const input = screen.getByRole('combobox');
+  const permissions = screen.getByRole('option', {
+    name: /^Permissions/,
+  });
+  const first = input.getAttribute('aria-activedescendant');
+  expect(first).toBe(permissions.id);
+  fireEvent.keyDown(input, { key: 'ArrowDown' });
+  expect(input.getAttribute('aria-activedescendant')).not.toBe(first);
+  fireEvent.keyDown(input, { key: 'ArrowUp' });
+  expect(input.getAttribute('aria-activedescendant')).toBe(permissions.id);
+  fireEvent.keyDown(input, { key: 'Enter' });
+  expect(navigateMock).toHaveBeenCalledExactlyOnceWith('/settings', {
+    view: 'permissions',
+  });
+});
+
+test('Copy link writes the current page URL or the foreground conversation URL', async () => {
+  const chatId = 'copy-link-chat';
+  const initialHref = window.location.href;
+  const initialClipboard = navigator.clipboard;
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  Object.assign(navigator, { clipboard: { writeText } });
+  try {
+    window.history.replaceState({}, '', '/settings?view=permissions#defaults');
+    await renderCommandPalette({ chatWorkspace: true });
+    open();
+    await typeQuery('copy link');
+    fireEvent.click(screen.getByRole('option', { name: /^Copy link/ }));
+    expect(writeText).toHaveBeenNthCalledWith(
+      1,
+      `${window.location.origin}/settings?view=permissions#defaults`,
+    );
+    await screen.findByText('Link copied.');
+
+    act(() => {
+      activeChatsStore.initChat(chatId, {
+        agentSlug: 'demo-agent',
+        agentName: 'Demo',
+        title: 'Copy link chat',
+        conversationId: 'conversation-42',
+        projectSlug: 'alpha',
+      });
+      navigationStore.setActiveChat('conversation-42');
+      navigationStore.setDockState(true);
+    });
+    fireEvent.keyDown(screen.getByRole('combobox'), {
+      key: 'c',
+      metaKey: true,
+    });
+    expect(writeText).toHaveBeenNthCalledWith(
+      2,
+      `${window.location.origin}/projects/alpha?chat=conversation-42&dock=open`,
+    );
+  } finally {
+    act(() => {
+      navigationStore.setDockState(false);
+      navigationStore.setActiveChat(null);
+      activeChatsStore.removeChat(chatId);
+    });
+    window.history.replaceState({}, '', initialHref);
+    Object.assign(navigator, { clipboard: initialClipboard });
+  }
 });
 
 test('Mod+K opens global find with > for Actions and Commands for registered shortcuts', async () => {

@@ -23,6 +23,7 @@ import {
 import { useListRefresh } from '../components/refresh/ListRefresh';
 import { conversationStateKey } from '../connections/station-state';
 import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
+import { NavigationProvider } from '../contexts/NavigationContext';
 import { navigationStore } from '../contexts/navigation-store';
 import { toastStore } from '../contexts/ToastContext';
 import { deviceSettingsStore } from '../lib/device-settings-store';
@@ -31,6 +32,16 @@ import { readInboxDismissals } from '../utils/inbox-dismissal-store';
 import type { HomeWorkItem } from '../views/home/home-view-model';
 import type { WorkFacts } from '../views/home/work-facts';
 import { renderWithIsolatedConnections } from './renderWithIsolatedConnections';
+
+vi.mock('../contexts/KeyboardShortcutsContext', async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import('../contexts/KeyboardShortcutsContext')
+  >()),
+  useOptionalShortcutRegistry: () => ({
+    getDisplay: (id: string) =>
+      id === 'dock.openConversation' ? 'Ctrl+O' : '',
+  }),
+}));
 
 const NOW = Date.parse('2026-11-05T00:00:00Z');
 const item = (id: string, title: string): HomeWorkItem => ({
@@ -135,6 +146,19 @@ function Harness({
               provider: 'github',
               host: 'github.com',
               repository: { owner: 'kontourai', name: 'station' },
+              ref: '42',
+              source: 'explicit',
+              observedAt: '2026-12-01T00:00:00Z',
+              status: {
+                state: 'current',
+                title: 'Earlier change',
+                pullRequestState: 'MERGED',
+              },
+            },
+            {
+              provider: 'github',
+              host: 'github.com',
+              repository: { owner: 'kontourai', name: 'station' },
               ref: '5593',
               source: 'explicit',
               observedAt: '2026-12-01T00:00:00Z',
@@ -187,6 +211,7 @@ function Harness({
             <aside aria-label="Sidebar chats">
               <ChatSidebarSlot name="tools" />
               <ChatSidebarSlot name="ungrouped" />
+              <ChatSidebarSlot name="start:workshop" />
             </aside>
           )}
           <ChatWorkspaceLists
@@ -267,6 +292,7 @@ function mount(
         </ChatSidebarSlotsProvider>
       </AuthorityPersistenceContext.Provider>
     </QueryClientProvider>,
+    { wrapper: NavigationProvider },
   );
   return { failures, acknowledge, unmount: rendered.unmount };
 }
@@ -379,6 +405,17 @@ test('the palette exposes the saved Station scope and its filtered results', asy
   ).toBeNull();
 });
 
+test('the sidebar search button includes its visible shortcut in its accessible name', async () => {
+  mount('shared', async () => true);
+  const sidebar = within(
+    screen.getByRole('complementary', { name: 'Sidebar chats' }),
+  );
+  const search = await sidebar.findByRole('button', {
+    name: /^Search chats\s*Ctrl\+O$/,
+  });
+  expect(within(search).getByText('Ctrl+O')).toBeTruthy();
+});
+
 test('the sidebar status filter persists into the phone Chats panel', async () => {
   const user = userEvent.setup();
   mount('shared', async () => true);
@@ -389,18 +426,39 @@ test('the sidebar status filter persists into the phone Chats panel', async () =
     await sidebar.findByRole('button', { name: /second selection/i }),
   ).toBeTruthy();
   await user.click(sidebar.getByRole('button', { name: 'Filter chats' }));
-  await user.click(screen.getByRole('menuitemradio', { name: 'Running' }));
+  await user.click(screen.getByRole('menuitemradio', { name: 'Working' }));
   expect(
     sidebar.queryByRole('button', { name: /second selection/i }),
   ).toBeNull();
   act(() => deviceSettingsStore.reloadFromStorage());
   await user.click(screen.getByRole('button', { name: 'Phone view' }));
   const phone = within(screen.getByRole('region', { name: 'Chats' }));
-  expect(phone.getByText('Running')).toBeTruthy();
+  expect(phone.getByText('Working')).toBeTruthy();
   expect(phone.queryByRole('button', { name: /second selection/i })).toBeNull();
   await user.click(phone.getByRole('button', { name: 'Clear filters' }));
   expect(phone.getByRole('button', { name: /second selection/i })).toBeTruthy();
 });
+
+test.each(['/chats/second', '/standing-agents', '/standing-agents/second'])(
+  '%s suppresses compact sidebar rows and keeps project New chat',
+  async (route) => {
+    mount('shared', async () => true);
+    const sidebar = within(
+      screen.getByRole('complementary', { name: 'Sidebar chats' }),
+    );
+    expect(
+      await sidebar.findByRole('button', { name: /second selection/i }),
+    ).toBeTruthy();
+    act(() => navigationStore.navigate(route));
+    expect(
+      sidebar.queryByRole('button', { name: /second selection/i }),
+    ).toBeNull();
+    expect(sidebar.queryByRole('button', { name: 'Search chats' })).toBeNull();
+    expect(
+      sidebar.getByRole('button', { name: /new chat in workshop/i }),
+    ).toBeTruthy();
+  },
+);
 
 test('a resolved side chat follows its parent in the sidebar and palette', async () => {
   const user = userEvent.setup();
@@ -476,7 +534,9 @@ test('a resolved side chat follows its parent in the sidebar and palette', async
       </AuthorityPersistenceContext.Provider>
     </QueryClientProvider>
   );
-  const rendered = renderWithIsolatedConnections(view(new Map()));
+  const rendered = renderWithIsolatedConnections(view(new Map()), {
+    wrapper: NavigationProvider,
+  });
   const sidebar = screen.getByRole('complementary', { name: 'Project chats' });
   const archive = within(sidebar).getByRole('region', {
     name: 'Archived workshop',
@@ -657,6 +717,32 @@ for (const layout of ['desktop', 'mobile'] as const) {
   );
 
   test(
+    layout + ' can widen a Project search without clearing the query',
+    async () => {
+      deviceSettingsStore.set(
+        'inboxScope',
+        'project:["station:local","workshop"]',
+      );
+      mount(layout, async () => true);
+      const user = userEvent.setup();
+      if (layout === 'mobile')
+        await user.click(screen.getByRole('button', { name: 'Search chats' }));
+      const search = screen.getByRole<HTMLInputElement>('searchbox');
+      await user.type(search, 'First selection');
+      expect(
+        screen.getByText('No chats match “First selection” in Workshop'),
+      ).toBeTruthy();
+      await user.click(
+        screen.getByRole('button', { name: 'Search all projects' }),
+      );
+      expect(search.value).toBe('First selection');
+      expect(
+        screen.getByRole('button', { name: /^First selection\b/ }),
+      ).toBeTruthy();
+    },
+  );
+
+  test(
     layout +
       ' searches title, Project, agent and Station through the real shell',
     async () => {
@@ -699,7 +785,11 @@ for (const layout of ['desktop', 'mobile'] as const) {
       ).toBeNull();
       await user.clear(screen.getByRole('searchbox'));
       await user.type(screen.getByRole('searchbox'), 'missing');
-      expect(screen.getByRole('button', { name: 'Clear filter' })).toBeTruthy();
+      expect(
+        screen.getByRole('button', {
+          name: 'Clear search',
+        }),
+      ).toBeTruthy();
       expect(
         screen.queryByRole('button', {
           name: /^First selection\b/,
@@ -739,6 +829,13 @@ for (const layout of ['desktop', 'mobile'] as const) {
         await user.type(screen.getByRole('searchbox'), query);
         expect(second()).toBeTruthy();
         expect(first()).toBeNull();
+        const row = second()!.closest('.inbox-row')!;
+        expect(row.querySelector('.linked-pr-mark')?.textContent).toBe(
+          '#5593+1',
+        );
+        expect(
+          row.querySelector('.linked-pr-mark')?.getAttribute('data-state'),
+        ).toBe('open');
       }
       await user.clear(screen.getByRole('searchbox'));
       await user.type(screen.getByRole('searchbox'), 'kontourai/website#5593');
@@ -992,3 +1089,18 @@ for (const remote of [false, true]) {
     },
   );
 }
+
+test('the chat palette shows the matching pull request and preserves the other links', async () => {
+  deviceSettingsStore.merge({
+    developerToolsEnabled: true,
+    experimentalLinkedPullRequestsEnabled: true,
+  });
+  mount('palette', async () => true);
+  const input = await screen.findByRole('combobox', { name: 'Search chats' });
+  fireEvent.change(input, { target: { value: 'pins actions' } });
+  const row = await screen.findByRole('option', {
+    name: /Second selection.*#5593.*Dependabot Actions pins/i,
+  });
+  expect(row.querySelector('.linked-pr-mark')?.textContent).toBe('#5593+1');
+  expect(screen.queryByRole('option', { name: /First selection/ })).toBeNull();
+});

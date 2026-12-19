@@ -113,6 +113,7 @@ vi.mock('../hooks/useConnectedServerUpdateContext', async (importOriginal) => ({
   }),
 }));
 
+import { markHomeStartPainted } from '../app-shell/after-home-paint';
 import PinnedRows from '../components/project-sidebar/PinnedRows';
 import QuietSidebarPart from '../components/project-sidebar/QuietSidebar';
 import { AccountPreferencesContext } from '../contexts/AccountPreferencesContext';
@@ -144,8 +145,12 @@ const PINS_ACCOUNT: ContextType<typeof AccountPreferencesContext> = {
   retry: () => {},
 };
 
+// The Customize dot loads after the person's first view (`AfterFirstView`);
+// this measures the drawer after it.
+markHomeStartPainted();
+
 /** The drawer's body and footer as the quiet sidebar renders them. */
-function drawerMarkup(): string {
+async function drawerMarkup(): Promise<string> {
   const props = {
     collapsed: false,
     isMobile: true,
@@ -167,9 +172,11 @@ function drawerMarkup(): string {
       <QuietSidebarPart part="footer" {...props} />
     </QueryClientProvider>,
   );
+  // Installed app rows load separately from Discover. Capture the complete drawer.
+  await screen.findByRole('button', { name: 'Daily brief actions' });
   expect(screen.getByRole('button', { name: 'Discover' })).toBeTruthy();
   expect(
-    screen.getByRole('button', { name: 'Customize, needs attention' }),
+    await screen.findByRole('button', { name: 'Customize, needs attention' }),
   ).toBeTruthy();
   const html = container.innerHTML;
   unmount();
@@ -225,7 +232,7 @@ describe.skipIf(!chromiumAvailable)(
         try {
           const page = await context.newPage();
           await page.setContent(
-            `<style>${css}</style><nav class="sidebar sidebar--expanded">${drawerMarkup()}</nav>`,
+            `<style>${css}</style><nav class="sidebar sidebar--expanded">${await drawerMarkup()}</nav>`,
           );
           const boxes = await page.evaluate(
             (targets) =>

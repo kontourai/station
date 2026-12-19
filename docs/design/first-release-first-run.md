@@ -4,9 +4,11 @@ Status: agreed design; delivery in progress under [#5386](https://github.com/kon
 
 Part of the [first-release design](first-release.md). The numbered changes on each screen are the acceptance criteria for the slices that deliver them. Slice numbers refer to [the execution plan](../plans/first-release-ui.md).
 
-Home becomes the only first-run screen, with no wizard, and connecting a phone takes one scan.
+After [connecting to Station](../user/getting-started.md), a new user starts on Home. The design also covers pairing a phone by scanning a code.
 
 ## What is wrong today
+
+These observations describe the fresh install reviewed on 2026-11-21. See the [execution plan](../plans/first-release-ui.md) for the changes they prompted.
 
 - Five first-run mechanisms overlap on one Home: a setup launcher card, a Finish setup dialog, a three-step tour, a re-entry card, and engine setup inside New Chat. The launcher hides whenever any engine is ready, so the path differs from machine to machine.
 - On a fresh install with eight engines found, the wizard pre-checks all 8 with "Connect and set up X" rows. In code, "Set up" means creating an Agent for that engine. That is housekeeping that a person cannot decide.
@@ -19,7 +21,7 @@ Home becomes the only first-run screen, with no wizard, and connecting a phone t
 
 ## Agreed structure
 
-- Home is the first-run surface. There is no wizard, no tour, no launcher card and no re-entry card.
+- Home handles first run once the client is connected. There is no wizard, no tour, no launcher card and no re-entry card.
 - Home shows the composer plus a short list of what Station found on the computer. Each row offers one step the person takes, such as Add or Sign in. Nothing found is configured until the person adds it.
 - Customize › Overview, and the "what can run now" table at the top of Customize › Engines, is where setup lives afterwards.
 - Station saves a Default for new chats: the first signed-in engine, in fixed order (Claude Code, Codex, then the others), using that engine's current model. It never changes because another engine becomes ready.
@@ -115,7 +117,7 @@ On a phone: The product's shared dialog, which every Station dialog uses on a ph
 1. **Titled "Import your Codex prompts as skills".** That is all the importer does. There is no Claude Code import, and drawing one would be invented. _(copy; slice 1.11)_
 2. **Nothing is pre-selected (two are shown picked), and a name conflict is solved inline.** _(new screen state; slice 1.11)_
 3. **The copy promises "undo the whole import".** The rollback exists in the product. Undo is offered in the dialog until it closes, because nothing lists past imports to undo later. _(copy; slice 1.11)_
-4. **The entry point is the Skills page, under its other ways to import a skill, and it is offered once on a fresh Home, as the card under the composer after usage sharing and before the apps tip, with Import… and dismiss. Closing its import dialog, with or without an import, also ends the offer. Amended while building: the person has seen the preview, and Skills keeps the entry. Amended while building: the Skills entry is slice 1.11; the Home offer is slice 1.8, which owns that card slot and its dismissal.** When the Skills page gains its New skill menu, the entry becomes that menu's Import from Codex… item, so the page keeps one button. It is offered only where a preview can read the folder. Looking for sources is a bounded check of the Codex home and its prompts folder on the host (that neither is a symbolic link), with no listing of their contents, so it is cheap when Home first paints. It needs the operator's setup-import permission, so the offer stays hidden for anyone else. _(layout, backend check first; slice 1.11)_
+4. **The entry point is the Skills page, under its other ways to import a skill, and it is offered once on a fresh Home, as the card under the composer after usage sharing and before the phone’s apps tip, with Import… and dismiss. Closing its import dialog, with or without an import, also ends the offer. Amended while building: the person has seen the preview, and Skills keeps the entry. Amended while building: the Skills entry is slice 1.11; the Home offer is slice 1.8, which owns that card slot and its dismissal.** When the Skills page gains its New skill menu, the entry becomes that menu's Import from Codex… item, so the page keeps one button. It is offered only where a preview can read the folder. Looking for sources is a bounded check of the Codex home and its prompts folder on the host (that neither is a symbolic link), with no listing of their contents, so it is cheap when Home first paints. It needs the operator's setup-import permission, so the offer stays hidden for anyone else. _(layout, backend check first; slice 1.11)_
 
 ### `first-run-09` Unpaired device, connect screen
 

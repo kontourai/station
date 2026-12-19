@@ -2,6 +2,7 @@ import {
   cacheInclusivePromptTokens,
   providerPromptCacheInclusivity,
 } from '@kontourai/station-shared/usage-fold';
+import { useShowEstimatedCosts } from '../../lib/cost-formatting';
 import { AgentIcon } from '../icons/AgentIcon';
 import {
   AgentGlyph,
@@ -20,7 +21,7 @@ import {
 } from '../ResponsiveDialogSurface';
 import { StatCard } from './StatCard';
 import {
-  formatRecordedCost,
+  formatRecordedCost as formatCostForDisplay,
   getAgentModelBreakdown,
   getTotalUsageConversations,
   getUsageModelDisplayName,
@@ -43,6 +44,10 @@ export function UsageDrillDownModal({
   type: DrillDownType;
   usageStats: any;
 }) {
+  const showEstimates = useShowEstimatedCosts();
+  const formatRecordedCost = (
+    stats: Parameters<typeof formatCostForDisplay>[0],
+  ) => formatCostForDisplay(stats, showEstimates);
   if (type === 'model') {
     const modelStats = usageStats.byModel[id];
     // A historical model bucket may include old persisted usage with no

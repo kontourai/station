@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useAgents } from '../../contexts/AgentsContext';
 import { useAnalytics } from '../../contexts/AnalyticsContext';
 import { useModels } from '../../contexts/ModelsContext';
+import { useShowEstimatedCosts } from '../../lib/cost-formatting';
 import { describeStationFailure } from '../../utils/stationFailure';
 import {
   CalendarGlyph,
@@ -25,7 +26,11 @@ import { UsageDrillDownModal } from './UsageDrillDownModal';
 import { UsagePeriodSelector } from './UsagePeriodSelector';
 import { UsageSummaryCards } from './UsageSummaryCards';
 import { UsageTrendChart } from './UsageTrendChart';
-import { getTotalUsageConversations } from './utils';
+import {
+  formatRecordedCost,
+  getTotalUsageConversations,
+  legacyCostEstimate,
+} from './utils';
 import './UsageStatsPanel.css';
 
 type DrillDownType = 'model' | 'agent' | null;
@@ -38,8 +43,9 @@ type DrillDownType = 'model' | 'agent' | null;
  * reading as complete when engine sessions exist (see
  * `describeDailyHistoryGap`).
  */
-function UsagePeriodSection({ from, to }: { from: string; to: string }) {
+export function UsagePeriodSection({ from, to }: { from: string; to: string }) {
   const { data, error, refetch } = useActivityUsageQuery(from, to);
+  const showEstimates = useShowEstimatedCosts();
 
   if (error) {
     return (
@@ -105,12 +111,15 @@ function UsagePeriodSection({ from, to }: { from: string; to: string }) {
   }
 
   const datedUsage: UsageStats['byDate'] = data.byDate ?? {};
-  const costMeasured =
-    data.snapshot?.projection !== 'retained-source-v1' ||
-    Object.values(datedUsage).some(
-      (day) =>
-        day.reportedCostUsd !== undefined || day.estimatedCostUsd !== undefined,
-    );
+  let reportedCostUsd: number | undefined;
+  let estimatedCostUsd: number | undefined;
+  for (const day of Object.values(datedUsage)) {
+    if (day.reportedCostUsd !== undefined)
+      reportedCostUsd = (reportedCostUsd ?? 0) + day.reportedCostUsd;
+    const estimate = day.estimatedCostUsd ?? legacyCostEstimate(day);
+    if (estimate !== undefined)
+      estimatedCostUsd = (estimatedCostUsd ?? 0) + estimate;
+  }
   return (
     <>
       <div className="usage-stats-cards">
@@ -123,11 +132,17 @@ function UsagePeriodSection({ from, to }: { from: string; to: string }) {
         <StatCard
           icon={<MoneyGlyph />}
           label="Recorded cost"
-          value={
-            costMeasured
-              ? `$${rangeSummary.totalCost.toFixed(2)}`
-              : 'Not reported'
-          }
+          value={formatRecordedCost(
+            {
+              reportedCostUsd,
+              estimatedCostUsd,
+              cost:
+                data.snapshot?.projection === 'retained-source-v1'
+                  ? undefined
+                  : rangeSummary.totalCost,
+            },
+            showEstimates,
+          )}
         />
         <StatCard
           icon={<CalendarGlyph />}
@@ -141,10 +156,15 @@ function UsagePeriodSection({ from, to }: { from: string; to: string }) {
   );
 }
 
-export function UsageStatsPanel() {
+export function UsageStatsPanel({
+  lifetimeOnly = false,
+}: {
+  lifetimeOnly?: boolean;
+} = {}) {
   const { usageStats, loading, error, refresh } = useAnalytics();
   const models = useModels();
   const agents = useAgents();
+  const showEstimates = useShowEstimatedCosts();
   const [drillDown, setDrillDown] = useState<{
     type: DrillDownType;
     id: string;
@@ -198,7 +218,9 @@ export function UsageStatsPanel() {
       {usageStats?.snapshot?.projection !== 'retained-source-v1' && (
         <p className="usage-period-note">Older summary · rebuild to refresh.</p>
       )}
-      <UsagePeriodSelector value={period} onChange={setPeriod} />
+      {!lifetimeOnly && (
+        <UsagePeriodSelector value={period} onChange={setPeriod} />
+      )}
 
       {range ? (
         <UsagePeriodSection from={range.from} to={range.to} />
@@ -207,13 +229,18 @@ export function UsageStatsPanel() {
           daysActive={lifetime.daysActive}
           engineUsageCoverage={lifetime.engineUsageCoverage}
           totalConversations={totalConversations}
-          totalCost={lifetime.totalCost}
           totalMessages={lifetime.totalMessages}
-          costMeasured={
-            usageStats.snapshot?.projection !== 'retained-source-v1' ||
-            lifetime.reportedCostUsd !== undefined ||
-            lifetime.estimatedCostUsd !== undefined
-          }
+          cost={formatRecordedCost(
+            {
+              reportedCostUsd: lifetime.reportedCostUsd,
+              estimatedCostUsd: lifetime.estimatedCostUsd,
+              cost:
+                usageStats.snapshot?.projection === 'retained-source-v1'
+                  ? undefined
+                  : lifetime.totalCost,
+            },
+            showEstimates,
+          )}
         />
       )}
 

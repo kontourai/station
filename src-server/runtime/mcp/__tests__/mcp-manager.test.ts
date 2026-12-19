@@ -167,6 +167,7 @@ type LoadAgentToolsFixtureArgs = [
   Parameters<typeof loadAgentToolsImplementation>[8],
   Parameters<typeof loadAgentToolsImplementation>[9]?,
   Parameters<typeof loadAgentToolsImplementation>[11]?,
+  Parameters<typeof loadAgentToolsImplementation>[13]?,
 ];
 
 function loadAgentTools(...args: LoadAgentToolsFixtureArgs) {
@@ -184,6 +185,7 @@ function loadAgentTools(...args: LoadAgentToolsFixtureArgs) {
     createMCPToolProvenanceGeneration(),
     args[10],
     new MCPLocalConnectionCustody(),
+    args[11],
   );
 }
 
@@ -345,7 +347,7 @@ describe('Station-owned MCP manager', () => {
   test('refuses authored bindings for the exact built-in station-control child before transport', async () => {
     const resolver = { resolveForIntegration: vi.fn() };
     await loadAgentTools(
-      'agent-one',
+      'station',
       { tools: { mcpServers: ['station-control'], available: ['*'] } } as any,
       {
         loadIntegration: vi.fn().mockResolvedValue({
@@ -457,27 +459,32 @@ describe('Station-owned MCP manager', () => {
     expect(tools[0]).not.toHaveProperty('replay');
   });
 
-  test('#2377 slice D: the built-in station-control loads in-process, with no child, and a call outside a session turn is refused', async () => {
+  test('the runtime-owned Station Assistant loads Control in process and legacy alias attachments do not', async () => {
     const integrationMetadata = new Map<string, { toolCount?: number }>();
-    const tools = await loadAgentTools(
-      'agent-one',
+    const loadIntegration = vi.fn().mockResolvedValue({
+      id: 'station-control',
+      kind: 'mcp',
+      transport: 'stdio',
+      command: 'node',
+      args: [builtinStationControlServerPath()],
+    });
+    const args: LoadAgentToolsFixtureArgs = [
+      'default',
       { tools: { mcpServers: ['station-control'], available: ['*'] } } as any,
-      {
-        loadIntegration: vi.fn().mockResolvedValue({
-          id: 'station-control',
-          kind: 'mcp',
-          transport: 'stdio',
-          command: 'node',
-          args: [builtinStationControlServerPath()],
-        }),
-      } as any,
+      { loadIntegration } as any,
       new Map(),
       new Map(),
       integrationMetadata as never,
       new Map(),
       new Map(),
       { debug: vi.fn(), info: vi.fn(), error: vi.fn() },
-    );
+      undefined,
+      undefined,
+    ];
+    expect(await loadAgentTools(...args)).toEqual([]);
+    expect(loadIntegration).not.toHaveBeenCalled();
+    args[11] = true;
+    const tools = await loadAgentTools(...args);
 
     // Nothing connected: no child process, so no credential in any env.
     expect(connectMCP).not.toHaveBeenCalled();
@@ -534,7 +541,7 @@ describe('Station-owned MCP manager', () => {
       if (connects) connectMCP.mockResolvedValueOnce(catalog(args[0]!));
       const toolNameMapping = new Map<string, MCPToolNameMappingEntry>();
       await loadAgentTools(
-        'agent-one',
+        'station',
         { tools: { mcpServers: ['station-control'], available: ['*'] } } as any,
         {
           loadIntegration: vi.fn().mockResolvedValue({

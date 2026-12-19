@@ -1,0 +1,7 @@
+{
+  "revision": "db10e7afa97a18497f92b42b6322c8961e172d5e",
+
+  "notes": [
+    {"path":"docs/guides/integrating-station.md","note":"Checked after the sdk.md mention-lookup edit: this guide only routes to the SDK reference (line 37) and mentions composer mentions generically (line 103); it repeats no ranking, caching or partial-result claim, so it stays accurate without a prose change.","inputs":["docs/guides/integrating-station.md","docs/reference/sdk.md"]}
+  ]
+}

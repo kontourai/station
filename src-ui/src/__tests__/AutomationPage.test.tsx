@@ -1,3 +1,4 @@
+import { AUTHORITY_OBSERVATION_SCHEMA_VERSION } from '@kontourai/station-contracts/authority-observation';
 /**
  * @vitest-environment jsdom
  *
@@ -7,8 +8,6 @@
  * the delete confirmation that offers Pause instead.
  */
 
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { AMBIGUOUS_DEFAULT_MODEL_CONNECTION_MESSAGE } from '@kontourai/station-contracts/managed-model-binding';
 import {
   act,
@@ -19,6 +18,8 @@ import {
   within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+
+import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
 
 const state = vi.hoisted(() => ({
   jobs: [] as Array<Record<string, unknown>>,
@@ -87,6 +88,7 @@ vi.mock('../contexts/ProjectsContext', () => ({
 }));
 vi.mock('../contexts/NavigationContext', () => ({
   useNavigation: () => ({ navigate, updateParams: vi.fn() }),
+  useNavigationOptional: () => ({ navigate }),
 }));
 vi.mock('../contexts/ToastContext', () => ({ useToast: () => toast }));
 vi.mock('../contexts/open-chats-store', () => ({
@@ -244,11 +246,15 @@ beforeEach(() => {
 });
 
 describe('what the page says about the automation', () => {
-  test('says when, the next five runs, the prompt verbatim and who runs it', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  test('says when, the next three runs, the prompt verbatim and who runs it', () => {
+    vi.stubEnv('TZ', 'UTC');
     render(<AutomationPage name="digest" />);
-    expect(screen.getByText(/^Weekdays at 8:00 AM, Denver time$/)).toBeTruthy();
-    const next = within(screen.getByRole('list', { name: 'Next runs' }));
-    expect(next.getAllByRole('listitem')).toHaveLength(5);
+    expect(screen.getByText('Weekdays at 8:00 AM, Denver time')).toBeTruthy();
+    expect(screen.getByText(/^Next:/).textContent?.split(' · ')).toHaveLength(
+      3,
+    );
     expect(
       screen.getByText('Summarize what changed since the last run.'),
     ).toBeTruthy();
@@ -568,7 +574,7 @@ describe('the log and the strip', () => {
     const first = within(
       screen.getByRole('list', { name: 'Runs' }),
     ).getAllByRole('listitem')[0]!;
-    expect(within(first).getByText('Running')).toBeTruthy();
+    expect(within(first).getByText('Working')).toBeTruthy();
   });
 
   test('a link to a run focuses its row, by its run id or by the log id a toast carries', async () => {
@@ -689,7 +695,7 @@ describe('the log and the strip', () => {
       screen.getByRole('list', { name: 'Runs' }),
     ).getAllByRole('listitem');
     expect(items).toHaveLength(1);
-    expect(within(items[0]!).getByText('Running')).toBeTruthy();
+    expect(within(items[0]!).getByText('Working')).toBeTruthy();
   });
 
   test('the ids of an older occurrence’s attempts still find it when it falls past the window', async () => {
@@ -1295,10 +1301,64 @@ describe('when Station paused the automation itself', () => {
     render(<AutomationPage name="digest" />);
     expect(
       screen.getByText(
-        /^All 5 ended the same way: Couldn’t start: more than one provider is turned on/,
+        /^All 5 ended the same way\. Couldn’t start: more than one provider is turned on/,
       ),
     ).toBeTruthy();
   });
+
+  test.each([true, false])(
+    'a coded automation pause uses a primary provider action only when permitted (%s)',
+    (allowed) => {
+      pausedItself({
+        pausedItself: {
+          failures: 5,
+          at: '2026-11-20T02:00:00.000Z',
+          reasonCode: 'model_provider_ambiguous',
+          reason: 'Private diagnostic not matching the history sentence',
+        },
+      });
+      render(
+        <AuthorityPersistenceContext.Provider
+          value={{
+            namespace: 'fixture-authority',
+            status: 'verified',
+            observation: {
+              schemaVersion: AUTHORITY_OBSERVATION_SCHEMA_VERSION,
+              environmentId: 'fixture-station',
+              principal: { kind: 'human', id: 'fixture-reader' },
+              grant: {
+                kind: 'device',
+                deviceId: 'fixture-device',
+                grantedScopes: [
+                  allowed ? 'orchestration:operate' : 'orchestration:read',
+                ],
+              },
+            },
+          }}
+        >
+          <AutomationPage name="digest" />
+        </AuthorityPersistenceContext.Provider>,
+      );
+      if (allowed) {
+        const action = screen.getByRole('button', { name: 'Open providers' });
+        fireEvent.click(action);
+        expect(navigate).toHaveBeenCalledWith('/customize/providers');
+      } else {
+        expect(
+          screen.queryByRole('button', { name: 'Open providers' }),
+        ).toBeNull();
+        expect(
+          screen.getByText('Ask the Station owner to turn one off.'),
+        ).toBeTruthy();
+      }
+      expect(
+        screen.getByText(
+          /^All 5 ended the same way\. Couldn’t start: more than one provider is turned on/,
+        ),
+      ).toBeTruthy();
+      expect(screen.queryByText(/Private diagnostic not matching/)).toBeNull();
+    },
+  );
 
   test('offers the agent’s own repair as the one step, and flags the engine', () => {
     pausedItself();
@@ -1712,6 +1772,27 @@ describe('Run now', () => {
     });
   });
 
+  test('the reason the failed run gave is in the chip hover, in the Not saved pattern', async () => {
+    render(<AutomationPage name="digest" />);
+    run.mutate.mockImplementationOnce((_: unknown, options: Callbacks) =>
+      options.onError(
+        new SchedulerRunFailedError(
+          new StationHttpError(422, 'Scheduler job failed.'),
+          {
+            outcome: 'failed',
+            message: 'The engine was never invoked: no model is set.',
+            runId: 'schedule:built-in:digest:run-9',
+          },
+        ),
+      ),
+    );
+    press();
+    const chip = await screen.findByText("Ran · didn't work");
+    expect(chip.closest('[title]')?.getAttribute('title')).toBe(
+      'It said: The engine was never invoked: no model is set.',
+    );
+  });
+
   test('every press carries the id of the job it was made for', () => {
     state.jobs = [
       job({
@@ -2064,41 +2145,15 @@ describe('the header actions', () => {
   });
 });
 
-describe('the page’s status pill and next runs', () => {
-  const pageCss = readFileSync(
-    join(import.meta.dirname, '..', 'views', 'schedule', 'automation-page.css'),
-    'utf8',
-  );
-
-  test('the status pill wears the list’s dot, so a status looks the same on both pages', () => {
-    for (const status of ['Active', 'Paused', 'Missed'] as const) {
-      const view = render(<AutomationStatusPill status={status} />);
-      const pill = view.container.querySelector(
-        '.automation-pill',
-      ) as HTMLElement;
-      const tone = status.toLowerCase();
-      // The list's modifier carries the dot; the pill's own modifier carries
-      // its colour (Active is green).
-      expect(pill.classList.contains(`automations-row__status--${tone}`)).toBe(
-        true,
-      );
-      expect(pill.classList.contains(`automation-pill--${tone}`)).toBe(true);
-      // Not the list's row class: its phone padding and grid area are the
-      // row's, not the pill's.
-      expect(pill.classList.contains('automations-row__status')).toBe(false);
-      expect(pill.querySelector('.automations-row__status-dot')).toBeTruthy();
-      view.unmount();
-    }
-    // What the browser draws for these classes (layout, the Active green, the
-    // even padding, the dashed and solid dots) is measured in
-    // AutomationStatusPill.geometry.test.tsx.
-  });
-
-  test('the next runs lay out as one row of equal columns, with no breakpoint', () => {
-    const rule = /\.automation-page__next\s*\{([^}]*)\}/.exec(pageCss)![1]!;
-    expect(rule).toMatch(/grid-auto-flow:\s*column/);
-    expect(rule).toMatch(/grid-auto-columns:\s*minmax\(0,\s*1fr\)/);
-    expect(rule).not.toMatch(/auto-fit|auto-fill|repeat\(/);
-    expect(pageCss).not.toMatch(/@media|@container/);
+describe('the page’s status pill', () => {
+  test.each([
+    ['Active', 'Active'],
+    ['Paused', 'Paused'],
+    ['Running', 'Running'],
+    ['Done', 'Done'],
+    ['Missed', 'Missed'],
+  ] as const)('the page status %s reads %s', (status, label) => {
+    render(<AutomationStatusPill status={status} />);
+    expect(screen.getByText(label)).toBeTruthy();
   });
 });

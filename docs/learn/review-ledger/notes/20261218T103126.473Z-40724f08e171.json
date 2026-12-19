@@ -1,0 +1,9 @@
+{
+  "revision": "ff19d57d6ab73050b5d43eb99cae93ae960812ff",
+
+  "notes": [
+    {"path":"docs/guides/integrating-station.md","note":"Added the client/session-engine-mode SDK subpath and load it on use from the dock's chat input hook; no documented behaviour changes beyond the SDK reference line","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Added the client/session-engine-mode SDK subpath and load it on use from the dock's chat input hook; no documented behaviour changes beyond the SDK reference line","inputs":["docs/reference/sdk.md"]}
+  ]
+}

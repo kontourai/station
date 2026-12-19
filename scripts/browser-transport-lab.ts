@@ -946,18 +946,30 @@ async function runStationUiRelayJourney(input: {
     }
   });
   await input.page.addInitScript(installRelayCandidatePairRecorder);
+  // This isolated client has no account or Station settings before enrollment.
+  await input.page.addInitScript((origin) => {
+    if (Reflect.get(globalThis, 'origin') !== origin) return;
+    localStorage.setItem(
+      'station-device-settings-v1',
+      JSON.stringify({
+        version: 2,
+        values: {
+          developerToolsEnabled: true,
+          experimentalStationRoutesEnabled: true,
+        },
+      }),
+    );
+  }, input.clientOrigin);
   await input.page.goto(input.clientOrigin);
   try {
     await input.page
-      .getByRole('heading', { name: 'Connect to a Station' })
+      .getByRole('heading', { name: 'Connect to your Station' })
       .waitFor({ timeout: 30000 });
   } catch {
     stationUiFailure = { phase: 'initial-ui', headingVisible: false };
-    throw new Error('Station Computers UI did not mount.');
+    throw new Error('Station welcome screen did not mount.');
   }
-  await input.page
-    .getByRole('button', { name: 'Use a broker invitation' })
-    .click();
+  await input.page.getByText('Advanced: broker setup', { exact: true }).click();
   try {
     await input.page
       .getByRole('region', { name: 'Browser broker routes' })
@@ -978,7 +990,9 @@ async function runStationUiRelayJourney(input: {
     .getByRole('status', { name: 'Station trust: untrusted' })
     .waitFor({ timeout: 10000 });
   await input.page
-    .getByRole('checkbox', { name: /I compared this full key ID/ })
+    .getByRole('checkbox', {
+      name: /I compared the confirmation code and full key ID/,
+    })
     .check();
   await input.page
     .getByRole('button', { name: 'Approve Station key', exact: true })

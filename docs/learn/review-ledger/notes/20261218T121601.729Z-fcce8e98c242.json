@@ -1,0 +1,7 @@
+{
+  "revision": "c60ca5d832769e6ec7d097b9661badf9ee49e1f6",
+
+  "notes": [
+    {"path":"docs/design/extensibility-audit.md","note":"plugins.md now describes Meeting Notes 1.2.0 desktop reminders behind a desktop-shell preview and the optional browser companion. The audit's extension-point inventory makes no claim about this app; no change.","inputs":["docs/design/extensibility-audit.md","docs/guides/plugins.md"]}
+  ]
+}

@@ -11,6 +11,11 @@ vi.mock('../workspace-panes/workspacePaneRendererSelection', () => ({
   selectClientWorkspacePaneRenderer: () => selection.result,
 }));
 
+// The probe reads the session lists Home's mocked model would have read;
+// it has no part in which Home renderer mounts.
+vi.mock('../components/refresh/WorkListsUpdatingProbe', () => ({
+  WorkListsUpdatingProbe: () => null,
+}));
 vi.mock('../views/home/useHomeViewModel', () => ({
   useHomeViewModel: () => ({ workItems: [], projects: [] }),
 }));

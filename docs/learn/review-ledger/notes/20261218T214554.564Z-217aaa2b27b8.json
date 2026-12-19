@@ -1,0 +1,7 @@
+{
+  "revision": "80a1e636f5f0d397634507d62a26b0d1cb9f525c",
+
+  "notes": [
+    {"path":"docs/plans/feature-preview-review.md","note":"Checked after feature-previews.md updated the Shared Task presence example. The plan's preview rows and lifecycle references still hold; it still lists no separate row for shared-task-presence, as noted in the earlier review.","inputs":["docs/plans/feature-preview-review.md","docs/guides/feature-previews.md"]}
+  ]
+}

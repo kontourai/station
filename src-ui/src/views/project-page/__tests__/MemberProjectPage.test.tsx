@@ -190,6 +190,27 @@ function installSharedTaskTransport() {
           throw new Error(`Unexpected tool-library read: ${url.pathname}`);
         return Response.json({ success: true, data });
       }
+      if (
+        url.pathname ===
+        `/api/projects/${project.slug}/learning/published/lessons`
+      )
+        return Response.json({
+          success: true,
+          data: {
+            projectId: project.id,
+            lessons: [
+              {
+                ref: {
+                  kind: 'learning',
+                  id: 'lesson-1',
+                  revision: 'a'.repeat(64),
+                  authority: 'station:station-owner-1',
+                },
+                title: 'Review the design before release',
+              },
+            ],
+          },
+        });
       if (url.pathname.endsWith('/shared-work'))
         return Response.json({
           success: true,
@@ -417,7 +438,7 @@ test('reads publication, human history and document through the captured member 
   expect(sdk.operatorHook).not.toHaveBeenCalled();
 });
 
-test('hides cached history and document while publication is stale or unshared', async () => {
+test('hides history, document and Project lessons while publication is stale or unshared', async () => {
   sdk.memberView = project;
   sharedWork.read.mockResolvedValue([summary]);
   sharedDetails.publication.mockResolvedValue({
@@ -458,6 +479,8 @@ test('hides cached history and document while publication is stale or unshared',
   );
   expect(await screen.findByText('Private stale history')).toBeTruthy();
   expect(await screen.findByText('Private stale document')).toBeTruthy();
+  const lesson = { name: 'Review the design before release' };
+  expect(await screen.findByRole('button', lesson)).toBeTruthy();
 
   let resolvePublication: (value: unknown) => void = () => {};
   const delayedPublication = new Promise<unknown>((resolve) => {
@@ -474,6 +497,7 @@ test('hides cached history and document while publication is stale or unshared',
   );
   expect(screen.queryByText('Private stale history')).toBeNull();
   expect(screen.queryByText('Private stale document')).toBeNull();
+  expect(screen.queryByRole('button', lesson)).toBeNull();
 
   resolvePublication({
     kind: 'unshared',
@@ -485,6 +509,7 @@ test('hides cached history and document while publication is stale or unshared',
   ).toBeTruthy();
   expect(screen.queryByText('Private stale history')).toBeNull();
   expect(screen.queryByText('Private stale document')).toBeNull();
+  expect(screen.queryByRole('button', lesson)).toBeNull();
 });
 
 test('reads its own Station through a cookie session without requiring an enrolled credential (#2598)', async () => {
@@ -718,9 +743,7 @@ test('member pages through its authorized history, keeps rows on page failure, a
   expect(
     await screen.findByText('shared', { selector: 'strong' }),
   ).toBeTruthy();
-  fireEvent.click(
-    screen.getByRole('button', { name: 'Load earlier messages' }),
-  );
+  fireEvent.click(screen.getByRole('button', { name: 'Load more messages' }));
   // Another failed read on this page offers a Retry too: ask the history's.
   const historyFailure = (
     await screen.findByText("Couldn't load more history.")

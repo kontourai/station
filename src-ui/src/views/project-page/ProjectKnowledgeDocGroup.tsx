@@ -1,4 +1,6 @@
 import type { ReactNode } from 'react';
+import { Count } from '../../components/Count';
+import { ArrowDownGlyph, ArrowRightGlyph } from '../../components/icons/Glyph';
 import type { DocMeta } from './types';
 
 interface ProjectKnowledgeDocGroupProps {
@@ -39,8 +41,8 @@ export function ProjectKnowledgeDocGroup({
         className="project-page__doc-group-header"
         onClick={onToggleOpen}
       >
-        <span className="project-page__doc-group-chevron">
-          {open ? '▾' : '▸'}
+        <span className="project-page__doc-group-chevron" aria-hidden="true">
+          {open ? <ArrowDownGlyph /> : <ArrowRightGlyph />}
         </span>
         <span className="project-page__doc-group-icon">{icon}</span>
         <span className="project-page__doc-group-label">{title}</span>
@@ -120,7 +122,9 @@ function ProjectDocRow({
           className="project-page__doc-check"
         />
         <span className="project-page__doc-name">{doc.filename}</span>
-        <span className="project-page__doc-badge">{doc.chunkCount} chunks</span>
+        <span className="project-page__doc-count">
+          <Count value={doc.chunkCount} /> chunks
+        </span>
         <button
           type="button"
           className="project-page__doc-remove"

@@ -10,6 +10,7 @@ import {
 import { invokedDirectly } from './lib/module-entry.mjs';
 import {
   assertOnlyExpectedAssets,
+  CLIENT_MANIFEST_ASSET,
   readInventory,
   signedHostManifestAsset,
   validateReleaseInventory,
@@ -395,6 +396,7 @@ export async function runReleaseAvailability(
     for (const asset of release.assets) {
       if (
         asset.name === signedHostManifest ||
+        asset.name === CLIENT_MANIFEST_ASSET ||
         asset.name === PROMOTION_RECEIPT_ASSET
       )
         continue;

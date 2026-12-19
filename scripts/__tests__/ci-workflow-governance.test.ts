@@ -3,6 +3,7 @@ import { JSON_SCHEMA, load } from 'js-yaml';
 import { describe, expect, test } from 'vitest';
 import { FAST_CHECKS_JOB_TIMEOUT_MINUTES } from '../actionlint-gate.mjs';
 import {
+  BROWSER_FEEDBACK_IF,
   collectCiWorkflowGovernanceFindings,
   collectPrimaryCiWorkflowTriggerFindings,
   collectRequiredBrowserSmokeFindings,
@@ -26,6 +27,7 @@ import {
   HEAVY_CHECKS_DEFERRED_RUN,
   HEAVY_CHECKS_RAN_RUN,
   HEAVY_CHECKS_RUN_IF,
+  QUEUE_SHARD_FAIL_FAST,
   REQUIRED_FAST_CHECKS_AGGREGATE_CONDITION,
   REQUIRED_FAST_CHECKS_CONDITION,
   REQUIRED_FAST_CHECKS_STATICS_CONDITION,
@@ -91,16 +93,17 @@ jobs:
     needs: [pr-admission, fast-checks-plan, actionlint-artifact]
     if: ${FAST_CHECKS_SHARD_IF}
     strategy:
-      fail-fast: false
+      fail-fast: ${QUEUE_SHARD_FAIL_FAST}
       matrix:
         shard: ${FAST_CHECKS_MATRIX}
     steps:
       - name: Resolve fast-checks shard slice
         run: '${FAST_CHECKS_SLICE_RUN}'
       - name: Run fast-checks shard
+        id: run-shard
         run: '${FAST_CHECKS_SHARD_RUN}'
       - name: Upload fast-checks shard receipt
-        if: always()
+        if: always() && steps.run-shard.outcome != 'skipped'
         uses: actions/upload-artifact@v7
         with:
           if-no-files-found: error
@@ -113,7 +116,7 @@ jobs:
           STATION_CI_FAST_SCOPE: statics
         run: npm run ci:fast
       - name: Verify critical browser journeys before merge
-        if: ${HEAVY_CHECKS_RUN_IF}
+        if: ${BROWSER_FEEDBACK_IF}
         run: npm run test:e2e:pr-smoke
       - name: Upload bounded fast-feedback diagnostics
         continue-on-error: true
@@ -124,11 +127,19 @@ jobs:
     steps:
       - name: Download and verify pinned actionlint
         run: echo fixture
+  ui-bundle-delta:
+    outputs:
+      regression: \${{ steps.delta.outputs.regression }}
+    steps:
+      - id: delta
+        run: node scripts/ui-bundle-delta-report.mjs
   fast-checks:
-    needs: [classify, pr-admission, fast-checks-plan, fast-checks-shard, fast-checks-statics]
+    needs: [classify, pr-admission, fast-checks-plan, fast-checks-shard, fast-checks-statics, ui-bundle-delta]
     if: ${REQUIRED_FAST_CHECKS_AGGREGATE_CONDITION}
     steps:
       - name: Require every fast-checks part job to succeed
+        env:
+          NEEDS: \${{ toJSON(needs) }}
         run: ${block(FAST_CHECKS_PART_RESULTS_RUN, 10)}
       - name: Verify fast-checks shard receipts
         id: verify
@@ -391,7 +402,7 @@ describe('primary CI workflow governance', () => {
     expect(classify?.['runs-on']).toBe('ubuntu-22.04');
     expect(fastChecks?.if).toBe(
       // biome-ignore lint/suspicious/noTemplateCurlyInString: GitHub expression syntax is literal workflow data.
-      "${{ always() && !cancelled() && needs.pr-admission.outputs.admitted != 'false' && needs.actionlint-artifact.result == 'success' && (github.event_name == 'merge_group' || (github.event_name == 'pull_request_target' && (github.event.action != 'edited' || github.event.changes.base) && (github.event.action != 'auto_merge_enabled' || vars.STATION_PR_HEAVY_CHECKS == 'when-armed') && github.event.pull_request.head.repo.full_name == github.repository) || github.event_name == 'workflow_dispatch' || needs.classify.outputs.heavy == 'true') }}",
+      "${{ always() && !cancelled() && needs.pr-admission.outputs.admitted != 'false' && needs.pr-admission.outputs.heavy != 'false' && needs.actionlint-artifact.result == 'success' && (github.event_name == 'merge_group' || (github.event_name == 'pull_request_target' && (github.event.action != 'edited' || github.event.changes.base) && (github.event.action != 'auto_merge_enabled' || vars.STATION_PR_HEAVY_CHECKS == 'when-armed') && github.event.pull_request.head.repo.full_name == github.repository) || github.event_name == 'workflow_dispatch' || needs.classify.outputs.heavy == 'true') }}",
     );
     expect(fastChecks?.['runs-on']).toBe('ubuntu-24.04');
     // The fence is the gate's constant, not a second literal (#2577: this pin
@@ -682,7 +693,7 @@ describe('required browser evidence cannot silently disappear', () => {
     );
   });
   const executesOnce =
-    'Required browser smoke must execute once whenever the heavy checks run, with its real exit status inside fast-checks-statics.';
+    'Required browser smoke must execute once for applicable PRs and every viable merge group, with its real exit status inside fast-checks-statics.';
   const admitsPlan =
     'Required fast-checks-plan must admit PR and merge candidates without swallowing failures.';
   test.each([
@@ -717,7 +728,7 @@ describe('required browser evidence cannot silently disappear', () => {
       'conditional skip',
       (text: string) =>
         text.replace(
-          `if: ${HEAVY_CHECKS_RUN_IF}\n        run: npm run test:e2e:pr-smoke`,
+          `if: ${BROWSER_FEEDBACK_IF}\n        run: npm run test:e2e:pr-smoke`,
           'if: false\n        run: npm run test:e2e:pr-smoke',
         ),
       executesOnce,
@@ -801,9 +812,15 @@ describe('the required fast-checks aggregator cannot pass over a missing part (#
     ],
     [
       'an aggregator that does not wait for the shards',
-      'needs: [classify, pr-admission, fast-checks-plan, fast-checks-shard, fast-checks-statics]',
-      'needs: [classify, pr-admission, fast-checks-plan, fast-checks-statics]',
+      'needs: [classify, pr-admission, fast-checks-plan, fast-checks-shard, fast-checks-statics, ui-bundle-delta]',
+      'needs: [classify, pr-admission, fast-checks-plan, fast-checks-statics, ui-bundle-delta]',
       'Required fast-checks must not depend on optional or manual completion jobs.',
+    ],
+    [
+      'a disconnected first-paint signal',
+      'steps.delta.outputs.regression',
+      'steps.delta.outputs.unrelated',
+      'Required fast-checks must fail unless every part job succeeded and every shard receipt verifies.',
     ],
     [
       'a part-result check that accepts any result',
@@ -843,7 +860,7 @@ describe('the required fast-checks aggregator cannot pass over a missing part (#
     ],
     [
       'fail-fast shards',
-      'fail-fast: false',
+      `fail-fast: ${QUEUE_SHARD_FAIL_FAST}`,
       'fail-fast: true',
       'fast-checks-shard must run the planned matrix after the plan without swallowing failures.',
     ],
@@ -897,7 +914,7 @@ describe('the required fast-checks aggregator cannot pass over a missing part (#
     ],
     [
       'a receipt uploaded only on success',
-      '        if: always()\n        uses: actions/upload-artifact@v7',
+      "        if: always() && steps.run-shard.outcome != 'skipped'\n        uses: actions/upload-artifact@v7",
       '        uses: actions/upload-artifact@v7',
       'fast-checks-shard must run its slice unconditionally and always upload its receipt.',
     ],

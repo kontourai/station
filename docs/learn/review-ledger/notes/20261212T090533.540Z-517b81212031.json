@@ -1,0 +1,7 @@
+{
+  "revision": "f1ec15708b3d8f61ed083cb17409423acec7d8be",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Checked the Station switcher against the connection guide. Names and status now have a spoken word boundary. Selection, ownership and retry actions stay the same.","inputs":["src-ui/src/components/header/StationSwitcherMenu.tsx"]}
+  ]
+}

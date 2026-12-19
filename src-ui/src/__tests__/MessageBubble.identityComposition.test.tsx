@@ -23,6 +23,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import type { ChatMessage } from '../types';
+import { envelope, gap, observed } from './turn-provenance-fixture';
 
 vi.mock('react-markdown', () => ({
   default: ({ children }: { children?: string }) => <div>{children}</div>,
@@ -56,40 +57,7 @@ function withQueryClient(ui: ReactElement) {
   );
 }
 
-const gap = { state: 'unavailable', reason: 'not-reported-by-engine' } as const;
-const stationGap = {
-  state: 'unavailable',
-  reason: 'not-captured-by-station',
-} as const;
-
-function observed<T>(value: T, eventId = 'e1') {
-  return {
-    state: 'observed' as const,
-    value,
-    observedFrom: [{ eventId, method: 'turn.completed' as const }],
-  };
-}
-
-function envelope(overrides: Record<string, unknown> = {}) {
-  return {
-    envelopeVersion: 1,
-    sessionId: 'thread-1',
-    turnId: 'turn-7',
-    outcome: 'completed',
-    observedAt: '2026-08-01T00:00:00.000Z',
-    engine: observed({ provider: 'claude' }),
-    requestedModel: gap,
-    reportedModel: gap,
-    tools: gap,
-    usage: gap,
-    routingReceipt: stationGap,
-    sources: stationGap,
-    trustReport: stationGap,
-    ...overrides,
-  };
-}
-
-function renderRow(msg: ChatMessage) {
+function renderRow(msg: ChatMessage, liveTurnId?: string) {
   return render(
     withQueryClient(
       <MessageBubble
@@ -100,6 +68,7 @@ function renderRow(msg: ChatMessage) {
           agentSlug: 'dev-agent',
           agentName: 'Dev Agent',
           messageCount: 1,
+          liveTurnId,
         }}
         agents={[]}
         chatFontSize={14}
@@ -131,6 +100,24 @@ async function openProvenanceDialog() {
 }
 
 describe('assistant row identity composition (station#1434)', () => {
+  it('hides available reply metrics while the answer row is streaming', () => {
+    const msg: ChatMessage = {
+      role: 'assistant',
+      content: 'Here is the answer.',
+      turnId: 'turn-7',
+      provenance: envelope({ replyMetrics: { durationMs: 112_000 } }),
+    };
+
+    const live = renderRow(msg, msg.turnId);
+    expect(screen.getByText('Here is the answer.')).toBeTruthy();
+    expect(screen.queryByRole('group', { name: 'Reply signature' })).toBeNull();
+    live.unmount();
+
+    renderRow(msg);
+    const signature = screen.getByRole('group', { name: 'Reply signature' });
+    expect(within(signature).getByText('1m 52s')).toBeTruthy();
+  });
+
   it('resolves the engine chip from the turn envelope, in the card’s own vocabulary', async () => {
     const { container } = renderRow({
       role: 'assistant',

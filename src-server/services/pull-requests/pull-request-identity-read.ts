@@ -22,12 +22,45 @@ type PullRequestIdentityRead =
   /** `thrown`: the provider call failed outright, rather than answering no. */
   | { kind: 'unavailable'; thrown: boolean; reason?: string };
 
-/**
- * The one provider read of an explicitly named pull request. The
- * conversation link refresh and the Task close-out both go through it, so
- * "what state is this pull request in" has a single answer to ask for.
- * It reads exactly the identity it is given and never searches by branch.
- */
+function providerForIdentity(
+  providers: () => IPullRequestProvider[],
+  identity: PullRequestIdentityQuery,
+) {
+  return providers().find(
+    (candidate) =>
+      candidate.id === identity.provider &&
+      candidate.canServeHost(identity.host),
+  );
+}
+
+/** Return only evidence of a merge. Never use a second reader to overrule
+ * an unavailable observation, a closed PR or a mismatched identity. */
+export async function readMergedPullRequestByIdentity(
+  providers: () => IPullRequestProvider[],
+  identity: PullRequestIdentityQuery,
+): Promise<(PullRequestIdentityQuery & { nativeId: string }) | undefined> {
+  const provider = providerForIdentity(providers, identity);
+  if (!provider) return;
+  if (provider.observeMergeByIdentity) {
+    try {
+      const result = await provider.observeMergeByIdentity(
+        { host: identity.host, repository: identity.repository },
+        identity.ref,
+      );
+      if (result.state === 'merged') return result.identity;
+      if (result.state !== 'unsupported') return;
+    } catch {
+      return;
+    }
+  }
+  const detail = await readPullRequestByIdentity(() => [provider], identity);
+  return detail.kind === 'current' && detail.pullRequest.state === 'MERGED'
+    ? detail.pullRequest
+    : undefined;
+}
+
+/** Read the named pull request for conversation and status surfaces.
+ * Never search by branch. */
 export async function readPullRequestByIdentity(
   providers: () => IPullRequestProvider[],
   identity: PullRequestIdentityQuery,
@@ -38,11 +71,7 @@ export async function readPullRequestByIdentity(
    */
   options: { status?: true; includeMergeQueue?: boolean } = {},
 ): Promise<PullRequestIdentityRead> {
-  const provider = providers().find(
-    (candidate) =>
-      candidate.id === identity.provider &&
-      candidate.canServeHost(identity.host),
-  );
+  const provider = providerForIdentity(providers, identity);
   const read =
     (options.status &&
       provider?.getPullRequestStatusByIdentity?.bind(provider)) ||

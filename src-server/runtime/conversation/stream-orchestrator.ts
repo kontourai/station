@@ -1,4 +1,5 @@
 import { currentAgentTurn, RuntimeError } from '@kontourai/agent-runtime';
+import { approvalDecisions } from '@kontourai/station-shared/input-request';
 import {
   mcpToolApprovalKey,
   resolveAuthoredToolApproval,
@@ -90,10 +91,11 @@ async function requestMcpElicitation(
     type: 'mcp-elicitation-request',
     approvalId,
     inputRequest: form,
-  } as unknown as any);
+  });
   // Registered in the same tick as the inject, before any await, so the
   // answer can never arrive for an id the registry does not hold yet.
   const waiting = context.approvalRegistry.registerForAnswer(approvalId, {
+    requiresAnswer: true,
     metadata: {
       agentName: context.agentName,
       conversationId: context.conversationId,
@@ -240,6 +242,7 @@ export function createElicitationCallback(
           // Inject event (will appear at next chunk boundary)
           injectableStream.inject({
             type: 'tool-approval-request',
+            allowedDecisions: approvalDecisions(),
             approvalId,
             toolName,
             server,
@@ -248,7 +251,7 @@ export function createElicitationCallback(
             ...(guardianReason ? { guardianReason } : {}),
             toolArgs: request.toolArgs,
             purpose: request.purpose,
-          } as unknown as any);
+          });
 
           // Wait for user approval
           const conversationId = getConversationId();

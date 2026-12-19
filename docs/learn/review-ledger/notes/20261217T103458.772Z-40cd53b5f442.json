@@ -1,0 +1,9 @@
+{
+  "revision": "12fde6c82252a6092cdb5b68998082dd31d28865",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked the citing pages' Home claims: HomeSurface now passes the remote work read state (answered, succeeded) to Recent work so a hidden remote warning is forgotten only after a successful read. Home layout, sections and first-conversation guidance are unchanged.","inputs":["src-ui/src/views/home/HomeSurface.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the citing pages' Home claims: HomeSurface now passes the remote work read state (answered, succeeded) to Recent work so a hidden remote warning is forgotten only after a successful read. Home layout, sections and first-conversation guidance are unchanged.","inputs":["src-ui/src/views/home/HomeSurface.tsx"]}
+  ]
+}

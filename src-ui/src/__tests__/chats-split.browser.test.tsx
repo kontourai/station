@@ -1,0 +1,240 @@
+import { resolve } from 'node:path';
+import type { Plugin } from 'esbuild';
+import { expect, test } from 'vitest';
+import { resolveCssImports } from '../../../tests/helpers/css-cascade-fixture';
+import { scrollBrowserFixture } from './scroll-browser-fixture';
+
+const fixture = `
+import React from 'react';
+import { createRoot } from 'react-dom/client';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { ConnectionsProvider } from '@kontourai/station-connect';
+import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
+import { ChatWorkspacePreviewContext, DEFAULT_CHAT_WORKSPACE_PREVIEW } from './src-ui/src/app-shell/chat-workspace-preview';
+import { ChatsSplit } from './src-ui/src/components/chat-dock/ChatsSplit';
+import { KeyboardShortcutsProvider } from './src-ui/src/contexts/KeyboardShortcutsContext';
+const noop = () => {};
+window.approvalScope = { apiBase: location.origin, authorityKey: 'split-fixture', isCurrent: () => true };
+setClientCredentialResolver(() => ({ origin: location.origin, requestAuthority: window.approvalScope }));
+const now = Date.now();
+const started = new Date(now - 420_000).toISOString();
+const run = { kind: 'orchestration', kindLabel: 'Chat', lifecycleLabel: 'Running',
+  agentLabel: 'Coder', projectLabel: 'Station', updatedAt: now };
+const items = [
+  { id: 'review', kind: 'chat', title: 'Review the change', kindLabel: 'Direct chat',
+    updatedAt: now, lifecycleLabel: 'Ready', chatSessionId: 'review', agentLabel: 'Coder', projectLabel: 'Station' },
+  { ...run, id: 'request', orchestrationThreadId: 'approval-thread', title: 'Pending edit', lifecycleLabel: 'Needs attention' },
+  { ...run, id: 'running', title: 'Active run' },
+  { ...run, id: 'quiet', title: 'Quiet run', turnProgress: {
+    lastProgressEventAt: started,
+    progressSilence: { detectedAt: new Date(now).toISOString(), silentSinceEventAt: started, windowMs: 300_000, provider: 'claude' },
+  }},
+];
+const activity = { turnStartedAt: started };
+const workFacts = new Map([['request', { attention: 'approval' }], ['quiet', { activity }], ['running', { activity }]]);
+createRoot(document.getElementById('root')).render(
+  <QueryClientProvider client={new QueryClient()}>
+    <ConnectionsProvider defaultUrl={location.origin}><KeyboardShortcutsProvider>
+      <ChatWorkspacePreviewContext.Provider value={{ ...DEFAULT_CHAT_WORKSPACE_PREVIEW, enabled: true }}>
+      <main className="chat-dock__workspace">
+        <ChatsSplit
+          items={items} workFacts={workFacts} now={now}
+          activeChatSessionId="review" openChatSessionIds={['review']}
+          onFocusChat={noop} onOpenConversation={noop} onOpenSession={noop}
+          onCloseChat={noop} onOpenHistory={noop}
+        />
+        <article className="chat-dock__conversation-surface">Current reader</article>
+      </main>
+    </ChatWorkspacePreviewContext.Provider>
+    </KeyboardShortcutsProvider></ConnectionsProvider>
+  </QueryClientProvider>,
+);
+`;
+
+test('the Chats column occupies 340 pixels beside the reader and releases its space when hidden', async () => {
+  const { browser, page, errors } = await scrollBrowserFixture(fixture, [], {
+    viewport: { width: 1224, height: 900 },
+  });
+  try {
+    await page.addStyleTag({
+      content: resolveCssImports(resolve(import.meta.dirname, '../index.css')),
+    });
+    const chat = page
+      .getByRole('article')
+      .filter({ hasText: 'Current reader' });
+    const list = page.getByRole('complementary', { name: 'Chats' });
+    await list
+      .locator('.inbox-row__open[aria-current=true]')
+      .getByText('Review the change')
+      .waitFor();
+    const listBox = await list.boundingBox();
+    const chatBox = await chat.boundingBox();
+    expect(listBox!.width).toBeCloseTo(339, 0);
+    expect(chatBox!.x - listBox!.x).toBeCloseTo(340, 0);
+    await page.getByRole('button', { name: /Hide chats/ }).click();
+    await list.waitFor({ state: 'hidden' });
+    expect((await chat.boundingBox())!.width).toBeGreaterThan(chatBox!.width);
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+});
+
+const approvalAuthority: Plugin = {
+  name: 'split-approval-authority',
+  setup(build) {
+    build.onLoad(
+      { filter: /[\\/]contexts[\\/]ApiBaseContext\.tsx$/ },
+      async (args) => {
+        const { readFile } = await import('node:fs/promises');
+        const source = await readFile(args.path, 'utf8');
+        return {
+          loader: 'tsx',
+          contents: source.replace(
+            /export function useHostRequestAuthorityScope\([^)]*\)[^{]*\{/,
+            '$& return Reflect.get(window, "approvalScope");',
+          ),
+        };
+      },
+    );
+  },
+};
+
+test('the 340px Chats column answers its own approval beside the current reader', async () => {
+  const reference = {
+    threadId: 'approval-thread',
+    requestId: 'pending-edit',
+    requestEventId: 'pending-edit-opened',
+  };
+  const writes: unknown[] = [];
+  const { browser, page, errors } = await scrollBrowserFixture(
+    fixture,
+    [approvalAuthority],
+    { viewport: { width: 1224, height: 900 } },
+    async (page) => {
+      await page.route('**/api/attention', (route) =>
+        route.fulfill({
+          json: {
+            success: true,
+            data: {
+              items: [{ kind: 'approval', requestReference: reference }],
+            },
+          },
+        }),
+      );
+      await page.route(
+        (url) =>
+          url.pathname ===
+            '/api/orchestration/sessions/approval-thread/requests/pending-edit' &&
+          url.searchParams.get('eventId') === reference.requestEventId,
+        (route) =>
+          route.fulfill({
+            json: {
+              success: true,
+              data: {
+                state: 'open',
+                reference,
+                requestType: 'permission',
+                provider: 'claude',
+                title: 'Approve edits',
+                body: 'Edit README.md',
+                openedAt: new Date().toISOString(),
+                answerability: { answerable: true },
+                canRespond: true,
+                allowedDecisions: [
+                  {
+                    id: 'allow-once',
+                    label: 'Allow once',
+                    effect: 'allow',
+                    scope: 'once',
+                    decision: 'accept',
+                  },
+                ],
+              },
+            },
+          }),
+      );
+      await page.route('**/api/orchestration/commands', (route) => {
+        writes.push(route.request().postDataJSON());
+        return route.fulfill({
+          json: {
+            success: true,
+            data: null,
+            receipt: { commandId: 'split-decision' },
+          },
+        });
+      });
+    },
+  );
+  try {
+    await page.addStyleTag({
+      content: resolveCssImports(resolve(import.meta.dirname, '../index.css')),
+    });
+    const list = page.getByRole('complementary', { name: 'Chats' });
+    const allow = list.getByRole('button', { name: 'Allow once', exact: true });
+    await allow.waitFor();
+    const bounds = await list.boundingBox();
+    const button = await allow.boundingBox();
+    expect(bounds!.width).toBeCloseTo(339, 0);
+    expect(button!.x).toBeGreaterThanOrEqual(bounds!.x);
+    expect(button!.x + button!.width).toBeLessThanOrEqual(
+      bounds!.x + bounds!.width,
+    );
+    await allow.click();
+    await list
+      .getByRole('status')
+      .filter({ hasText: 'Allowed once.' })
+      .waitFor();
+    expect(writes).toEqual([
+      expect.objectContaining({
+        type: 'respondToRequest',
+        threadId: reference.threadId,
+        requestId: reference.requestId,
+        expectedRequestEventId: reference.requestEventId,
+        decision: 'accept',
+      }),
+    ]);
+    expect(await page.getByText('Current reader').isVisible()).toBe(true);
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+});
+
+test('only the quiet duration in a Chats row uses the caution color', async () => {
+  const { browser, page, errors } = await scrollBrowserFixture(fixture, [], {
+    viewport: { width: 1224, height: 900 },
+  });
+  try {
+    await page.addStyleTag({
+      content: resolveCssImports(resolve(import.meta.dirname, '../index.css')),
+    });
+    const quiet = page
+      .getByRole('button', { name: /Quiet run/ })
+      .locator('.work-run-duration__quiet')
+      .filter({ hasText: 'quiet 7m' });
+    const active = page
+      .getByRole('button', { name: /Active run/ })
+      .getByText('7m', { exact: true });
+    await quiet.waitFor();
+    await active.waitFor();
+    const readColors = (node: HTMLElement | SVGElement) => {
+      const sample = document.createElement('span');
+      sample.style.color = 'var(--k-caution)';
+      node.appendChild(sample);
+      const colors = {
+        text: getComputedStyle(node).color,
+        caution: getComputedStyle(sample).color,
+      };
+      sample.remove();
+      return colors;
+    };
+    const quietColor = await quiet.evaluate(readColors);
+    const activeColor = await active.evaluate(readColors);
+    expect(quietColor.text).toBe(quietColor.caution);
+    expect(activeColor.text).not.toBe(activeColor.caution);
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+});

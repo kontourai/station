@@ -1,5 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import type { DeviceAccessProposal } from '@kontourai/station-contracts/device-toolchain';
+import type {
+  DeviceAccessProposal,
+  DeviceAccessProposalInstall,
+} from '@kontourai/station-contracts/device-toolchain';
 import type { DeviceToolchainService } from './toolchain/device-toolchain-service.js';
 
 type Owner = { principalId: string; sessionId: string };
@@ -23,6 +26,35 @@ export class DeviceAccessProposals {
       entry.proposal = { ...entry.proposal, state: 'expired' };
     }
     return entry;
+  }
+
+  /**
+   * An approved proposal with the agent-device install's current outcome.
+   * Read live, so a retry from Device setup shows on the chat card. Access
+   * stays on after a failed install (device control runs through the hub).
+   */
+  #view(proposal: DeviceAccessProposal): DeviceAccessProposal {
+    if (proposal.state !== 'approved') return proposal;
+    const install = this.#install();
+    return install ? { ...proposal, install } : proposal;
+  }
+
+  #install(): DeviceAccessProposalInstall | undefined {
+    const tool = this.service.toolchain.state('agent-device', true);
+    switch (tool.state) {
+      case 'installing':
+        return { state: 'installing' };
+      case 'installed':
+        return { state: 'installed', version: tool.version };
+      case 'failed':
+        return {
+          state: 'failed',
+          reason: tool.reason,
+          retryable: tool.retryable,
+        };
+      default:
+        return undefined;
+    }
   }
 
   propose(owner: Owner) {
@@ -60,12 +92,13 @@ export class DeviceAccessProposals {
           entry.owner.sessionId !== owner.sessionId))
     )
       return undefined;
-    return entry.proposal;
+    return this.#view(entry.proposal);
   }
 
   decide(id: string, decision: 'approve' | 'decline') {
     const entry = this.#read(id);
-    if (entry?.proposal.state !== 'pending') return entry?.proposal;
+    if (entry?.proposal.state !== 'pending')
+      return entry && this.#view(entry.proposal);
     if (decision === 'approve' && !this.service.agentAccessEnabled()) {
       this.service.setAgentAccess(true, { consent: true });
     }
@@ -73,6 +106,6 @@ export class DeviceAccessProposals {
       ...entry.proposal,
       state: decision === 'approve' ? 'approved' : 'declined',
     };
-    return entry.proposal;
+    return this.#view(entry.proposal);
   }
 }

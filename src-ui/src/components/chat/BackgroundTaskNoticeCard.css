@@ -1,6 +1,6 @@
 /* A background task's settle in the transcript: one status line, then the
    result. The status reads as text plus the shared lifecycle glyph and tone
-   (StatusGlyph.css), never an emoji. */
+   from the live-status family. */
 .task-notice {
   line-height: var(--k-leading-normal);
 }
@@ -18,9 +18,11 @@
 }
 
 .task-notice__glyph {
-  display: inline-block;
+  display: inline-grid;
   width: 1em;
   margin-right: var(--k-space-1);
+  place-items: center;
+  vertical-align: middle;
   font-family: var(--font-mono);
   text-align: center;
 }

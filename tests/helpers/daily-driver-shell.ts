@@ -1090,8 +1090,15 @@ export function transcriptLocator(page: Page) {
   return page.locator('.chat-messages');
 }
 
+export function activeTurnStop(page: Page) {
+  return page.getByRole('button', {
+    name: 'Stop the current turn',
+    exact: true,
+  });
+}
+
 export async function expectSettled(page: Page, timeout = 1_000) {
-  await expect(page.locator('.streaming-message')).toHaveCount(0, { timeout });
+  await expect(activeTurnStop(page)).toHaveCount(0, { timeout });
   await expect(
     page.locator('.streaming-activity__label', { hasText: /^Working/ }),
   ).toHaveCount(0, { timeout });
@@ -1103,11 +1110,11 @@ export async function expectSettled(page: Page, timeout = 1_000) {
  * literal beside an assertion that ran earlier.
  */
 export async function readSettled(page: Page): Promise<boolean> {
-  const streaming = await page.locator('.streaming-message').count();
+  const stop = await activeTurnStop(page).count();
   const working = await page
     .locator('.streaming-activity__label', { hasText: /^Working/ })
     .count();
-  return streaming === 0 && working === 0;
+  return stop === 0 && working === 0;
 }
 
 /**

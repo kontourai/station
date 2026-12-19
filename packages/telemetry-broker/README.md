@@ -776,7 +776,7 @@ HMAC-authenticated keyset positions scoped to the publisher, not filters.
 Unknown/duplicate query parameters, malformed or forged cursors return 400.
 Unverified cursors cannot occupy or evict a cached public page. There is no 10,000-row published cap. The dashboard
 follows every page. It charts each week's `first_active_this_week=true`
-estimate and per-dimension bars for the latest week. It never adds cells
+estimate and per-dimension bars for the selected week, initially the latest. It never adds cells
 together: each is clipped at zero, so a sum of empty cells would read as about
 +140 network-days apiece. One rule decides every number it shows: each card
 shows a cell only above a Bonferroni threshold for its m candidate cells,
@@ -788,11 +788,14 @@ tables say "within noise". It names a top harness or platform only when the lead
 runner-up by the 95% bound for the difference of two independent noisy cells
 (about 1,151; derived in `src/public-dashboard.ts`). It uses text nodes,
 same-origin requests, and a CSP with no third-party scripts or analytics.
-When none of the displayed weeks or latest-week dimensions clears its
-threshold, the page shows one explanation instead of empty charts. It states
-the publication window and that the current week is excluded until it closes
-on Monday, and links to private insights for exact recent reports. A missing
-public signal does not establish zero activity.
+When no weekly activity estimate or selected-week breakdown clears its
+threshold, the page shows publication dates and explains the uncertainty.
+A missing public signal does not establish zero activity. **Methodology**
+explains the Monday UTC boundary and links to the aggregate JSON.
+
+**Distribution** requests `/v1/public/downloads` only when opened. The hosted
+Worker can supply snapshots. The standalone broker returns 404 and the page
+offers links to npm and GitHub. Download counts never enter usage estimates.
 
 ### Finalization, migration and retention
 

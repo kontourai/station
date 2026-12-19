@@ -1,0 +1,7 @@
+{
+  "revision": "76e9f5ab832c3c7defc914634c1501192607ea67",
+
+  "notes": [
+    {"path":"docs/guides/operator-passkeys.md","note":"Checked operator-passkeys' People claims: the groups help summary now draws an SVG chevron instead of a CSS content character; groups, access and passkey behavior are unchanged.","inputs":["src-ui/src/views/settings/PeopleSection.tsx"]}
+  ]
+}

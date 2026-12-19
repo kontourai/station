@@ -1,0 +1,13 @@
+{
+  "revision": "ac6dd8a6349a6cbcab3975bfe603213163fd4c63",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the shared Home and Inbox row paths. The same row still contributes its delivery description and uses the existing Check action, now loaded when an unconfirmed row renders. The message recheck still uses the chat's current Station authority. The focused Inbox, message delivery and dock tests passed.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-dock/ChatDockInboxRows.tsx"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Reviewed the existing connection notice and Inbox recovery paths. The setup and notification notices share the existing status chunk and still render the same Kit spinner and label. Station selection, refusal, and navigation order were exercised by the focused notification opener and overlay tests.","inputs":["docs/design/notification-delivery.md","src-ui/src/components/notifications/NotificationStationOpener.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the shared Inbox row layout and focus behavior. The delivery warning keeps its row description while its controls load. The existing Check, focus return and Inbox row tests passed. This review covers the changed import path and row behavior, with no new device evidence.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/chat-dock/ChatDockInboxRows.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the unconfirmed delivery instructions against the row and transcript tests. The row still shows the delivery warning, and Check queries Station without resending. The same recovery action remains available in the transcript.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat-dock/ChatDockInboxRows.tsx"]}
+  ]
+}

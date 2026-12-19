@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 import {
   APPLICATION_SESSION_HEADER,
   APPLICATION_SESSION_NATIVE_HEADER,
@@ -26,6 +27,7 @@ import {
   readDeploymentAuthenticationDescriptor,
   readDeploymentAuthenticationResult,
   readPendingEnrollmentSessionResult,
+  sharedTaskSessionReference,
 } from './deployment-authentication-validation.js';
 import { PrincipalUnresolvedError } from './principal-resolver.js';
 
@@ -76,7 +78,7 @@ export class DeploymentAuthenticationService {
   private readonly description: DeploymentAuthenticationDescriptor;
   private readonly requests = new WeakMap<
     Request,
-    ResolvedDeploymentAuthentication
+    { result: ResolvedDeploymentAuthentication; directFingerprint?: string }
   >();
   private readonly admissions = new WeakMap<Request, PrincipalRef>();
   private closing = false;
@@ -408,7 +410,7 @@ export class DeploymentAuthenticationService {
 
   current(request: Request): ResolvedDeploymentAuthentication | undefined {
     if (this.closing || request.signal.aborted) return { kind: 'unavailable' };
-    const result = this.requests.get(request);
+    const result = this.requests.get(request)?.result;
     if (
       result?.kind === 'authenticated' &&
       Date.parse(result.session.expiresAt) <= this.now()
@@ -417,6 +419,77 @@ export class DeploymentAuthenticationService {
     }
     return result ? structuredClone(result) : undefined;
   }
+  // Retain the verified mechanism across request replacement. Removing
+  // continuation headers must never turn that grant into direct sign-in.
+  private directFingerprint(request: Request) {
+    return createHash('sha256')
+      .update(
+        JSON.stringify([request.method, request.url, [...request.headers]]),
+      )
+      .digest('hex');
+  }
+
+  /** Only the reference can cross a restart. It is private to the owning host. */
+  captureSharedTaskSession(request: Request) {
+    const original = this.requests.get(request);
+    const account = this.current(request);
+    if (
+      !original?.directFingerprint ||
+      account?.kind !== 'authenticated' ||
+      !this.provider.sessionReferences?.verify ||
+      this.admissions.get(request)?.id !== account.principal.id
+    )
+      return undefined;
+    const verified = this.captureCurrentSession(request);
+    const current = () =>
+      this.requests.get(request) === original &&
+      this.directFingerprint(request) === original.directFingerprint &&
+      verified();
+    if (!current()) return undefined;
+    const { sessionId, authenticatedAt, expiresAt } = account.session;
+    const reference = {
+      kind: 'provider-session' as const,
+      issuer: account.issuer,
+      principalId: account.principal.id,
+      sessionId,
+      authenticatedAt,
+      expiresAt,
+    };
+    return {
+      kind: reference.kind,
+      principalId: reference.principalId,
+      reference,
+      current,
+    };
+  }
+
+  /** For the original server-held record only, never an identifier from a client. */
+  async recoverSharedTaskSession(value: unknown, signal: AbortSignal) {
+    const parsed = sharedTaskSessionReference.safeParse(value);
+    if (!parsed.success || signal.aborted) return undefined;
+    const expected = parsed.data;
+    if (
+      expected.issuer !== this.description.issuer ||
+      Date.parse(expected.expiresAt) <= this.now()
+    )
+      return undefined;
+    const account = await this.verifySessionReference(
+      expected.sessionId,
+      signal,
+    );
+    if (
+      account.kind !== 'authenticated' ||
+      account.principal.id !== expected.principalId ||
+      account.session.authenticatedAt !== expected.authenticatedAt ||
+      account.session.expiresAt !== expected.expiresAt
+    )
+      return undefined;
+    const verified = this.captureVerifiedSession(account.session);
+    const current = () => !signal.aborted && verified();
+    if (!current()) return undefined;
+    return { kind: expected.kind, principalId: expected.principalId, current };
+  }
+
   /** Capture verified identity and transport; the returned witness re-reads the owner. */
   captureCurrentSession(request: Request): () => boolean {
     const captured = this.current(request);
@@ -476,8 +549,18 @@ export class DeploymentAuthenticationService {
       throw new Error(
         'Account authority cannot move to a different request target.',
       );
-    const result = this.requests.get(source);
-    if (result) this.requests.set(replacement, structuredClone(result));
+    const original = this.requests.get(source);
+    if (original) {
+      const transferred = structuredClone(original);
+      if (
+        transferred.directFingerprint &&
+        (source.signal.aborted ||
+          this.directFingerprint(source) !== transferred.directFingerprint ||
+          this.directFingerprint(replacement) !== transferred.directFingerprint)
+      )
+        delete transferred.directFingerprint;
+      this.requests.set(replacement, transferred);
+    }
     const admitted = this.admissions.get(source);
     if (admitted) this.admissions.set(replacement, structuredClone(admitted));
     this.continuation?.transferRequest(source, replacement);
@@ -591,6 +674,14 @@ export class DeploymentAuthenticationService {
     let result: ResolvedDeploymentAuthentication;
     const nativeContinuation = this.hasNativeContinuation(request);
     const browserContinuation = this.hasBrowserContinuation(request);
+    const directFingerprint =
+      !nativeContinuation &&
+      !browserContinuation &&
+      this.provider.sessionReferences?.verify &&
+      this.provider.isVerifiedSessionCurrent &&
+      this.presentedCookies(request).length === 1
+        ? this.directFingerprint(request)
+        : undefined;
     if (nativeContinuation || browserContinuation) {
       result =
         nativeContinuation && browserContinuation
@@ -613,7 +704,23 @@ export class DeploymentAuthenticationService {
       }
     } else result = await this.resolve(request);
     if (this.closing) return { kind: 'unavailable' };
-    this.requests.set(request, structuredClone(result));
+    // Project guards authenticate one Request again before each release.
+    // Keep its original witness only across consecutive, identical verified
+    // direct reads. A refusal or any change permanently ends that witness,
+    // even if the original cookie and session later return.
+    const previous = this.requests.get(request);
+    if (
+      directFingerprint &&
+      result.kind === 'authenticated' &&
+      previous?.directFingerprint === directFingerprint &&
+      isDeepStrictEqual(previous.result, result)
+    )
+      return result;
+    this.requests.set(request, {
+      result: structuredClone(result),
+      directFingerprint:
+        result.kind === 'authenticated' ? directFingerprint : undefined,
+    });
     if (result.kind === 'authenticated' && !this.admissions.has(request))
       this.admissions.set(request, structuredClone(result.principal));
     return result;

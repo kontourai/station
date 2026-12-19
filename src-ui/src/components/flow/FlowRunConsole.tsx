@@ -199,7 +199,6 @@ function CapturedGateTaskPicker({
       triggerLabel="Keep in Task"
       triggerAriaLabel={`Keep gate evaluation ${capture.ref.evaluationId} in a Task`}
       dialogTitle="Keep gate evaluation in Task"
-      eyebrow="Flow gate evaluation"
       projectId={capture.projectSlug}
       adapter={adapter}
       onOpen={() => void tasks.refetch()}
@@ -666,9 +665,7 @@ function EnabledFlowRunConsole({
   projectSlug: projectSlugProp,
   initialRunId,
 }: FlowRunConsoleProps = {}) {
-  const navigation = useNavigation() as unknown as {
-    selectedProject?: string | null;
-  };
+  const navigation = useNavigation();
   const projectSlug = projectSlugProp ?? navigation.selectedProject ?? null;
   const [selectedRunId, setSelectedRunId] = useState<string | null>(
     initialRunId ?? null,

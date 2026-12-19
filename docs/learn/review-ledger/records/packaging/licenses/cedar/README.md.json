@@ -1,0 +1,27 @@
+{
+  "path": "packaging/licenses/cedar/README.md",
+
+  "kind": "current",
+
+  "state": "source-reviewed",
+
+  "summary": "Origin and packaging of the Cedar WASM license and notice.",
+
+  "limits": "This comparison covers the declared upstream tag and checked-in bytes only.",
+
+  "sources": [
+    "package.json#/dependencies/@cedar-policy~1cedar-wasm",
+
+    "packaging/licenses/cedar/LICENSE",
+
+    "packaging/licenses/cedar/NOTICE",
+
+    "scripts/probe-packaged-cedar.mjs",
+
+    "scripts/__tests__/documentation-foundations.test.ts"
+  ],
+
+  "checks": [
+    "Compared SHA-256 for LICENSE and NOTICE against cedar-policy/cedar v4.15.0. Both matched. Checked the installed package metadata and staged license via the packaged probe."
+  ]
+}

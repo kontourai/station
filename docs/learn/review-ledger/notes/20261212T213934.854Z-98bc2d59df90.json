@@ -1,0 +1,7 @@
+{
+  "revision": "0e29716cea96fdb75eabcb08451c14ccfda3d98f",
+
+  "notes": [
+    {"path":"docs/architecture/abstraction-review.md","note":"Verified the monitoring change only describes account navigation, report scope and operator entry points. It leaves the abstraction review's source and ownership findings unchanged.","inputs":["docs/guides/monitoring.md"]}
+  ]
+}

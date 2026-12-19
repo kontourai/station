@@ -2,18 +2,35 @@
 
 import { authenticatedFetch } from '@kontourai/station-sdk';
 import {
+  act,
   fireEvent,
   render,
   screen,
   waitFor,
   within,
 } from '@testing-library/react';
-import { useState } from 'react';
+import { Profiler, useState } from 'react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { ResponsiveDialogSurface } from '../components/ResponsiveDialogSurface';
 import { SessionModelPicker } from '../components/session/SessionModelPicker';
 import { deviceSettingsStore } from '../lib/device-settings-store';
 import type { SelectableModel } from '../utils/modelCapabilities';
+
+// Each model row draws one default-size icon: the probe for which rows a
+// render reaches. The current-model summary draws a larger one.
+const renderLog = vi.hoisted(() => ({ events: [] as string[] }));
+vi.mock('../components/icons/ModelIcon', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('../components/icons/ModelIcon')>();
+  return {
+    ...actual,
+    ModelIcon: (props: Parameters<typeof actual.ModelIcon>[0]) => {
+      if (props.size === undefined)
+        renderLog.events.push(`row:${props.model.id}`);
+      return actual.ModelIcon(props);
+    },
+  };
+});
 
 vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@kontourai/station-sdk')>()),
@@ -67,6 +84,28 @@ function renderPicker(overrides: Record<string, unknown> = {}) {
   return props;
 }
 
+function StandalonePickerHarness() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)}>
+        Choose a model
+      </button>
+      <button type="button">Outside picker</button>
+      {open && (
+        <SessionModelPicker
+          models={[]}
+          loading
+          onSelect={vi.fn()}
+          onReset={vi.fn()}
+          onRuntimeOptionChange={vi.fn()}
+          onClose={() => setOpen(false)}
+        />
+      )}
+    </>
+  );
+}
+
 function renderNestedPicker(onOuterClose = vi.fn()) {
   function Harness() {
     const [pickerOpen, setPickerOpen] = useState(true);
@@ -111,6 +150,54 @@ function modelChoices(group = screen.getByRole('group', { name: /^Models$/ })) {
 }
 
 describe('SessionModelPicker', () => {
+  test('a search key commits before any model row redraws', async () => {
+    const models = [
+      'gpt-5.6',
+      'gpt-5.5',
+      'gpt-5.4',
+      'claude-opus',
+      'claude-haiku',
+    ].map((id) => ({ id, name: id.toUpperCase() }));
+    render(
+      <Profiler id="picker" onRender={() => renderLog.events.push('commit')}>
+        <SessionModelPicker
+          models={models}
+          currentModel="gpt-5.6"
+          onSelect={vi.fn()}
+          onReset={vi.fn()}
+          onRuntimeOptionChange={vi.fn()}
+          onClose={vi.fn()}
+        />
+      </Profiler>,
+    );
+    const search = screen.getByRole('searchbox', { name: 'Search models' });
+    for (const [value, rows] of [
+      ['g', 3],
+      ['gp', 3],
+      ['gpt-5.5', 1],
+      ['gp', 3],
+      ['', 5],
+    ] as const) {
+      renderLog.events = [];
+      fireEvent.change(search, { target: { value } });
+      await act(async () => {});
+      const firstCommit = renderLog.events.indexOf('commit');
+      expect(
+        renderLog.events.slice(0, firstCommit),
+        `after "${value}"`,
+      ).toEqual([]);
+      expect(search).toHaveProperty('value', value);
+      expect(modelChoices()).toHaveLength(rows);
+    }
+    // A key that leaves the same rows listed redraws none of them.
+    renderLog.events = [];
+    fireEvent.change(search, { target: { value: 'g' } });
+    await act(async () => {});
+    fireEvent.change(search, { target: { value: 'gpt' } });
+    await act(async () => {});
+    expect(renderLog.events.filter((event) => event !== 'commit')).toEqual([]);
+  });
+
   test('keeps direct and engine routes distinct for the same model and provider', () => {
     renderPicker({
       currentModel: 'shared',
@@ -469,6 +556,8 @@ describe('SessionModelPicker', () => {
       ).value,
     ).toBe('5.5');
     expect(modelChoices()).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    expect(props.onClose).toHaveBeenCalledOnce();
   });
 
   test('renders one provider-reported Auto mode control', () => {
@@ -512,6 +601,18 @@ describe('SessionModelPicker', () => {
     expect(props.onReset).not.toHaveBeenCalled();
   });
 
+  test('an outside press closes the standalone picker', () => {
+    render(<StandalonePickerHarness />);
+    fireEvent.click(screen.getByRole('button', { name: 'Choose a model' }));
+    expect(screen.getByRole('dialog', { name: 'Agent & model' })).toBeTruthy();
+
+    fireEvent.pointerDown(
+      screen.getByRole('button', { name: 'Outside picker' }),
+    );
+
+    expect(screen.queryByRole('dialog', { name: 'Agent & model' })).toBeNull();
+  });
+
   test('owns Escape when nested in a parent dialog', () => {
     const onOuterClose = vi.fn();
     renderNestedPicker(onOuterClose);
@@ -523,7 +624,7 @@ describe('SessionModelPicker', () => {
       },
     );
 
-    expect(screen.queryByRole('dialog', { name: 'Model' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Agent & model' })).toBeNull();
     expect(screen.getByRole('dialog', { name: 'New Chat' })).toBeTruthy();
     expect(onOuterClose).not.toHaveBeenCalled();
   });
@@ -553,14 +654,16 @@ describe('SessionModelPicker', () => {
     }
     render(<Harness />);
 
-    const picker = screen.getByRole('dialog', { name: 'Model' });
+    const picker = screen.getByRole('dialog', {
+      name: 'Agent & model',
+    });
     expect(screen.getByLabelText('Loading models')).toBeTruthy();
     expect(document.activeElement).toBe(
       screen.getByRole('button', { name: 'Close model picker' }),
     );
     fireEvent.keyDown(picker, { key: 'Escape' });
 
-    expect(screen.queryByRole('dialog', { name: 'Model' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Agent & model' })).toBeNull();
     expect(screen.getByRole('dialog', { name: 'New Chat' })).toBeTruthy();
     expect(onOuterClose).not.toHaveBeenCalled();
   });
@@ -616,9 +719,9 @@ describe('SessionModelPicker', () => {
     renderNestedPicker();
 
     const picker = screen.getByRole('dialog', {
-      name: 'Model',
+      name: 'Agent & model',
     });
-    const close = screen.getByRole('button', { name: 'Close model picker' });
+    const close = screen.getByRole('button', { name: 'Done' });
     const search = screen.getByPlaceholderText('Search all models…');
     const focusable = Array.from(
       picker.querySelectorAll<HTMLElement>(
@@ -1011,6 +1114,40 @@ describe('SessionModelPicker', () => {
       expect((checkbox as HTMLInputElement).type).toBe('checkbox');
     }
   });
+
+  test.each([false, true])(
+    'sets Claude Fast mode with agent scope %s even when a catalog alias reports it',
+    (agentEngineScoped) => {
+      const props = renderPicker({
+        agentEngineScoped,
+        models: [
+          {
+            id: 'claude-opus-5-5',
+            name: 'Opus 5.5',
+          },
+          {
+            id: 'default',
+            name: 'Default (recommended)',
+            resolvedModel: 'claude-opus-5-5',
+            capabilities: { supportsFastMode: true },
+          },
+          {
+            id: 'opus',
+            name: 'Opus 5.5',
+            resolvedModel: 'claude-opus-5-5',
+            capabilities: { supportsFastMode: true },
+          },
+        ],
+        currentModel: 'claude-opus-5-5',
+        runtimeOptions: { fastMode: false },
+      });
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Fast mode' }));
+      expect(props.onRuntimeOptionChange).toHaveBeenCalledWith(
+        'fastMode',
+        true,
+      );
+    },
+  );
 
   // archive#1806: the selected-model check glyph renders through its own
   // class (the CSS spans and centers it; jsdom cannot show that), and only on

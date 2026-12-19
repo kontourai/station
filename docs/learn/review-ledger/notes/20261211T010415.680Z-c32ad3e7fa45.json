@@ -1,0 +1,59 @@
+{
+  "revision": "2ba1222db91c81a3c15535d94e91ec221b34a967",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"Traced one reader per host, the subscription lifetime and the binding for a custom SDKProvider. Checked the scoped Standing Agents preview query, warm cache and transport refusal paths.","inputs":["docs/reference/sdk.md","packages/sdk/src/index.ts","packages/sdk/src/providers.tsx","packages/sdk/src/standing-agent-inventory.ts","packages/sdk/src/work-lanes.ts","src-ui/src/core/SDKAdapter.tsx","src-ui/src/views/home/usePluginWorkLanes.ts","src-ui/src/core/PluginWorkLanesHost.tsx","src-ui/src/core/pluginWorkLanesBinding.tsx"]},
+
+    {"path":"docs/design/extensibility-audit.md","note":"Verified subscription starts the shared Work lanes bridge, snapshots use their own context, and the host still reads the canonical lane inputs. The layout parser and Chat grant entry points retain their existing roles.","inputs":["docs/design/extensibility-audit.md","packages/sdk/src/standing-agent-inventory.ts","packages/sdk/src/work-lanes.ts","src-ui/src/views/home/usePluginWorkLanes.ts","src-ui/src/core/PluginWorkLanesHost.tsx","src-ui/src/core/pluginWorkLanesBinding.tsx"]},
+
+    {"path":"examples/ops-cockpit/README.md","note":"Checked that the pane mounts inventory hooks only after Ops Cockpit is enabled and that Standing Agents has its own preview. The reference layout still presents Station work observations beside Chat or on its mobile stack page.","inputs":["examples/ops-cockpit/README.md","packages/sdk/src/standing-agent-inventory.ts","packages/sdk/src/work-lanes.ts"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Reviewed the App wrapper delta against route admission, shortcut registration, placement and push providers. The wrapper supplies the plugin work reader outlet without changing those documented paths.","inputs":["src-ui/src/App.tsx"]},
+
+    {"path":"docs/design/developer-surface.md","note":"Reviewed the App wrapper delta against route admission, shortcut registration, placement and push providers. The wrapper supplies the plugin work reader outlet without changing those documented paths.","inputs":["src-ui/src/App.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Reviewed the App wrapper delta against route admission, shortcut registration, placement and push providers. The wrapper supplies the plugin work reader outlet without changing those documented paths.","inputs":["src-ui/src/App.tsx"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Reviewed the App wrapper delta against route admission, shortcut registration, placement and push providers. The wrapper supplies the plugin work reader outlet without changing those documented paths.","inputs":["src-ui/src/App.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the adapter delta against SDK context, layout project binding, grant-aware services and default provider registration. The dedicated WorkLanes binding leaves the existing SDK value and its callers intact.","inputs":["src-ui/src/core/SDKAdapter.tsx"]},
+
+    {"path":"examples/coding-starter/README.md","note":"Reviewed the adapter delta against SDK context, layout project binding, grant-aware services and default provider registration. The dedicated WorkLanes binding leaves the existing SDK value and its callers intact.","inputs":["src-ui/src/core/SDKAdapter.tsx"]},
+
+    {"path":"examples/minimal-layout/README.md","note":"Reviewed the adapter delta against SDK context, layout project binding, grant-aware services and default provider registration. The dedicated WorkLanes binding leaves the existing SDK value and its callers intact.","inputs":["src-ui/src/core/SDKAdapter.tsx"]},
+
+    {"path":"packages/sdk/README.md","note":"Reviewed the adapter delta against SDK context, layout project binding, grant-aware services and default provider registration. The dedicated WorkLanes binding leaves the existing SDK value and its callers intact.","inputs":["src-ui/src/core/SDKAdapter.tsx"]},
+
+    {"path":"docs/architecture.md","note":"Checked the SDK barrel delta. It adds the WorkLanesStore type for custom hosts and preserves the documented runtime exports and subpath boundaries.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/design/knowledge-recall-ui.md","note":"Checked the SDK barrel delta. It adds the WorkLanesStore type for custom hosts and preserves the documented runtime exports and subpath boundaries.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/design/pane-host-contract.md","note":"Checked the SDK barrel delta. It adds the WorkLanesStore type for custom hosts and preserves the documented runtime exports and subpath boundaries.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the SDK barrel delta. It adds the WorkLanesStore type for custom hosts and preserves the documented runtime exports and subpath boundaries.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/guides/theming.md","note":"Checked the SDK barrel delta. It adds the WorkLanesStore type for custom hosts and preserves the documented runtime exports and subpath boundaries.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"Checked the SDK barrel delta. It adds the WorkLanesStore type for custom hosts and preserves the documented runtime exports and subpath boundaries.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked the SDK barrel delta. It adds the WorkLanesStore type for custom hosts and preserves the documented runtime exports and subpath boundaries.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the SDK barrel delta. It adds the WorkLanesStore type for custom hosts and preserves the documented runtime exports and subpath boundaries.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"examples/meeting-transcription/README.md","note":"Checked the SDK barrel delta. It adds the WorkLanesStore type for custom hosts and preserves the documented runtime exports and subpath boundaries.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"packages/sdk/README.md","note":"Checked the SDK barrel delta. It adds the WorkLanesStore type for custom hosts and preserves the documented runtime exports and subpath boundaries.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked the SDKProvider delta against existing context consumers. It still forwards every existing SDK context slot and can now supply the separate work-lane store.","inputs":["packages/sdk/src/providers.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the SDKProvider delta against existing context consumers. It still forwards every existing SDK context slot and can now supply the separate work-lane store.","inputs":["packages/sdk/src/providers.tsx"]},
+
+    {"path":"examples/enterprise-layout/README.md","note":"Checked the SDKProvider delta against existing context consumers. It still forwards every existing SDK context slot and can now supply the separate work-lane store.","inputs":["packages/sdk/src/providers.tsx"]},
+
+    {"path":"packages/sdk/README.md","note":"Checked the SDKProvider delta against existing context consumers. It still forwards every existing SDK context slot and can now supply the separate work-lane store.","inputs":["packages/sdk/src/providers.tsx"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Reviewed the Work lanes and Standing Agents additions against the linked SDK guide and policy. Existing integration steps and SDK routing still apply.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Reviewed the Work lanes and Standing Agents additions against the linked SDK guide and policy. Existing integration steps and SDK routing still apply.","inputs":["docs/reference/sdk.md"]}
+  ]
+}

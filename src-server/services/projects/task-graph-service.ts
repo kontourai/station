@@ -142,6 +142,13 @@ import {
   validTaskIdentity,
 } from './task-relationship-state.js';
 import {
+  assertTransferFences,
+  type TaskTransferFence,
+  type TaskTransferRequest,
+  transferTaskGraph,
+  validTransferFences,
+} from './task-transfer-fence.js';
+import {
   type TaskWorktreeEntry,
   type TaskWorktreeKeptReason,
   TaskWorktreeStore,
@@ -154,6 +161,7 @@ import {
 } from './worktree-provisioning-service.js';
 
 interface TaskGraphStoreData {
+  transferFences?: TaskTransferFence[];
   tasks: PersistedTaskRecord[];
   workChats: TaskWorkChatRecord[];
   relationshipReceipts: TaskRelationshipReceipt[];
@@ -307,6 +315,8 @@ type TaskDispatchOrchestration = Pick<
   >;
 
 interface TaskGraphServiceDeps {
+  /** Return only the local Project id, never the remote assignment or its actor. */
+  fleetAssignmentProject?: (subject: string) => string | undefined;
   orchestrationService?: TaskDispatchOrchestration;
   projectService?: Pick<ProjectService, 'getProject'>;
   /**
@@ -725,6 +735,7 @@ const DISPATCH_RESERVATION_LEASE_MS = 5 * 60 * 1000;
 const TASK_GRAPH_ROOT_KEYS = ['tasks', 'links', 'dispatches'] as const;
 const TASK_GRAPH_ROOT_ALLOWED_KEYS = [
   ...TASK_GRAPH_ROOT_KEYS,
+  'transferFences',
   'workChats',
   'relationshipReceipts',
   'answerNarrativePins',
@@ -753,6 +764,7 @@ const TASK_RECORD_KEYS = [
   'sourceProvider',
   'workItemRef',
   'workItemObservedAt',
+  'workItemNativeId',
   'workItemProvenance',
   'closeOnMerge',
   'endedAt',
@@ -1128,7 +1140,23 @@ export interface TaskResumeInput {
   isTaskSessionTurnActive(sessionIds: readonly string[]): boolean;
   /** The earlier lead Session's recorded owner, for the resume record. */
   leadOwnerOf?(sessionId: string): string | undefined;
+  /**
+   * Whether resume is still offered (the `task-resume` preview's live
+   * choice), read under the store lock before authority, any write or any
+   * replay disclosure. Anything but `true` refuses as unavailable.
+   */
+  available?(): boolean;
   now?: () => number;
+}
+
+/** The live preview choice; anything but `true`, or a failed read, refuses. */
+function taskResumeStillAvailable(input: TaskResumeInput): boolean {
+  if (!input.available) return true;
+  try {
+    return input.available() === true;
+  } catch {
+    return false;
+  }
 }
 
 function validateTaskGraphStoreData(
@@ -1246,6 +1274,11 @@ function validateTaskGraphStoreData(
     validateOptionalText(task.sessionId, `${at}.sessionId`, problems);
     validateOptionalText(task.sourceProvider, `${at}.sourceProvider`, problems);
     validateOptionalText(task.workItemRef, `${at}.workItemRef`, problems);
+    validateOptionalText(
+      task.workItemNativeId,
+      `${at}.workItemNativeId`,
+      problems,
+    );
     if (task.workItemObservedAt !== undefined)
       validateCanonicalTimestamp(
         task.workItemObservedAt,
@@ -1867,7 +1900,7 @@ function validateTaskGraphStoreData(
   }
   if (problems.length > 0)
     throw new TaskGraphStoreShapeError(filePath, problems);
-  return {
+  const graph = {
     ...(value as unknown as Omit<
       TaskGraphStoreData,
       | 'answerNarrativePins'
@@ -1882,6 +1915,11 @@ function validateTaskGraphStoreData(
     declaredPullRequestKeepTombstones:
       tombstones as PersistedDeclaredPullRequestKeepTombstone[],
   };
+  if (!validTransferFences(graph))
+    throw new TaskGraphStoreShapeError(filePath, [
+      'Invalid Task transfer fence',
+    ]);
+  return graph;
 }
 
 /**
@@ -2038,6 +2076,7 @@ export class TaskGraphService {
   private readonly projectResourceResolver?: ProjectResourceResolver;
   private readonly runGit: typeof execGit;
   private readonly orchestrationService: TaskDispatchOrchestration | undefined;
+  private readonly fleetAssignmentProject?: TaskGraphServiceDeps['fleetAssignmentProject'];
   private readonly assignmentClaimService:
     | Pick<AssignmentClaimService, 'claim' | 'release' | 'status'>
     | undefined;
@@ -2079,6 +2118,7 @@ export class TaskGraphService {
       ? buildProjectResourceResolver(projectHomeDir, deps.projectService)
       : undefined;
     this.runGit = deps.execGit ?? execGit;
+    this.fleetAssignmentProject = deps.fleetAssignmentProject;
     this.assignmentClaimService = deps.assignmentClaimService;
     this.resolveProjectWorkspace = deps.resolveProjectWorkspace;
     this.workflowSidecarReader = deps.workflowSidecarReader;
@@ -2227,6 +2267,34 @@ export class TaskGraphService {
     return changed ? { ...data, tasks } : data;
   }
 
+  async transferRoom<T extends { kind: string }>(
+    input: TaskTransferRequest,
+    run: (identity: {
+      taskCreatedAt: string;
+      taskDigest: string;
+    }) => Promise<T>,
+  ) {
+    const release = await this.acquireMutationLock(
+      `${this.storePath}.mutation`,
+    );
+    try {
+      this.readCache = undefined;
+      const data = structuredClone(this.loadStore());
+      return await transferTaskGraph(
+        data,
+        input,
+        () => {
+          validateTaskGraphStoreData(data, this.storePath);
+          this.store.write(data);
+          this.readCache = undefined;
+        },
+        run,
+      );
+    } finally {
+      await release();
+    }
+  }
+
   /**
    * Runs an authoritative transition against a newly read document while the
    * cross-process lock is held. The lock surrounds the read as well as the
@@ -2246,6 +2314,7 @@ export class TaskGraphService {
       this.readCache = undefined;
       const data = this.reconcileExpiredDispatchReservations(this.loadStore());
       const next = transition(structuredClone(data));
+      assertTransferFences(data, next.data);
       validateTaskGraphStoreData(next.data, this.storePath);
       if (!hasTaskResumeFormat(data) && hasTaskResumeFormat(next.data))
         this.retainPreResumeSnapshot();
@@ -2300,6 +2369,18 @@ export class TaskGraphService {
     return tasks
       .filter((task) => !projectId || task.projectId === projectId)
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  }
+
+  /** One validated read. The caller must authorize each Task and chat before projection. */
+  workMapCandidates() {
+    const data = this.readStore();
+    return {
+      tasks: data.tasks,
+      links: data.links,
+      chats: data.workChats.filter((c) => c.linked),
+      dispatches: data.dispatches,
+      keeps: data.declaredPullRequestKeeps.map(stripDeclaredPullRequestKeep),
+    };
   }
 
   taskBoundConversationIds(): ReadonlySet<string> {
@@ -2539,6 +2620,8 @@ export class TaskGraphService {
     input: TaskCreateInput & { workItemRef: string },
     workItemObservedAt: string,
     clientOrigin?: ClientOrigin,
+    authorize?: () => boolean,
+    workItemNativeId?: string,
   ): Promise<{ task: TaskRecord; existing: boolean }> {
     if (!normalizeText(input.workItemRef))
       throw new Error('workItemRef is required');
@@ -2547,9 +2630,10 @@ export class TaskGraphService {
       input,
       clientOrigin,
       crypto.randomUUID(),
-      undefined,
+      authorize,
       {
         workItemObservedAt,
+        workItemNativeId,
         provenance: 'project-board',
         onTaken: 'return-existing',
       },
@@ -2893,6 +2977,7 @@ export class TaskGraphService {
     authorize: (() => boolean) | undefined,
     workItem: {
       workItemObservedAt?: string;
+      workItemNativeId?: string;
       provenance?: 'project-board';
       /** An open Task for the ref: return it, or throw `TaskWorkItemTakenError`. */
       onTaken: 'return-existing' | 'refuse';
@@ -2905,6 +2990,9 @@ export class TaskGraphService {
     } = await this.prepareTaskRecord(input, clientOrigin, taskId);
     const task: TaskRecord = {
       ...preparedTask,
+      ...(workItem.workItemNativeId
+        ? { workItemNativeId: workItem.workItemNativeId }
+        : {}),
       ...(workItem.workItemObservedAt
         ? { workItemObservedAt: workItem.workItemObservedAt }
         : {}),
@@ -2929,7 +3017,11 @@ export class TaskGraphService {
         (existing) => existing.id === (acceptedTaskId ?? task.id),
       );
       if (authorize && !authorize())
-        throw new Error('Shaping source is no longer available');
+        throw new Error(
+          input.githubIssueImport
+            ? 'Issue import is no longer available'
+            : 'Shaping source is no longer available',
+        );
       if (prior && input.shapingSource) {
         if (prior.projectId !== task.projectId)
           throw new Error(
@@ -3472,6 +3564,10 @@ export class TaskGraphService {
     const now = input.now ?? Date.now;
     const result = await this.withTaskWorktreeCustody(taskId, () =>
       this.mutateStore<TaskResumeResult>((data) => {
+        // The route admitted the request before waiting for custody and the
+        // lock; a preview turned off meanwhile must still refuse.
+        if (!taskResumeStillAvailable(input))
+          throw new TaskResumeRefusedError('task_resume_unavailable');
         const task = data.tasks.find((item) => item.id === taskId);
         // Unknown Task and refused authority answer alike.
         if (!task)
@@ -5030,7 +5126,9 @@ export class TaskGraphService {
               });
             } catch (error) {
               throw new TaskDispatchStartRefusedError(
-                errorMessage(error),
+                error instanceof WorktreePreparationError
+                  ? error.taskMessage
+                  : errorMessage(error),
                 undefined,
                 error instanceof WorktreePreparationError
                   ? error.refusal
@@ -5611,6 +5709,28 @@ export class TaskGraphService {
     signal?.throwIfAborted();
     const subjectId = task.workItemRef;
     if (!subjectId || !isNamespacedWorkItemRef(subjectId)) return undefined;
+    // The local Task is already visible to the fleet sender’s open-Task check.
+    // Check the other direction before contacting Flow, even when the preview
+    // has since been disabled. Only board-verified refs span Projects.
+    const key = canonicalGitHubWorkItemRef(subjectId);
+    const assigned = key && this.fleetAssignmentProject?.(key);
+    if (
+      assigned &&
+      (task.workItemProvenance === 'project-board' ||
+        this.sameProject(task.projectId, assigned))
+    ) {
+      taskAssignmentClaimTotal.add(1, {
+        operation: 'claim',
+        outcome: 'blocked',
+      });
+      return {
+        outcome: 'blocked',
+        subjectId,
+        kind: 'conflict',
+        reason:
+          'An assignment for this issue is pending or running. Check its status in Tasks.',
+      };
+    }
     if (!assignmentClaimService) {
       // No claim service wired at all is an operational gap, not a
       // confirmed "no claim system installed" — fail CLOSED (confirmation

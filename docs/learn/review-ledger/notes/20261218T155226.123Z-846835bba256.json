@@ -1,0 +1,69 @@
+{
+  "revision": "b022229d6c9db11a8d21e88da884531bc2402519",
+
+  "notes": [
+    {"path":"docs/adr/0012-decorate-session-summaries-with-read-time-answerability.md","note":"Orchestration forwards a live engine-mode change to the ACP adapter; the alignment page's claims still hold","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture.md","note":"Orchestration forwards a live engine-mode change to the ACP adapter; the alignment page's claims still hold","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Orchestration forwards a live engine-mode change to the ACP adapter; the alignment page's claims still hold","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Orchestration forwards a live engine-mode change to the ACP adapter; the alignment page's claims still hold","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Orchestration forwards a live engine-mode change to the ACP adapter; the alignment page's claims still hold","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"Orchestration forwards a live engine-mode change to the ACP adapter; the alignment page's claims still hold","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/decisions/engine-workload-memory-on-macos.md","note":"Orchestration forwards a live engine-mode change to the ACP adapter; the alignment page's claims still hold","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/approval-posture-server-ordered.md","note":"Orchestration forwards a live engine-mode change to the ACP adapter; the alignment page's claims still hold","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Orchestration forwards a live engine-mode change to the ACP adapter; the alignment page's claims still hold","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Orchestration forwards a live engine-mode change to the ACP adapter; the alignment page's claims still hold","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Orchestration forwards a live engine-mode change to the ACP adapter; the alignment page's claims still hold","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/harness-conduit-alignment.md","note":"Orchestration forwards a live engine-mode change to the ACP adapter; the alignment page's claims still hold","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Orchestration forwards a live engine-mode change to the ACP adapter; the alignment page's claims still hold","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/orchestration-decomposition-map.md","note":"Orchestration forwards a live engine-mode change to the ACP adapter; the alignment page's claims still hold","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/portable-project-identity.md","note":"Orchestration forwards a live engine-mode change to the ACP adapter; the alignment page's claims still hold","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Orchestration forwards a live engine-mode change to the ACP adapter; the alignment page's claims still hold","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Orchestration forwards a live engine-mode change to the ACP adapter; the alignment page's claims still hold","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Orchestration forwards a live engine-mode change to the ACP adapter; the alignment page's claims still hold","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Orchestration forwards a live engine-mode change to the ACP adapter; the alignment page's claims still hold","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Orchestration forwards a live engine-mode change to the ACP adapter; the alignment page's claims still hold","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Orchestration forwards a live engine-mode change to the ACP adapter; the alignment page's claims still hold","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Orchestration forwards a live engine-mode change to the ACP adapter; the alignment page's claims still hold","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Orchestration forwards a live engine-mode change to the ACP adapter; the alignment page's claims still hold","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Orchestration forwards a live engine-mode change to the ACP adapter; the alignment page's claims still hold","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Orchestration forwards a live engine-mode change to the ACP adapter; the alignment page's claims still hold","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Orchestration forwards a live engine-mode change to the ACP adapter; the alignment page's claims still hold","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Orchestration forwards a live engine-mode change to the ACP adapter; the alignment page's claims still hold","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Orchestration forwards a live engine-mode change to the ACP adapter; the alignment page's claims still hold","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Orchestration forwards a live engine-mode change to the ACP adapter; the alignment page's claims still hold","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Orchestration forwards a live engine-mode change to the ACP adapter; the alignment page's claims still hold","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Orchestration forwards a live engine-mode change to the ACP adapter; the alignment page's claims still hold","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Orchestration forwards a live engine-mode change to the ACP adapter; the alignment page's claims still hold","inputs":["src-server/services/orchestration/orchestration-service.ts"]}
+  ]
+}

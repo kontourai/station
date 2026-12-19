@@ -1,4 +1,5 @@
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
+import { isSubagentApprovalRequest } from '@kontourai/station-shared/runtime-event-projection';
 import React, {
   useCallback,
   useEffect,
@@ -29,11 +30,15 @@ import {
   transcriptWindowCacheGeneration,
   writeTranscriptReaderPosition,
 } from '../../hooks/orchestration/transcriptWindowCache';
-import type { LoadHistoryTurnResult } from '../../hooks/orchestration/useSessionEventWindow';
+import type {
+  LoadHistoryTurnResult,
+  LoadOlderOptions,
+} from '../../hooks/orchestration/useSessionEventWindow';
 import { useSendMessage } from '../../hooks/useActiveChatSessions';
 import { useCoarsePointer } from '../../hooks/useCoarsePointer';
 import { useCopyToClipboardToast } from '../../hooks/useCopyToClipboardToast';
 import { useIsMobile } from '../../hooks/useIsMobile';
+import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { hasChatMessageHash } from '../../lib/chat-message-link';
 import { deviceSettingsStore } from '../../lib/device-settings-store';
 import { scaledPx } from '../../lib/font-preferences';
@@ -45,17 +50,22 @@ import { isShallowEqual } from '../../utils/isShallowEqual';
 import type { OwnerAttribution } from '../../utils/ownerAttribution';
 import {
   chatWaitsOnUser,
-  requestAttentionKind,
   requestsWaitingOnUser,
 } from '../../utils/waiting-approvals';
-import { attentionWord } from '../../views/home/work-status';
-import { useOptionalConversationConnection } from '../conversation/ConversationConnectionContext';
+import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
+import {
+  supportsHostAnswerActions,
+  useAutomationChatHeld,
+  useOptionalConversationConnection,
+} from '../conversation/ConversationConnectionContext';
+import { WorkOutletContext } from '../conversation/SessionReaderBinding';
 import { useApprovalAnswering } from '../conversation/useApprovalAnswering';
 import { AgentIcon } from '../icons/AgentIcon';
 import { LazyBoundary } from '../LazyBoundary';
+import { SkeletonList } from '../state';
 import {
   REVEAL_APPROVAL_EVENT,
-  type RevealApprovalDetail,
+  type RevealApprovalEventDetail,
 } from '../status/approvalReveal';
 import { ApprovalSheetProvider } from './ApprovalSheetProvider';
 import { incomingMessageLabel } from './agent-message/IncomingAgentHeader';
@@ -90,6 +100,7 @@ import {
 import { formatFormSubmission } from './formSubmission';
 import { IndexedTranscriptTurnRail } from './IndexedTranscriptTurnRail';
 import { MessageBubble, type MessageBubbleSession } from './MessageBubble';
+import { StandaloneTranscriptChild } from './message-bubble/MessageContent';
 import { PendingApprovalStrip } from './PendingApprovalStrip';
 import { QuoteSelectionToolbar } from './QuoteSelectionToolbar';
 import { ReasoningSection } from './ReasoningSection';
@@ -97,10 +108,9 @@ import { ScrollToBottomButton } from './ScrollToBottomButton';
 import { SessionSummaryCard } from './SessionSummaryCard';
 import { SmoothStreamingMessage } from './SmoothStreamingMessage';
 import { StreamingMessage } from './StreamingMessage';
-import { SubagentTranscriptCard } from './SubagentTranscriptCard';
-import { ToolCallDisplay } from './ToolCallDisplay';
 import { ModelChangeMarker } from './TranscriptChangeMarker';
 import { transcriptMarkerLabel } from './TranscriptMarker';
+import { renderTranscriptToolCall } from './TranscriptToolCall';
 import {
   TranscriptTurnRail,
   turnLabel,
@@ -110,17 +120,18 @@ import {
 import { TranscriptVirtualizer } from './TranscriptVirtualizer';
 import {
   type ChildTranscriptRow,
-  foldTranscriptChildren,
-  projectTranscriptChildRows,
   type TranscriptChild,
   TranscriptTurnContext,
 } from './transcript-child-work';
-import { BROWSE_TURNS_EVENT } from './transcript-turn-browser-events';
 import {
   lastRecordedTurn,
   modelChangeBetween,
   transcriptChangeFacts,
 } from './transcriptChangeMarkers';
+import {
+  foldTranscriptChildren,
+  projectTranscriptChildRows,
+} from './transcriptChildProjection';
 import {
   markTranscriptPhase,
   noteTranscriptProgrammaticScroll,
@@ -131,6 +142,7 @@ import {
   projectTranscriptMessages,
   type TranscriptRow,
 } from './transcriptProjection';
+import { indexTranscriptRows } from './transcriptRowIndex';
 import {
   type TranscriptTurnLandmark,
   transcriptTurnLandmarks,
@@ -140,13 +152,26 @@ import {
   type UIBlockFormSubmission,
 } from './UIBlockActionsContext';
 import { TranscriptToolRecordSource } from './useObservedRunningToolCalls';
+import { useTurnBrowserNavigation } from './useTurnBrowserNavigation';
+import { useTurnVisit } from './useTurnVisit';
 
+// Both surfaces belong to this reader. Place them in the dock's existing
+// controls and inspector slots so they keep its approval and event context.
+function placeReaderContent(
+  content: React.ReactNode,
+  target?: HTMLElement | null,
+) {
+  return target ? createPortal(content, target) : content;
+}
+
+const loadWork = () => import('./ChatWork');
 const loadTurnBrowser = () =>
   import('./TranscriptTurnBrowser').then((module) => ({
     default: module.TranscriptTurnBrowser,
   }));
 
 interface ChatMessageListProps {
+  followUpEnabled?: boolean;
   recordAgents?: ReturnType<typeof useAgents>;
   externalScrollContainerRef?: React.RefObject<HTMLDivElement | null>;
   preserveReading?: boolean;
@@ -187,7 +212,7 @@ interface ChatMessageListProps {
    * the streaming row's compact progress omits it rather than saying it twice.
    */
   progressSilenceShownElsewhere?: boolean;
-  onLoadOlder?: () => Promise<void>;
+  onLoadOlder?: (options?: LoadOlderOptions) => Promise<void>;
   onLoadTurn?: (
     turnId: string,
     signal?: AbortSignal,
@@ -239,7 +264,7 @@ interface ChatMessageListProps {
    * row can answer are derived from them here and rendered as the
    * pending-approvals strip below the transcript (never as messages). The
    * subagent cards are folded from the same events
-   * (`transcript-child-work.ts`), so a card and the transcript it sits in
+   * (`transcriptChildProjection.ts`), so a card and the transcript it sits in
    * read one record.
    */
   approvalEvents?: readonly { event: CanonicalRuntimeEvent }[];
@@ -363,6 +388,11 @@ const HELD_ROW_MARGIN_PX = 8;
 const TURN_REVEAL_STABLE_FRAMES = 3;
 const TURN_REVEAL_MAX_FRAMES = 60;
 const EMPTY_MESSAGES: ChatMessage[] = [];
+const EMPTY_TRANSCRIPT_MODEL = {
+  rows: [] as readonly ChildTranscriptRow[],
+  landmarks: [] as readonly TranscriptTurnLandmark[],
+  index: indexTranscriptRows([]),
+};
 
 function wheelTargetsTranscript(
   target: EventTarget | null,
@@ -411,7 +441,75 @@ function scheduleSettledCatchUp(chatId: string) {
     }, SETTLED_CATCH_UP_DELAY_MS),
   );
 }
+
+type RowActions = {
+  fork: ForkTurnSource | null | undefined;
+  resend: MessageResendSource | null;
+};
+
+// Fork and resend walk preceding history. Resolve them only for mounted
+// rows, keeping the full window as input so offscreen fork points still count.
+function TranscriptRowContent({
+  row: { message, index },
+  messages,
+  threadId,
+  firstRow,
+  canResend,
+  children,
+}: {
+  row: TranscriptRow;
+  messages: readonly ChatMessage[];
+  threadId: string;
+  firstRow: boolean;
+  canResend: boolean;
+  children: (actions: RowActions) => React.ReactNode;
+}) {
+  const { role, turnId, id: messageId } = message;
+  const turn = useMemo(
+    () =>
+      role === 'assistant'
+        ? {
+            threadId,
+            turnId,
+            messageId,
+            browserOwner: `row:${index}`,
+            firstRow,
+          }
+        : undefined,
+    [role, threadId, turnId, messageId, index, firstRow],
+  );
+  const previous = useRef<RowActions | undefined>(undefined);
+  const actions = useMemo(() => {
+    const fork =
+      role === 'user' ? precedingForkSource(messages, index) : undefined;
+    const resend = !canResend
+      ? null
+      : role === 'user'
+        ? messageResendSource(messages, index)
+        : role === 'assistant'
+          ? regenerateSource(messages, index)
+          : null;
+    const prior = previous.current;
+    const next = {
+      fork: prior && isShallowEqual(prior.fork, fork) ? prior.fork : fork,
+      resend:
+        prior && sameMessageResendSource(prior.resend, resend)
+          ? prior.resend
+          : resend,
+    };
+    previous.current = next;
+    return next;
+  }, [role, messages, index, canResend]);
+  return (
+    <TranscriptTurnContext.Provider value={turn}>
+      {children(actions)}
+    </TranscriptTurnContext.Provider>
+  );
+}
+
 function ChatMessageListComponent({
+  followUpEnabled,
+  showAgentProfiles,
   externalScrollContainerRef,
   preserveReading = false,
   sendMessage,
@@ -454,6 +552,7 @@ function ChatMessageListComponent({
   approvalEventsSettled,
   approvalsHeld = false,
 }: ChatMessageListProps & {
+  showAgentProfiles?: boolean;
   sendMessage: ReturnType<typeof useSendMessage>;
   apiBase: string;
   agents: ReturnType<typeof useAgents>;
@@ -461,81 +560,43 @@ function ChatMessageListComponent({
   const isMobile = useIsMobile();
   const coarsePointer = useCoarsePointer();
   const touchTurnControls = isMobile || coarsePointer;
-  const [turnBrowserOpen, setTurnBrowserOpen] = useState(false);
-  const [pendingTurnJump, setPendingTurnJump] = useState<string | null>(null);
-  const turnNavigationRequest = useRef<AbortController | null>(null);
-  const cancelTurnNavigation = useCallback(() => {
-    turnNavigationRequest.current?.abort();
-    turnNavigationRequest.current = null;
-    setPendingTurnJump(null);
-  }, []);
-  useEffect(() => {
-    void activeSession.id;
-    return () => turnNavigationRequest.current?.abort();
-  }, [activeSession.id]);
-  const openTurnBrowser = useCallback(() => setTurnBrowserOpen(true), []);
-  const loadTurnAndReveal = useCallback(
-    async (turnId: string, signal: AbortSignal) => {
-      if (!onLoadTurn) return false;
-      turnNavigationRequest.current?.abort();
-      const request = new AbortController();
-      turnNavigationRequest.current = request;
-      const abort = () => request.abort(signal.reason);
-      if (signal.aborted) abort();
-      else signal.addEventListener('abort', abort, { once: true });
-      try {
-        const found = (await onLoadTurn(turnId, request.signal)) === true;
-        request.signal.throwIfAborted();
-        if (found) setPendingTurnJump(turnId);
-        return found;
-      } catch (error) {
-        request.signal.throwIfAborted();
-        throw error;
-      } finally {
-        signal.removeEventListener('abort', abort);
-        if (turnNavigationRequest.current === request)
-          turnNavigationRequest.current = null;
-      }
-    },
-    [onLoadTurn],
-  );
-  useEffect(() => {
-    const browse = (event: Event) => {
-      if (
-        (event as CustomEvent<{ chatStoreId: string }>).detail?.chatStoreId ===
-        activeSession.id
-      )
-        setTurnBrowserOpen(true);
-    };
-    window.addEventListener(BROWSE_TURNS_EVENT, browse);
-    return () => window.removeEventListener(BROWSE_TURNS_EVENT, browse);
-  }, [activeSession.id]);
-  useEffect(() => {
-    void activeSession.id;
-    setTurnBrowserOpen(false);
-    setPendingTurnJump(null);
-  }, [activeSession.id]);
+  const {
+    turnBrowserOpen,
+    setTurnBrowserOpen,
+    pendingTurnJump,
+    setPendingTurnJump,
+    openTurnBrowser,
+    cancelTurnNavigation,
+    loadTurnAndReveal,
+  } = useTurnBrowserNavigation(activeSession.id, onLoadTurn);
   const { chatAnswerWidth } = useDeviceSettings();
   const target = useOptionalConversationConnection();
+  const chatWorkspace = useChatWorkspacePreview().enabled;
   const handleCopy = useCopyToClipboardToast();
   const handleToolApproval = useApprovalAnswering(apiBase);
+  const requestEvents = useMemo(
+    () =>
+      (approvalEvents ?? [])
+        .map((item) => item.event)
+        .filter((event) => Boolean(event.eventId)),
+    [approvalEvents],
+  );
+  // The sheet and the reader both need the full set. The strip additionally
+  // excludes requests already answerable on a loaded row.
+  const openRequests = useMemo(
+    () => unansweredApprovalRequests([], requestEvents),
+    [requestEvents],
+  );
+  const canAnswer =
+    !approvalsHeld && !activeSession.replay && !target?.record?.readOnly;
   const pendingApprovalRequests = useMemo(
     () =>
-      approvalEvents &&
-      approvalEvents.length > 0 &&
-      !approvalsHeld &&
-      !activeSession.replay &&
-      !target?.record?.readOnly
+      canAnswer && openRequests.length > 0
         ? unansweredApprovalRequests(
             activeSession.messages,
-            approvalEvents
-              .map((item) => item.event)
-              .filter((event) => Boolean(event.eventId)),
-            // Only the live streaming shell holds an open turn's row without
-            // an answerable card. When the transcript window projects the
-            // open turn instead (`suppressStreamingRow`), that row carries the
-            // bound request and renders Allow/Deny itself — unexpanded, even
-            // inside a batch — so the strip must not render a second one.
+            requestEvents,
+            // A projected open row already carries its bound request. Only
+            // the separate streaming shell needs the strip to answer for it.
             activeSession.orchestrationTurnOpen && !suppressStreamingRow
               ? activeSession.openTurnId
               : undefined,
@@ -543,13 +604,12 @@ function ChatMessageListComponent({
         : NO_PENDING_APPROVALS,
     [
       activeSession.messages,
-      activeSession.replay,
       activeSession.orchestrationTurnOpen,
       activeSession.openTurnId,
       suppressStreamingRow,
-      approvalEvents,
-      approvalsHeld,
-      target?.record?.readOnly,
+      requestEvents,
+      openRequests.length,
+      canAnswer,
     ],
   );
   const transcriptChildren = useMemo(
@@ -558,29 +618,21 @@ function ChatMessageListComponent({
   );
   const sheetRequests = useMemo(
     () =>
-      activeSession.replay || target?.record?.readOnly || approvalsHeld
-        ? []
-        : unansweredApprovalRequests(
-            [],
-            (approvalEvents ?? [])
-              .map((item) => item.event)
-              .filter((event) => Boolean(event.eventId)),
-          ).filter(
-            (request) => !request.inputRequest && !request.inputRequestUrl,
+      !canAnswer
+        ? NO_PENDING_APPROVALS
+        : openRequests.filter(
+            (request) =>
+              chatWorkspace ||
+              (!request.inputRequest && !request.inputRequestUrl),
           ),
-    [
-      activeSession.replay,
-      approvalEvents,
-      approvalsHeld,
-      target?.record?.readOnly,
-    ],
+    [canAnswer, openRequests, chatWorkspace],
   );
   // A reconnect replays what this view missed one event at a time; the sheet
   // holds its list until the replay ends (`ApprovalSheetProvider`).
   const sheetCatchingUp = useStreamCatchingUp(apiBase);
   // The store is already live at the shell; reading its scalar snapshot here
   // avoids adding a second subscription/allocation to every streaming row.
-  // A mid-stream toggle is observed on the next existing 80 ms stream flush.
+  // A mid-stream toggle is observed on the next stream flush.
   const smoothReveal =
     deviceSettingsStore.get('featureSettings').smoothReveal ?? false;
   const ActiveStreamingMessage = smoothReveal
@@ -874,10 +926,20 @@ function ChatMessageListComponent({
     [submitForm, formScope, target, activeSession.replay, activeSession],
   );
 
+  // archive#3300: the turn fold, not the session flags — a settled turn must
+  // not reconstruct its own streaming row after resume. See the doc comment
+  // on `isTurnStreamLive` for why `isSessionExecutionActive` was the wrong
+  // derivation for THIS row specifically.
+  const turnLive = isTurnStreamLive(activeSession);
+  // The background banner below means "turn over, work continues", so it
+  // reads turn liveness, not whether this row renders: suppression moves a
+  // live turn into the transcript window without ending it (#2654).
+  const isStreaming = turnLive && !suppressStreamingRow;
+  const loaded = activeSession.messages || EMPTY_MESSAGES;
   // The children the loaded transcript draws as their own card: anchored to
   // a loaded row, to the turn streaming now, or standalone.
   const cardedChildren = useMemo(() => {
-    const loaded = activeSession.messages || EMPTY_MESSAGES;
+    if (!transcriptChildren.size) return transcriptChildren;
     const represented = new Map<string, TranscriptChild>();
     for (const [key, child] of transcriptChildren) {
       const inLoadedRow = loaded.some(
@@ -891,17 +953,21 @@ function ChatMessageListComponent({
             : message.turnId === child.spawn?.turnId),
       );
       const inStreamingRow =
-        !suppressStreamingRow &&
-        isTurnStreamLive(activeSession) &&
+        isStreaming &&
         activeSession.currentSessionId === child.item.reporterThreadId &&
         activeSession.openTurnId === child.spawn?.turnId;
       if (child.spawn?.standalone || inLoadedRow || inStreamingRow)
         represented.set(key, child);
     }
     return represented;
-  }, [activeSession, suppressStreamingRow, transcriptChildren]);
+  }, [
+    loaded,
+    isStreaming,
+    activeSession.currentSessionId,
+    activeSession.openTurnId,
+    transcriptChildren,
+  ]);
   const messages = useMemo(() => {
-    const loaded = activeSession.messages || EMPTY_MESSAGES;
     const represented = cardedChildren;
     const visible = loaded.filter((message) => {
       const key = message.childWorkKey
@@ -910,11 +976,11 @@ function ChatMessageListComponent({
       return key !== null && (!key || !represented.has(key));
     });
     return visible.length === loaded.length ? loaded : visible;
-  }, [activeSession, apiBase, cardedChildren]);
+  }, [loaded, apiBase, cardedChildren]);
   // Running work the transcript already shows is not listed again under the
   // strip: a subagent card (with its own activity and elapsed time), or a
   // call in a tool batch, which reads "running" from the same live record.
-  const shownTaskIds = useMemo(() => {
+  const collectShownTaskIds = useCallback(() => {
     const ids = new Set<string>();
     for (const child of cardedChildren.values()) {
       ids.add(child.item.childId);
@@ -925,15 +991,6 @@ function ChatMessageListComponent({
         if (part.toolCallId) ids.add(part.toolCallId);
     return ids;
   }, [cardedChildren, messages]);
-  // archive#3300: the turn fold, not the session flags — a settled turn must
-  // not reconstruct its own streaming row after resume. See the doc comment
-  // on `isTurnStreamLive` for why `isSessionExecutionActive` was the wrong
-  // derivation for THIS row specifically.
-  const turnLive = isTurnStreamLive(activeSession);
-  // The background banner below means "turn over, work continues", so it
-  // reads turn liveness, not whether this row renders: suppression moves a
-  // live turn into the transcript window without ending it (#2654).
-  const isStreaming = turnLive && !suppressStreamingRow;
   const localBackgroundTasks = activeSession.backgroundTasks ?? [];
   const serverBackgroundCount =
     activeSession.conversationActivity?.runningChildWork?.count ?? 0;
@@ -947,7 +1004,7 @@ function ChatMessageListComponent({
     () => transcriptChangeFacts(messages),
     [messages],
   );
-  const transcriptRows = useMemo(() => {
+  const messageRows = useMemo(() => {
     const projected = projectTranscriptMessages(
       activeSession.id,
       messages,
@@ -955,21 +1012,20 @@ function ChatMessageListComponent({
     );
     previousTranscriptRows.current = projected;
     // A recorded switch that never ran is not a row at all.
-    const shown = projected.some((row) => changeFacts.get(row.index)?.hidden)
+    return changeFacts.size &&
+      projected.some((row) => changeFacts.get(row.index)?.hidden)
       ? projected.filter((row) => !changeFacts.get(row.index)?.hidden)
       : projected;
-    return projectTranscriptChildRows(
-      shown,
-      transcriptChildren,
-      approvalEvents,
-    );
-  }, [
-    activeSession.id,
-    messages,
-    changeFacts,
-    transcriptChildren,
-    approvalEvents,
-  ]);
+  }, [activeSession.id, messages, changeFacts]);
+  const transcriptRows = useMemo(
+    () =>
+      projectTranscriptChildRows(
+        messageRows,
+        transcriptChildren,
+        approvalEvents,
+      ),
+    [messageRows, transcriptChildren, approvalEvents],
+  );
   // A turn still streaming outside the rows: its pill shows from the model
   // its start asked for, so the answer does not move down when it ends.
   const liveSessionId = activeSession.currentSessionId ?? activeSession.id;
@@ -987,11 +1043,24 @@ function ChatMessageListComponent({
         : undefined,
     [isStreaming, messages, changeFacts, liveSessionId, liveRequestedModel],
   );
-  const transcriptRowsRef = useRef(transcriptRows);
-  transcriptRowsRef.current = transcriptRows;
+  const modelRef = useRef(EMPTY_TRANSCRIPT_MODEL);
+  const model = useMemo(() => {
+    const previous = modelRef.current;
+    const next = transcriptTurnLandmarks(transcriptRows, previous);
+    return {
+      rows: transcriptRows,
+      landmarks: sameLandmarks(previous.landmarks, next)
+        ? previous.landmarks
+        : next,
+      index: indexTranscriptRows(transcriptRows, previous),
+    };
+  }, [transcriptRows]);
+  modelRef.current = model;
+  const { landmarks: turnLandmarks, index: rowIndex } = model;
+  const { byId: rowIndexById, firstAssistantRows } = rowIndex;
   const turnForAnchor = useCallback((key: string) => {
-    const rows = transcriptRowsRef.current;
-    const first = rows.findIndex((row) => row.id === key);
+    const { rows, index: rowIndex } = modelRef.current;
+    const first = rowIndex.indexOf(key);
     for (let index = first; first >= 0 && index < rows.length; index += 1) {
       const row = rows[index]!;
       if (row.kind !== 'subagent' && row.message.turnId)
@@ -1007,6 +1076,24 @@ function ChatMessageListComponent({
       readerCacheGeneration.current === transcriptWindowCacheGeneration() &&
       readerScopeRef.current?.isCurrent() === true,
     [],
+  );
+  const workEnabled =
+    chatWorkspace &&
+    !activeSession.replay &&
+    !!readerPositionKey &&
+    !!activeSession.conversationId;
+  const workReady =
+    readerHistory === 'ready' &&
+    !sheetCatchingUp &&
+    !approvalsHeld &&
+    approvalEventsSettled !== false;
+  const previousVisit = useTurnVisit(
+    workEnabled ? readerPositionKey : undefined,
+    approvalEvents,
+    readerLayoutVisible,
+    workReady,
+    readerPositionIsCurrent,
+    messagesContainerRef,
   );
   const currentReaderBookmark = useCallback(() => {
     if (!isUserScrolledUpRef.current && !readerHoldRef.current) return;
@@ -1069,23 +1156,6 @@ function ChatMessageListComponent({
   const readerPlaceChangeRef = useRef(onReaderPlaceChange);
   readerPlaceChangeRef.current = onReaderPlaceChange;
   useEffect(() => () => readerPlaceChangeRef.current?.({ away: false }), []);
-  // #342: the user turns, from the whole row model — a virtualized transcript
-  // mounts only the rows near the reader. Kept by identity while no turn's
-  // summary changes, so streaming text does not re-render the rail.
-  const previousTurnLandmarks = useRef<readonly TranscriptTurnLandmark[]>([]);
-  const turnLandmarks = useMemo(() => {
-    const next = transcriptTurnLandmarks(transcriptRows);
-    if (sameLandmarks(previousTurnLandmarks.current, next))
-      return previousTurnLandmarks.current;
-    previousTurnLandmarks.current = next;
-    return next;
-  }, [transcriptRows]);
-  const turnLandmarksRef = useRef(turnLandmarks);
-  turnLandmarksRef.current = turnLandmarks;
-  const rowIndexById = useMemo(
-    () => new Map(transcriptRows.map((row, index) => [row.id, index])),
-    [transcriptRows],
-  );
   const reopeningRow = reopenPosition && rowIndexById.has(reopenPosition.key);
   const cancelReopen = useCallback(
     (followTail: boolean, { keepBookmark = false } = {}) => {
@@ -1232,41 +1302,118 @@ function ChatMessageListComponent({
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
   }, [syncMessageRevealHash]);
-  // The status pill (or the approval queue) asks for a pending approval's
-  // card. A long transcript virtualizes its rows, so the card's row may not
-  // be mounted: find the row that carries the request and let the
-  // virtualizer bring it in; the requester then focuses the card.
   const [approvalRevealRowId, setApprovalRevealRowId] = useState<string>();
+  const approvalRevealPending = useRef<RevealApprovalEventDetail>(undefined);
+  const approvalFocusTarget = useRef<HTMLElement | null>(null);
+  const syncApprovalPosition = useCallback((element: HTMLElement) => {
+    const away =
+      element.scrollHeight - element.scrollTop - element.clientHeight > 1;
+    isUserScrolledUpRef.current = away;
+    setIsUserScrolledUp(away);
+    visibleAnchorRef.current = away ? captureChatScrollAnchor(element) : null;
+  }, []);
+  const noteVirtualizedScroll = useCallback(
+    (element: HTMLElement) => {
+      noteProgrammaticScroll(element);
+      if (approvalRevealPending.current) syncApprovalPosition(element);
+    },
+    [noteProgrammaticScroll, syncApprovalPosition],
+  );
+  const positionApprovalTarget = useCallback(
+    (element: HTMLDivElement, target: HTMLElement) => {
+      const viewportTop =
+        element.getBoundingClientRect().top + element.clientTop;
+      const viewportBottom = viewportTop + element.clientHeight;
+      const bounds = target.getBoundingClientRect();
+      const delta =
+        bounds.top < viewportTop
+          ? bounds.top - viewportTop
+          : Math.max(0, bounds.bottom - viewportBottom);
+      if (!delta) return false;
+      const before = element.scrollTop;
+      writeProgrammaticScroll(element, before + delta);
+      if (Math.abs(element.scrollTop - before) <= 0.5) return false;
+      releaseReaderHold();
+      setReaderRestoreRequest(null);
+      syncApprovalPosition(element);
+      setScrollAnchorVersion((version) => version + 1);
+      return true;
+    },
+    [releaseReaderHold, syncApprovalPosition, writeProgrammaticScroll],
+  );
+  const keepApprovalInView = useCallback(
+    (element: HTMLDivElement) => {
+      const target = approvalFocusTarget.current;
+      return (
+        !!target &&
+        document.activeElement === target &&
+        positionApprovalTarget(element, target)
+      );
+    },
+    [positionApprovalTarget],
+  );
   useEffect(() => {
     const onReveal = (event: Event) => {
-      const detail = (event as CustomEvent<RevealApprovalDetail>).detail;
-      if (!detail?.requestId) return;
-      const row = transcriptRowsRef.current.find(
-        (candidate) =>
-          candidate.kind !== 'subagent' &&
-          (candidate.message.contentParts ?? []).some(
-            (part) =>
-              part.approvalId === detail.requestId &&
-              (detail.threadId === undefined ||
-                part.approvalThreadId === detail.threadId),
-          ),
-      );
-      if (!row) return;
+      const detail = (event as CustomEvent<RevealApprovalEventDetail>).detail;
+      const element = messagesContainerRef.current;
+      if (!detail?.requestId || !element?.clientHeight) return;
+      const rows = modelRef.current.rows;
+      const row = detail.mountedCard
+        ? undefined
+        : rows.find(
+            (candidate) =>
+              candidate.kind !== 'subagent' &&
+              (candidate.message.contentParts ?? []).some(
+                (part) =>
+                  part.approvalId === detail.requestId &&
+                  (detail.threadId === undefined ||
+                    part.approvalThreadId === detail.threadId),
+              ),
+          );
+      if (detail.mountedCard ? !element.contains(detail.mountedCard) : !row)
+        return;
+
       cancelReopen(false);
       scrollAnimationRef.current?.cancel();
-      isUserScrolledUpRef.current = true;
-      setIsUserScrolledUp(true);
-      setApprovalRevealRowId(row.id);
+      detail.positionTarget = (target) => {
+        if (!element.contains(target)) return;
+        approvalFocusTarget.current = target;
+        const moved = positionApprovalTarget(element, target);
+        if (approvalRevealPending.current === detail) {
+          approvalRevealPending.current = undefined;
+          setApprovalRevealRowId(undefined);
+          if (!moved) setScrollAnchorVersion((version) => version + 1);
+        }
+      };
+      if (row && rows.length > VIRTUALIZE_AFTER_MESSAGE_COUNT) {
+        releaseReaderHold();
+        setReaderRestoreRequest(null);
+        approvalRevealPending.current = detail;
+        setApprovalRevealRowId(row.id);
+      }
     };
     window.addEventListener(REVEAL_APPROVAL_EVENT, onReveal);
     return () => window.removeEventListener(REVEAL_APPROVAL_EVENT, onReveal);
-  }, [cancelReopen]);
+  }, [
+    cancelReopen,
+    messagesContainerRef,
+    positionApprovalTarget,
+    releaseReaderHold,
+  ]);
   useEffect(() => {
     if (!approvalRevealRowId) return;
-    // One reveal per request: clear it so the next tap can ask again.
-    const timer = setTimeout(() => setApprovalRevealRowId(undefined), 500);
+    const timer = setTimeout(() => {
+      approvalRevealPending.current = undefined;
+      setApprovalRevealRowId(undefined);
+    }, 500);
     return () => clearTimeout(timer);
   }, [approvalRevealRowId]);
+  useLayoutEffect(() => {
+    void activeSession.id;
+    approvalRevealPending.current = undefined;
+    approvalFocusTarget.current = null;
+    setApprovalRevealRowId(undefined);
+  }, [activeSession.id]);
   const requestedMessageRowId = (() => {
     if (capturedMessageHash === transcriptRevealHash) return undefined;
     const encoded = transcriptRevealHash.match(/^#station-message=(.+)$/)?.[1];
@@ -1497,7 +1644,13 @@ function ChatMessageListComponent({
     if (pinFrameRef.current !== undefined)
       cancelAnimationFrame(pinFrameRef.current);
     const el = messagesContainerRef.current;
-    if (!el || isUserScrolledUpRef.current || readerHoldRef.current) return;
+    if (
+      !el ||
+      isUserScrolledUpRef.current ||
+      readerHoldRef.current ||
+      approvalRevealPending.current
+    )
+      return;
     writeProgrammaticScroll(el, el.scrollHeight);
     markTranscriptPhase('pin-layout');
     pinFrameRef.current = requestAnimationFrame(() => {
@@ -1505,7 +1658,8 @@ function ChatMessageListComponent({
       if (
         messagesContainerRef.current &&
         !isUserScrolledUpRef.current &&
-        !readerHoldRef.current
+        !readerHoldRef.current &&
+        !approvalRevealPending.current
       ) {
         markTranscriptPhase('pin-raf');
         writeProgrammaticScroll(
@@ -1593,13 +1747,10 @@ function ChatMessageListComponent({
   }, [turnLive]);
   const openRequestKeys = useMemo(
     () =>
-      unansweredApprovalRequests(
-        [],
-        (approvalEvents ?? [])
-          .map((item) => item.event)
-          .filter((event) => Boolean(event.eventId)),
-      ).map((request) => `${request.approvalThreadId}:${request.approvalId}`),
-    [approvalEvents],
+      openRequests.map(
+        (request) => `${request.approvalThreadId}:${request.approvalId}`,
+      ),
+    [openRequests],
   );
   const openRequestKeysRef = useRef(openRequestKeys);
   useLayoutEffect(() => {
@@ -1658,6 +1809,19 @@ function ChatMessageListComponent({
     };
     if (coveredBookmarkRef.current)
       coveredBookmarkRef.current = currentAnchor(coveredBookmarkRef.current);
+    // The reopened row is the reader's place until they move (it is what
+    // currentReaderBookmark saves), so it follows that row into the new rows
+    // as the cover's bookmark does. Left on a row that is gone, a cover taken
+    // after this reload saves no bookmark, and the reader comes back to the
+    // end of the transcript instead of their row.
+    const reopened = reopenedAnchorRef.current;
+    if (reopened) {
+      const current = currentAnchor(reopened);
+      if (current !== reopened) {
+        reopenedAnchorRef.current = current;
+        setReopenedAnchor(current);
+      }
+    }
     // The virtualizer owns keyed row+offset preservation for long transcripts.
     // A DOM anchor here can point at a recycled node and fight that correction.
     if (transcriptRows.length > VIRTUALIZE_AFTER_MESSAGE_COUNT) return;
@@ -1719,7 +1883,7 @@ function ChatMessageListComponent({
         }
         lastClientHeightRef.current = 0;
         readerLayoutHidden.current =
-          transcriptRowsRef.current.length > VIRTUALIZE_AFTER_MESSAGE_COUNT;
+          modelRef.current.rows.length > VIRTUALIZE_AFTER_MESSAGE_COUNT;
         return;
       }
       const returning =
@@ -1755,9 +1919,13 @@ function ChatMessageListComponent({
           return;
         }
       }
-      if (messageRevealOwnsPosition.current) return;
-      if (scrollAnimationRef.current) return;
+      if (messageRevealOwnsPosition.current || scrollAnimationRef.current)
+        return;
       if (!returning && !resized) return;
+      // Showing the down arrow can move the activity row into the composer,
+      // shortening the viewport after the reveal already focused its button.
+      if (keepApprovalInView(el)) return;
+      if (approvalRevealPending.current) return;
       if (isUserScrolledUpRef.current || readerHoldRef.current) {
         const anchor = returning
           ? (reopenedAnchorRef.current ?? visibleAnchorRef.current)
@@ -1765,7 +1933,7 @@ function ChatMessageListComponent({
         if (
           returning &&
           anchor &&
-          transcriptRowsRef.current.length > VIRTUALIZE_AFTER_MESSAGE_COUNT
+          modelRef.current.rows.length > VIRTUALIZE_AFTER_MESSAGE_COUNT
         ) {
           setReopenedAnchor(anchor);
           setReopenedAnchorVersion((version) => version + 1);
@@ -1806,6 +1974,7 @@ function ChatMessageListComponent({
     return () => observer.disconnect();
   }, [
     currentReaderBookmark,
+    keepApprovalInView,
     noteProgrammaticScroll,
     readerPositionIsCurrent,
     readerPositionKey,
@@ -1830,7 +1999,8 @@ function ChatMessageListComponent({
       // Hidden: no anchor to take (see the size observer above).
       if (el.clientHeight === 0) return;
       // A running glide aims at the live end on every frame already.
-      if (scrollAnimationRef.current) return;
+      if (scrollAnimationRef.current || approvalRevealPending.current) return;
+      if (keepApprovalInView(el)) return;
       const held = readerHoldRef.current ? activatedRowRef.current : null;
       const toggle = held ? openHeldToggle(el, held) : null;
       if (held && toggle && toggle !== held.toggle)
@@ -1908,6 +2078,7 @@ function ChatMessageListComponent({
         if (
           !isUserScrolledUpRef.current &&
           !scrollAnimationRef.current &&
+          !approvalRevealPending.current &&
           el.scrollTop >= (lastKnownScrollTopRef.current ?? 0) - 1
         )
           writeProgrammaticScroll(el, el.scrollHeight);
@@ -1935,6 +2106,7 @@ function ChatMessageListComponent({
       children.disconnect();
     };
   }, [
+    keepApprovalInView,
     noteProgrammaticScroll,
     readerActing,
     writeProgrammaticScroll,
@@ -1964,7 +2136,7 @@ function ChatMessageListComponent({
     endOlderRestoreSuppression();
   }, [activeSession.id, endOlderRestoreSuppression]);
 
-  const loadOlder = async () => {
+  const loadOlder = async (options?: LoadOlderOptions) => {
     if (!onLoadOlder || historyLoading || loadingOlderRef.current) return;
     loadingOlderRef.current = true;
     const generation = olderGenerationRef.current;
@@ -1982,7 +2154,7 @@ function ChatMessageListComponent({
       setScrollAnchorVersion((version) => version + 1);
     }
     try {
-      await onLoadOlder();
+      await onLoadOlder(options);
     } catch (error) {
       if (generation === olderGenerationRef.current) {
         loadingOlderRef.current = false;
@@ -2272,6 +2444,7 @@ function ChatMessageListComponent({
       preventDefault?: () => void;
     }) => {
       const input = readerInputRef.current;
+      approvalFocusTarget.current = null;
       cancelReopen(true, { keepBookmark: true });
       const element = messagesContainerRef.current;
       tailIntentRef.current = false;
@@ -2551,11 +2724,12 @@ function ChatMessageListComponent({
     if (turnRevealRowId !== undefined) setTurnRevealRowId(undefined);
   }, [turnRevealRowId]);
   const jumpToTurn = useCallback(
-    (turnIndex: number) => {
+    (turnIndex: number, targetRow?: string) => {
       cancelTurnNavigation();
-      const landmark = turnLandmarksRef.current[turnIndex];
+      const landmark = modelRef.current.landmarks[turnIndex];
       const element = messagesContainerRef.current;
       if (!landmark || !element) return;
+      const rowId = targetRow ?? landmark.rowId;
       cancelReopen(false);
       scrollAnimationRef.current?.cancel();
       // The reader chose an earlier turn: hold the transcript there. Text
@@ -2566,20 +2740,18 @@ function ChatMessageListComponent({
       setReaderRestoreRequest(null);
       setApprovalRevealRowId(undefined);
       clearMessageRevealHash();
-      if (transcriptRowsRef.current.length > VIRTUALIZE_AFTER_MESSAGE_COUNT) {
-        setTurnRevealRowId(landmark.rowId);
-        markTranscriptPhase('turn-jump', { key: traceKey(landmark.rowId) });
+      if (modelRef.current.rows.length > VIRTUALIZE_AFTER_MESSAGE_COUNT) {
+        setTurnRevealRowId(rowId);
+        markTranscriptPhase('turn-jump', { key: traceKey(rowId) });
         captureAfterVirtualReveal();
         return;
       }
-      // Every row of a short transcript is mounted: centre the prompt row.
+      // Every row of a short transcript is mounted: centre the chosen row.
       const node = [
         ...element.querySelectorAll<HTMLElement>(
           ':scope > .chat-message-anchor[data-chat-message-key], :scope > .chat-messages > .chat-message-anchor[data-chat-message-key], :scope > .conversation-reader > .chat-messages > .chat-message-anchor[data-chat-message-key]',
         ),
-      ].find(
-        (candidate) => candidate.dataset.chatMessageKey === landmark.rowId,
-      );
+      ].find((candidate) => candidate.dataset.chatMessageKey === rowId);
       if (!node) return;
       const bounds = element.getBoundingClientRect();
       const rect = node.getBoundingClientRect();
@@ -2613,7 +2785,7 @@ function ChatMessageListComponent({
       jumpToTurn(index);
       setPendingTurnJump(null);
     }
-  }, [pendingTurnJump, turnLandmarks, jumpToTurn]);
+  }, [pendingTurnJump, turnLandmarks, jumpToTurn, setPendingTurnJump]);
   const previousTurn = turnStepTarget(turnViewport, -1, turnLandmarks.length);
   const nextTurn = turnStepTarget(turnViewport, 1, turnLandmarks.length);
   // A step keeps focus on itself, so where it landed is said aloud: the
@@ -2644,7 +2816,7 @@ function ChatMessageListComponent({
   );
   const stepToTurn = useCallback(
     (turnIndex: number) => {
-      const landmarks = turnLandmarksRef.current;
+      const landmarks = modelRef.current.landmarks;
       const landmark = landmarks[turnIndex];
       if (!landmark) return;
       jumpToTurn(turnIndex);
@@ -2753,6 +2925,7 @@ function ChatMessageListComponent({
       pendingApprovalCount: waitingApprovalCount,
       activityShownElsewhere: statusShownElsewhere,
       foldSettledWork: true,
+      followUpEnabled,
       // The server's open turn decides liveness (`isTurnStreamLive`), so it
       // also names the live turn; `openTurnId` is the pre-record fallback.
       liveTurnId: turnLive
@@ -2773,6 +2946,7 @@ function ChatMessageListComponent({
       activeSession.conversationId,
       callerContinue,
       callerStartChat,
+      followUpEnabled,
       activeSession.isThinking,
       waitingApprovalCount,
       statusShownElsewhere,
@@ -2780,79 +2954,21 @@ function ChatMessageListComponent({
     ],
   );
 
-  type RowPresentation = {
-    turn: React.ContextType<typeof TranscriptTurnContext>;
-    fork: ForkTurnSource | null | undefined;
-    resend: MessageResendSource | null;
-  };
-  const previousPresentation = useRef(new Map<string, RowPresentation>());
-  const rowPresentation = useMemo(() => {
-    const next = new Map<string, RowPresentation>();
-    const seenTurns = new Set<string>();
-    for (const row of transcriptRows) {
-      if (row.kind === 'subagent') continue;
-      const message = row.message;
-      const key = JSON.stringify([message.sessionId, message.turnId]);
-      const turn =
-        message.role === 'assistant'
-          ? {
-              threadId:
-                message.sessionId ??
-                activeSession.currentSessionId ??
-                activeSession.id,
-              turnId: message.turnId,
-              messageId: message.id,
-              browserOwner: `row:${row.index}`,
-              firstRow: !seenTurns.has(key),
-            }
-          : undefined;
-      if (turn) seenTurns.add(key);
-      const fork =
-        message.role === 'user'
-          ? precedingForkSource(messages, row.index)
-          : undefined;
-      // Computed only where a handler can use it: the walk is per row.
-      const resend = !onResendFromMessage
-        ? null
-        : message.role === 'user'
-          ? messageResendSource(messages, row.index)
-          : message.role === 'assistant'
-            ? regenerateSource(messages, row.index)
-            : null;
-      const previous = previousPresentation.current.get(row.id);
-      next.set(row.id, {
-        turn: isShallowEqual(previous?.turn, turn) ? previous?.turn : turn,
-        fork:
-          previous && isShallowEqual(previous.fork, fork)
-            ? previous.fork
-            : fork,
-        resend:
-          previous && sameMessageResendSource(previous.resend, resend)
-            ? previous.resend
-            : resend,
-      });
-    }
-    previousPresentation.current = next;
-    return next;
-  }, [
-    transcriptRows,
-    messages,
-    onResendFromMessage,
-    activeSession.currentSessionId,
-    activeSession.id,
-  ]);
-
+  // #5869: a held chat has no resend handler, yet its menus list Regenerate
+  // and Edit and resend disabled with the reason, so the source is still read.
+  const automationChatHeld = useAutomationChatHeld();
   const renderDefaultMessage = (
     msg: ChatMessage,
     idx: number,
-    rowId: string,
+    actions: RowActions,
   ) => (
     <MessageBubble
       key={`${activeSession.id}-msg-${messageAnchorKey(msg)}`}
-      msg={msg as any}
+      msg={msg}
       idx={idx}
       activeSession={bubbleSession}
-      agents={agents as any}
+      showAgentProfiles={showAgentProfiles}
+      agents={agents}
       chatFontSize={fontSize}
       showReasoning={showReasoning}
       showToolDetails={showToolDetails}
@@ -2861,11 +2977,11 @@ function ChatMessageListComponent({
       continuesTurn={
         msg.turnId !== undefined && messages[idx - 1]?.turnId === msg.turnId
       }
-      userForkSource={rowPresentation.get(rowId)?.fork}
+      userForkSource={actions.fork}
       onNewChatFromMessage={
         msg.role === 'user' ? onNewChatFromMessage : undefined
       }
-      resendSource={rowPresentation.get(rowId)?.resend}
+      resendSource={actions.resend}
       onResendFromMessage={onResendFromMessage}
       onToolApproval={
         activeSession.replay || target?.record?.readOnly || approvalsHeld
@@ -2881,13 +2997,17 @@ function ChatMessageListComponent({
     />
   );
 
-  const renderMessage = (msg: ChatMessage, idx: number, rowId: string) => {
+  const renderMessage = (
+    msg: ChatMessage,
+    idx: number,
+    actions: RowActions,
+  ) => {
     if (renderOverride) {
       const override = renderOverride(msg, idx);
       if (override !== null) return override;
     }
     const after = renderAfterMessage?.(msg, idx) ?? null;
-    const message = renderDefaultMessage(msg, idx, rowId);
+    const message = renderDefaultMessage(msg, idx, actions);
     return after === null ? (
       message
     ) : (
@@ -2906,7 +3026,11 @@ function ChatMessageListComponent({
           data-chat-message-key={row.id}
           data-chat-turn-id={row.child.spawn?.turnId}
         >
-          <SubagentTranscriptCard child={row.child} />
+          <StandaloneTranscriptChild
+            child={row.child}
+            rowId={row.id}
+            chatFontSize={fontSize}
+          />
         </div>
       );
     const messageId = (row.message as ChatMessage & { id?: string }).id;
@@ -2936,11 +3060,19 @@ function ChatMessageListComponent({
           ? { id: `transcript-message-${encodeURIComponent(messageId)}` }
           : {})}
       >
-        <TranscriptTurnContext.Provider
-          value={rowPresentation.get(row.id)?.turn}
+        <TranscriptRowContent
+          row={row}
+          messages={messages}
+          threadId={
+            row.message.sessionId ??
+            activeSession.currentSessionId ??
+            activeSession.id
+          }
+          firstRow={firstAssistantRows.has(row.index)}
+          canResend={Boolean(onResendFromMessage) || automationChatHeld}
         >
-          {renderMessage(row.message, row.index, row.id)}
-        </TranscriptTurnContext.Provider>
+          {(actions) => renderMessage(row.message, row.index, actions)}
+        </TranscriptRowContent>
       </article>
     );
     // The model change is its own item before the answer it explains, read
@@ -2999,17 +3131,13 @@ function ChatMessageListComponent({
   );
 
   const renderToolCall = useCallback(
-    (part: ChatContentPart, i: number) => (
-      <ToolCallDisplay
-        key={i}
-        toolCall={part}
-        sessionId={
-          activeSession.replay
-            ? undefined
-            : (activeSession.currentSessionId ?? activeSession.id)
-        }
-        showDetails={showToolDetails}
-        onApprove={
+    (part: ChatContentPart, index: number, expanded?: boolean) =>
+      renderTranscriptToolCall(part, index, {
+        sessionId: activeSession.replay
+          ? undefined
+          : (activeSession.currentSessionId ?? activeSession.id),
+        showDetails: showToolDetails || expanded,
+        onApprove:
           !activeSession.replay &&
           !approvalsHeld &&
           part.needsApproval &&
@@ -3024,10 +3152,8 @@ function ChatMessageListComponent({
                   part.approvalThreadId,
                   part.approvalEventId,
                 )
-            : undefined
-        }
-      />
-    ),
+            : undefined,
+      }),
     [
       showToolDetails,
       handleToolApproval,
@@ -3059,7 +3185,6 @@ function ChatMessageListComponent({
   );
 
   const readingAwayFromLatest = readerAway && !scrollingToBottom;
-  const chatWorkspace = useChatWorkspacePreview().enabled;
   const canShowDownControls =
     chatWorkspace ||
     !touchTurnControls ||
@@ -3069,7 +3194,9 @@ function ChatMessageListComponent({
     readingAwayFromLatest && canShowDownControls ? (
       <ScrollToBottomButton
         onClick={handleScrollToBottom}
-        labelled={chatWorkspace}
+        quiet={
+          chatWorkspace && !touchTurnControls && Boolean(scrollControlsTarget)
+        }
       />
     ) : null;
   const scrollControls = scrollToBottomControl;
@@ -3092,10 +3219,55 @@ function ChatMessageListComponent({
     scheduleSettledCatchUp(chatId);
   };
 
+  const outlet = React.useContext(WorkOutletContext);
+  const work =
+    workEnabled && (turnBrowserOpen || outlet)
+      ? {
+          previousVisit,
+          rows: transcriptRows,
+          events: approvalEvents ?? [],
+          ready: workReady && readerPositionIsCurrent(),
+          requests: sheetRequests,
+          partial: !!hasOlderMessages,
+          loading: !!historyLoading,
+          loadEarlier:
+            hasOlderMessages && onLoadOlder
+              ? () => loadOlder({ throwOnError: true })
+              : undefined,
+          revision: activeSession.orchestrationHistoryRevision ?? 0,
+        }
+      : undefined;
+
   return (
     <ApprovalsHeldContext.Provider value={approvalsHeld}>
       <ApprovalSheetProvider
         apiBase={apiBase}
+        reviewInPlace={chatWorkspace}
+        conversationLabel={[
+          activeSession.title,
+          activeSession.projectName,
+          target?.station?.stationName && `on ${target.station.stationName}`,
+        ]
+          .filter(Boolean)
+          .join(' · ')}
+        describeRequest={(request) => {
+          const opened = approvalEvents?.find(
+            ({ event }) =>
+              event.method === 'request.opened' &&
+              event.threadId === request.approvalThreadId &&
+              event.eventId === request.approvalEventId,
+          )?.event;
+          if (opened?.method !== 'request.opened') return undefined;
+          return {
+            createdAt: opened.createdAt,
+            title: opened.title,
+            agent:
+              opened.threadId === liveSessionId &&
+              !isSubagentApprovalRequest(opened.payload)
+                ? (agent?.name ?? activeSession.agentName)
+                : undefined,
+          };
+        }}
         requests={sheetRequests}
         catchingUp={sheetCatchingUp}
         onCheck={async (request) => {
@@ -3233,12 +3405,14 @@ function ChatMessageListComponent({
                       VIRTUALIZE_AFTER_MESSAGE_COUNT ? (
                         <TranscriptVirtualizer
                           rows={transcriptRows}
+                          rowIndex={rowIndex}
                           scrollElement={messagesContainerRef}
-                          onProgrammaticScroll={noteProgrammaticScroll}
+                          onProgrammaticScroll={noteVirtualizedScroll}
                           renderRow={renderTranscriptRow}
                           followTail={
                             !isUserScrolledUp &&
                             !readerHeld &&
+                            !approvalRevealRowId &&
                             !requestedMessageRowId
                           }
                           followTick={`${tailContentLength}:${tailPartsLength}`}
@@ -3246,13 +3420,17 @@ function ChatMessageListComponent({
                           preserveAnchor={
                             !scrollingToBottom && !requestedMessageAvailable
                           }
+                          approvalRevealRowId={
+                            requestedMessageRowId
+                              ? undefined
+                              : approvalRevealRowId
+                          }
                           revealRowId={
                             requestedMessageRowId
                               ? readerLayoutVisible
                                 ? requestedMessageRowId
                                 : undefined
-                              : (approvalRevealRowId ??
-                                turnRevealRowId ??
+                              : (turnRevealRowId ??
                                 currentReaderRestoreRequest?.anchor?.key)
                           }
                           restoreAnchor={
@@ -3307,16 +3485,12 @@ function ChatMessageListComponent({
                             suppressActivity={suppressActivity}
                             hideProgressSilence={progressSilenceShownElsewhere}
                             statusLabel={
-                              waitingApprovalCount > 0
-                                ? requestAttentionKind(activeSession) ===
-                                  'answer'
-                                  ? attentionWord('answer')
-                                  : 'Waiting for approval'
-                                : activeSession.orchestrationStatus ===
-                                      'awaiting-approval' &&
-                                    chatWaitsOnUser(activeSession)
-                                  ? attentionWord('waiting')
-                                  : undefined
+                              waitingApprovalCount > 0 ||
+                              (activeSession.orchestrationStatus ===
+                                'awaiting-approval' &&
+                                chatWaitsOnUser(activeSession))
+                                ? WORK_STATUS_WORDS.needsYou
+                                : undefined
                             }
                             attributionAgent={streamingAttributionAgent}
                             owner={owner}
@@ -3333,7 +3507,7 @@ function ChatMessageListComponent({
                       <ChatBackgroundStrip
                         chatThreadId={activeSession.id}
                         source={apiBase}
-                        shownTaskIds={shownTaskIds}
+                        collectShownTaskIds={collectShownTaskIds}
                         localTasks={localBackgroundTasks}
                         serverCount={serverBackgroundCount}
                         liveStatusUnavailable={liveStatusUnavailable}
@@ -3373,6 +3547,27 @@ function ChatMessageListComponent({
                   aria-hidden="true"
                 />
               </div>
+              {outlet &&
+                outlet.conversationId === activeSession.conversationId &&
+                placeReaderContent(
+                  <LazyBoundary
+                    key={JSON.stringify([
+                      outlet.requestScope.apiBase,
+                      outlet.requestScope.authorityKey,
+                      outlet.conversationId,
+                      outlet.sessionId,
+                    ])}
+                    load={loadWork}
+                    pending={<SkeletonList count={2} label="Loading work" />}
+                    componentProps={{
+                      target: outlet,
+                      work,
+                      landmarks: turnLandmarks,
+                      jump: jumpToTurn,
+                    }}
+                  />,
+                  outlet.node,
+                )}
               {turnBrowserOpen && (
                 <LazyBoundary
                   load={loadTurnBrowser}
@@ -3381,6 +3576,7 @@ function ChatMessageListComponent({
                     conversationId: activeSession.conversationId,
                     landmarks: turnLandmarks,
                     onJumpLoaded: jumpToTurn,
+                    work,
                     onLoadTurn: onLoadTurn ? loadTurnAndReveal : undefined,
                     onClose: () => setTurnBrowserOpen(false),
                   }}
@@ -3424,9 +3620,7 @@ function ChatMessageListComponent({
                 </span>
               )}
               {scrollControls &&
-                (scrollControlsTarget
-                  ? createPortal(scrollControls, scrollControlsTarget)
-                  : scrollControls)}
+                placeReaderContent(scrollControls, scrollControlsTarget)}
             </BrowserTurnActivityProvider>
           </TranscriptToolRecordSource.Provider>
         </UIBlockActionsContext.Provider>
@@ -3435,7 +3629,19 @@ function ChatMessageListComponent({
   );
 }
 
-function LiveChatMessageList(props: ChatMessageListProps) {
+function ProjectChatMessageList(props: ChatMessageListProps) {
+  const flags = useSurfaceVisibilityFlags();
+  return (
+    <LiveChatMessageList
+      {...props}
+      showAgentProfiles={flags.has('task-collaboration')}
+    />
+  );
+}
+
+function LiveChatMessageList(
+  props: ChatMessageListProps & { showAgentProfiles?: boolean },
+) {
   const host = useApiBase();
   const target = useOptionalConversationConnection();
   const sendMessage = useSendMessage(target?.apiBase ?? host.apiBase);
@@ -3459,6 +3665,15 @@ export const ChatMessageList = React.memo(function ChatMessageList(
   props: ChatMessageListProps,
 ) {
   const target = useOptionalConversationConnection();
+  if (
+    target?.requestScope &&
+    supportsHostAnswerActions(target) &&
+    target.apiBase === target.requestScope.apiBase &&
+    !props.activeSession.replay &&
+    props.activeSession.projectSlug &&
+    chatBelongsToStation(props.activeSession, target.station)
+  )
+    return <ProjectChatMessageList {...props} />;
   return target?.record ? (
     <ChatMessageListComponent
       {...props}

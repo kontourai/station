@@ -108,6 +108,168 @@ An HTTP-successful release feed or a fixture-driven test does not prove
 download, installation and restart of a packaged app; retain that runtime
 verification separately.
 
+## Client-only build preview
+
+For an installation that connects to another Station, apply the
+[client overlay](../../src-desktop/tauri.client.conf.json) last. On macOS
+you can build an unsigned development app with this command.
+
+```sh
+npm run tauri -- build --debug --bundles app --config tauri.client.conf.json
+```
+
+The overlay selects `build:native-client` and the Rust `remote-client`
+feature together. The build rejects the Cargo feature alone and checks the
+merged platform configuration for host resources. The preview disables
+updates until a separate client update feed is available. The overlay removes the Node executable, server files, server
+dependencies, examples and schemas. It also removes the AppImage host file
+map and the Windows NSIS host cleanup hook. The normal desktop build below
+still includes its local runtime.
+
+The client initializes saved profiles and uses the usual connection and
+pairing flow. It skips local home preparation, registry claims, sidecar
+launch and tray service controls. Profile locking still shares the CLI's
+PID and process start fingerprint format. The
+[native lookup](../../src-desktop/src/profile_process_identity.rs) works
+without a host installation. If a live owner's identity is uncertain the
+lock remains protected.
+
+This developer preview uses the selected channel's app identity. Test it
+with an isolated Station root and instance. Keep existing installations
+that start a local Station on the normal build. This preview has no local
+host installer or background service setup. Packaging configuration tests
+cover macOS, Windows and Linux. Exercise the built app on each platform
+before making a release claim.
+
+## App-only host download preview
+
+To test local startup without putting a server in the app, apply the
+[managed host overlay](../../src-desktop/tauri.managed.conf.json) last.
+Use a separate Station home, instance and OS application data directory.
+On macOS, build the development app with
+
+```sh
+npm run tauri -- build --debug --bundles app --config tauri.managed.conf.json
+```
+
+Choose one overlay. Both omit the updater, Node and the server. The
+`managed-host` build embeds a small [installer](../../scripts/desktop-host/entry.ts).
+With no local installation, the app opens as a client. On Nightly and
+development builds, a person without saved Stations sees **Welcome to Station**.
+They can set up this computer, connect with an address, link or pairing
+code, or choose **Skip for now**. Opening the screen, connecting elsewhere
+and skipping leave the local home unclaimed. Saved Stations and pending
+pairing reviews keep their normal recovery paths.
+
+To add a local Station later, open **Set up on this computer** from the tray
+or Settings → General, or under **Your Stations** on the Settings overview.
+The same action appears in **Manage Station → Stations you can open**.
+With the preview enabled, the connection manager dialog also offers local
+setup through **Connect a Station**. The [desktop-shell preview](feature-previews.md#desktop-shell-preview)
+starts off on Stable. The switch lives in the setup dialog.
+
+The [native launcher](../../src-desktop/src/managed_host.rs) asks for
+confirmation before the first download. It gets Node from the distribution
+in the [runtime pins](../../config/portable-server-node-runtime.json),
+checks its SHA-256 and launches the installer with a clean environment.
+Debug uses Nightly. Packaged builds follow their admitted release channel.
+
+The [installer](../../scripts/desktop-host/installer.ts) checks the signed
+rolling v2 manifest and the signed v3 companion beside the selected
+archive. Both must have the same signing key and describe the same release.
+The launcher range and minimum client protocol must allow this app.
+Station checks the archive size and digest, inspects the extracted layout
+and probes the host identity before making it active. Choose **Restart Station**
+after saving your work, or **Later** to finish on the next launch. On restart
+the app rechecks the installation and uses the usual home claim and sidecar
+startup proof. Quitting the app stops its
+own host. The preview cannot enroll an existing service.
+
+The first download needs internet access and both published manifests.
+If either is missing, retry when the release is available. A managed policy
+that blocks public downloads or requires a mirror prevents this preview
+from fetching a host. Subsequent launches can run offline with the cached
+runtime and host under `managed-host/<channel>` in the app's local data
+directory. Station rechecks the runtime digest, signed manifests, release
+history, host file contents and identity. The local file digest detects
+damage. A process with the user's full permissions can rewrite both the
+files and their local receipt.
+
+The embedded installer also has private `check` and `stage` operations for
+[host updates](../decisions/desktop-host-lifecycle.md#l7-the-host-updates-on-its-own-train).
+A check verifies the running installation and both signed manifests. If a
+newer host requires a newer client, the result says **Update the Station app
+first**. A download must match the exact signed offer from the check. The
+installer publishes the verified files under `staged` and rechecks them
+offline on subsequent checks. Staging leaves `active` and its accepted
+version unchanged.
+
+**Local server updates (preview)** is separate from setup and starts off.
+Open Updates or Settings → System while connected to the verified local
+server. Choose **Restart when idle** or **Ask me** and confirm in the native
+dialog. The [desktop supervisor](../../src-desktop/src/managed_update.rs)
+stores this choice per installation. It checks at startup when the server
+confirms the private restart protocol, on enable and on **Check now**.
+Both policies download a compatible release in the background.
+
+**Ask me** waits for you to choose a restart. The automatic option requests
+an idle restart after staging. For an idle restart the old server waits for turns to
+finish, closes admission and acknowledges shutdown on its private pipe.
+Until shutdown begins you can cancel the request. Choosing **Off** cancels
+a pending reservation and prevents further checks and restarts. A download
+already in progress can finish on disk. If the server cannot confirm the
+protocol, update it manually. The app never signals an older host to force
+an idle restart.
+
+On desktops with a signed app update channel, **Station updates preview**
+can combine an available app update with a staged server or a server held
+for a newer app. **Update all** requires both native snapshots to match
+when you confirm. The desktop records the target app version and the
+verified server offer before invoking the app installer. The next launch
+consumes that request once. Under **Ask me**, Station requests one idle
+restart only if it verifies and stages that same compatible offer within
+15 minutes of confirmation. A changed offer or an expired request needs a
+new confirmation. **Restart when idle** still applies independently to
+compatible updates. Neither policy automatically retries a failed trial
+or applies a held release. The app-only preview has no signed app feed yet,
+so it keeps the manual app-first instructions and never offers a bundled
+desktop package.
+
+A server that advertises restart review also offers **Restart Station
+now** for a staged update. This replaces any pending idle request. New
+turns pause while the app fetches a fresh list of running turns. The list
+must account for the server's count, including private turns. If the count
+changes, close and review again. The desktop requires native confirmation
+for that exact review. Canceling or waiting 30 seconds releases the pause.
+Neither action schedules a later restart.
+
+The [private trial commands](../../scripts/desktop-host/activation.ts) run
+under the desktop's installation lock. Before a trial, the previous host
+must stop. Its own CLI backs up the home, and the installer records the
+home, both releases and the signed offer before it moves any files. The
+desktop keeps the lock until it quits so another app cannot roll back a
+live trial.
+
+Only the acknowledging child's clean exit permits a trial. The app starts
+the new host under the same ownership claim, checks the new boot against
+its profile and local startup proof, and commits while the child is alive.
+If startup fails or runs past two minutes, the app must confirm the child
+has stopped before restoring the previous installation. An interrupted
+restart needs a person to retry it. The [server row](../../src-ui/src/components/updates/ManagedHostUpdate.tsx)
+reports a rollback even if a subsequent check cannot reach the feed.
+
+After an interruption the desktop checks for a pending trial even if the
+active directory is missing. Recovery runs offline before the home schema
+check. An unconfirmed trial restores the previous host and its home backup.
+A recorded commit finishes accepting the new version and keeps the previous
+host files. If the home differs, the backup is missing or the restore fails,
+startup stops. Preserve the backup and restore record for repair.
+
+This build is for development only. Before changing release packaging,
+verify clean installation, offline restart, refusal of incompatible hosts,
+ownership conflicts and shutdown on signed builds with published releases.
+An archive exercised with fixture signing keys cannot establish that evidence.
+
 ## Packaged runtime
 
 Desktop releases include a private `station-node` executable beside the app
@@ -142,6 +304,19 @@ WiX/NSIS source aliases alone do not protect installed paths. The NSIS preinstal
 hook enforces the maximum installation-root length computed from all staged
 resource destinations before its runtime cleanup. Longer custom roots
 must be shortened. This does not require changing the machine's long-path policy.
+Windows Nightly uses Tauri's per-user NSIS installer. The in-app updater
+passes `/UPDATE` to skip the uninstaller. The installer still downloads in
+full and checks disk space for a complete replacement. After installing the
+new private Node, it checks the previous build's dependency digest. A changed
+or missing digest triggers replacement without a scan. For a matching digest,
+the new Node verifies paths and contents against the installer's SHA-256 digest. A match leaves `node_modules`
+in place. Missing, modified or extra files trigger replacement of the whole
+tree. The server, schemas and examples are refreshed each time. Tagged MSI
+packages keep their normal Windows Installer behavior.
+
+Staging omits the Domino test suite and alternate bundler builds of reviewed
+OpenTelemetry packages with an unchanged CommonJS entry point. It retains
+their production code and license files.
 RxJS keeps its Node CommonJS exports (also used by Node ESM imports), metadata
 and license; its browser distributions and TypeScript sources are omitted.
 The OTLP transformer likewise retains its Node `build/src` implementation,
@@ -375,7 +550,11 @@ use instead, because an idle server needs none of them and each costs memory
 once loaded. The server build fails if the bundle statically imports any of
 those packages, or any subpath of one, again
 ([deny list](../../scripts/lib/server-static-imports.mjs)).
-The build also fails on a static import of the `@kontourai/flow-agents` root,
+The build also rejects static imports of `@kontourai/flow` and
+`@kontourai/flow/gate-evaluation-reader`. Both load the Flow run engine.
+Station loads them when a Flow operation needs them. Routes can still import
+`@kontourai/flow/gate-evaluation-contract` at startup to validate references.
+The same check rejects a static import of the `@kontourai/flow-agents` root,
 which re-exports the whole package. Its narrow subpaths may still be imported
 statically; the ones only async callers need are loaded on first use
 ([loaders](../../src-server/services/evidence/load-flow-agents.ts)).
@@ -441,30 +620,32 @@ normal build prerequisite. See `src-desktop/icons/README.md`.
 
 ## Reviewed Tauri versions
 
-The earlier 2026-08-15 registry review is historical. The current checkout
-requests these direct versions; this list is not a claim that they remain the
-latest upstream releases:
+Check the requested Rust core, build tools and plugin versions in
+[Cargo.toml](../../src-desktop/Cargo.toml) and the JavaScript API, CLI and
+plugins in [package.json](../../package.json). For the versions a clean
+build resolves, check [Cargo.lock](../../src-desktop/Cargo.lock) and
+[pnpm-lock.yaml](../../pnpm-lock.yaml).
 
-- Rust `tauri` 2.12.1
-- Rust `tauri-build` 2.7.1
-- npm `@tauri-apps/api` `^2.12.4`
-- npm `@tauri-apps/cli` `^2.12.4`
+Keep the Rust core and JavaScript API on compatible minor releases.
+Compare each Rust plugin with its JavaScript package when updating either
+side. See [Tauri’s dependency update guide](https://v2.tauri.app/develop/updating-dependencies/).
 
-Tauri recommends keeping the JS API and Rust core on compatible minor lines;
-Station keeps the resolved pnpm and Cargo graphs in their lockfiles. The
-manifest ranges do not by themselves identify the installed npm package version. Check
-Tauri's
-[dependency update guide](https://v2.tauri.app/develop/updating-dependencies/)
-before changing either side.
+Update the exact pins in each local plugin too. The test-only WDIO driver
+uses 2.0.0-next.1 to match the GTK binding used by Wry. Keep `webdriver`
+out of release builds.
 
-The Rust process, deep-link, updater, haptics, and notification plugins use
-the same minor lines as their npm packages. The notification plugin is pinned
-to Rust `=2.7.0` with npm `2.7.0`; the updater uses Rust `=2.14.0` and npm
-`2.14.0`. Matching versions satisfy the CLI version guard, while native build
-and runtime evidence remain separate.
-`tauri:context` checks the selected
-toolchain and configuration; those checks alone do not prove a packaged shell
-works.
+Run `npm run tauri:context -- --platform all` to check the toolchain and
+configuration. The report warns when the installed CLI and the pinned Rust
+core differ in major or minor version. Follow
+[native shell verification](native-shell-verification.md) to verify the
+packaged app separately on each target platform.
+
+On Windows, the main window and workspace pop-outs disable WebView2 browser
+accelerators so the system browser shortcuts do not take over Station commands.
+Check both Stable and Nightly window overrides and exercise copy, paste, undo,
+reload and pane shortcuts in a packaged shell. Linux uses the StatusNotifierItem
+tray backend. Test menu access with the preview off and on, including on a
+desktop that does not expose activation events.
 
 ## Desktop Content Security Policy
 
@@ -475,7 +656,10 @@ assets receive the resolved policy through Tauri; the external Vite
 development server imports the base map, sends it as an HTTP response header,
 and adds one process-random script nonce to its transformed nonce marker.
 Tauri asset-CSP mutation remains enabled, allowing its build to add the
-hashes/nonces that bundled assets require.
+hashes/nonces that bundled assets require. A
+[custom frontend](development.md#use-a-custom-frontend-in-the-desktop-app)
+is served through the same policy without the bundled build's hashes. Tauri
+still fills its per-response nonce marker.
 
 | Directive | Rationale |
 | --- | --- |

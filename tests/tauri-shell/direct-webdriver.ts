@@ -259,6 +259,14 @@ export class DirectWebDriver {
     return `/session/${this.sessionId}${path}`;
   }
 
+  windowHandles() {
+    return this.request<string[]>('GET', this.sessionPath('/window/handles'));
+  }
+
+  switchWindow(handle: string) {
+    return this.request<void>('POST', this.sessionPath('/window'), { handle });
+  }
+
   async execute<T, A extends unknown[]>(fn: (...args: A) => T, ...args: A) {
     return await this.request<T>('POST', this.sessionPath('/execute/sync'), {
       script: `return (${fn.toString()}).apply(null, arguments);`,
@@ -298,9 +306,21 @@ export class DirectWebDriver {
   }
 
   async navigateApp(path: string) {
-    const currentUrl = await this.request<string>(
-      'GET',
-      this.sessionPath('/url'),
+    // The driver can accept commands before WebKit commits the app's first
+    // navigation. Resolve relative routes only after that initial blank page.
+    let currentUrl = '';
+    await this.waitUntil(
+      async () => {
+        currentUrl = await this.request<string>(
+          'GET',
+          this.sessionPath('/url'),
+        );
+        return currentUrl !== 'about:blank';
+      },
+      {
+        timeout: 30_000,
+        timeoutMsg: 'The shell stayed on its initial blank page.',
+      },
     );
     await this.navigate(new URL(path, currentUrl).href);
   }
@@ -687,7 +707,7 @@ export async function startTauriShellFixture(
       `${JSON.stringify(
         {
           schemaVersion: 1,
-          revision: 0,
+          revision: options.seedRelayRoute ? 1 : 0,
           defaultProfile: null,
           profiles: options.seedRelayRoute
             ? [

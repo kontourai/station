@@ -1,7 +1,6 @@
 import { resolve } from 'node:path';
 import type { ToolDef } from '@kontourai/station-contracts/tool';
-import { STATION_CONTROL_CALLER_TOKEN_ENV } from '../../tools/station-control-shared.js';
-import { INTERNAL_API_TOKEN_ENV } from '../../utils/internal-api-token.js';
+import { withoutStationCredentials } from '@kontourai/station-shared/child-workload';
 import { resolveHomeDir } from '../../utils/paths.js';
 import { withStationCompileCache } from './station-compile-cache.js';
 
@@ -153,13 +152,7 @@ export function withStationControlRuntimeEnv(
   toolDef: ToolDef,
   env: Record<string, string> | undefined,
 ): Record<string, string> | undefined {
-  const runtimeEnv = env ? { ...env } : undefined;
-  if (runtimeEnv) {
-    delete runtimeEnv[INTERNAL_API_TOKEN_ENV];
-    delete runtimeEnv[STATION_CONTROL_CALLER_TOKEN_ENV];
-    // A parent process is never tenant authority.
-    delete runtimeEnv.STATION_INTERNAL_TENANT;
-  }
+  const runtimeEnv = env ? withoutStationCredentials(env) : undefined;
   if (!builtinStationApiServerId(toolId, toolDef)) return runtimeEnv;
   // The built-in bundle gets the home's compile cache and removes the setting
   // at its own start; a third-party server never receives it.

@@ -63,7 +63,8 @@ const composerControls: Plugin = {
   name: 'composer-controls',
   setup(builder) {
     const modules: Record<string, string> = {
-      KeyboardShortcutsContext: 'export const setShortcutContext = () => {};',
+      KeyboardShortcutsContext:
+        'export const setShortcutContext = () => {}; export const activateShortcutScope = () => () => {}; export const useOptionalKeyboardShortcuts = () => null;',
       UnconfirmedDiscardConfirm:
         'export const UnconfirmedDiscardConfirm=()=>null; export const useUnconfirmedDiscardDisclosure=()=>({});',
       ModelSelector: 'export const ModelSelectorAutocomplete=()=>null;',
@@ -85,6 +86,9 @@ const composerControls: Plugin = {
       'ContextPercentage',
     ])
       modules[name] = `export const ${name}=()=>null;`;
+    // The Agent & model picker reads the context window label from here.
+    modules.SessionModelPicker +=
+      ' export const formatContextWindow=(tokens)=>`${Math.round(tokens/1000)}k`;';
     builder.onResolve({ filter: /./ }, (args) => {
       const name = args.path.split('/').at(-1)!;
       return name in modules
@@ -166,6 +170,7 @@ export async function tailFixture(
       // The pending list's dock markup (QueuedMessages hangs this harness
       // without the app's stores): its presence wrapper, a row and its control.
       if(kind==='queued') return <div className="queued-messages-presence"><div className="queued-presence__clip"><section className="queued-messages" aria-label="Pending messages"><div className="queued-messages__toggle">1 pending</div><ol className="queued-messages__list"><li>Also check the release notes. <button type="button" className="button button--secondary">Send now</button></li></ol></section></div></div>;
+      if(kind==='reconnect-fallback') return <div className="chat-stream-status" role="status" data-chat-stream-status="tail-session"><span>Reconnecting live updates…</span></div>;
       if(kind==='stream-status') return <div className="chat-stream-status" role="status"><span>Your decision is recorded, but the engine has not acknowledged it yet.</span></div>;
       if(kind==='wait') return <div className="session-history-controls" role="status"><span>Waiting for the active turn to finish.</span><button type="button" className="button button--secondary">Check again</button></div>;
       return null;
@@ -359,7 +364,8 @@ export async function setStatus(page: Page, kind?: StatusKind) {
 }
 
 export type NoticeKind = 'recovery' | 'queued' | 'stream-status' | 'wait';
-export async function setNotice(page: Page, kind?: NoticeKind) {
+type TailNoticeKind = NoticeKind | 'reconnect-fallback';
+export async function setNotice(page: Page, kind?: TailNoticeKind) {
   await callWindow(page, '__setNotice', kind);
   await frames(page);
 }

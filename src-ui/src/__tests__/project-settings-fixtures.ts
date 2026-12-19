@@ -6,6 +6,9 @@ export const fixtures: Plugin = {
   setup(builder) {
     const modules: Record<string, string> = {
       '@kontourai/station-sdk': `
+        export async function mutateJson() {
+          throw new Error('Unexpected SDK write in the Project settings layout fixture');
+        }
         export const telemetry={track:()=>{}}; export const layoutCatalogErrorReason=()=>undefined;
         const project={id:'demo-id',slug:'demo',name:'Demo project',workingDirectory:'/home/developer/projects/station',description:'A workspace for product development'};
         const agents=[{slug:'builder',name:'Builder'},{slug:'reviewer',name:'Reviewer'}];
@@ -25,6 +28,9 @@ export const fixtures: Plugin = {
         export const useNotificationPreferencesQuery=()=>query({perProject:{}});
         export const useBoardAvailabilityQuery=()=>query(undefined);
         export const useProjectDeletionPreviewQuery=()=>query(undefined);
+        // Task connections imports both hooks, but this fixture has Fleet off.
+        const unexpectedFleetQuery=()=>{throw new Error('Unexpected Project folder read with Fleet disabled')};
+        export const useProjectIdentityQuery=unexpectedFleetQuery,useProjectResolutionQuery=unexpectedFleetQuery;
         export const usePullRequestContextQuery=()=>query({available:false,reason:'The project has no repository connection.'});
         export const useProjectIconCandidatesQuery=()=>query([]),useModelConnectionsQuery=()=>query([]),
           useEngineConnectionsQuery=()=>query([]),useAgentsQuery=()=>query(agents),

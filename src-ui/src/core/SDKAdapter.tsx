@@ -20,7 +20,7 @@ import {
   mountPluginTelemetryPane,
 } from '@kontourai/station-sdk/client';
 import { useQuery } from '@tanstack/react-query';
-import { type ReactNode, useEffect, useId, useMemo } from 'react';
+import { type ReactNode, useContext, useEffect, useId, useMemo } from 'react';
 import {
   useActiveChatActions,
   useActiveChatState,
@@ -58,6 +58,8 @@ import {
   hasProvider,
   registerProvider,
 } from './layoutProviders';
+import { PluginWorkLanesHostContext } from './PluginWorkLanesHost';
+import { createPluginWorkLanesStore } from './pluginWorkLanesBinding';
 import { useSDKShortcutsHost } from './sdkShortcutsHost';
 
 const EMPTY_LAYOUTS: never[] = [];
@@ -343,8 +345,13 @@ export function SDKAdapter({
     ],
   );
 
+  const bindWorkLanes = useContext(PluginWorkLanesHostContext);
+  const workLanesStore =
+    boundPluginName || layout?.plugin
+      ? bindWorkLanes?.(createPluginWorkLanesStore)
+      : undefined;
   return (
-    <SDKProvider value={sdkValue}>
+    <SDKProvider value={sdkValue} workLanesStore={workLanesStore}>
       {children}
       {confirmChrome}
       {promptChrome}

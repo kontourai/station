@@ -111,7 +111,7 @@ function AgentPickerRow({
   return (
     <div
       className="new-chat-modal__agent-row"
-      // The full server sentence, on the ROW rather than the button: the row
+      // The full explanation belongs on the row rather than the button: the row
       // button is disabled whenever there is a reason to show, and a disabled
       // button receives no hover in Chromium, so a title there would never
       // appear. Sighted parity for the sentence the row cannot show.

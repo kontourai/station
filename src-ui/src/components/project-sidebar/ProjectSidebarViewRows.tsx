@@ -1,6 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
 import { useRegionModelOptional } from '../../contexts/RegionModelContext';
-import { BrandIcon } from '../icons/BrandIcon';
 import {
   BoardGlyph,
   CheckGlyph,
@@ -8,6 +7,7 @@ import {
   DashboardGlyph,
   ShieldGlyph,
 } from '../icons/Glyph';
+import { LayoutIcon } from '../icons/LayoutIcon';
 import { LazyBoundary } from '../LazyBoundary';
 import { NavRow } from '../NavRow';
 
@@ -276,12 +276,7 @@ export function ProjectSidebarViewRows({
                 ) : chip.type === 'review' ? (
                   <ShieldGlyph />
                 ) : chip.icon ? (
-                  <BrandIcon
-                    name={chip.name}
-                    icon={chip.icon}
-                    allowSafeImageIcon
-                    size={16}
-                  />
+                  <LayoutIcon layout={chip} size={16} />
                 ) : chip.type === 'session-board' ? (
                   <BoardGlyph />
                 ) : (

@@ -1,0 +1,9 @@
+{
+  "revision": "5a5e96a54ed9bcd34e495c3b5bf6fcb467a1e102",
+
+  "notes": [
+    {"path":"docs/guides/code-hygiene.md","note":"Checked the chip-family guidance against the shared component styles, the stylesheet scan and the CLI. A seeded .foo-pill failed with and without --update. The detector bypass admitted the seed, and restoring detection rejected it again.","inputs":["docs/guides/code-hygiene.md"]},
+
+    {"path":"docs/guides/ui-copy.md","note":"Reviewed the changed UI CSS gate. The typography and declaration rules cited by this page still use their original inventory and comparisons. The new chip-root scan uses a separate per-stylesheet baseline documented in the code hygiene guide.","inputs":["docs/guides/ui-copy.md","scripts/ui-css-slop.mjs"]}
+  ]
+}

@@ -1,5 +1,7 @@
 import type { TaskCreateInput } from '@kontourai/station-contracts/task-graph';
 import type {
+  FlowFleetAction,
+  FlowFleetAssignment,
   ProviderWorkItem,
   StartTaskFromWorkItemResult,
   TaskWorkItemObservationResponse,
@@ -8,9 +10,14 @@ import type {
   WorkItemProviderIdentity,
   WorkItemsListResponse,
 } from '@kontourai/station-contracts/work-item-provider';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { _getApiBase } from '../api';
 import { envelopeError } from '../client/api-error-message';
-import { readJsonBody } from '../client/http';
+import {
+  type ApiRequestScope,
+  authenticatedFetch,
+  readJsonBody,
+} from '../client/http';
 import { type QueryConfig, useApiMutation, useApiQuery } from '../query-core';
 
 // ── Work-item provider seam (roadmap #583, part of epic #580, S3) ────────
@@ -41,14 +48,30 @@ export interface WorkItemProviderResultVM {
 
 export interface WorkItemsListResponseVM {
   providers: WorkItemProviderResultVM[];
+  githubIssues?: WorkItemsListResponse['githubIssues'];
+}
+
+interface IssueSearch {
+  query: string;
+  page: number;
 }
 
 async function fetchWorkItemsJson(
   projectSlug: string,
+  issues?: IssueSearch,
+  signal?: AbortSignal,
 ): Promise<WorkItemsListResponse> {
   const apiBase = await _getApiBase();
+  const search = issues
+    ? '?' +
+      new URLSearchParams({
+        githubIssues: issues.query,
+        page: String(issues.page),
+      })
+    : '';
   const response = await authenticatedFetch(
-    `${apiBase}/api/projects/${encodeURIComponent(projectSlug)}/work-items`,
+    `${apiBase}/api/projects/${encodeURIComponent(projectSlug)}/work-items${search}`,
+    { signal },
   );
   return readResult<WorkItemsListResponse>(
     response,
@@ -59,15 +82,16 @@ async function fetchWorkItemsJson(
 export function useWorkItemsQuery(
   projectSlug: string | null | undefined,
   config?: QueryConfig<WorkItemsListResponseVM>,
+  issues?: IssueSearch,
 ) {
   return useApiQuery<WorkItemsListResponseVM>(
-    ['work-items', projectSlug ?? ''],
-    async () => fetchWorkItemsJson(projectSlug!),
+    ['work-items', projectSlug ?? '', ...(issues ? [issues] : [])],
+    (signal) => fetchWorkItemsJson(projectSlug!, issues, signal),
     {
       ...config,
       enabled: !!projectSlug && (config?.enabled ?? true),
       staleTime: config?.staleTime ?? 15_000,
-      refetchInterval: config?.refetchInterval ?? 30_000,
+      refetchInterval: config?.refetchInterval ?? (issues ? undefined : 30_000),
     },
   );
 }
@@ -114,6 +138,7 @@ export function useWorkItemClaimQuery(
 // is re-read when the header mounts; nothing polls it.
 
 export interface StartTaskFromWorkItemInput {
+  githubIssueImport?: true;
   projectId: string;
   workItemRef: string;
   agentId?: string;
@@ -187,4 +212,52 @@ export function useTaskWorkItemQuery(
   );
 }
 
-import { authenticatedFetch } from '../client/http';
+/** Explicit actions only. A missing response always leads to a read, never a replay. */
+export function useFlowFleetAssignments(
+  scope: ApiRequestScope,
+  slug: string,
+  localProjectId: string,
+) {
+  const client = useQueryClient();
+  const queryKey = [
+    'flow-fleet',
+    scope.apiBase,
+    scope.authorityKey,
+    slug,
+    localProjectId,
+  ];
+  const path = `${scope.apiBase}/api/projects/${encodeURIComponent(slug)}/work-items/assignments`;
+  const query = useQuery({
+    queryKey,
+    queryFn: async ({ signal }) =>
+      readResult<FlowFleetAssignment[]>(
+        await authenticatedFetch(
+          `${path}?localProjectId=${encodeURIComponent(localProjectId)}`,
+          { signal, requestScope: scope },
+        ),
+        'Couldn’t load remote assignments',
+      ),
+    retry: false,
+    gcTime: 0,
+  });
+  const update = useMutation({
+    mutationFn: async (action: FlowFleetAction) =>
+      readResult<FlowFleetAssignment>(
+        await authenticatedFetch(path, {
+          requestScope: scope,
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(action),
+        }),
+        'Couldn’t confirm the assignment',
+      ),
+    retry: false,
+    onSettled: async () => {
+      await Promise.all([
+        client.invalidateQueries({ queryKey, exact: true }),
+        client.invalidateQueries({ queryKey: ['work-item-claim', slug] }),
+      ]);
+    },
+  });
+  return { query, update };
+}

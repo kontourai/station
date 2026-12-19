@@ -16,6 +16,7 @@ import type {
 } from '@kontourai/station-contracts/notification';
 import { defaultNotificationPreferences } from '@kontourai/station-contracts/notification-preferences';
 import { SERVER_EVENTS } from '@kontourai/station-contracts/runtime-events';
+import { approvalDecisions } from '@kontourai/station-shared/input-request';
 import { describe, expect, test, vi } from 'vitest';
 import { parseSendRequest } from '../../../../../deploy/push-gateway/src/send-request.js';
 import { verifyStationRequest } from '../../../../../deploy/push-gateway/src/station-auth.js';
@@ -300,6 +301,26 @@ function open(sealed: string, registration: NativePushRegistration) {
 }
 
 describe('FcmAlertChannel through the delivery router', () => {
+  test.each([true, false])(
+    'FCM seals the published approval IDs (known: %s)',
+    async (known) => {
+      const h = await harness();
+      const record = notification({
+        source: 'approval-inbox',
+        metadata: known
+          ? { allowedDecisions: approvalDecisions({ canAllow: false }) }
+          : {},
+      });
+      h.eventBus.emit(SERVER_EVENTS.NOTIFICATION_DELIVERED, record as never);
+      await h.settle();
+      const alert = h.sent.find((send) => send.deviceId === h.phone);
+      expect(alert?.plaintext).toBeDefined();
+      expect(alert?.plaintext.allowedDecisions).toBe(
+        known ? 'decline' : undefined,
+      );
+    },
+  );
+
   test('an attention notification reaches each registered phone sealed, high priority, with no collapse key', async () => {
     const h = await harness();
     const record = notification();
@@ -477,6 +498,63 @@ describe('FcmAlertChannel through the delivery router', () => {
     expect(priorityOf('n-info')).toBe('normal');
     expect(priorityOf('n-done')).toBe('normal');
     expect(priorityOf('n-failed')).toBeUndefined();
+  });
+
+  test('provider ambiguity reaches only session readers and redacts hidden content while retaining the session target', async () => {
+    const title = 'Your agent couldn’t start';
+    const body =
+      'More than one provider is turned on and Station can’t tell which one to use.';
+    const record = notification({
+      id: 'provider-refusal',
+      source: 'turn-completion',
+      category: 'turn-failed',
+      title,
+      body,
+      metadata: {
+        failureCode: 'model_provider_ambiguous',
+        turnId: 'refused-turn',
+        threadId: 'session-1',
+        envelope: envelope({
+          source: { kind: 'system', subsystem: 'turn-completion' },
+          urgency: 'failed',
+          target: { kind: 'session', sessionId: 'session-1' },
+        }),
+      },
+    });
+    const readers = await harness({ hideContentOn: 'first-phone' });
+    readers.eventBus.emit(
+      SERVER_EVENTS.NOTIFICATION_DELIVERED,
+      record as never,
+    );
+    await readers.settle();
+    expect(
+      readers.sent.find((entry) => entry.deviceId === readers.tablet)
+        ?.plaintext,
+    ).toMatchObject({
+      title,
+      body,
+      session_id: 'session-1',
+    });
+    const hidden = readers.sent.find(
+      (entry) => entry.deviceId === readers.phone,
+    )?.plaintext;
+    expect(hidden).toMatchObject({
+      title: 'Station',
+      body: 'You have a new notification',
+      session_id: 'session-1',
+    });
+    expect(JSON.stringify(hidden)).not.toMatch(
+      /model_provider_ambiguous|customize\/providers|more than one provider/i,
+    );
+    const nonreader = await harness({
+      canRead: (sessionId) => sessionId !== 'session-1',
+    });
+    nonreader.eventBus.emit(
+      SERVER_EVENTS.NOTIFICATION_DELIVERED,
+      record as never,
+    );
+    await nonreader.settle();
+    expect(nonreader.fetchImpl).not.toHaveBeenCalled();
   });
 
   test('a phone that cannot read the named session gets nothing', async () => {

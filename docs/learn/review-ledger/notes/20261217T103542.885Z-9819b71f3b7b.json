@@ -1,0 +1,7 @@
+{
+  "revision": "12fde6c82252a6092cdb5b68998082dd31d28865",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Refined the hidden Chats warning sentence: it returns when a different list fails or the failed list's last answer changes, and refreshing other lists leaves it hidden. Checked against inboxRetry (inboxFailedReads, inboxRefreshFingerprint), ChatDock, ChatDockInboxPanel and MobileInboxPanel and the InboxRefreshWarning and ChatDock.inboxHiddenWarning tests, plus a running isolated Station where the warning stayed hidden through two Refresh chats.","inputs":["docs/user/settings.md"]}
+  ]
+}

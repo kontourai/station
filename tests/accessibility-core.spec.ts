@@ -5,7 +5,10 @@ import {
 } from './helpers/accessibility';
 import { contrastRatio } from './helpers/color-contrast';
 import { firstRunEngines } from './helpers/first-run-engines-fixture';
-import { mockShellRecoveryStatus } from './helpers/station-shell-fixtures';
+import {
+  fulfillStationShellRead,
+  mockShellRecoveryStatus,
+} from './helpers/station-shell-fixtures';
 
 const project = {
   id: 'project-a11y',
@@ -108,6 +111,11 @@ async function mockCoreApp(page: Page, firstRun = false) {
       await route.fallback();
       return;
     }
+    if (
+      path === '/api/auth/authority' &&
+      (await fulfillStationShellRead(route))
+    )
+      return;
     await route.fulfill(json([]));
   });
   if (!firstRun) await mockShellRecoveryStatus(page);
@@ -366,6 +374,7 @@ test.describe('core journey accessibility gate', () => {
     const trigger = page.getByRole('button', {
       name: 'Reset Station settings',
     });
+    await expect(trigger).toBeEnabled();
     await trigger.scrollIntoViewIfNeeded();
     await trigger.focus();
     await trigger.press('Enter');
@@ -456,6 +465,13 @@ test.describe('core journey accessibility gate', () => {
 
     const dialog = page.getByRole('dialog', { name: 'New Project' });
     await expect(dialog).toBeVisible();
+    const close = dialog.getByRole('button', { name: 'Close new project' });
+    await expect
+      .poll(async () => {
+        const target = await close.boundingBox();
+        return target ? Math.min(target.width, target.height) : 0;
+      })
+      .toBeGreaterThanOrEqual(44);
     await expect(page).toHaveURL(/\/projects\/new$/);
 
     await page.goBack();
@@ -475,9 +491,8 @@ test.describe('core journey accessibility gate', () => {
     await expect
       .poll(async () => (await name.boundingBox())?.width ?? 0)
       .toBeGreaterThan(300);
-    await expect
-      .poll(async () => (await close.boundingBox())?.width ?? 0)
-      .toBe(44);
+    await expect(close).toHaveCSS('width', '32px');
+    await expect(close).toHaveCSS('height', '32px');
     await name.fill('Contrast proof');
     const create = page.getByRole('button', {
       name: 'Create project',

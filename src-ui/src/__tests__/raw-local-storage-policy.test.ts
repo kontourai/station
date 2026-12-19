@@ -37,6 +37,7 @@ const ALLOWED_RAW_LOCAL_STORAGE_KEYS = [
   // allowance for a writer that no longer exists.
   'station.newChat.lastModelByBinding', // Derived per-agent last-choice memory.
   'station.newChat.lastAgentByContext', // Derived authority-and-project last-choice memory; not a device setting.
+  'station.workMap.lastGroupByContext', // Last grouping in the 32 most recently changed Station and Project views.
   'station.usage-telemetry-disclosure.snoozed', // Revision-bound disclosure deferral, not acknowledgement or a preference.
   'station.usage-telemetry-disclosure.dnt-decisions', // Revision-bound DNT decision reminder, not acknowledgement or a preference.
   'station-starter-work-operations-v1', // Exact Starter Work retry-operation evidence.
@@ -68,6 +69,7 @@ const ALLOWED_COMPUTED_KEY_FILES = new Set([
   'core/remotePluginBundleConsent.ts', // Consent is scoped by the normalized remote plugin origin.
   'platform/native/deliveryFeed.ts', // The alert cursor is scoped by the feed's scope key; the prefix is module-private and only the default deps read or write it.
   'utils/activity-snooze-store.ts', // Authority-partitioned snooze map; storageKey is private and exported operations accept work-item identity and namespace, never a raw key.
+  'utils/pending-chat-snoozes.ts', // Pending chat actions partitioned by verified authority. No caller-supplied storage keys.
   'utils/inbox-pin-store.ts', // Bounded, authority-partitioned pins with private storage keys.
   'utils/home-card-dismissals.ts', // Which Home cards this device closed, kept per verified Station: the key is `[module-private prefix, authority namespace]` and never leaves the module, every export takes a semantic card id and namespace, and with no verified authority nothing is read or written. Bounded to five known card ids, not a setting and never sent to the server.
   'utils/inbox-dismissal-store.ts', // Authority-partitioned bounded dismissal map; storageKey is private and exported operations accept work-item identity and namespace, never a raw key.

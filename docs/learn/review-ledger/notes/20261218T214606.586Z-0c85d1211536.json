@@ -1,0 +1,7 @@
+{
+  "revision": "80a1e636f5f0d397634507d62a26b0d1cb9f525c",
+
+  "notes": [
+    {"path":"docs/plans/multiplayer-access-control.md","note":"Checked against task-room-shared-service.ts, shared-ollama.ts, GuestTaskReply.tsx and the shared-task-models route. Delegated people management needs Participate, typing needs discuss and an increasing sequence, and shared models stay operator-only, as the table says.","inputs":["docs/plans/multiplayer-access-control.md","src-server/services/projects/task-room-shared-service.ts","src-server/runtime/frameworks/shared-ollama.ts","src-ui/src/views/account/GuestTaskReply.tsx","src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts"]}
+  ]
+}

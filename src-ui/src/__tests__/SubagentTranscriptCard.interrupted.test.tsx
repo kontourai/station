@@ -96,7 +96,7 @@ describe('an interrupted subagent', () => {
     expect(within(card).queryByText('No result')).toBeNull();
     const status = card.querySelector('.subagent-card__status');
     expect(status?.querySelector('.subagent-card__hollow')).toBeNull();
-    expect(status?.querySelector('.subagent-card__spinner')).toBeNull();
+    expect(status?.querySelector('[data-kind="working"]')).toBeNull();
     expect(status?.querySelector('svg')).not.toBeNull();
   });
 

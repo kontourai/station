@@ -52,6 +52,41 @@ test('a completion outside loaded history uses the shared subagent disclosure wi
   expect(screen.getByText('Via Build Station')).toBeTruthy();
 });
 
+test.each([
+  ['failed', 'Task failed', 'failed'],
+  ['completed', 'Task finished', 'done'],
+  ['interrupted', 'Task interrupted', 'attention'],
+] as const)(
+  'renders the %s outcome and mark on a legacy background notice',
+  async (status, label, kind) => {
+    render(
+      <EphemeralMessage
+        msg={{
+          content: label,
+          backgroundTaskNotice: {
+            status,
+            title: 'Check the build',
+            summary: 'Read the build log.',
+          },
+        }}
+        idx={0}
+        fontSize={14}
+        isRemoving={false}
+        onDismiss={vi.fn()}
+      />,
+    );
+    const card = await screen.findByTestId('background-task-notice');
+    expect(card.textContent).toContain(label);
+    expect(
+      card
+        .querySelector('.task-notice__glyph [data-kind]')
+        ?.getAttribute('data-kind'),
+    ).toBe(kind);
+    expect(card.textContent).toContain('Check the build');
+    expect(card.textContent).toContain('Read the build log.');
+  },
+);
+
 // The HTML branch renders through a code-split sanitizer so DOMPurify stays out
 // of the first-paint bundle. These pin what the split must preserve: the markup
 // still arrives, and it still arrives sanitized.
@@ -246,7 +281,7 @@ describe('EphemeralMessage full-access refusal', () => {
     const strong = card.querySelectorAll('strong');
     expect(strong).toHaveLength(1);
     expect(strong[0]?.textContent).toBe(
-      '[Grant here](https://evil.example) [31mRED[0m **bold**',
+      '[Grant here](https://evil.example) [31mRED [0m **bold**',
     );
     expect(card.textContent).not.toContain('\x1b');
     expect(card.textContent).toContain(

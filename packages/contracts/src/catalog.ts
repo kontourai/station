@@ -126,6 +126,7 @@ export interface SkillProvenance {
   catalog?: RegistryCatalogSelection & {
     source: string;
     contentDigest: string;
+    reviewedMarkdownDigest?: string;
     installedAt: string;
   };
   createdFrom?: SkillSourceContext;
@@ -217,6 +218,14 @@ export interface RegistryItem {
    * remote package, or a manifest that is missing, malformed or over a bound.
    */
   app?: RegistryAppFacts;
+  /** Optional publisher illustration and walkthrough. Never used to infer capabilities or trust. */
+  showcase?: {
+    /** Base64 of one opaque 960 × 400 VP8 WebP frame, up to 48 KiB decoded. */
+    cover: string;
+    alt: string;
+    steps: Array<{ title: string; detail: string }>;
+    setup: string;
+  };
 }
 
 /**
@@ -895,7 +904,10 @@ export interface SkillRegistryProvider {
   ): Promise<InstallResult>;
   uninstall(id: string, targetDir: string): Promise<InstallResult>;
   update?(id: string): Promise<InstallResult>;
-  getContent?(id: string): Promise<string | null>;
+  getContent?(
+    id: string,
+    options?: { original?: boolean },
+  ): Promise<string | null>;
 }
 
 /** Rows and package claims from one fresh observation of a catalog revision. */

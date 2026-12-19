@@ -29,9 +29,12 @@ import {
 } from '@kontourai/station-shared/tool-request-preview';
 import {
   assertEngineAllowedByManagedPolicy,
-  managedEngineBinaryPath,
   managedEngineLaunch,
 } from '../../security/managed-engine-limits.js';
+import {
+  engineProgramForLaunch,
+  resolveEngineProgram,
+} from '../../services/connections/engine-program.js';
 import { ensureEngineSpawnTmpDir } from '../../services/infra/engine-spawn-tmpdir.js';
 import {
   releaseOwnedChildAfterGroupExit,
@@ -113,13 +116,14 @@ export function createCodexProcess(
   extraEnv?: Record<string, string>,
   extraArgs?: string[],
   tmpDir?: string,
+  binaryPath?: unknown,
 ): CodexProcessLike {
   // archive#896 wave 2 / archive#1195: `extraEnv`/`extraArgs` only reach the real
   // spawn path — test-double factories are unaffected (they don't take
   // these arguments at all).
   return processFactory
     ? processFactory()
-    : spawnCodexProcess(extraEnv, extraArgs, tmpDir);
+    : spawnCodexProcess(extraEnv, extraArgs, tmpDir, binaryPath);
 }
 
 export function createCodexSessionRecord(options: {
@@ -244,7 +248,22 @@ export class CodexAdapterTransport {
   private closeBoundChannel(record: CodexSessionRecord): void {
     if (record.boundChannelClosed) return;
     record.boundChannelClosed = true;
+    this.cancelBoundToolApprovals(record);
+    void record.closeBoundTools?.().catch(() => {});
+  }
+
+  cancelBoundToolApprovals(
+    record: CodexSessionRecord,
+    scope?: { turnId: string } | { requestId: string } | { rpcKey: string },
+  ): void {
     for (const [requestId, pending] of record.boundToolApprovals ?? []) {
+      if (scope && 'turnId' in scope && pending.turnId !== scope.turnId)
+        continue;
+      if (scope && 'requestId' in scope && requestId !== scope.requestId)
+        continue;
+      if (scope && 'rpcKey' in scope && pending.rpcKey !== scope.rpcKey)
+        continue;
+      record.boundToolApprovals!.delete(requestId);
       pending.resolve(false);
       this.publish({
         eventId: crypto.randomUUID(),
@@ -254,10 +273,17 @@ export class CodexAdapterTransport {
         requestId,
         method: 'request.resolved',
         status: 'cancelled',
+        ...(scope && 'rpcKey' in scope
+          ? { response: { reason: 'closed-by-engine' } }
+          : {}),
       });
     }
-    record.boundToolApprovals?.clear();
-    void record.closeBoundTools?.().catch(() => {});
+  }
+
+  private closeBoundRequest(record: CodexSessionRecord, rpcKey: string): void {
+    record.cancelledBoundRequests ??= new Set();
+    record.cancelledBoundRequests.add(rpcKey);
+    this.cancelBoundToolApprovals(record, { rpcKey });
   }
 
   setCodexThreadId(record: CodexSessionRecord, codexThreadId: string): void {
@@ -323,6 +349,7 @@ export class CodexAdapterTransport {
       if (record.stopped) return;
       this.settleAcknowledgementWatches(record);
       const nowIso = this.now().toISOString();
+      this.settlePendingApprovalsAtTeardown(record, nowIso);
       const interruptedTurnId = this.rejectPendingRpcRequests(
         record,
         () =>
@@ -353,6 +380,7 @@ export class CodexAdapterTransport {
       record.stopped = true;
       this.settleAcknowledgementWatches(record);
       const nowIso = this.now().toISOString();
+      this.settlePendingApprovalsAtTeardown(record, nowIso);
       const interruptedTurnId = this.rejectPendingRpcRequests(
         record,
         () => new Error(`Codex app-server failed to start: ${error.message}`),
@@ -404,6 +432,7 @@ export class CodexAdapterTransport {
       record.stopped = true;
       this.settleAcknowledgementWatches(record);
       const nowIso = this.now().toISOString();
+      this.settlePendingApprovalsAtTeardown(record, nowIso);
       const interruptedTurnId = this.rejectPendingRpcRequests(
         record,
         () =>
@@ -676,23 +705,7 @@ export class CodexAdapterTransport {
     if (rpcRequestId === undefined) return;
     const key = jsonRpcIdKey(rpcRequestId);
     if (record.activeBoundRequests?.has(key)) {
-      record.cancelledBoundRequests ??= new Set();
-      record.cancelledBoundRequests.add(key);
-      for (const [requestId, pending] of record.boundToolApprovals ?? []) {
-        if (pending.rpcKey !== key) continue;
-        record.boundToolApprovals!.delete(requestId);
-        pending.resolve(false);
-        this.publish({
-          eventId: crypto.randomUUID(),
-          provider: 'codex',
-          threadId: record.externalThreadId,
-          createdAt: this.now().toISOString(),
-          requestId,
-          method: 'request.resolved',
-          status: 'cancelled',
-          response: { reason: 'closed-by-engine' },
-        });
-      }
+      this.closeBoundRequest(record, key);
       return;
     }
     const entry = record.awaitingAcknowledgements?.get(key);
@@ -784,7 +797,12 @@ export class CodexAdapterTransport {
      * teardown's in-flight check can compare against `record.activeTurnId`
      * instead of assuming any pending interrupt belongs to the CURRENT turn.
      */
-    options?: { turnId?: string; mapResult?: (result: unknown) => T },
+    options?: {
+      turnId?: string;
+      /** #776: rejecting this request settles the open approvals itself. */
+      settlesApprovals?: boolean;
+      mapResult?: (result: unknown) => T;
+    },
   ): Promise<T> {
     const id = String(++record.rpcRequestCounter);
     const payload =
@@ -805,6 +823,7 @@ export class CodexAdapterTransport {
         reject,
         method,
         turnId: options?.turnId,
+        ...(options?.settlesApprovals ? { settlesApprovals: true } : {}),
       });
     });
     record.process.stdin.write(`${JSON.stringify(payload)}\n`);
@@ -869,6 +888,63 @@ export class CodexAdapterTransport {
     return this.sessions.get(threadId);
   }
 
+  /**
+   * Every `request.opened` gets a matching `request.resolved` even when the
+   * session ends mid-approval (mirrors claude-adapter/acp-adapter,
+   * archive#164/#148). Runs at the deliberate stop, and at the three
+   * unexpected-teardown doors (process exit, process error, stdin error)
+   * through {@link settlePendingApprovalsAtTeardown} (#776): the
+   * app-server's stdio is gone, so no answer can ever be delivered and a
+   * still-open approval would otherwise stay pending forever. Station made
+   * no decision here, so the status is `cancelled` with no acknowledgement.
+   *
+   * A door does NOT run this while an approval-settling `turn/interrupt` is
+   * in flight (or once an earlier door deferred to one): that interrupt's
+   * #2316 cancel reply resolves the approvals instead, as `cancelled` with
+   * `acknowledgement: 'engine'`, followed by an immediate `unacknowledged`
+   * delivery (#2880).
+   */
+  private settlePendingApprovals(
+    record: CodexSessionRecord,
+    nowIso: string,
+  ): void {
+    for (const [requestId, pending] of record.pendingApprovals) {
+      this.publish({
+        eventId: crypto.randomUUID(),
+        provider: 'codex',
+        threadId: record.externalThreadId,
+        createdAt: nowIso,
+        requestId,
+        method: 'request.resolved',
+        status: mapApprovalResolutionStatus('cancel'),
+        ...(pending.blocking === false ? { blocking: false } : {}),
+      });
+    }
+    record.pendingApprovals.clear();
+  }
+
+  /**
+   * #776 at an unexpected-teardown door, called BEFORE the door rejects the
+   * in-flight RPCs: when one of them settles the approvals itself (the
+   * parent `turn/interrupt`; its #2316 `finally` replies `cancel` to each,
+   * which publishes `request.resolved` and, since the door closed the
+   * acknowledgement watches, an `unacknowledged` delivery at once, #2880),
+   * the door leaves them to it, and so does every later door for this
+   * record. Otherwise it settles them here.
+   */
+  private settlePendingApprovalsAtTeardown(
+    record: CodexSessionRecord,
+    nowIso: string,
+  ): void {
+    if (record.approvalsLeftToInterrupt) return;
+    for (const pending of record.pendingRpcRequests.values())
+      if (pending.settlesApprovals) {
+        record.approvalsLeftToInterrupt = true;
+        return;
+      }
+    this.settlePendingApprovals(record, nowIso);
+  }
+
   async stopSession(threadId: string, nowIso: () => string): Promise<void> {
     const record = this.sessions.get(threadId);
     if (!record) {
@@ -880,24 +956,10 @@ export class CodexAdapterTransport {
     this.settleAcknowledgementWatches(record);
 
     // Settle outstanding inbound approval requests before teardown so the
-    // request event contract holds: every request.opened gets a matching
-    // request.resolved even when the session stops mid-approval (mirrors
-    // claude-adapter/acp-adapter, archive#164/#148). We do not attempt to write an
-    // RPC response back to the Codex process here since it is being killed
+    // request event contract holds. We do not attempt to write an RPC
+    // response back to the Codex process here since it is being killed
     // immediately after.
-    for (const [requestId, pending] of record.pendingApprovals) {
-      this.publish({
-        eventId: crypto.randomUUID(),
-        provider: 'codex',
-        threadId,
-        createdAt: nowIso(),
-        requestId,
-        method: 'request.resolved',
-        status: mapApprovalResolutionStatus('cancel'),
-        ...(pending.blocking === false ? { blocking: false } : {}),
-      });
-    }
-    record.pendingApprovals.clear();
+    this.settlePendingApprovals(record, nowIso());
 
     // Reject outstanding outgoing JSON-RPC calls so awaiters (sendTurn,
     // interruptTurn, thread/start, etc.) never hang on a stopped session.
@@ -1003,7 +1065,7 @@ export class CodexAdapterTransport {
         return;
       }
       const key = jsonRpcIdKey(request.id);
-      record.activeBoundRequests ??= new Set();
+      record.activeBoundRequests ??= new Map();
       if (
         record.activeBoundRequests.has(key) ||
         record.activeBoundRequests.size >= 16
@@ -1011,7 +1073,7 @@ export class CodexAdapterTransport {
         this.sendErrorResponse(record, request.id, 'Bound tool refused');
         return;
       }
-      record.activeBoundRequests.add(key);
+      record.activeBoundRequests.set(key, undefined);
       const mayReply = () =>
         !record.stopped && !record.cancelledBoundRequests?.has(key);
       void record
@@ -1086,7 +1148,8 @@ export class CodexAdapterTransport {
       !record.denyApprovals &&
       codexApprovalOffersSessionWideGrant(request.method, payload) &&
       !toolRequestNeedsPerson(toolName, event.payload?.toolKind) &&
-      toolRequestSessionGrantFromPayload(event.payload) !== 'none' &&
+      toolRequestSessionGrantFromPayload(event.payload, event.provider) !==
+        'none' &&
       allowOnce !== null;
     const grantedAutoApproval =
       (allOffered && record.allGranted) ||
@@ -1182,6 +1245,16 @@ export class CodexAdapterTransport {
           nowIso: () => this.now().toISOString(),
           publish: (event) => this.publish(event),
           onQuotaUpdate: this.onQuotaUpdate,
+          onBoundCallEnd: (turnId, callId) => {
+            // A bound call cannot outlive its turn. Native approvals (including
+            // child work) have their own lifetime and never enter this map.
+            if (!record?.activeBoundRequests) return;
+            for (const [key, call] of record.activeBoundRequests) {
+              if (call?.turnId !== turnId) continue;
+              if (callId !== undefined && call.callId !== callId) continue;
+              this.closeBoundRequest(record, key);
+            }
+          },
         });
       } catch {
         // Readline notification delivery is a transport boundary: malformed
@@ -1739,6 +1812,7 @@ export function spawnCodexProcess(
   extraArgs?: string[],
   /** A session's own Station-owned TMPDIR (`session-tmpdir.ts`), never env-supplied. */
   tmpDir?: string,
+  binaryPath?: unknown,
 ): ChildProcessWithoutNullStreams {
   // #4515: every `codex app-server` child (sessions, model listing) starts
   // here, so an engine the managed policy does not allow is refused before
@@ -1749,8 +1823,10 @@ export function spawnCodexProcess(
   const launch = managedEngineLaunch(
     'codex',
     {
-      command:
-        managedEngineBinaryPath('codex') ?? findCliBinary('codex') ?? 'codex',
+      command: engineProgramForLaunch(
+        resolveEngineProgram('codex', { binaryPath }),
+        findCliBinary,
+      ),
       args: ['app-server', ...(extraArgs ?? [])],
       env: {
         ...process.env,

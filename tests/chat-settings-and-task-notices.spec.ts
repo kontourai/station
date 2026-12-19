@@ -11,7 +11,13 @@ import {
 } from '@playwright/test';
 import { build } from 'esbuild';
 import { agentConnectionFixture } from './helpers/connection-fixtures';
+import { foregroundProviderAmbiguityRefusal } from './helpers/execution-receipt';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
+import {
+  captureProviderEvidence,
+  expectProviderSentenceSpacing,
+  expectProviderTouchArea,
+} from './helpers/lane-q-capture';
 import {
   DEFAULT_CONVERSATION_LOOKUPS,
   DEFAULT_CONVERSATIONS,
@@ -24,7 +30,10 @@ import {
   seedOrchestrationRoutes,
   waitForMockOrchestrationSse,
 } from './helpers/orchestration';
-import { mockShellRecoveryStatus } from './helpers/station-shell-fixtures';
+import {
+  enableChatWorkspacePreview,
+  mockShellRecoveryStatus,
+} from './helpers/station-shell-fixtures';
 
 /**
  * The phone chat's Chat Settings dialog keeps Done reachable, and a
@@ -373,7 +382,7 @@ for (const [label, viewport] of [
       const stopped = cards.filter({ hasText: 'List open issues' });
       await expect(finished).toContainText('Run finished');
       await expect(failed).toContainText('Failed');
-      await expect(stopped).toContainText('Stopped');
+      await expect(stopped).toContainText('Canceled');
 
       const colour = (card: Locator) =>
         card
@@ -731,10 +740,8 @@ test('delayed working chat selection restores composer focus after resizing to 3
           requestAnimationFrame(tick);
         }),
     );
-    await expect(composer).toHaveAttribute(
-      'placeholder',
-      /^Start typing\. You can send once this chat opens/,
-    );
+    // At 390px the phone bar keeps its opening hint to one line.
+    await expect(composer).toHaveAttribute('placeholder', 'Start typing…');
     await finishDelayedOpen(page, composer, release);
     await expect(composer).toBeFocused();
   } finally {
@@ -962,4 +969,313 @@ test('replay working chat selection focuses its transcript', async ({
   await expect(
     page.getByRole('log', { name: 'Conversation transcript' }),
   ).toBeFocused();
+});
+
+async function seedProviderRefusalChat(page: Page) {
+  await seedChat(page);
+  await page.route(`**/api/conversations/${CONVERSATION_ID}/open`, (request) =>
+    request.request().method() !== 'GET'
+      ? rejectUnexpectedFixtureRequest(request)
+      : request.fulfill({
+          json: {
+            success: true,
+            data: {
+              status: 'resolved',
+              currentSessionId: SESSION_ID,
+              conversation: {
+                id: CONVERSATION_ID,
+                source: 'runtime',
+                title: 'Working chat 1',
+                agentSlug: agentId('dev-agent'),
+                projectSlug: 'dev',
+                mutable: false,
+                answerability: { answerable: true },
+                createdAt: '2026-10-14T08:00:00.000Z',
+                updatedAt: '2026-10-14T08:00:01.000Z',
+                messageCount: 2,
+              },
+              execution: {
+                sessionId: SESSION_ID,
+                agentId: agentId('dev-agent'),
+                provider: 'codex',
+              },
+              transcript: {
+                available: true,
+                owner: 'runtime',
+                messageCount: 2,
+              },
+              canContinue: true,
+              callerAccess: {
+                continue: true,
+                startChat: true,
+              },
+              answerability: { answerable: true },
+              recoveryActions: [],
+            } satisfies ConversationOpenResolution,
+          },
+        }),
+  );
+}
+
+for (const viewport of [PHONE, DESKTOP]) {
+  test(`a proven provider refusal fits the message bubble at ${viewport.width}px`, async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize(viewport);
+    await seedProviderRefusalChat(page);
+    const route = '**/api/orchestration/chat/**/continue';
+    const requests: string[] = [];
+    const mockRefusal = (request: import('@playwright/test').Route) => {
+      requests.push(new URL(request.request().url()).pathname);
+      return request.fulfill(
+        foregroundProviderAmbiguityRefusal(
+          'Recorded internal diagnostic for this fixture',
+        ),
+      );
+    };
+    await page.route('**/api/orchestration/chat', mockRefusal);
+    await page.route(route, mockRefusal);
+    await openChat(page, viewport);
+    const transcript = page.getByRole('log', {
+      name: 'Conversation transcript',
+    });
+    await page
+      .locator('.chat-input textarea')
+      .fill('Send the prepared summary');
+    await page.getByRole('button', { name: /^Send(?: to .+)?$/ }).click();
+    const note = transcript.locator('[data-delivery-state="not-sent"]');
+    const reason = transcript.locator('.message-delivery-notice');
+    await expect(note.getByRole('status').first()).toHaveText('Not sent');
+    await expect(reason).toContainText(
+      'Couldn’t start: more than one provider is turned on and Station can’t tell which one to use.',
+    );
+    const recovery = reason
+      .locator('p')
+      .getByRole('link', { name: 'Open providers' });
+    await expect(recovery).toHaveAttribute('href', '/customize/providers');
+    if (viewport.width === PHONE.width) {
+      await expectProviderTouchArea(recovery);
+      await expectProviderSentenceSpacing(reason.locator('p'));
+    }
+    await expect(
+      transcript.getByRole('button', { name: 'Retry', exact: true }),
+    ).toHaveCount(0);
+    await expect(
+      transcript.getByText('May have reached the agent'),
+    ).toHaveCount(0);
+    expect(requests).toEqual(['/api/orchestration/chat']);
+    await expect(
+      transcript.getByText('Send the prepared summary'),
+    ).toBeVisible();
+    const bounds = await reason.boundingBox();
+    expect(bounds).not.toBeNull();
+    if (!bounds) throw new Error('The refusal was not laid out');
+    expect(bounds.x).toBeGreaterThanOrEqual(0);
+    expect(bounds.x + bounds.width).toBeLessThanOrEqual(viewport.width);
+    expect(
+      await reason.evaluate((node) => node.scrollWidth <= node.clientWidth),
+    ).toBe(true);
+    const bubble = transcript.locator('.message.user').filter({
+      has: page.locator('[data-delivery-state="not-sent"]'),
+    });
+    await captureProviderEvidence(
+      bubble,
+      testInfo,
+      `approved-bubble-${viewport.width}`,
+    );
+  });
+}
+
+for (const viewport of [PHONE, DESKTOP]) {
+  test(`coded unavailable conversation banner at ${viewport.width}px`, async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize(viewport);
+    await seedProviderRefusalChat(page);
+    await page.route('**/api/agents', (route) =>
+      route.fulfill({
+        json: {
+          success: true,
+          data: [
+            {
+              slug: 'dev-agent',
+              name: 'Release Helper',
+              source: 'local',
+              available: false,
+              unavailableReason: 'Private fixture diagnostic',
+              unavailableFix: {
+                kind: 'model-connection',
+                code: 'model_provider_ambiguous',
+              },
+            },
+          ],
+        },
+      }),
+    );
+    await openChat(page, viewport);
+    const banner = page
+      .locator('div')
+      .filter({
+        has: page.getByText('This agent can’t start:', { exact: true }),
+      })
+      .filter({ has: page.getByRole('link', { name: 'Open providers' }) })
+      .last();
+    const recovery = banner.getByRole('link', { name: 'Open providers' });
+    await expect(recovery).toBeVisible();
+    if (viewport.width === PHONE.width) {
+      await expectProviderTouchArea(recovery);
+      await expectProviderSentenceSpacing(banner);
+    }
+    await expect(banner).not.toContainText('Private fixture diagnostic');
+    await captureProviderEvidence(
+      banner,
+      testInfo,
+      `conversation-banner-${viewport.width}`,
+    );
+  });
+}
+
+test.describe('first provider refusal on a cold page', () => {
+  test.use({ serviceWorkers: 'block' });
+
+  test('the first refused bubble includes the complete cause and recovery link', async ({
+    page,
+  }) => {
+    await page.setViewportSize(PHONE);
+    await seedProviderRefusalChat(page);
+    const refusal = (route: import('@playwright/test').Route) =>
+      route.fulfill(
+        foregroundProviderAmbiguityRefusal('Private fixture diagnostic'),
+      );
+    await page.route('**/api/orchestration/chat', refusal);
+    await page.route('**/api/orchestration/chat/**/continue', refusal);
+    await openChat(page, PHONE);
+    const firstAppearance = await page.evaluateHandle(() => ({
+      snapshot: new Promise((resolve) => {
+        const observer = new MutationObserver(() => {
+          const reason = document.querySelector('.message-delivery-notice p');
+          if (!reason) return;
+          observer.disconnect();
+          resolve({
+            text: reason.textContent,
+            recovery: reason.querySelector('a')?.getAttribute('href'),
+          });
+        });
+        observer.observe(document.body, { childList: true, subtree: true });
+      }),
+    }));
+    await page
+      .locator('.chat-input textarea')
+      .fill('Send the prepared summary');
+    await page.getByRole('button', { name: /^Send(?: to .+)?$/ }).click();
+
+    const note = page.locator('[data-delivery-state="not-sent"]');
+    await expect(note.getByRole('status').first()).toHaveText('Not sent');
+    const first = await firstAppearance.evaluate(({ snapshot }) => snapshot);
+    await firstAppearance.dispose();
+    expect(first).toEqual({
+      text: 'Couldn’t start: more than one provider is turned on and Station can’t tell which one to use. Open providers',
+      recovery: '/customize/providers',
+    });
+  });
+});
+
+test.describe('foldable chat workspace', () => {
+  test.use({
+    viewport: { width: 382, height: 580 },
+    hasTouch: true,
+    isMobile: true,
+  });
+  test('keeps the same focused draft and turn through Book, Laptop and cover transitions', async ({
+    page,
+  }) => {
+    await seedChat(page);
+    await enableChatWorkspacePreview(page);
+    await page.goto('/?dock=open&maximize=true&chat=conv-1');
+    const transcript = page.getByRole('log', {
+      name: 'Conversation transcript',
+    });
+    await expect(transcript).toContainText(
+      'Started the captures in the background.',
+    );
+    const draft = page.locator('#chat-dock .chat-input textarea');
+    const text = 'Check the profile on a narrow display';
+    await draft.fill(text);
+    await draft.press('ArrowLeft');
+    const cdp = await page.context().newCDPSession(page);
+    const change = async (
+      width: number,
+      height: number,
+      orientation?: 'horizontal' | 'vertical',
+    ) => {
+      await cdp.send('Emulation.setDeviceMetricsOverride', {
+        width,
+        height,
+        deviceScaleFactor: 1,
+        mobile: true,
+        ...(orientation
+          ? { displayFeature: { orientation, offset: 456, maskLength: 40 } }
+          : {}),
+      });
+      await cdp.send('Emulation.setDevicePostureOverride', {
+        posture: { type: orientation ? 'folded' : 'continuous' },
+      });
+      await expect
+        .poll(() => page.evaluate(() => window.innerWidth))
+        .toBe(width);
+      await expect
+        .poll(() =>
+          page.evaluate(() => document.documentElement.dataset.foldAxis),
+        )
+        .toBe(orientation);
+      await expect(draft).toBeFocused();
+      await expect(draft).toHaveValue(text);
+      await expect(draft).toHaveJSProperty('selectionStart', text.length - 1);
+      await expect(transcript).toContainText(
+        'Started the captures in the background.',
+      );
+    };
+    await change(951, 669, 'vertical');
+    const inbox = page.locator('#chat-dock .chat-dock-inbox');
+    await expect(inbox).toBeVisible();
+    await expect
+      .poll(() => inbox.evaluate((el) => el.getBoundingClientRect().right))
+      .toBeCloseTo(456, 0);
+    await expect
+      .poll(() => draft.evaluate((el) => el.getBoundingClientRect().left))
+      .toBeGreaterThanOrEqual(496);
+    await expect
+      .poll(() =>
+        draft.evaluate((el) => parseFloat(getComputedStyle(el).fontSize)),
+      )
+      .toBeGreaterThanOrEqual(16);
+    await change(669, 951, 'horizontal');
+    await expect
+      .poll(() =>
+        transcript.evaluate((el) => el.getBoundingClientRect().bottom),
+      )
+      .toBeCloseTo(456, 0);
+    await expect
+      .poll(() => draft.evaluate((el) => el.getBoundingClientRect().top))
+      .toBeGreaterThanOrEqual(496);
+    await change(669, 951);
+    await expect
+      .poll(() =>
+        transcript.evaluate((el) => el.getBoundingClientRect().bottom),
+      )
+      .toBeGreaterThan(496);
+    await change(594, 368);
+    await expect
+      .poll(() => draft.evaluate((el) => el.scrollHeight - el.clientHeight))
+      .toBeLessThanOrEqual(1);
+    await change(594, 150);
+    await expect(draft).toHaveCSS('overflow-y', 'auto');
+    const send = page.locator('#chat-dock .chat-input__send-btn');
+    await expect(send).toBeInViewport({ ratio: 1 });
+    await expect(draft).toBeInViewport({ ratio: 1 });
+    await change(385, 571);
+    await change(382, 580);
+    await draft.press('!');
+    await expect(draft).toHaveValue(`${text.slice(0, -1)}!y`);
+  });
 });

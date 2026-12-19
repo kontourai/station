@@ -423,6 +423,7 @@ const CORE_COMMANDS = [
   'activity',
   'milestones',
   'approvals',
+  'security',
   'operate',
   'delegate',
   'group',
@@ -934,9 +935,11 @@ function buildProgram(
       }
       case 'recovery-backups': {
         const parsed = parseCoreArgs(subArgs);
+        const apiBase = resolveApiBase(parsed);
+        configureApiCredential(parsed, apiBase);
         try {
           const result = await requestJson(
-            resolveApiBase(parsed),
+            apiBase,
             '/api/plugins/recovery-backups',
           );
           printJson(result);
@@ -1634,7 +1637,10 @@ export async function runCli(
   const [command, ...args] = argv;
   const recoveryObservation = command === 'home' && args[0] === 'recovery-plan';
   const interactive =
-    dependencies.isInteractive ?? Boolean(process.stdin.isTTY);
+    dependencies.isInteractive ??
+    Boolean(
+      process.stdin.isTTY && (command !== 'service' || process.stdout.isTTY),
+    );
 
   if (runPassiveCli(argv)) return;
 
@@ -1676,7 +1682,9 @@ export async function runCli(
   // published bundle they refuse by name (see `./distribution.ts`) rather than
   // half-running against whatever directory the user is standing in. `--help`
   // for those verbs is answered above.
-  assertCommandAvailable(command!, args);
+  // The packaged host menu admits only its individually checked actions.
+  if (!(command === 'service' && !args.length && interactive))
+    assertCommandAvailable(command!, args);
 
   // Every Station request gets a deadline from here on, so a listening-but-
   // silent server fails loudly instead of hanging with no output.

@@ -26,8 +26,10 @@ import {
   cleanupE2ERun,
   daemonIsLive,
   discoverE2EDaemon,
+  E2E_STARTUP_DEADLINE_MS,
   E2E_SUITE_PORTS,
   e2eProviderConfigEnv,
+  e2eStartupDeadlineMs,
   e2eTestResultsRoot,
   establishedUserPlaywrightEnv,
   extractE2EUiBootstrapToken,
@@ -39,6 +41,7 @@ import {
   removeE2ETestResults,
   renderE2EStartupFailureTail,
   retainE2EBucketFailureEvidence,
+  runCapturing,
   runE2EExecutionPhases,
   seedE2EEngineChoice,
   settleE2EExecution,
@@ -513,6 +516,61 @@ describe('E2E startup output', () => {
     expect(rendered).toContain('requested ports overlap');
     expect(rendered).toContain('Server log: /tmp/e2e.log');
     expect(rendered).not.toContain('early');
+  });
+});
+
+describe('E2E startup deadline (#3225)', () => {
+  test('defaults to two minutes and takes a positive integer override', () => {
+    expect(e2eStartupDeadlineMs({})).toBe(120_000);
+    expect(E2E_STARTUP_DEADLINE_MS).toBe(120_000);
+    expect(
+      e2eStartupDeadlineMs({ STATION_E2E_STARTUP_DEADLINE_MS: '  ' }),
+    ).toBe(120_000);
+    expect(
+      e2eStartupDeadlineMs({ STATION_E2E_STARTUP_DEADLINE_MS: ' 600000 ' }),
+    ).toBe(600_000);
+  });
+
+  test.each(['0', '-5', '1.5', '1e6', 'ten', 'Infinity', '9007199254740993'])(
+    'refuses %j rather than restoring the default',
+    (raw) => {
+      expect(() =>
+        e2eStartupDeadlineMs({ STATION_E2E_STARTUP_DEADLINE_MS: raw }),
+      ).toThrow(
+        'STATION_E2E_STARTUP_DEADLINE_MS must be a positive integer of milliseconds',
+      );
+    },
+  );
+
+  test('the startup runner stops a start that outlives the deadline it is given', async () => {
+    const result = await runCapturing(
+      process.execPath,
+      ['-e', 'setTimeout(() => {}, 60_000)'],
+      { windowsHide: true },
+      300,
+    );
+    expect(result.code).toBe(1);
+    expect(result.nativeOutcome.error).toBe(true);
+    expect(result.output).toMatch(/timed out after 300ms/);
+  });
+
+  // Running main() needs a live Station and Playwright, so this reads the
+  // wiring from source: main resolves the override once, before anything
+  // launches, and hands it to the `./station start` runner.
+  test('main resolves the override before launching and passes it to ./station start', () => {
+    const source = readFileSync(
+      resolve(import.meta.dirname, '../run-e2e-suite.mjs'),
+      'utf8',
+    );
+    const main = source.slice(source.indexOf('async function main()'));
+    const resolved = main.indexOf(
+      'const startupDeadlineMs = e2eStartupDeadlineMs();',
+    );
+    const start = main.indexOf("await runCapturing(\n            './station',");
+    expect(resolved).toBeGreaterThanOrEqual(0);
+    expect(start).toBeGreaterThan(resolved);
+    const call = main.slice(start, main.indexOf('const activeAttempt', start));
+    expect(call).toMatch(/\},\s+startupDeadlineMs,\s+\);\s*$/);
   });
 });
 
@@ -2065,6 +2123,7 @@ describe('suiteStationE2EEnv', () => {
       const inherited = {
         CLAUDE_CONFIG_DIR: '/host/claude',
         CODEX_HOME: '/host/codex',
+        GROK_HOME: '/host/grok',
         STATION_E2E_SYSTEM_STATUS_READY: 'inherited-ready',
         STATION_E2E_MUSE_PROVIDER: 'inherited-muse',
       };
@@ -2082,9 +2141,13 @@ describe('suiteStationE2EEnv', () => {
       expect(env.CODEX_HOME).toBe(
         retainsHostAuthentication ? inherited.CODEX_HOME : roots.codex,
       );
+      expect(env.GROK_HOME).toBe(
+        retainsHostAuthentication ? inherited.GROK_HOME : roots.grok,
+      );
       expect(e2eProviderConfigEnv('smoke-live', roots, {})).toMatchObject({
         CLAUDE_CONFIG_DIR: undefined,
         CODEX_HOME: undefined,
+        GROK_HOME: undefined,
       });
     },
   );

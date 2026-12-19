@@ -1,4 +1,6 @@
+import { agentId } from '@kontourai/station-contracts/agent-identity';
 import { expect, test } from '@playwright/test';
+import { agentConnectionFixture } from './helpers/connection-fixtures';
 import { foregroundMessageReceiptEnvelope } from './helpers/execution-receipt';
 import {
   emitMockOrchestrationEvent,
@@ -12,6 +14,35 @@ test.describe('Orchestration Recovery', () => {
   test.beforeEach(async ({ page }) => {
     await installMockOrchestrationSse(page);
     await seedOrchestrationRoutes(page);
+    await page.route('**/api/connections/agents', (route) =>
+      route.fulfill({
+        json: {
+          success: true,
+          data: [
+            agentConnectionFixture({
+              id: 'codex',
+              type: 'codex',
+              name: 'Codex',
+              runtimeCatalog: {
+                source: 'live',
+                models: [
+                  {
+                    id: 'gpt-5-codex',
+                    originalId: 'gpt-5-codex',
+                    name: 'GPT-5 Codex',
+                    capabilities: {
+                      supportsEffort: true,
+                      supportedEffortLevels: ['medium', 'high'],
+                    },
+                  },
+                ],
+                builtInModels: [],
+              },
+            }),
+          ],
+        },
+      }),
+    );
   });
 
   test('keeps a restored conversation binding after snapshot reconciliation', async ({
@@ -21,12 +52,17 @@ test.describe('Orchestration Recovery', () => {
     await seedActiveChats(page, [
       {
         sessionId: 'session-restore',
+        currentSessionId: 'session-restore',
         conversationId: 'conv-restore',
         agentSlug: 'dev-agent',
-        model: 'gpt-5-codex',
+        model: 'gpt-5',
         provider: 'codex',
+        agentConnectionId: 'codex',
         projectSlug: 'dev',
         providerOptions: { reasoningEffort: 'medium' },
+        requestedModel: 'gpt-5-codex',
+        requestedModelSource: 'session override',
+        requestedProviderOptions: { reasoningEffort: 'medium' },
         orchestrationSessionStarted: false,
         ephemeralMessages: [],
         inputHistory: [],
@@ -48,6 +84,15 @@ test.describe('Orchestration Recovery', () => {
           agentSlug: 'dev-agent',
           projectSlug: 'dev',
           title: 'Restored Chat',
+        },
+      },
+      executionBySession: {
+        'session-restore': {
+          sessionId: 'session-restore',
+          agentId: agentId('dev-agent'),
+          provider: 'codex',
+          engineConnectionId: 'codex',
+          model: 'gpt-5',
         },
       },
     });
@@ -74,7 +119,7 @@ test.describe('Orchestration Recovery', () => {
           provider: 'codex',
           threadId: 'session-restore',
           status: 'ready',
-          model: 'gpt-5-codex',
+          model: 'gpt-5',
         },
       ],
     });
@@ -104,7 +149,7 @@ test.describe('Orchestration Recovery', () => {
         workspace: { kind: 'project', projectSlug: 'dev' },
         model: {
           override: 'gpt-5-codex',
-          options: { reasoningEffort: 'medium' },
+          options: { effort: 'medium' },
         },
       },
     });
@@ -117,12 +162,17 @@ test.describe('Orchestration Recovery', () => {
     await seedActiveChats(page, [
       {
         sessionId: 'session-closed',
+        currentSessionId: 'session-closed',
         conversationId: 'conv-closed',
         agentSlug: 'dev-agent',
         model: 'gpt-5-codex',
         provider: 'codex',
+        agentConnectionId: 'codex',
         projectSlug: 'dev',
         providerOptions: { reasoningEffort: 'high' },
+        requestedModel: 'gpt-5-codex',
+        requestedModelSource: 'session override',
+        requestedProviderOptions: { reasoningEffort: 'high' },
         orchestrationSessionStarted: true,
         ephemeralMessages: [],
         inputHistory: [],
@@ -144,6 +194,15 @@ test.describe('Orchestration Recovery', () => {
           agentSlug: 'dev-agent',
           projectSlug: 'dev',
           title: 'Closed Chat',
+        },
+      },
+      executionBySession: {
+        'session-closed': {
+          sessionId: 'session-closed',
+          agentId: agentId('dev-agent'),
+          provider: 'codex',
+          engineConnectionId: 'codex',
+          model: 'gpt-5-codex',
         },
       },
     });
@@ -193,7 +252,7 @@ test.describe('Orchestration Recovery', () => {
         workspace: { kind: 'project', projectSlug: 'dev' },
         model: {
           override: 'gpt-5-codex',
-          options: { reasoningEffort: 'high' },
+          options: { effort: 'high' },
         },
       },
     });

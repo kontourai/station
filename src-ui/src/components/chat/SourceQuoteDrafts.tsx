@@ -1,4 +1,4 @@
-import { type DraftQuote, isTerminalQuote } from '../../utils/answer-quotes';
+import type { DraftQuote } from '../../utils/answer-quotes';
 import { Button } from '../Button';
 import { QuoteSourceLink } from './QuoteSourceLink';
 
@@ -16,7 +16,23 @@ export function SourceQuoteDrafts({
     <section className="source-quote-drafts" aria-label="Quoted context">
       {quotes.map((quote, index) => {
         const elsewhere = quote.origin !== origin;
-        if (isTerminalQuote(quote))
+        if ('kind' in quote && quote.kind === 'patch-comment') {
+          return (
+            <div className="source-quote-draft" key={`patch:${index}`}>
+              <span>
+                {elsewhere ? 'Comment from another Station' : quote.label}
+              </span>
+              <Button
+                variant="ghost"
+                onClick={() => onRemove(index)}
+                aria-label={`Remove patch comment ${index + 1}`}
+              >
+                Remove
+              </Button>
+            </div>
+          );
+        }
+        if ('kind' in quote && quote.kind === 'terminal')
           return (
             <div
               className="source-quote-draft source-quote-draft--terminal"

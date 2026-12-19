@@ -5,23 +5,30 @@ export function WorkRunDuration({
   quietSince,
   className,
   descriptionId,
+  highlightQuiet = false,
 }: {
   startedAt?: number;
   quietSince?: number;
   className?: string;
   descriptionId?: string;
+  highlightQuiet?: boolean;
 }) {
+  const quiet = quietSince !== undefined && (
+    <>
+      {startedAt === undefined ? 'quiet ' : ' · quiet '}
+      <ElapsedDuration since={quietSince} mode="compact" />
+    </>
+  );
   return (
     <>
       <span aria-hidden="true" className={className}>
         {startedAt !== undefined && (
           <ElapsedDuration since={startedAt} mode="compact" />
         )}
-        {quietSince !== undefined && (
-          <>
-            {startedAt === undefined ? 'quiet ' : ' · quiet '}
-            <ElapsedDuration since={quietSince} mode="compact" />
-          </>
+        {highlightQuiet && quiet ? (
+          <span className="work-run-duration__quiet">{quiet}</span>
+        ) : (
+          quiet
         )}
       </span>
       <span

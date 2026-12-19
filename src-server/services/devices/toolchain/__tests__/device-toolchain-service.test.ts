@@ -39,7 +39,10 @@ function setup(
   options: Partial<
     Pick<
       DeviceToolchainServiceOptions,
-      'configuredHubUrl' | 'resolveFfmpeg' | 'ffmpegDownloads'
+      | 'configuredHubUrl'
+      | 'resolveFfmpeg'
+      | 'ffmpegDownloads'
+      | 'probePlatforms'
     >
   > = {},
 ) {
@@ -67,6 +70,7 @@ function setup(
     },
   });
   const spawned: string[][] = [];
+  const ffmpegAtLaunch: (string | undefined)[] = [];
   const supervisor = new DeviceHubSupervisor({
     resolveRuntime: async () => ({ nodePath: '/usr/bin/node' }),
     resolveLaunch: () => {
@@ -81,8 +85,11 @@ function setup(
           }
         : undefined;
     },
-    spawn: (_command, args) => {
+    resolveFfmpeg: options.resolveFfmpeg,
+    mayRestartForSdkChange: () => true,
+    spawn: (_command, args, options) => {
       spawned.push(args);
+      ffmpegAtLaunch.push(options.env.SERVE_EMU_FFMPEG);
       const stdout = new PassThrough();
       let exit:
         | ((code: number | null, signal: string | null) => void)
@@ -109,10 +116,28 @@ function setup(
     probePlatforms: async () => [],
     ...options,
   });
-  return { home, service, installs, spawned };
+  return { home, service, installs, spawned, ffmpegAtLaunch };
 }
 
 describe('device toolchain service', () => {
+  test('an explicit platform check replaces cached results without making every status poll probe the host', async () => {
+    let installed = false;
+    const { service } = setup({
+      probePlatforms: async () => [
+        installed
+          ? { platform: 'ios', ready: true, reason: 'ready' }
+          : { platform: 'ios', ready: false, reason: 'xcode-missing' },
+      ],
+    });
+    expect((await service.status()).platforms[0]?.reason).toBe('xcode-missing');
+    installed = true;
+    expect((await service.status()).platforms[0]?.reason).toBe('xcode-missing');
+    expect((await service.status({ recheck: true })).platforms[0]?.ready).toBe(
+      true,
+    );
+    expect((await service.status()).platforms[0]?.ready).toBe(true);
+  });
+
   test('nothing installs or starts until the operator enables the hub with consent', async () => {
     const s = setup();
     expect(await s.service.ensureHub()).toBeUndefined();
@@ -370,6 +395,29 @@ describe('ffmpeg for Android screens', () => {
       bytes: 31_000_000,
       detail: 'Download failed (503).',
     });
+  });
+
+  test('the next device request uses ffmpeg after a consented install', async () => {
+    let ffmpeg: string | null = null;
+    const download = downloads({});
+    const { service, ffmpegAtLaunch } = setup({
+      resolveFfmpeg: async () => ffmpeg,
+      ffmpegDownloads: download.api,
+    });
+    service.setHubIdleCheck(() => true);
+    try {
+      await service.enableHub({ consent: true }).completion;
+      expect(ffmpegAtLaunch).toEqual([undefined]);
+
+      const { completion } = await service.installFfmpeg({ consent: true });
+      ffmpeg = '/opt/station/ffmpeg';
+      download.finish();
+      await completion;
+      expect((await service.ensureHub())?.ready).toBe(true);
+      expect(ffmpegAtLaunch).toEqual([undefined, ffmpeg]);
+    } finally {
+      await service.disableHub();
+    }
   });
 
   test('an ffmpeg already present is not downloaded again', async () => {

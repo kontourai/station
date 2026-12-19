@@ -21,12 +21,29 @@
   --font-mono: var(
     --st-font-mono,
     "JetBrains Mono",
+    "JetBrains Mono Fallback",
     "SF Mono",
     "Fira Code",
     "Cascadia Code",
     monospace
   );
+}
 
+/* The kit's family tokens with the metric-matched fallbacks from fonts.css
+   second, so the kit faces swap in without moving anything. Otherwise the
+   kit's own stacks, restated: `html:root` outranks the kit's later `:root`
+   declaration, and a person's font choice (inline on the root) outranks
+   both. */
+html:root {
+  --k-font-ui:
+    "Hanken Grotesk", "Hanken Grotesk Fallback", ui-sans-serif, system-ui,
+    -apple-system, "Segoe UI", sans-serif;
+  --k-font-mono:
+    "IBM Plex Mono", "IBM Plex Mono Fallback", ui-monospace, SFMono-Regular,
+    Menlo, monospace;
+}
+
+:root {
   /* Type sizes are the --st-* roles below (set per density and text size
      further down), so a size changes in one place. The old --text-* names
      are retired: read the role. Controls and labels are at least 12px at
@@ -110,11 +127,15 @@
   --layer-system: 20000;
 
   /* Motion grammar — see docs/design/motion.md. Direct manipulation remains
-     1:1; never use `transition: all` or animate layout per frame. */
+     1:1; never use `transition: all` or animate layout per frame. The three
+     steps are the kit's (@kontourai/ui tokens: --k-dur-fast 0.12s, --k-dur
+     0.16s, --k-dur-slow 0.24s), so a retune there reaches every Station
+     surface; script reads them through `motionDurationMs`
+     (lib/reduced-motion.ts) rather than restating a number. */
   --motion-instant: 0ms;
-  --motion-fast: 0.15s;
-  --motion-base: 0.2s;
-  --motion-slow: 0.3s;
+  --motion-fast: var(--k-dur-fast);
+  --motion-base: var(--k-dur);
+  --motion-slow: var(--k-dur-slow);
   /* Repeating status motion is slower than interaction feedback. These are
      shared so equivalent spinners and pulses feel related; the global reduce
      contract still limits them to one near-instant iteration. */
@@ -122,8 +143,9 @@
   --motion-status-pulse: 1.6s;
   --motion-status-breathe: 2s;
   --ease-linear: linear;
-  --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
-  --ease-emphasized: cubic-bezier(0.2, 0, 0, 1);
+  /* The kit's easing roles, the same curves. */
+  --ease-standard: var(--k-ease-in-out);
+  --ease-emphasized: var(--k-ease-emphasized);
   /* A small overshoot for a status that lands (the chat status pill, a
      lifecycle chip changing state): arrival reads as settling, not sliding. */
   --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
@@ -202,6 +224,7 @@
   --st-meta: calc(12px * var(--st-font-scale));
   /* The uppercase label above a live list. */
   --st-label: calc(11px * var(--st-font-scale));
+  --st-chip-label-min: 11px;
   /* Chat answers and the composer's text box read at a size above the body. */
   --st-prose: calc(14px * var(--st-font-scale));
   /* The smallest size a phone text field may use without the browser
@@ -312,9 +335,10 @@
   --st-neutral-soft: color-mix(in oklab, var(--k-neutral) 13%, transparent);
   --st-neutral-line: var(--k-line-strong);
 
-  /* Elevation: flat in the page, one lift, one overlay. */
+  /* Elevation: one lift and one overlay, with an upward cast for a docked sheet. */
   --st-elev-1: 0 1px 2px rgba(0, 0, 0, 0.08);
   --st-elev-2: var(--k-elevation-overlay);
+  --st-elev-sheet: 0 -12px 36px rgba(0, 0, 0, 0.28);
 }
 
 [data-theme="dark"] {
@@ -357,6 +381,15 @@
   }
 }
 
+/* In high contrast modes decorative artwork yields to opaque surfaces. */
+@media (forced-colors: active), (prefers-contrast: more) {
+  :root {
+    --st-decoration-display: none;
+    --st-decoration-image: none;
+    --st-decoration-surface: var(--k-bg);
+  }
+}
+
 /* Global reduced-motion: honor the OS "reduce motion" setting everywhere in one
    place (previously respected in only 2 files). Near-instant transitions. */
 @media (prefers-reduced-motion: reduce) {
@@ -396,4 +429,11 @@
   animation-iteration-count: 1 !important;
   transition-duration: 0ms !important;
   scroll-behavior: auto !important;
+}
+
+/* Controls remain finger-sized when a touch display opens to desktop width. */
+@media (max-width: 768px), (pointer: coarse) {
+  :root {
+    --touch-target-min: var(--st-touch);
+  }
 }

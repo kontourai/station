@@ -8,37 +8,41 @@ import {
   usePendingPairingApproval,
 } from '@kontourai/station-connect';
 import { pendingMatchNumberDescription } from '@kontourai/station-contracts/match-number-display';
-import {
-  telemetry,
-  useAttentionQuery,
-  useEngineConnectionsQuery,
-} from '@kontourai/station-sdk';
+import { telemetry } from '@kontourai/station-sdk';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
-import { afterHomeStartPaint } from '../../app-shell/after-home-paint';
+import { idleAfterHomeStartPaint } from '../../app-shell/after-home-paint';
 import { APP_DESTINATION_REGISTRY } from '../../app-shell/destination-registry';
-import { useApiBase } from '../../contexts/ApiBaseContext';
+import {
+  useApiBase,
+  useHostRequestAuthorityScope,
+} from '../../contexts/ApiBaseContext';
+import { useAccountPreview } from '../../hooks/useAccountPreview';
 import { useActiveStationName } from '../../hooks/useActiveStationName';
 import { useKeyboardShortcut } from '../../hooks/useKeyboardShortcut';
 import { useLongPress } from '../../hooks/useLongPress';
 import { useMenuTriggerToggle } from '../../hooks/useMenuTriggerToggle';
+import { useScopedAttention } from '../../hooks/useScopedAttention';
 import { openConnectionsModal } from '../../lib/connectionModalEvents';
+import { recordStationUse } from '../../lib/recentStations';
 import { retryableUiChunk } from '../../lib/retryableUiChunk';
 import { hasRealSavedConnection } from '../../lib/saved-connections';
 import {
   checkServerHealth,
   probeServerConnection,
 } from '../../lib/serverHealth';
-import { recordStationUse } from '../../lib/stationSwitcher';
 import { hasLocalStationForProfile } from '../../platform/client-origin-surface';
 import { usePlatformProfile } from '../../platform/PlatformProfileContext';
 import type { NavigationView } from '../../types';
+import { needsYouAttentionTotal } from '../../utils/attention';
 import { resolveAgentExecution } from '../../utils/execution';
+import { AnchoredMenu } from '../AnchoredMenu';
 import { selectHelpPromptTarget } from '../agent-selection-policy';
+import { Count } from '../Count';
 import { ArrowDownGlyph, BellGlyph } from '../icons/Glyph';
 import { LazyBoundary, LazyBoundaryError } from '../LazyBoundary';
 import { useStationConditions } from '../notifications/StationConditions';
 import { SkeletonBlock } from '../state';
+import { HeaderUsageStatus } from './HeaderUsageStatus';
 import { HelpMenuSurface } from './HelpMenuSurface';
 
 /**
@@ -70,12 +74,15 @@ const loadNotificationHistory = () =>
     default: m.NotificationHistory,
   }));
 
+const loadAccountAvatar = () =>
+  import('./AccountIdentity').then(({ AccountAvatar }) => ({
+    default: AccountAvatar,
+  }));
 const loadOverflowMenu = () =>
   import('./OverflowMenu').then((m) => ({ default: m.OverflowMenu }));
 
 // Home's composer shares these dependencies with Help.
 const helpLaunch = {
-  useEngineConnections: () => useEngineConnectionsQuery().data,
   selectTarget: selectHelpPromptTarget,
   resolveExecution: resolveAgentExecution,
   track: (
@@ -122,51 +129,26 @@ function ConnectionNameHint({
   label: string;
   onClose: () => void;
 }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [position, setPosition] = useState({ left: 12, top: 0 });
-  useLayoutEffect(() => {
-    const box = anchor.getBoundingClientRect();
-    const width = ref.current?.getBoundingClientRect().width ?? 0;
-    setPosition({
-      left: Math.max(
-        12,
-        Math.min(
-          window.innerWidth - width - 12,
-          box.left + box.width / 2 - width / 2,
-        ),
-      ),
-      top: box.bottom + 8,
-    });
-  }, [anchor]);
   useEffect(() => {
-    const dismissOutside = (event: PointerEvent) => {
-      if (!anchor.contains(event.target as Node)) onClose();
-    };
-    const dismissEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-    };
-    document.addEventListener('pointerdown', dismissOutside);
-    document.addEventListener('keydown', dismissEscape);
     window.addEventListener('scroll', onClose, true);
     window.addEventListener('resize', onClose);
     return () => {
-      document.removeEventListener('pointerdown', dismissOutside);
-      document.removeEventListener('keydown', dismissEscape);
       window.removeEventListener('scroll', onClose, true);
       window.removeEventListener('resize', onClose);
     };
-  }, [anchor, onClose]);
-  return createPortal(
-    <div
-      ref={ref}
+  }, [onClose]);
+  return (
+    <AnchoredMenu
+      anchor={anchor}
+      placement="center"
+      layer="--layer-popover"
       id={id}
       role="tooltip"
       className="tooltip app-toolbar__conn-tooltip"
-      style={position}
+      onClose={onClose}
     >
       {label}
-    </div>,
-    document.body,
+    </AnchoredMenu>
   );
 }
 
@@ -176,11 +158,10 @@ function ConnectionNameHint({
  */
 const STATION_SWITCH_WHEN = { not: 'browserFocused' } as const;
 function HelpMenuPending() {
-  return createPortal(
-    <div className="menu-surface app-toolbar__help-menu">
+  return (
+    <HelpMenuSurface>
       <SkeletonBlock count={1} label="Loading help" />
-    </div>,
-    document.body,
+    </HelpMenuSurface>
   );
 }
 
@@ -237,15 +218,6 @@ function StationSwitchShortcut({ onToggle }: { onToggle: () => void }) {
   return null;
 }
 
-function warmHelpOnIdle(preload: () => void): () => void {
-  if (typeof globalThis.requestIdleCallback === 'function') {
-    const handle = globalThis.requestIdleCallback(preload, { timeout: 2_000 });
-    return () => globalThis.cancelIdleCallback?.(handle);
-  }
-  const timer = setTimeout(preload, 0);
-  return () => clearTimeout(timer);
-}
-
 export function HeaderActions({
   currentView,
   showHelp,
@@ -264,6 +236,7 @@ export function HeaderActions({
   onToggleOverflow,
   onViewAllNotifications,
 }: HeaderActionsProps) {
+  const preview = useAccountPreview();
   const helpIsOpen = useRef(showHelp);
   // An import can reject before React commits the boundary's error state.
   useLayoutEffect(() => {
@@ -284,16 +257,7 @@ export function HeaderActions({
       setKeepHelpMounted(true);
       return;
     }
-    const preload = () => setKeepHelpMounted(true);
-    if (!onHome) return warmHelpOnIdle(preload);
-    let cancelIdle: (() => void) | undefined;
-    const stopWatching = afterHomeStartPaint(() => {
-      cancelIdle = warmHelpOnIdle(preload);
-    });
-    return () => {
-      stopWatching();
-      cancelIdle?.();
-    };
+    return idleAfterHomeStartPaint(onHome, () => setKeepHelpMounted(true));
   }, [keepHelpMounted, onHome, showHelp]);
   const profile = usePlatformProfile();
   const stationConditions = useStationConditions();
@@ -334,14 +298,15 @@ export function HeaderActions({
     pendingApproval: pendingApproval !== null,
     failureStreak: connFailureStreak,
   });
-  const { data: attention } = useAttentionQuery(apiBase);
+  const authority = useHostRequestAuthorityScope();
+  const { attention } = useScopedAttention(authority);
   const notificationDestination = APP_DESTINATION_REGISTRY.get('notifications');
   if (!notificationDestination) {
     throw new Error('Notifications destination is not registered');
   }
   const notificationLabel = notificationDestination.label();
   const notificationBadge = notificationDestination.badge?.({
-    attentionCount: attention?.pendingCount ?? 0,
+    attentionCount: needsYouAttentionTotal(attention),
   });
   // Sticky: once the panel has been opened it stays mounted for the rest of the
   // session, so closing it never runs its pending-dismiss unmount flush.
@@ -518,7 +483,7 @@ export function HeaderActions({
         aria-haspopup="menu"
         aria-expanded={connectionMenuOpen}
         {...connectionGesture}
-        aria-describedby={connectionNameAnchor ? connectionHintId : undefined}
+        aria-describedby={`${connectionNameAnchor ? `${connectionHintId} ` : ''}${connectionHintId}-allowance`}
         // The dot carries the state by shape and the state word by text; the
         // title is the pointer convenience of the same name, which is also
         // what a phone's dot-and-chevron chip says to a screen reader.
@@ -536,6 +501,7 @@ export function HeaderActions({
           </span>
         )}
         <span className="app-toolbar__conn-label">{connChipLabel}</span>
+        <HeaderUsageStatus warningId={`${connectionHintId}-allowance`} />
         {compactConn || isIdle ? null : (
           <>
             {' '}
@@ -620,34 +586,15 @@ export function HeaderActions({
               weight a single decision rather than three. */}
           <BellGlyph />
           {notificationBadge && (
-            /* #1132: capped at "9+", because this badge is an in-flow flex
-               child of a `flex-shrink: 0` row (`.app-toolbar__actions`), so
-               its content width is row width. `min-width: 18px; padding: 0 5px`
-               (control-surfaces.css) is a FLOOR, not a ceiling: measured in a real
-               Chromium page with the real stylesheets, the badge renders 18px
-               at one digit, 23.91px at "99", 28.59px at three digits and
-               35.58px at four — and every pixel past 18 pushes the trailing
-               controls closer to the viewport edge, which is the whole subject
-               of #1132. Capping bounds it at the two-character worst case
-               ("9+" measures 23.80px, just inside "99"), which is what makes
-               the breakpoint in control-surfaces.css a derived bound rather than an
-               assumption about how many notifications a person has.
-
-               The exact count is not lost: it is in this button's accessible
-               name (`${notificationLabel}, ${notificationBadge.label}` above,
-               "N need attention"), and the panel the button opens lists them.
-               What the cap does cost: above nine, the visible "9+" is no
-               longer a substring of that name, where the uncapped count was.
-               The NAME — "Notifications" — still is, and the badge reads as a
-               status indicator rather than as the control's label, so the
-               speech-input pairing WCAG 2.5.3 asks for still holds on the
-               label itself.
-               Capped HERE rather than in `destination-registry.ts` because it
-               is this ROW that has no room — `DestinationBadge.count` stays
-               the true count for any surface that can afford to print it. */
-            <span className="app-toolbar__notification-badge">
-              {notificationBadge.count > 9 ? '9+' : notificationBadge.count}
-            </span>
+            // The two-character cap bounds the toolbar width (#1132).
+            // The enclosing button names the exact count.
+            <Count
+              tone="danger"
+              aria-hidden
+              value={
+                notificationBadge.count > 9 ? '9+' : notificationBadge.count
+              }
+            />
           )}
         </button>
         {(showNotifications || hasOpenedNotifications) && (
@@ -694,9 +641,19 @@ export function HeaderActions({
           type="button"
           className="app-toolbar__icon-btn app-toolbar__overflow-btn"
           onClick={onToggleOverflow}
-          aria-label="More actions"
+          aria-label={preview ? 'Account and settings' : 'More actions'}
+          aria-expanded={showOverflow}
         >
-          ⋯
+          {preview ? (
+            <LazyBoundary
+              load={loadAccountAvatar}
+              pending="⋯"
+              unavailable={() => '⋯'}
+              componentProps={{}}
+            />
+          ) : (
+            '⋯'
+          )}
         </button>
         {showOverflow && (
           <LazyBoundary

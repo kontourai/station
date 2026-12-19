@@ -3,6 +3,8 @@
 import type { SavedConnection } from '@kontourai/station-connect';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
+  act,
+  cleanup,
   fireEvent,
   render,
   screen,
@@ -13,10 +15,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({
   preview: true,
+  refusal: undefined as string | undefined,
   publicationPreview: false,
   connections: {} as Record<string, unknown>,
   health: {} as Record<string, unknown>,
   fetch: vi.fn(),
+  checkAddress: vi.fn(),
   config: {} as Record<string, unknown>,
   update: {} as Record<string, unknown>,
   mutate: vi.fn(),
@@ -29,9 +33,18 @@ vi.mock('@kontourai/station-connect', async (importOriginal) => ({
 }));
 vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@kontourai/station-sdk')>()),
-  authenticatedFetch: (...args: unknown[]) => state.fetch(...args),
+  authenticatedFetch: (url: string, init: RequestInit) =>
+    url.endsWith('/api/pairing/endpoint-check')
+      ? state.checkAddress(url, init)
+      : state.fetch(url, init),
   useConfigQuery: () => state.config,
   useUpdateConfigMutation: () => state.update,
+}));
+vi.mock('../../../contexts/NavigationContext', () => ({
+  useNavigation: () => ({ navigate: vi.fn() }),
+}));
+vi.mock('../../../hooks/useManagedRemoteClientsRefusal', () => ({
+  useManagedRemoteClientsRefusal: () => state.refusal,
 }));
 vi.mock('../../../hooks/useDeveloperFeatures', () => ({
   useDeveloperFeatures: () => ({ stationRoutes: state.preview }),
@@ -117,6 +130,7 @@ beforeEach(() => {
   };
   state.update = { mutate: state.mutate, isPending: false, isError: false };
   state.preview = true;
+  state.refusal = undefined;
   state.publicationPreview = false;
   state.connections = {
     activeConnection: station(),
@@ -140,11 +154,14 @@ beforeEach(() => {
   };
 });
 
-afterEach(() => {
+afterEach(async () => {
+  cleanup();
+  await vi.dynamicImportSettled();
   addRoute.mockClear();
   removeRoute.mockClear();
   recheck.mockClear();
   state.fetch.mockReset();
+  state.checkAddress.mockReset();
   state.mutate.mockReset();
 });
 
@@ -223,9 +240,199 @@ describe('StationRoutesSection', () => {
     expect(screen.getByRole('alert').textContent).toMatch(/http:\/\//);
   });
 
-  it('renders nothing while the preview is off', () => {
+  it('retains a manual address when adding it makes no change', () => {
+    renderPanel(station());
+    fireEvent.click(screen.getByRole('button', { name: '+ Add route' }));
+    const input = screen.getByLabelText('Route address');
+    fireEvent.change(input, { target: { value: lan.url } });
+    addRoute.mockReturnValueOnce(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    expect(screen.getByRole('alert').textContent).toMatch(/No route was added/);
+    expect(screen.getByLabelText('Route address')).toBe(input);
+    expect(recheck).not.toHaveBeenCalled();
+  });
+
+  function openGuide() {
+    renderPanel(station());
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Set up remote access' }),
+    );
+  }
+
+  it('explains the selected path and keeps setup detail folded until requested', () => {
+    openGuide();
+    expect(
+      screen.getByRole('radio', { name: 'Tailscale', checked: true }),
+    ).toBeTruthy();
+    expect(screen.getByText('Private network')).toBeTruthy();
+    fireEvent.click(screen.getByRole('radio', { name: 'Caddy' }));
+    expect(screen.getByText('Your proxy')).toBeTruthy();
+    expect(screen.queryByText(/Point your domain/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Setup instructions' }));
+    expect(screen.getByText(/Point your domain/)).toBeTruthy();
+    expect(
+      screen
+        .getByRole('link', { name: 'Caddy setup guide' })
+        .getAttribute('href'),
+    ).toContain('/deploy/public-ingress/');
+    fireEvent.click(screen.getByRole('radio', { name: 'Self-hosted relay' }));
+    expect(screen.getByText('Encrypted relay')).toBeTruthy();
+    expect(screen.queryByText(/Point your domain/)).toBeNull();
+    expect(
+      screen.getByRole('button', {
+        name: 'Setup instructions',
+        expanded: false,
+      }),
+    ).toBeTruthy();
+  });
+
+  it('checks the HTTPS address through the current Station and waits for explicit save', async () => {
+    openGuide();
+    const endpoint = 'https://remote.example';
+    fireEvent.click(screen.getByRole('radio', { name: 'Cloudflare' }));
+    expect(screen.getByText(/Cloudflare can read/)).toBeTruthy();
+    const field = screen.getByLabelText('Station HTTPS address');
+    for (const value of [
+      'https://localhost',
+      'https://example.com/#invite',
+      'https://user@example.com',
+      'https://example.com/a',
+      'http://example.com',
+    ]) {
+      fireEvent.change(field, { target: { value } });
+      expect(
+        screen
+          .getByRole('button', { name: 'Check address' })
+          .hasAttribute('disabled'),
+      ).toBe(true);
+    }
+    state.checkAddress.mockResolvedValueOnce(
+      Response.json({ endpoint, result: 'same-station' }),
+    );
+    fireEvent.change(field, { target: { value: `${endpoint}/` } });
+    fireEvent.click(screen.getByRole('button', { name: 'Check address' }));
+    const save = await screen.findByRole('button', { name: 'Save route' });
+    expect(state.checkAddress).toHaveBeenCalledExactlyOnceWith(
+      `${lan.url}/api/pairing/endpoint-check`,
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ endpoint }),
+      }),
+    );
+    expect(addRoute).not.toHaveBeenCalled();
+    fireEvent.click(save);
+    expect(addRoute).toHaveBeenCalledWith('home', endpoint);
+    expect(recheck).toHaveBeenCalledOnce();
+    expect(screen.getByText(/Route added to this browser/)).toBeTruthy();
+  });
+
+  it.each([
+    [
+      'different-station',
+      'https://remote.example',
+      /different Station answered/,
+    ],
+    ['unreachable', 'https://remote.example', /couldn’t reach Station/],
+    [
+      'same-station',
+      'https://other.example',
+      /Use a device allowed to invite others/,
+    ],
+  ] as const)(
+    'keeps a %s answer for %s out of the route list',
+    async (result, endpoint, message) => {
+      openGuide();
+      state.checkAddress.mockResolvedValueOnce(
+        Response.json({ endpoint, result }),
+      );
+      fireEvent.change(screen.getByLabelText('Station HTTPS address'), {
+        target: { value: 'https://remote.example' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Check address' }));
+      expect(await screen.findByText(message)).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Save route' })).toBeNull();
+      expect(addRoute).not.toHaveBeenCalled();
+    },
+  );
+
+  it('keeps a checked address editable when storage declines it', async () => {
+    openGuide();
+    const endpoint = 'https://remote.example';
+    state.checkAddress.mockResolvedValueOnce(
+      Response.json({ endpoint, result: 'same-station' }),
+    );
+    fireEvent.change(screen.getByLabelText('Station HTTPS address'), {
+      target: { value: endpoint },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Check address' }));
+    addRoute.mockReturnValueOnce(false);
+    fireEvent.click(await screen.findByRole('button', { name: 'Save route' }));
+    expect(screen.getByText(/No route was added/)).toBeTruthy();
+    expect(recheck).not.toHaveBeenCalled();
+    expect(screen.queryByText(/Route added to this browser/)).toBeNull();
+  });
+
+  it('allows checking without offering to modify a fixed profile', async () => {
+    state.connections.addRoute = undefined;
+    openGuide();
+    const endpoint = 'https://remote.example';
+    state.checkAddress.mockResolvedValueOnce(
+      Response.json({ endpoint, result: 'same-station' }),
+    );
+    fireEvent.change(screen.getByLabelText('Station HTTPS address'), {
+      target: { value: endpoint },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Check address' }));
+    expect(
+      await screen.findByText(/Use the address when pairing/),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Save route' })).toBeNull();
+  });
+
+  it('retires the old check on edit and keeps relay enrollment separate', async () => {
+    openGuide();
+    const input = screen.getByLabelText('Station HTTPS address');
+    let answer!: (response: Response) => void;
+    state.checkAddress.mockReturnValueOnce(
+      new Promise<Response>((resolve) => {
+        answer = resolve;
+      }),
+    );
+    fireEvent.change(input, { target: { value: 'https://first.example' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Check address' }));
+    const signal = state.checkAddress.mock.calls.at(-1)?.[1].signal;
+    fireEvent.change(input, { target: { value: 'https://next.example' } });
+    expect(signal.aborted).toBe(true);
+    await act(async () => {
+      answer(
+        Response.json({
+          endpoint: 'https://first.example',
+          result: 'same-station',
+        }),
+      );
+    });
+    expect(screen.queryByRole('button', { name: 'Save route' })).toBeNull();
+    fireEvent.click(screen.getByRole('radio', { name: 'Self-hosted relay' }));
+    expect(
+      screen
+        .getByRole('link', { name: /Open relay setup/ })
+        .getAttribute('href'),
+    ).toBe('/connections/computers');
+    expect(screen.queryByLabelText('Station HTTPS address')).toBeNull();
+    expect(addRoute).not.toHaveBeenCalled();
+  });
+
+  it('explains a managed restriction without offering setup', () => {
+    state.refusal = 'Remote connections are disabled by your organization.';
+    openGuide();
+    expect(screen.getByText(state.refusal)).toBeTruthy();
+    expect(screen.queryByRole('combobox')).toBeNull();
+  });
+
+  it('renders nothing and requests no routes while both previews are off', async () => {
     state.preview = false;
     const { container } = renderPanel(station());
+    await vi.dynamicImportSettled();
     expect(container.textContent).toBe('');
     expect(state.fetch).not.toHaveBeenCalled();
   });

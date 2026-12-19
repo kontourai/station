@@ -155,7 +155,7 @@ export function useOpenConversation(apiBase: string) {
         resolvedConversationUpdatedAt,
       );
       const latestPlanArtifact =
-        deriveLatestPlanArtifactFromMessages(normalizedMessages as any) ??
+        deriveLatestPlanArtifactFromMessages(normalizedMessages) ??
         activeChatsStore.getSnapshot()[sessionId]?.planArtifact ??
         null;
       updateChat(sessionId, {

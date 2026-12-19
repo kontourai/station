@@ -1,0 +1,21 @@
+{
+  "revision": "7e01718e13175199b266a62a1e766d3fa508adda",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked independent review workspace ownership and cleanup against its source. The workspace owner uses verified Git removal, reports a removal refusal, and preserves a folder that returns during removal checks.","inputs":["docs/architecture/module-map.md","src-server/services/evidence/git-review-workspace-source.ts"]},
+
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Checked the real-Git confinement tests for independent review checkouts. Checkout uses the judged configuration. Cleanup refuses unsafe configuration or a returned path, keeping the worktree for a later review of the path's state.","inputs":["docs/contexts/workspace-surfaces/CONTEXT.md","src-server/routes/projects/__tests__/coding-git-read-confinement.routes.test.ts"]},
+
+    {"path":"docs/design/isolated-agent-runs.md","note":"Checked the leave-folder and clear-record choices, distinct refusals, replay rules, conditional branch restoration and Session cleanup policy against Git and the settlement layer. Recorded where a late remount can still arrive.","inputs":["docs/design/isolated-agent-runs.md","packages/contracts/src/workspace-isolation.ts","src-server/routes/orchestration/worktree-output-settlement.ts","src-server/services/projects/__tests__/worktree-output-settlement.test.ts","src-server/services/projects/worktree-output-settlement-service.ts","src-server/services/projects/worktree-provisioning-service.ts","src-server/services/projects/__tests__/worktree-provisioning-service.test.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked the changed API reference and its terminal-transport anchor. The new Task and discard refusals do not change terminal binding or transport.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the linked API contracts and the Task and discard error envelopes. Typed Task worktree refusals use 409 and the updated worktree choices are documented.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the absence and head rechecks, returned-path refusal, unavailable previous Task parent, branch-only evidence and 409 response shape. Verified the old-provider guard continues to read only verified discard error envelopes.","inputs":["docs/reference/api.md","src-server/routes/orchestration/worktree-output-settlement.ts","src-server/services/evidence/git-review-workspace-source.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the workspace-isolation request options and refusal codes against the settlement router. The Task parent refusal travels with the previous path in the existing dispatch conflict details.","inputs":["docs/reference/contracts.md","packages/contracts/src/workspace-isolation.ts","src-server/services/projects/worktree-provisioning-service.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked Details and Task refusal copy together with the discard dialog states. Confirmed the path in Task Details remains separate and the leave-folder and clear-record actions describe their Git effects.","inputs":["docs/user/getting-started.md"]}
+  ]
+}

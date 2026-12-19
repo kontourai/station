@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { viewedContentPreimage } from '@kontourai/station-contracts/runtime-event-content';
+import { approvalDecisions } from '@kontourai/station-shared/input-request';
 import { expect, type Page } from '@playwright/test';
 import { test } from './helpers/fixture-audit';
 import {
@@ -68,6 +69,7 @@ const EVENTS = [
     eventId: 'evt-approval-big',
     requestId: 'approval-big',
     requestType: 'approval',
+    allowedDecisions: approvalDecisions(),
     title: 'Allow Write',
     spilledContent: { v: 1, count: 1, bytes: CONTENT.length },
     payload: {

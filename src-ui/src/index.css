@@ -394,7 +394,7 @@
   --color-accent: var(--accent-yellow);
   --color-error: var(--error-text);
   --color-success: var(--success-text);
-  --color-warning: var(--warning-text);
+  --color-warning: var(--k-caution);
 }
 
 /* Must precede [data-theme="light"]: equal specificity, last wins (archive#1062). */
@@ -701,7 +701,7 @@
   --color-accent: var(--accent-yellow);
   --color-error: var(--error-text);
   --color-success: var(--success-text);
-  --color-warning: var(--warning-text);
+  --color-warning: var(--k-caution);
 }
 
 * {
@@ -734,6 +734,11 @@ body {
   color: var(--text-primary);
 }
 
+:where(input, select, textarea) {
+  font-family: inherit;
+  font-size: var(--st-body);
+}
+
 button {
   font-family: inherit;
   font-size: inherit;
@@ -764,6 +769,8 @@ button:hover:where(:not(:disabled)) {
   display: flex;
   flex-direction: column;
   height: 100vh;
+  /* With overflow: clip, let notices above the app take their share of #root. */
+  min-height: 0;
   overflow: hidden;
 }
 
@@ -814,6 +821,7 @@ button:hover:where(:not(:disabled)) {
 /* Nested content owns scrolling; section focus must not pan the shell frame.
    Keep clipping on older WebViews that do not support the non-scrollable form. */
 @supports (overflow: clip) {
+  .app,
   .app__main {
     overflow: clip;
   }
@@ -873,7 +881,7 @@ button:hover:where(:not(:disabled)) {
   display: inline-grid;
   place-items: center;
   /* The control height on a desktop and the 44px floor on a touch screen
-     (--touch-target-min is set only there). */
+     (--touch-target-min also covers wide touch screens). */
   width: max(var(--st-control-h), var(--touch-target-min, 0px));
   height: max(var(--st-control-h), var(--touch-target-min, 0px));
   min-width: max(var(--st-control-h), var(--touch-target-min, 0px));
@@ -972,8 +980,20 @@ button:hover:where(:not(:disabled)) {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: var(--space-4);
   background: var(--overlay-modal);
+}
+
+.station-dialog__overlay:not(:where(.modal-overlay)) {
+  padding: var(--space-4);
+}
+
+.station-dialog,
+.engine-picker__panel,
+.new-chat-modal__context-sheet {
+  background: var(--st-overlay);
+  border: 1px solid var(--st-line);
+  border-radius: var(--st-radius-card);
+  box-shadow: var(--st-elev-2);
 }
 
 .station-dialog {
@@ -983,10 +1003,17 @@ button:hover:where(:not(:disabled)) {
   /* The body scrolls, not the panel: header and footer stay put, so the
      commit action can never fall below the fold on a long form. */
   max-height: min(92vh, 880px);
-  background: var(--st-overlay);
-  border: 1px solid var(--st-line);
-  border-radius: var(--st-radius-card);
-  box-shadow: var(--st-elev-2);
+}
+
+/* On a phone the dialog is the shared bottom sheet (`responsive-sheet`, below):
+   it rests on the bottom edge with no border under it, and keeps a gap above
+   so the screen underneath still shows. */
+.station-dialog__overlay.responsive-sheet[data-sheet]:not(
+    :where(.modal-overlay)
+  )
+  > .station-dialog {
+  max-height: calc(100% - var(--k-space-6)) !important;
+  border-bottom-width: 0;
 }
 
 .station-dialog--sm {
@@ -1047,6 +1074,10 @@ button:hover:where(:not(:disabled)) {
   min-height: 0;
   overflow-y: auto;
   padding: 24px;
+  /* A dialog's body reads at body size in the page's ink, not at whatever the
+     page that opened it inherits. */
+  color: var(--st-text);
+  font-size: var(--st-body);
 }
 
 /* Prose body of a confirm-shaped dialog. */
@@ -1155,7 +1186,9 @@ button:hover:where(:not(:disabled)) {
    that is already gone. Adding an unmount-delay just to play a fast
    opacity-out would be exactly the "state machinery" the design pass chose
    to avoid — see docs/design/motion.md and the design decision recorded in
-   station#753's report. */
+   station#753's report. With the opt-in transitions on, the close plays on
+   an inert copy instead (lib/component-motion.ts); the surface itself still
+   unmounts at once. */
 .responsive-surface-panel {
   animation: responsive-surface-panel-enter var(--motion-base)
     var(--ease-emphasized);
@@ -1197,11 +1230,15 @@ button:hover:where(:not(:disabled)) {
    bar); `BackgroundTasksSheet` records the bug of dropping them. The bottom
    inset is the consumer's, as the dialog footer and the room panels already
    carry it. */
-.responsive-surface-overlay.responsive-sheet[data-sheet] {
+.responsive-surface-overlay.responsive-sheet[data-sheet]:not(
+  :where(.modal-overlay)
+) {
   align-items: flex-end;
   padding: var(--safe-top, 0px) var(--safe-right, 0px) 0 var(--safe-left, 0px);
 }
-.responsive-surface-overlay.responsive-sheet[data-sheet]
+.responsive-surface-overlay.responsive-sheet[data-sheet]:not(
+    :where(.modal-overlay)
+  )
   > .responsive-surface-panel {
   /* The shared phone panel caps at 720px with `!important`; docked means edge
      to edge, on a tablet and a landscape phone too. */
@@ -1406,18 +1443,45 @@ button:hover:where(:not(:disabled)) {
   padding-right: calc(var(--fold-split-end) + var(--fold-split-gap));
 }
 
-/* Root-route (`/`) restore placeholder (archive#223) — holds the content pane's
-   shape (header line + main panel) while `resolveHomeSurface` is pending,
-   instead of a blank flash or a spinner. */
+/* Root-route (`/`) restore placeholder (archive#223) — holds Home's shape
+   while `resolveHomeSurface` is pending, instead of a blank flash or a
+   spinner. Its box is `.home-view`'s (views/HomeView.css, which loads with
+   Home): the same centered column and gutters, then the compact composer's
+   three rows at their measured heights (title and project, the input box,
+   the location line: 146/126/44px at 1440, 98/178/44px at 390), so the
+   composer and the work under it land where the placeholder stood. */
 .home-route-skeleton {
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  padding: 24px;
+  gap: var(--k-space-2);
+  width: min(960px, 100%);
+  margin: 0 auto;
+  padding: clamp(24px, 5vw, 64px);
+  padding-top: max(
+    var(--k-space-3),
+    calc(clamp(24px, 5vw, 64px) - var(--dock-bottom-clearance, 0px))
+  );
+}
+
+.home-route-skeleton__start {
+  display: grid;
+  grid-template-rows: 146px 126px 44px;
+  row-gap: var(--k-space-3);
+  align-items: center;
+  justify-items: center;
 }
 
 .home-route-skeleton__title {
-  max-width: 240px;
+  max-width: 360px;
+}
+
+.home-route-skeleton__composer {
+  justify-self: stretch;
+  height: 100%;
+}
+
+.home-route-skeleton > .skeleton-list {
+  padding-inline: 0;
 }
 
 /* Legacy class names for backward compatibility */
@@ -1855,6 +1919,15 @@ button:hover:where(:not(:disabled)) {
   display: contents;
 }
 
+/* While Chat's chunk loads, the bar's title cluster holds the height Chat's
+   header gives it (`.chat-workspace-header`'s minimum in
+   ChatWorkspaceHeader.css, which loads with the chunk), so the bar does not
+   grow when Chat arrives (#5771). ChatDockLoadingHeight.test.tsx measures
+   the two against each other. */
+.chat-dock:has(.chat-pane-loading) .chat-dock__title {
+  min-block-size: 44px;
+}
+
 /* The `dock` host's active panel: the one element between the shell and the
    pane, carrying the strip's `tabpanel` role. It fills the shell below the
    bar the way the pane did as a direct child, and clips like it. */
@@ -1995,8 +2068,23 @@ button:hover:where(:not(:disabled)) {
 .menu-row[aria-pressed="true"],
 .menu-row[aria-current="page"],
 .menu-row--active {
+  position: relative;
   background: var(--st-selected);
   color: var(--st-text);
+}
+
+.menu-row:is(
+  [aria-checked="true"],
+  [aria-pressed="true"],
+  [aria-current="page"],
+  .menu-row--active
+)::after {
+  position: absolute;
+  inset-block: var(--k-space-1);
+  inset-inline-start: 0;
+  border-inline-start: 2px solid var(--st-text);
+  content: "";
+  pointer-events: none;
 }
 
 /* A destructive row is in danger ink, whichever menu draws it. */
@@ -2034,11 +2122,14 @@ button:hover:where(:not(:disabled)) {
    control chooses above/below and bounds height before paint; side and
    maximized headers cannot use the bottom dock's upward-only assumption.
    Visual treatment remains owned by the shared menu surface. */
-.dock-placement-menu {
+.dock-placement-menu:not(.anchored-menu__panel) {
   position: absolute;
   z-index: var(--layer-popover);
   bottom: calc(100% + var(--space-1));
   left: var(--space-2);
+}
+
+.dock-placement-menu {
   min-width: 9rem;
   /* This one opens UPWARD (see the note above), so it keeps the upward-casting
      `--shadow-md` the family's downward default replaces. */
@@ -2107,17 +2198,6 @@ button:hover:where(:not(:disabled)) {
   position: absolute;
   top: 0;
   right: 0;
-  display: inline-flex;
-  min-width: 15px;
-  height: 15px;
-  align-items: center;
-  justify-content: center;
-  padding: 0 4px;
-  border-radius: var(--radius-pill);
-  background: var(--accent-primary);
-  color: var(--text-on-accent);
-  font-size: var(--k-text-xs);
-  line-height: 1;
 }
 
 /* The menu is `position: fixed` from the trigger's own rect (the header sits at
@@ -2386,6 +2466,12 @@ button:hover:where(:not(:disabled)) {
   overflow: hidden;
 }
 
+/* The This chat card's column while its chunk loads (the card sets the
+   same width), so the transcript takes its final width once. */
+.session-context-card-slot {
+  flex: 0 0 auto;
+}
+
 /* A collapsed dock that holds a New chat draft keeps it mounted, hidden. */
 .chat-dock__workspace[hidden] {
   display: none;
@@ -2434,18 +2520,15 @@ button:hover:where(:not(:disabled)) {
   border-bottom: 1px solid var(--border-primary);
 }
 
-.active-work-frame__eyebrow {
-  color: var(--accent-primary);
-  font-size: var(--k-text-sm);
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-}
-
 .active-work-frame__header h2,
 .active-work-frame__attachments h3 {
   margin: 2px 0 0;
   font-size: var(--st-body);
+}
+
+/* The header's title has no eyebrow above it to leave room for. */
+.active-work-frame__header h2 {
+  margin: 0;
 }
 
 .active-work-frame__files,
@@ -2762,17 +2845,6 @@ button:hover:where(:not(:disabled)) {
   white-space: nowrap;
 }
 
-.delegation-launcher__routing-summary button {
-  min-height: 44px;
-  padding: 7px 10px;
-  border: 1px solid var(--border-primary);
-  border-radius: 8px;
-  background: transparent;
-  color: var(--accent-primary);
-  cursor: pointer;
-  font-weight: 600;
-}
-
 .delegation-launcher__routing {
   display: grid;
   gap: 12px;
@@ -2833,37 +2905,20 @@ button:hover:where(:not(:disabled)) {
   padding-left: 20px;
 }
 
-/* ── Shared Git Badge ─────────────────────────────────────────── */
-.git-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-family: var(--font-mono);
-  font-size: var(--k-text-sm);
-  /* The branch glyph and the branch name are one token; without this the
-     header squeezed "main" onto a second line under the branch glyph, and a
-     long branch name broke across three. A squeezed badge ellipsises
-     instead. */
-  min-width: 0;
-  white-space: nowrap;
+.tag.git-ref {
+  gap: var(--k-space-1);
+  max-width: 100%;
 }
-/* The glyph is inline rather than a flex item on purpose: `.git-badge__branch`
-   below owns the text-overflow ellipsis that keeps a long branch name on one
-   line, and that needs the name to be text directly inside a non-flex box.
-   An inline SVG sits on the text baseline, so nudge it onto the optical
-   centre of the name beside it. */
-.git-badge__branch-icon {
-  vertical-align: -0.15em;
-}
-.git-badge__branch {
+
+.git-ref__branch {
+  font-family: var(--k-font-mono);
   min-width: 0;
   overflow: hidden;
-  color: var(--text-secondary);
   text-overflow: ellipsis;
 }
-.git-badge__dirty {
-  color: var(--warning-text);
-  font-weight: 600;
+
+.git-ref__icon {
+  vertical-align: -0.15em;
 }
 
 /* ── Git Tooltip ──────────────────────────────────────────────── */
@@ -3064,12 +3119,6 @@ button:hover:where(:not(:disabled)) {
   overflow-wrap: anywhere;
 }
 
-/* The dock's "No chat open" card keeps the dock's gutter instead of
-   drawing its dashed edge flush against the screen. */
-.chat-dock__no-chat {
-  margin: var(--k-space-4);
-}
-
 /* Header icon button (settings, collapse) */
 .chat-dock__icon-btn {
   background: none;
@@ -3249,74 +3298,66 @@ button:hover:where(:not(:disabled)) {
   flex-shrink: 0;
 }
 
-/* Chat Settings Modal */
-.chat-settings-overlay {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
+/* The conversation settings dialog retains its compact centered panel. */
+.chat-settings-overlay.modal-overlay {
   background: rgba(0, 0, 0, 0.5);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: var(--layer-dialog);
 }
 
-.chat-settings-modal {
-  --chat-settings-padding: 16px;
-  position: relative;
+.chat-settings-panel.station-dialog {
+  --chat-settings-padding: var(--k-space-4);
   box-sizing: border-box;
-  background: var(--st-overlay);
-  border: 1px solid var(--st-line);
-  border-radius: var(--st-radius-card);
-  padding: var(--chat-settings-padding);
+  width: auto;
   min-width: 340px;
   max-width: 440px;
-  /* The panel scrolls rather than outgrowing a short window; the phone sheet
-     rule (`.responsive-surface-panel`) sets its own bound and scroll. */
   max-height: calc(100dvh - 2 * var(--chat-settings-padding));
-  overflow-y: auto;
-  box-shadow: var(--st-elev-2);
 }
 
-.chat-settings-modal__title {
-  margin: 0 0 14px 0;
+.chat-settings-panel > .station-dialog__header {
+  padding: var(--chat-settings-padding) var(--chat-settings-padding) 0;
+  border-bottom: 0;
+}
+
+.chat-settings-panel .station-dialog__title {
   font-size: var(--st-prose);
   font-weight: 600;
 }
 
-/* archive#settings-revamp: persistence-tier caption, styled to
-   match .settings__scope-caption (SettingsView.css) without importing an
-   unrelated view's stylesheet for one class. */
-.chat-settings-modal__caption {
-  margin: -8px 0 14px;
+.chat-settings-panel .station-dialog__subtitle {
+  margin: var(--k-space-1) 0 0;
   font-size: var(--st-meta);
-  color: var(--text-secondary);
 }
 
-.chat-settings-modal__section {
+.chat-settings-panel > .station-dialog__body {
+  padding: var(--chat-settings-padding);
+}
+
+.chat-settings-panel > .station-dialog__footer.responsive-surface-actions {
+  padding: var(--k-space-3) var(--chat-settings-padding)
+    max(var(--chat-settings-padding), var(--safe-bottom, 0px));
+}
+
+.chat-settings__section {
   min-width: 0;
   padding: 0;
   border: 0;
   margin-bottom: 14px;
 }
 
-.chat-settings-modal__label {
+.chat-settings__label {
   display: block;
   margin-bottom: 6px;
   font-size: var(--st-body);
   font-weight: 500;
 }
 
-.chat-settings-modal__control {
+.chat-settings__control {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
 }
 
-.chat-settings-modal__btn {
+.chat-settings__btn {
   background: transparent;
   border: 1px solid var(--border-primary);
   color: var(--text-primary);
@@ -3328,22 +3369,22 @@ button:hover:where(:not(:disabled)) {
   white-space: nowrap;
 }
 
-.chat-settings-modal__btn:disabled {
+.chat-settings__btn:disabled {
   opacity: 0.3;
   cursor: not-allowed;
 }
 
-.chat-settings-modal__btn--muted {
+.chat-settings__btn--muted {
   opacity: 0.4;
 }
 
-.chat-settings-modal__value {
+.chat-settings__value {
   font-size: var(--st-body);
   color: var(--text-secondary);
   margin-left: 6px;
 }
 
-.chat-settings-modal__checkbox {
+.chat-settings__checkbox {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -3352,13 +3393,13 @@ button:hover:where(:not(:disabled)) {
   font-weight: 500;
 }
 
-.chat-settings-modal__checkbox input {
+.chat-settings__checkbox input {
   width: 14px;
   height: 14px;
   cursor: pointer;
 }
 
-.chat-settings-modal__hint {
+.chat-settings__hint {
   margin: 3px 0 0 24px;
   font-size: var(--st-body);
   color: var(--text-secondary);
@@ -3368,7 +3409,7 @@ button:hover:where(:not(:disabled)) {
    section. Styled as a link rather than a button because it navigates away
    instead of changing something here, and it keeps the 44px touch floor every
    other control in this panel clears. */
-.chat-settings-modal__link {
+.chat-settings__link {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
@@ -3380,43 +3421,6 @@ button:hover:where(:not(:disabled)) {
   font-size: var(--st-body);
   text-decoration: underline;
   cursor: pointer;
-}
-
-/* Done stays on screen however far the panel has scrolled: a sticky footer
-   at the panel's bottom edge, drawn over the content it covers. The negative
-   margins carry its background across the panel's padding so scrolled text
-   never shows beside or below it. Two classes, and `max-width: none`, because
-   the phone rules for `.responsive-surface-actions` cap an action row at
-   100% of its container, which would cancel the right-hand margin. */
-.chat-settings-modal > .chat-settings-modal__actions {
-  max-width: none;
-  position: sticky;
-  bottom: calc(-1 * var(--chat-settings-padding));
-  z-index: 1;
-  display: flex;
-  justify-content: flex-end;
-  gap: 6px;
-  margin: 16px calc(-1 * var(--chat-settings-padding))
-    calc(-1 * var(--chat-settings-padding));
-  padding: 12px var(--chat-settings-padding) var(--chat-settings-padding);
-  border-top: 1px solid var(--border-primary);
-  background: var(--bg-primary);
-}
-
-.chat-settings-modal__done {
-  background: var(--accent-primary);
-  color: var(--text-on-accent);
-  border: none;
-  padding: 6px 14px;
-  border-radius: 4px;
-  font-size: var(--st-body);
-  cursor: pointer;
-  font-weight: 500;
-}
-
-.chat-settings-modal__done:hover {
-  background: var(--accent-hover-fill);
-  color: var(--text-on-accent);
 }
 
 .chat-messages--empty {
@@ -4479,8 +4483,8 @@ button.tool-call__line:hover {
 
 /* Collapsed tool-call batch — a muted single-line summary that replaces a
    stack of individually-expandable ToolCallDisplay cards ("three shell_exec
-   cards fill the phone screen"). Tapping opens ToolCallBatchSheet, which
-   lists the individual calls and reuses ToolCallDisplay per row. */
+   cards fill the phone screen"). The summary reveals calls inline and reuses
+   ToolCallDisplay per row. */
 .tool-call-batch {
   margin: 2px 0;
   /* Fills the answer's column (its max width) for its whole life, so the
@@ -4615,51 +4619,6 @@ button.tool-call__line:hover {
   line-height: 1.5;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-}
-
-.tool-call-batch-sheet__overlay {
-  position: fixed;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--overlay-bg-darker);
-  z-index: var(--z-modal, 1000);
-}
-
-.tool-call-batch-sheet__panel {
-  display: flex;
-  flex-direction: column;
-  width: min(480px, 92vw);
-  max-height: min(70vh, 640px);
-  background: var(--st-overlay);
-  border: 1px solid var(--st-line);
-  border-radius: var(--st-radius-card);
-  box-shadow: var(--st-elev-2);
-}
-
-.tool-call-batch-sheet__header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 14px 16px;
-  border-bottom: 1px solid var(--border-primary);
-}
-
-.tool-call-batch-sheet__title {
-  margin: 0;
-  font-size: 0.95em;
-  font-weight: 600;
-  color: var(--text-primary);
-}
-
-.tool-call-batch-sheet__list {
-  overflow-y: auto;
-  padding: 12px 16px 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
 }
 
 .chat-input-container {
@@ -5794,6 +5753,16 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
 }
 
 @media (max-width: 768px), (max-height: 540px) and (pointer: coarse) {
+  /* Home's restore placeholder follows `.home-view`'s phone gutters and the
+     compact composer's phone row heights (see `.home-route-skeleton`). */
+  .home-route-skeleton {
+    padding: var(--k-space-2) var(--k-space-4) var(--k-space-6);
+  }
+
+  .home-route-skeleton__start {
+    grid-template-rows: 98px 178px 44px;
+  }
+
   /* Where a header stacks, an action's outcome chip takes its own line under
      the buttons, start-aligned with the title. */
   .action-row:has(> .action-row__status) {
@@ -5811,9 +5780,6 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
     /* Mobile toolbar controls are 44px tall with 4px block padding. Keep the
        shared geometry token honest for dock offsets and fixed overlays. */
     --app-toolbar-height: 52px;
-    /* The touch floor, set only here: a compact control sizes itself with
-       `var(--touch-target-min, <desktop size>)` and needs no media query. */
-    --touch-target-min: 44px;
   }
 
   /* End the scrollport at the collapsed bar so controls cannot paint under
@@ -5832,31 +5798,26 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   }
 
   /* Mobile Safari zooms the whole page when an editable control below 16px
-     receives focus. Keep browser/user pinch zoom enabled and prevent only
-     that focus-triggered jump. Attribute/not selectors intentionally outrank
-     compact component classes without an !important override. */
-  :is(
-    input:not([type]),
-    input[type="text"],
-    input[type="search"],
-    input[type="email"],
-    input[type="password"],
-    input[type="url"],
-    input[type="tel"],
-    input[type="number"],
-    textarea:not([readonly]),
-    select:not([multiple])
-  ) {
+     receives focus. This floor belongs in the entry sheet: a page whose own
+     chunk does not load the chat's control-surfaces.css (Knowledge search,
+     Settings) still needs it. control-surfaces.css repeats it for wider
+     coarse-pointer screens, which this sheet's query does not describe.
+     Attribute/not selectors outrank compact component classes. */
+  :root
+    :is(
+      input:not([type]),
+      input[type="text"],
+      input[type="search"],
+      input[type="email"],
+      input[type="password"],
+      input[type="url"],
+      input[type="tel"],
+      input[type="number"],
+      input[type="time"],
+      select:not([multiple])
+    ),
+  textarea:not([readonly]) {
     font-size: max(var(--st-field-floor), var(--st-heading));
-  }
-
-  /* Chat text size is user-configurable from 10–24px. Preserve larger choices
-     while applying the iOS focus floor only on phone-sized/short touch views. */
-  .chat-input textarea {
-    font-size: max(
-      var(--st-field-floor),
-      var(--composer-font-size, var(--st-prose))
-    );
   }
 
   /* The collapsed chat dock renders as a bottom bar on mobile. At the desktop
@@ -5942,8 +5903,7 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   }
 
   .responsive-dialog-header strong,
-  .background-tasks-sheet__header h2,
-  .tool-call-batch-sheet__title {
+  .background-tasks-sheet__header h2 {
     font-size: var(--k-text-lg);
     line-height: var(--k-leading-normal);
   }
@@ -5982,8 +5942,7 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
      padding with the safe area, which is 0 on a phone without a home
      indicator, leaving every dialog's buttons on its bottom edge. Keep the
      footer's padding, and the safe area when it is larger. */
-  .station-dialog__footer.responsive-surface-actions,
-  .chat-settings-modal__actions.responsive-surface-actions {
+  .station-dialog__footer.responsive-surface-actions {
     padding-bottom: max(16px, var(--safe-bottom, 0px));
   }
 
@@ -6289,17 +6248,6 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   .tool-call-batch__summary,
   .reasoning-section__summary {
     min-height: 44px;
-  }
-
-  .tool-call-batch-sheet__overlay {
-    align-items: flex-end;
-    justify-content: stretch;
-  }
-
-  .tool-call-batch-sheet__panel {
-    width: 100%;
-    max-height: 80vh;
-    border-radius: var(--st-radius-card) var(--st-radius-card) 0 0;
   }
 
   .chat-dock.is-maximized {
@@ -7702,21 +7650,9 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   font-style: normal;
 }
 
-/* Mobile context sheet — a true bottom sheet rendered in place of the
-   anchored dropdown when the viewport is at/below the mobile breakpoint. The
-   fixed overlay escapes the header's `overflow-y: auto` clipping box (that
-   ancestor never establishes a containing block for fixed descendants), so
-   the sheet is never clipped and there is exactly one scroll container
-   (the sheet's own list), never the nested header+dropdown scroll-fight. */
 .new-chat-modal__context-sheet-overlay {
   position: fixed;
   inset: 0;
-  /* Nested inside the New Chat modal's own stacking context (established by
-     `.responsive-surface-overlay`'s `--layer-dialog`), so this only needs to
-     out-rank sibling content within that context, not the dialog layer
-     itself — the same relationship the desktop `.new-chat-modal__dropdown`
-     already has with its plain `z-index: 10`. */
-  z-index: var(--layer-popover);
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -7727,15 +7663,16 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   display: flex;
   flex-direction: column;
   width: 100%;
-  max-height: min(70dvh, 520px);
-  border: 1px solid var(--border-primary);
-  border-top-left-radius: 14px;
-  border-top-right-radius: 14px;
-  background: var(--bg-primary);
-  box-shadow: 0 -12px 36px rgba(0, 0, 0, 0.28);
+  max-height: min(70%, 520px) !important;
   /* The sheet's max-height must actually clip, otherwise the single flex
      child below just grows past it instead of becoming the scroll box. */
   overflow: hidden;
+}
+
+.new-chat-modal__context-sheet-overlay[data-sheet]
+  > .new-chat-modal__context-sheet {
+  border-radius: var(--st-radius-card) var(--st-radius-card) 0 0;
+  box-shadow: var(--st-elev-sheet);
 }
 
 .new-chat-modal__context-sheet-list {
@@ -8588,6 +8525,17 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
     padding: 12px 16px;
   }
 
+  /* Keep phone setup actions together and scroll the composer if needed.
+     Desktop docks let the setup list scroll above the Station row. */
+  .new-chat-modal > .new-chat-draft__body:has(.chat-start__setup) {
+    flex-shrink: 0;
+  }
+  .new-chat-modal:has(.chat-start__setup) > .start-composer {
+    flex-shrink: 1;
+    min-height: 0;
+    overflow-y: auto;
+  }
+
   .new-chat-modal__body {
     padding: 12px 16px max(16px, var(--safe-bottom, 0px));
   }
@@ -8786,9 +8734,24 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
     );
   }
 
-  .app__main .chat-dock--bottom .chat-input__capsule {
+  .app__main
+    .chat-dock--bottom
+    .chat-input:not([data-stack-actions])
+    .chat-input__capsule {
     flex-direction: row;
     align-items: flex-end;
+  }
+
+  .app__main .chat-dock--bottom .chat-input[data-stack-actions] textarea {
+    max-height: none;
+  }
+
+  /* The single-row cap can be shorter than the measured draft. */
+  .app__main
+    .chat-dock--bottom
+    .chat-input:not([data-stack-actions])
+    textarea:focus {
+    overflow-y: auto !important;
   }
 
   .app__main .chat-dock--bottom .chat-input textarea {
@@ -8833,25 +8796,30 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
    approval controls' hit area. */
 @media (max-width: 600px) and (max-height: 600px) {
   .chat-messages--empty
-    .empty-state:not([data-testid="chat-empty-state-unconfigured"]) {
+    .chat-empty-state:has(.chat-empty-state__hint):not(
+      [data-testid="chat-empty-state-unconfigured"]
+    ) {
     flex: 0 0 auto;
     min-height: 0;
     padding: var(--space-1) var(--space-2);
   }
 
   .chat-messages--empty
-    .empty-state:not([data-testid="chat-empty-state-unconfigured"])
-    > h3,
+    .chat-empty-state:has(.chat-empty-state__hint):not(
+      [data-testid="chat-empty-state-unconfigured"]
+    )
+    > .empty__label,
   .chat-messages--empty
-    .empty-state:not([data-testid="chat-empty-state-unconfigured"])
-    > p:last-child {
+    .chat-empty-state:not([data-testid="chat-empty-state-unconfigured"])
+    .chat-empty-state__hint {
     display: none;
   }
 
   .chat-messages--empty
-    .empty-state:not([data-testid="chat-empty-state-unconfigured"])
-    > h3
-    + p {
+    .chat-empty-state:has(.chat-empty-state__hint):not(
+      [data-testid="chat-empty-state-unconfigured"]
+    )
+    > .empty__description {
     max-width: 100%;
     margin: 0;
     overflow: hidden;

@@ -1,0 +1,25 @@
+{
+  "revision": "32a8bab9b19a7fc327c426f3152ab68fefe6071a",
+
+  "notes": [
+    {"path":"README.md","note":"Checked the sharing links in README, Getting started, integration guidance and account reference. Verified session reads have a distinct per-person allowance on each peer. The guest checks can join only before a request starts. Invitations, account enrollment and browser approval stay independent.","inputs":["docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the sharing links in README, Getting started, integration guidance and account reference. Verified session reads have a distinct per-person allowance on each peer. The guest checks can join only before a request starts. Invitations, account enrollment and browser approval stay independent.","inputs":["docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the sharing links in README, Getting started, integration guidance and account reference. Verified session reads have a distinct per-person allowance on each peer. The guest checks can join only before a request starts. Invitations, account enrollment and browser approval stay independent.","inputs":["docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the module map, transport threat model and account guide against the limiter. Pending and failed attempts still use 120 per peer per minute. Only a successfully authenticated session can use 240 reads per verified person and peer. An excess attempt still spends the shared allowance.","inputs":["src-server/routes/system/deployment-authentication-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked the module map, transport threat model and account guide against the limiter. Pending and failed attempts still use 120 per peer per minute. Only a successfully authenticated session can use 240 reads per verified person and peer. An excess attempt still spends the shared allowance.","inputs":["src-server/routes/system/deployment-authentication-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked the module map, transport threat model and account guide against the limiter. Pending and failed attempts still use 120 per peer per minute. Only a successfully authenticated session can use 240 reads per verified person and peer. An excess attempt still spends the shared allowance.","inputs":["src-server/routes/system/deployment-authentication-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Verified the HTTP tests still exercise two accounts on one peer up to their individual limits, a refused next read, sign-in availability, concurrent attempts and peer exhaustion after excess reads.","inputs":["src-server/services/identity/__tests__/deployment-authentication-http.test.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Reviewed room keyboard and draft behavior against Getting started and the Task agent preview. A width change now remeasures line wrapping within the existing cap. It changes neither the draft value nor the explicit send requirement.","inputs":["src-ui/src/components/room/RoomComposer.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed room keyboard and draft behavior against Getting started and the Task agent preview. A width change now remeasures line wrapping within the existing cap. It changes neither the draft value nor the explicit send requirement.","inputs":["src-ui/src/components/room/RoomComposer.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"The first three-machine run exposed five session read refusals before the first send. The handoff now checks for throttling, visible Brief content and full draft height across viewport changes. Independent human use and physical phone acceptance remain open.","inputs":["tests/helpers/guest-agent-handoff.ts"]}
+  ]
+}

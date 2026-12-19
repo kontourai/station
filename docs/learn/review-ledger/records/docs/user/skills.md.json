@@ -1,0 +1,35 @@
+{
+  "path": "docs/user/skills.md",
+
+  "kind": "current",
+
+  "state": "source-reviewed",
+
+  "summary": "Checked the Skills tabs, command filter, local creation and import, Browse and add, detail rendering, and the edit, remove and Use controls against the Skills views and their route owners.",
+
+  "limits": "Reviewed browser journeys use an isolated Station and controlled catalog fixtures. Live external catalogs and Agent execution were outside the run.",
+
+  "sources": [
+    "src-ui/src/views/SkillsPage.tsx",
+
+    "src-ui/src/views/SkillsView.tsx",
+
+    "src-ui/src/views/skills/BrowseSkills.tsx",
+
+    "src-ui/src/views/skills/SkillCommandSection.tsx",
+
+    "src-server/routes/agents/skills.ts",
+
+    "src-server/routes/plugins/registry.ts",
+
+    "src-ui/src/__tests__/SkillsView.launch.test.tsx",
+
+    "tests/skills.spec.ts",
+
+    "tests/registry.spec.ts"
+  ],
+
+  "checks": [
+    "The isolated Chromium journeys cover the Skills list and detail, authoring controls, Browse and the local added state. The Skills launch suite covers the conditional Codex import menu. The Pages build validates the published guide and generated links."
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "revision": "0714c91bfa10fac1695d7f80091a106f6ec386fc",
+
+  "notes": [
+    {"path":"docs/design/native-capabilities.md","note":"Verified the native-only import, shared mobile startup deadline and optional app name fallback. The new module loads the saved profiles and restores the launch selection before the shell opens. The mounted profile and storage suites passed.","inputs":["docs/design/native-capabilities.md","src-ui/src/platform/native/profileBootstrap.ts","src-ui/src/platform/PlatformProfileContext.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked that the native profile still reports mobile and desktop targets before the zoom effect runs. Loading the saved Station module on native hosts leaves web pinch zoom and viewport rules unchanged.","inputs":["docs/guides/responsive-ui.md","src-ui/src/platform/PlatformProfileContext.tsx"]},
+
+    {"path":"docs/guides/theming.md","note":"Verified that the same capability report selects channel and development markers after startup. The native profile storage module does not set theme or logo attributes.","inputs":["docs/guides/theming.md","src-ui/src/platform/PlatformProfileContext.tsx"]},
+
+    {"path":"docs/patterns/backend.md","note":"Traced saved Station selection through the native module. The host still authorizes the selection and retains credentials. The browser skips this module and keeps the same API and session behavior.","inputs":["docs/patterns/backend.md","src-ui/src/platform/PlatformProfileContext.tsx"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked the platform provider and error paths. The native branch awaits profile setup before publishing the context, and a startup timeout still offers recovery. The web branch returns its existing profile without loading native storage.","inputs":["docs/patterns/frontend.md","src-ui/src/platform/PlatformProfileContext.tsx"]}
+  ]
+}

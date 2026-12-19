@@ -1,0 +1,39 @@
+{
+  "revision": "df80910fee7ae54aa1df87ee18d8b304e0eb454c",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the shared conversation composition after the merge. The body passes Stop through ConversationStopControl, with the composer covering the interval before the status pill mounts.","inputs":["docs/architecture/module-map.md","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the single Agent and model panel, the anchored Model picker and handoff, preview-specific running tool and clock, approval reveal, and the retained watchdog notice against the integrated caller and styles.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/conversation/ConversationBody.tsx","src-ui/src/components/status/chatStatus.ts"]},
+
+    {"path":"docs/design/motion.md","note":"Checked that preview clock spacing and separator leave the pill's entrance, dismissal, and reduced-motion rules in their existing stylesheet owners.","inputs":["docs/design/motion.md","src-ui/src/components/status/live-status.css"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Checked the pane width transition and caller inside the dock shell. Chats keeps its open state when moving between the side-by-side column and the compact list.","inputs":["docs/design/pane-relationships.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Traced placement grip, Maximize, Chats, measured width transfer, keyboard width persistence, and the vertical crease override. Checked that the integrated scroll control retains its icon and touch target.","inputs":["docs/design/placement.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/workspace-panes/RegionChromeBar.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Checked the shared chat pane reader after the status merge. Recovery and pane selection still bind to the existing conversation, and the watchdog notice preserves its observed provider and duration.","inputs":["docs/design/shell-ownership-and-boards.md","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Checked ChatDock's built-in fallback inside RequiredSlotHost and its Coding layout lookup after the Chats transition change. The fallback and layout routes still use their existing owners.","inputs":["docs/design/shell-plugins-distributions.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Checked the conversation body and request status after the merge. The changed pill display and Stop placement use the existing target-bound controller and leave request identity and approval reveal with their existing owners.","inputs":["docs/design/station-connection.md","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Reviewed the revised Playwright journey for preserving an open Chats list while moving between the wide bottom dock and narrow side dock. Existing search and phone reader journeys keep their original fixtures.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/mobile-chat-composer.spec.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked the built-in Chat required-slot host and render recovery after the new width transition. Retry and Close still belong to the enclosing recovery boundary.","inputs":["docs/guides/plugins.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked width-based full-area list and column selection, the crease override, and the status pill's independent clock and layout rules inside the composer.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/status/live-status.css"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the changed ChatDock list and reader callers. Switching list geometry changes presentation state and still selects saved conversations through the scoped open handler.","inputs":["docs/reference/api.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed ChatDock's list width, open state and measured width transition. Width and column visibility use device preferences and the server configuration inputs stay with their existing owners.","inputs":["docs/reference/config.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked the merged reader and status paths. Opening the compact list covers the transcript without acknowledging a hidden chat, and the body keeps the observed stalled-turn notice.","inputs":["docs/user/concepts.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the Chats column and full-area list, keyboard resize and Escape, and Details and Agent and model entry points against their integrated controls.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Checked that the Inbox width transition in ChatDock preserves the caller's ambient or project scope and continues to activate the selected chat through the existing reader path.","inputs":["docs/user/personal-boards.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked the shared owner routing for ConversationBody, ChatInputArea, and ConversationStopControl. The new preview status remains a presentation choice inside the existing controller boundary.","inputs":["src-ui/AGENTS.md","src-ui/src/components/conversation/ConversationBody.tsx"]}
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "revision": "50196885f967879f317a8bee2be8f3aeec9c8b15",
+
+  "notes": [
+    {"path":"docs/adr/0016-merge-playbooks-into-skills-behind-a-boot-flag.md","note":"Checked the shared terminal decision vocabulary against the CLI help entry. The Skills help and boot-flag descriptions still use their existing command table.","inputs":["docs/adr/0016-merge-playbooks-into-skills-behind-a-boot-flag.md","packages/cli/src/help.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Updated the Codex MCP approval offer for data forms and URL mode. Confirmed the restore classifier, inbox hydration, and terminal decision text against the URL fixture.","inputs":["docs/conformance/tool-policy-delivery.md","packages/shared/src/tool-request-preview.ts"]},
+
+    {"path":"docs/design/remote-execution-preparation.md","note":"Checked the delegate response command and usage errors. They now draw from the shared terminal decisions and retain the preparation and task response contracts.","inputs":["docs/design/remote-execution-preparation.md","packages/cli/src/commands/delegate.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Described Deny for Codex MCP forms requiring data and requests that ask the person to open a URL. The recorded request and live event both reach the shared scope policy.","inputs":["docs/guides/agent-configuration.md","src-ui/src/components/attention/AttentionCard.tsx"]},
+
+    {"path":"docs/guides/authoring-skill-experiences.md","note":"Reviewed the skill-authoring help references against the CLI command table. Skill author approval continues through its own authoring commands and decision grammar.","inputs":["docs/guides/authoring-skill-experiences.md","packages/cli/src/help.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked the exact request inspector and its fixture. An eligible approval still offers Approve once and Deny within the existing review flow.","inputs":["docs/guides/starter-work.md","src-ui/src/components/attention/RequestInspectionDialog.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Compared the fixture inspection sequence and labels with the shared decision projection. The illustrated request is a one-call file read and both decisions remain available for it.","inputs":["docs/learn/walkthroughs.md","src-ui/src/components/attention/RequestInspectionDialog.tsx"]},
+
+    {"path":"docs/plans/agent-identity-supported-surface-inventory.md","note":"Checked the Agent configuration and exact approval entry points. The Codex URL rule applies to request choices and leaves Agent identity with the owning runtime.","inputs":["docs/plans/agent-identity-supported-surface-inventory.md","docs/guides/agent-configuration.md"]},
+
+    {"path":"docs/reference/cli.md","note":"Checked approvals respond and delegate respond syntax and the HTTP fixture. Generic command grammar uses the shared terminal vocabulary, and each request hint prints the subset supported by the recorded request.","inputs":["docs/reference/cli.md","packages/cli/src/__tests__/core-http.test.ts","packages/cli/src/commands/delegate.ts","packages/cli/src/help.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked approval decision vocabulary and delegated response argument handling against the same terminal choice list. The public enum and request body formats still match the contract reference.","inputs":["docs/reference/contracts.md","packages/cli/src/commands/delegate.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked peer approval choices against the inspected request limit. The peer card gets the display label from the generated choice and still sends its exact request reference.","inputs":["docs/reference/session-api.md","src-ui/src/components/attention/AttentionCard.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the inspection example against the exact request dialog and the one-call fixture. Approve once and Deny remain the labels for the illustrated file read.","inputs":["docs/user/getting-started.md","src-ui/src/components/attention/RequestInspectionDialog.tsx"]},
+
+    {"path":"packages/cli/README.md","note":"Checked the command help and runtime approval hint fixture. Installed CLI usage and the existing approval command names still match the package overview.","inputs":["packages/cli/README.md","packages/cli/src/__tests__/core-http.test.ts","packages/cli/src/help.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Compared the historical screenshot with the current inspection choice labels. The example shows an eligible one-call file read, for which the shared list still yields Approve once and Deny.","inputs":["docs/learn/media/inspect-request.png","src-ui/src/components/attention/RequestInspectionDialog.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Reviewed the documented inspection recording sequence and its fixture against the current request dialog. The eligible one-call sample still reaches the two pictured choices and the identity disclosure.","inputs":["docs/learn/media/inspect-request.webm","src-ui/src/components/attention/RequestInspectionDialog.tsx"]}
+  ]
+}

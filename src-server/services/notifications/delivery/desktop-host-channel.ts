@@ -23,9 +23,10 @@
  *   from the new cursor).
  */
 import { randomUUID } from 'node:crypto';
-import type {
-  Notification,
-  NotificationEnvelopeV1,
+import {
+  type Notification,
+  type NotificationEnvelopeV1,
+  notificationApprovalDecisionIds,
 } from '@kontourai/station-contracts/notification';
 import {
   DESKTOP_HOST_SURFACE_PREFIX,
@@ -119,6 +120,7 @@ export class DesktopHostChannel implements DeliveryChannel {
       this.#stationId(),
       envelope,
     );
+    const allowedDecisions = notificationApprovalDecisionIds(notification);
     return to.map(({ surface, ref, hideContent }) => {
       const feed = this.#feeds.get(surface);
       if (!feed) return { ref, result: 'gone' };
@@ -126,6 +128,7 @@ export class DesktopHostChannel implements DeliveryChannel {
         seq: 0,
         kind: 'alert',
         notificationId: notification.id,
+        ...(allowedDecisions ? { allowedDecisions } : {}),
         title: hideContent
           ? HIDDEN_TITLE
           : osNotificationTitle(notification.title),

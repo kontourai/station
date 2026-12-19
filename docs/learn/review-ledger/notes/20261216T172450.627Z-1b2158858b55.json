@@ -1,0 +1,7 @@
+{
+  "revision": "b3c8b59eb0afef10174a2cf3026be8f8b505ef43",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Reconciled chat-workspace feature preview table with main while reflecting shared AgentModelPicker availability.","inputs":["docs/user/settings.md"]}
+  ]
+}

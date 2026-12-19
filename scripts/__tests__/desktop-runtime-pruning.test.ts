@@ -31,6 +31,60 @@ function writeFixturePackage(
 }
 
 describe('desktop runtime pruning', () => {
+  it('drops Domino test data and unused telemetry builds while keeping Node entry points and licenses', async () => {
+    const project = makeTempDir('station-prune-node-');
+    const packages = [
+      '@mixmark-io/domino',
+      '@opentelemetry/core',
+      '@opentelemetry/resources',
+      'other',
+    ];
+    for (const name of packages) {
+      writeFixturePackage(
+        join(project, 'node_modules', name),
+        {
+          name,
+          version: '1.0.0',
+          main: name === packages[0] ? './lib' : 'build/src/index.js',
+          ...(name === packages[2] ? { exports: './build/esm/index.js' } : {}),
+        },
+        {
+          'test/w3c/data.html': 'fixture',
+          'lib/index.js': 'module.exports = 1;',
+          'build/src/index.js': 'module.exports = 2;',
+          'build/esm/index.js': 'module.exports = 3;',
+          'build/esnext/index.js': 'module.exports = 4;',
+          LICENSE: 'license',
+        },
+      );
+    }
+    const output = stageDesktopServerRuntime({
+      projectRoot: project,
+      packages,
+      platform: 'win32',
+    });
+    for (const name of packages) {
+      const root = join(output, 'node_modules', name);
+      expect(existsSync(join(root, 'LICENSE'))).toBe(true);
+      expect(existsSync(join(root, 'test/w3c/data.html'))).toBe(
+        name !== packages[0],
+      );
+      for (const dir of ['esm', 'esnext'])
+        expect(existsSync(join(root, 'build', dir, 'index.js'))).toBe(
+          name !== packages[1],
+        );
+    }
+    const probe = await execFileAsync(
+      process.execPath,
+      [
+        '-e',
+        `console.log(JSON.stringify(${JSON.stringify(packages)}.map(name=>require(name))))`,
+      ],
+      { cwd: output, windowsHide: true },
+    );
+    expect(JSON.parse(probe.stdout)).toEqual([1, 2, 3, 2]);
+  });
+
   it.each([false, true])(
     'preserves the payload with opt-in stage diagnostics enabled=%s',
     (enabled) => {

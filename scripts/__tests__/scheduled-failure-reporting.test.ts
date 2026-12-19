@@ -13,6 +13,7 @@ import {
 import {
   cronIntervalMs,
   decideOverdue,
+  dependencyAuditOwner,
   isOverdueBody,
   OVERDUE_FLOOR_MS,
   overdueLimitMs,
@@ -20,6 +21,7 @@ import {
   renderOverdueBody,
   scheduleEffectiveSince,
   watchedWorkflowNames,
+  withAuditFailure,
   workflowSchedule,
 } from '../main-health-schedules.mjs';
 
@@ -117,6 +119,7 @@ function resolveEnv(env: Record<string, string> | undefined, github: unknown) {
 }
 
 type Issue = {
+  assignees?: string[];
   creator?: string;
   number: number;
   title: string;
@@ -138,6 +141,7 @@ function job(
   return {
     id,
     run_id: 900,
+    run_attempt: 1,
     name,
     status: 'completed',
     conclusion,
@@ -276,6 +280,7 @@ function fakeGithub({
     ...issue
   }: Issue) => ({
     ...issue,
+    assignees: issue.assignees?.map((login) => ({ login })),
     labels: labels.map((name) => ({ name })),
   });
   const listJobs = async () => {
@@ -381,7 +386,9 @@ function fakeGithub({
           title,
           body,
           labels,
+          assignees,
         }: {
+          assignees?: string[];
           title: string;
           body: string;
           labels: string[];
@@ -391,6 +398,7 @@ function fakeGithub({
             throw new Error('would create an unreconciled label');
           issues.push({
             number: 100 + issues.length,
+            assignees,
             title,
             body,
             state: 'open',
@@ -436,7 +444,17 @@ function fakeGithub({
           const issue = find(issue_number);
           issue.labels = [...new Set([...issue.labels, ...labels])];
         },
-        addAssignees: async () => {
+        addAssignees: async ({
+          issue_number,
+          assignees,
+        }: {
+          issue_number: number;
+          assignees: string[];
+        }) => {
+          const issue = find(issue_number);
+          issue.assignees = [
+            ...new Set([...(issue.assignees ?? []), ...assignees]),
+          ];
           writes.push('addAssignees');
         },
         createComment: async ({
@@ -591,6 +609,21 @@ const GREEN_SWEEP = {
   annotations: {},
 };
 const REPORT = ['report-failure', 'close-after-success'];
+
+const npmAudit = 'Audit every committed dependency scope';
+const cargoAudit = 'Audit both Cargo locks even if the npm audit failed';
+const nativeReceipt = 'Retain native dependency decision';
+
+// Use the producer's real step names so a rename breaks the recovery control.
+function successfulAudit() {
+  const workflow = documents().find(
+    ({ file }) => file === '.github/workflows/dependency-advisory.yml',
+  )?.document as WorkflowDocument;
+  const steps = workflow.jobs.audit.steps.flatMap((step): [string, string][] =>
+    step.name ? [[step.name, 'success']] : [],
+  );
+  return job(94, 'audit', 'success', steps);
+}
 
 /** A tracker body as Main: Health wrote it before the tracker marker (#4037's shape). */
 const legacyBody = (workflowName: string) =>
@@ -1779,6 +1812,169 @@ describe('scheduled workflows that stop running', () => {
         '- sweep > Scan dated TODOs (failure)',
       );
     }
+  });
+
+  it.each([npmAudit, cargoAudit, nativeReceipt])(
+    'keeps the dependency tracker open without a successful %s in the same audit job',
+    async (required) => {
+      const fake = fakeGithub();
+      const name = 'Repo: Dependency advisory';
+      const complete = successfulAudit();
+      const green = workflowRunEvent(name, 'success', {
+        event: 'workflow_dispatch',
+        id: complete.run_id,
+        run_attempt: complete.run_attempt,
+      });
+      fake.setRun({
+        jobs: [job(91, 'audit', 'failure', [[required, 'failure']])],
+        annotations: {},
+      });
+      await runMainHealth(fake, workflowRunEvent(name, 'failure'), {
+        only: REPORT,
+      });
+      const writes = fake.writes.length;
+      const missing = {
+        ...complete,
+        steps: complete.steps.filter((step) => step.name !== required),
+      };
+      const withConclusion = (conclusion: string) => ({
+        ...complete,
+        steps: complete.steps.map((step) =>
+          step.name === required ? { ...step, conclusion } : step,
+        ),
+      });
+      const cases = {
+        skipped: [withConclusion('skipped')],
+        failed: [withConclusion('failure')],
+        missing: [missing],
+        split: [missing, job(95, 'audit', 'success', [[required, 'success']])],
+      };
+      for (const [reason, jobs] of Object.entries(cases)) {
+        fake.setRun({ jobs, annotations: {} });
+        await runMainHealth(fake, green, { only: REPORT });
+        expect(fake.issues[0].state, reason).toBe('open');
+        expect(fake.writes, reason).toHaveLength(writes);
+      }
+      // A complete manual audit can clear a scan failure without an outage.
+      fake.setRun({ jobs: [complete], annotations: {} });
+      await runMainHealth(fake, green, { only: REPORT });
+      expect(fake.issues[0].state).toBe('closed');
+    },
+  );
+
+  it.each([npmAudit, cargoAudit, 'Setup pinned pnpm'])(
+    'preserves failed %s evidence through a missed schedule until a complete scheduled audit',
+    async (step) => {
+      const now = Date.parse('2026-12-15T12:00:00Z');
+      const fake = fakeGithub();
+      const name = 'Repo: Dependency advisory';
+      const checkSchedule = () =>
+        runMainHealth(fake, workflowRunEvent('Nightly', 'success'), {
+          only: ['overdue-schedules'],
+          now,
+        });
+      const recent = {
+        created_at: new Date(now - HOUR).toISOString(),
+        html_url: 'https://github.com/kontourai/station/actions/runs/3',
+        status: 'completed',
+        conclusion: 'success',
+      };
+      for (const { file } of readWatchedSchedules(root.href))
+        fake.scheduledRuns[file] = recent;
+      const red = workflowRunEvent(name, 'failure');
+      fake.scheduledRuns['dependency-advisory.yml'] = {
+        ...recent,
+        created_at: new Date(now - 25 * HOUR).toISOString(),
+        html_url: red.event.workflow_run.html_url,
+        conclusion: 'failure',
+      };
+      fake.setRun({
+        jobs: [job(91, 'audit', 'failure', [[step, 'failure']])],
+        annotations: {},
+      });
+      await runMainHealth(fake, red, { only: REPORT, now });
+      const tracker = fake.issues[0];
+      expect(tracker.body).toContain(step);
+      // A manual close during the outage must not discard the last failed scan.
+      if (step === 'Setup pinned pnpm') {
+        tracker.state = 'closed';
+        tracker.assignees = [];
+      }
+      await checkSchedule();
+      expect(tracker.state).toBe('open');
+      expect(isOverdueBody(tracker.body)).toBe(true);
+      expect(tracker.body).toContain(step);
+      expect(tracker.assignees).toEqual(['briananderson1222']);
+      const writes = fake.writes.length;
+      await checkSchedule();
+      expect(fake.writes).toHaveLength(writes);
+      expect(fake.issues).toHaveLength(1);
+
+      const audit = successfulAudit();
+      const report = (event: string, conclusion = 'success', overrides = {}) =>
+        runMainHealth(
+          fake,
+          workflowRunEvent(name, conclusion, {
+            event,
+            id: audit.run_id,
+            run_attempt: audit.run_attempt,
+            created_at: recent.created_at,
+            ...overrides,
+          }),
+          { only: REPORT, now },
+        );
+      await report('workflow_dispatch', 'failure');
+      expect(isOverdueBody(tracker.body)).toBe(true);
+      expect(tracker.body).toContain('Trigger: workflow_dispatch');
+      fake.setRun({ jobs: [audit], annotations: {} });
+      await report('workflow_dispatch');
+      expect(tracker.state).toBe('open');
+      // A rerun of an old schedule still carries the original creation time.
+      await report('schedule', 'success', {
+        created_at: new Date(now - 21 * HOUR).toISOString(),
+        updated_at: recent.created_at,
+      });
+      expect(tracker.state).toBe('open');
+      fake.scheduledRuns['dependency-advisory.yml'] = recent;
+      await checkSchedule();
+      expect(tracker.state).toBe('open');
+      for (const mismatch of [
+        { id: 901 },
+        { run_attempt: 2 },
+        { created_at: null },
+      ]) {
+        await report('schedule', 'success', mismatch);
+        expect(tracker.state).toBe('open');
+      }
+      await report('schedule');
+      expect(tracker.state).toBe('closed');
+    },
+  );
+
+  it('retains a single audit failure when the schedule notice changes', () => {
+    const failure = TRACKER_MARKER + '\naudit failed';
+    const previous = withAuditFailure('first notice', failure);
+    expect(withAuditFailure('new notice', previous)).toBe(
+      'new notice\n\n' + failure,
+    );
+    expect(dependencyAuditOwner('Nightly')).toBeNull();
+  });
+
+  it('assigns a never-run advisory schedule to the policy owner', async () => {
+    const now = Date.parse('2026-12-15T12:00:00Z');
+    const fake = fakeGithub();
+    for (const { file } of readWatchedSchedules(root.href))
+      fake.scheduledRuns[file] = {
+        created_at: new Date(now - HOUR).toISOString(),
+        html_url: 'https://github.com/kontourai/station/actions/runs/3',
+      };
+    fake.scheduledRuns['dependency-advisory.yml'] = null;
+    await runMainHealth(fake, workflowRunEvent('Nightly', 'success'), {
+      only: ['overdue-schedules'],
+      now,
+    });
+    expect(fake.issues).toHaveLength(1);
+    expect(fake.issues[0].assignees).toEqual(['briananderson1222']);
   });
 
   it('never clears a tracker it did not open', async () => {

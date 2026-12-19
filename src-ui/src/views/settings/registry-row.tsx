@@ -11,7 +11,9 @@
  * that module's completeness contract).
  */
 import type { SettingDefinition } from '@kontourai/station-contracts/settings-registry';
-import type { ReactNode } from 'react';
+import { Select } from '@kontourai/ui/react';
+import { type ReactNode, Suspense } from 'react';
+import { SkeletonBlock } from '../../components/state';
 import { Toggle } from '../../components/Toggle';
 import {
   CUSTOM_ROW_RENDERERS,
@@ -62,6 +64,7 @@ function effectiveDefaultPlaceholder(
 export function renderSettingRow({
   definition,
   value,
+  readOnly,
   provenance,
   onChange,
   runtimeDefault,
@@ -80,7 +83,7 @@ export function renderSettingRow({
   const Custom = CUSTOM_ROW_RENDERERS[key];
   // #4517: the server refuses a write to a locked setting; the row says so
   // and disables its control rather than offering an edit that will fail.
-  const locked = isManagedLock(provenance);
+  const locked = readOnly || isManagedLock(provenance);
   // #2144 slice 3: the composite rows (approval guardian, distribution
   // profile, built-in engine) get no scope badge, inheritance popover or
   // reset affordance. Each owns its own internal layout rather
@@ -92,17 +95,31 @@ export function renderSettingRow({
         <ManagedSettingBadge provenance={provenance} />
         {/* A disabled fieldset disables every native control inside the
             custom editor, whatever its internal layout. */}
-        <fieldset className="setting-managed-fieldset" disabled={locked}>
-          <Custom
-            definition={
-              catalogEntry
-                ? { ...definition, label: catalogEntry.title }
-                : definition
+        <fieldset
+          className="setting-managed-fieldset"
+          disabled={key === 'approvalGuardian' ? undefined : locked}
+        >
+          {/* A lazily loaded editor waits in its own row while the rest of
+              the page shows. Settings search mounts its results in a
+              transition, where the page's own boundary would instead keep
+              the previous results on screen until the editor arrives. */}
+          <Suspense
+            fallback={
+              <SkeletonBlock count={1} label="Loading settings section" />
             }
-            value={value}
-            provenance={provenance}
-            onChange={onChange}
-          />
+          >
+            <Custom
+              definition={
+                catalogEntry
+                  ? { ...definition, label: catalogEntry.title }
+                  : definition
+              }
+              value={value}
+              readOnly={locked}
+              provenance={provenance}
+              onChange={onChange}
+            />
+          </Suspense>
         </fieldset>
       </div>
     );
@@ -223,7 +240,7 @@ export function renderSettingRow({
           description={<SettingDescription definition={definition} />}
           status={badge}
           control={
-            <select
+            <Select
               className="editor-select"
               aria-label={definition.label}
               value={String(value ?? definition.defaultValue ?? '')}
@@ -237,7 +254,7 @@ export function renderSettingRow({
                   {descriptor.labels?.[option] ?? option}
                 </option>
               ))}
-            </select>
+            </Select>
           }
         />
       );

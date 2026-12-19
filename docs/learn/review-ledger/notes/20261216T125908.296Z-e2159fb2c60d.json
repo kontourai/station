@@ -1,0 +1,19 @@
+{
+  "revision": "09a3868d190c67bff94f6e5838ea1e06ef87c0f2",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Traced the dock, start target and Station connection resolver through the peer chat import route and conversation fork. A handoff uses a fresh peer descriptor. Confirmed recovery keeps its original permission and binding checks. No persistence format or API owner changed.","inputs":["docs/architecture/module-map.md","src-ui/src/components/conversation/LegacyConversationRecovery.tsx","src-ui/src/connections/StationConnectionsContext.tsx","src-ui/src/connections/resolve-station-connection.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked Continue elsewhere from its picker through source import, Project selection, first send and restored tab. The destination Agent and its models come from the peer catalog. A saved direct Device no longer supplies Projects for the peer import. Reviewed checkpoint limits and retry identity still apply.","inputs":["docs/design/chat-composer.md","src-ui/src/components/conversation/LegacyConversationRecovery.tsx","src-ui/src/connections/resolve-station-connection.ts"]},
+
+    {"path":"docs/design/station-connection.md","note":"Compared new chat with handoff and confirmed recovery. The latter two negotiate a fresh peer connection outside the direct profile slot. The dock stores the returned binding and verifies peer lineage at reopen. New chats retain direct preference. The two-Station test exercises both profiles on the same browser.","inputs":["docs/design/station-connection.md","src-ui/src/components/conversation/LegacyConversationRecovery.tsx","src-ui/src/connections/StationConnectionsContext.tsx","src-ui/src/connections/resolve-station-connection.ts","src-ui/src/hooks/useConversationStartTarget.ts","src-ui/src/components/chat-dock/ConversationStationHandoff.tsx","tests/station-conversation-handoff.spec.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked the direct profile, saved task connection, peer import and recovery paths. The guide distinguishes a new chat using the independently paired browser from a moved chat that keeps the peer identity. No new Device permissions or Project execution grant.","inputs":["docs/guides/machine-relationships.md","src-ui/src/components/conversation/LegacyConversationRecovery.tsx","src-ui/src/connections/resolve-station-connection.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Followed the saved Station task action, receiver approval, Continue elsewhere, Project picker, first turn and safe retry. Clarified the requirement for a connection between Stations when the browser already has its own sign-in.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat-dock/ConversationStationHandoff.tsx","src-ui/src/components/conversation/LegacyConversationRecovery.tsx","tests/station-conversation-handoff.spec.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Verified the existing Local task connections and Paired Station chats entries against the Station context and confirmed recovery. The handoff reuses the existing grant with no change to eligibility, preview settings or retained drafts.","inputs":["docs/user/settings.md","src-ui/src/components/conversation/LegacyConversationRecovery.tsx","src-ui/src/connections/StationConnectionsContext.tsx"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"Checked the merged ConversationBody against Use the open chat and snapshot review. The live image port still requires a writable host chat, an image-capable Agent and a current scope. A direct or relayed remote tab cannot supply the local live target. This is a source review, without device or speech testing.","inputs":["docs/guides/visual-assistance.md","src-ui/src/components/conversation/ConversationBody.tsx"]}
+  ]
+}

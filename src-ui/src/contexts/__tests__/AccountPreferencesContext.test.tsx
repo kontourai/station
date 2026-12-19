@@ -17,7 +17,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { Toggle } from '../../components/Toggle';
 import { useQueryCacheReconnectSync } from '../../hooks/useQueryCacheReconnectSync';
@@ -214,6 +214,40 @@ test('a real preference control saves account scope and preserves device storage
     ).value,
   ).toBe('connection-default');
   expect(screen.getByLabelText('Current theme').textContent).toBe('light');
+  view.unmount();
+});
+
+const accountReaderRenders = { count: 0 };
+const AccountReader = memo(function AccountReader() {
+  accountReaderRenders.count++;
+  return (
+    <output aria-label="Preference status">
+      {useAccountPreferences().status}
+    </output>
+  );
+});
+
+test('a provider render that changes no preference state re-renders no reader', async () => {
+  const qc = client();
+  const mounted = () => (
+    <QueryClientProvider client={qc}>
+      <AccountPreferencesProvider>
+        <AccountReader />
+      </AccountPreferencesProvider>
+    </QueryClientProvider>
+  );
+  accountReaderRenders.count = 0;
+  const view = render(mounted());
+  await waitFor(() =>
+    expect(screen.getByLabelText('Preference status').textContent).toBe(
+      'account',
+    ),
+  );
+  const settled = accountReaderRenders.count;
+  // The provider re-renders with its parent; its value has not changed.
+  view.rerender(mounted());
+  view.rerender(mounted());
+  expect(accountReaderRenders.count).toBe(settled);
   view.unmount();
 });
 
@@ -568,6 +602,53 @@ test('rapid favorite actions compose while the first save is pending', async () 
     expect(readModelPickerPreferences().favorites).toEqual(['a', 'b']),
   );
   view.unmount();
+});
+
+test('show all after a hide acknowledgement saves before the view receives the new revision', async () => {
+  const empty = { favorites: [], recents: [], hidden: [], order: [] };
+  fixture.get.mockResolvedValueOnce({
+    schemaVersion: 1,
+    values: { modelPickerPreferences: empty },
+    revision: 'initial',
+  });
+  const qc = client();
+  let revision = 'initial';
+  fixture.patch.mockImplementation(async (_base, patch, options) => {
+    const sent = (options as { headers?: Record<string, string> }).headers;
+    if (sent?.['If-Match'] !== revision) throw new StationHttpError(409);
+    const values = patch as AccountPreferencesView['values'];
+    revision = values.modelPickerPreferences?.hidden.length
+      ? 'hidden'
+      : 'shown';
+    return { schemaVersion: 1, values, revision };
+  });
+  const view = render(tree(qc));
+  await screen.findByRole('button', { name: 'Choose light' });
+
+  // The query cache hears the acknowledgement before React binds it to the
+  // picker. An action in that gap still uses the visible optimistic state.
+  const unsubscribe = qc.getQueryCache().subscribe((event) => {
+    if (
+      event.type !== 'updated' ||
+      event.action.type !== 'success' ||
+      (event.query.state.data as AccountPreferencesView | undefined)
+        ?.revision !== 'hidden'
+    )
+      return;
+    unsubscribe();
+    updateModelPickerPreferences((value) => ({ ...value, hidden: [] }));
+  });
+  act(() => {
+    updateModelPickerPreferences((value) => ({ ...value, hidden: ['model'] }));
+  });
+  try {
+    await waitFor(() => expect(revision).toBe('shown'));
+    expect(readModelPickerPreferences().hidden).toEqual([]);
+    expect(fixture.patch).toHaveBeenCalledTimes(2);
+  } finally {
+    unsubscribe();
+    view.unmount();
+  }
 });
 
 test('a cached mount re-reads saved preferences even when the app default disables refetchOnMount', async () => {

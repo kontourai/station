@@ -12,19 +12,18 @@ import {
   type AgentJournalProtocol,
   type AgentTurnLease,
   createAgentRuntime,
-  durableLanguageModel,
   openSqliteAgentJournal,
   runWithAgentTurn,
 } from '@kontourai/agent-runtime';
 import { openAtomicCrashPointStore } from '@kontourai/monument/testing';
-import { VercelModel } from '@strands-agents/sdk/models/vercel';
-import { createTool, ToolDeniedError } from '@voltagent/core';
+import { APP_SETTINGS_REGISTRY } from '@kontourai/station-contracts/settings-registry';
 import { afterEach, expect, it, vi } from 'vitest';
 import { z } from 'zod';
+import {
+  type DurableEngine,
+  durableEngines,
+} from '../../../__test-utils__/durable-engine-registry.js';
 import { FileMemoryAdapter } from '../../../adapters/file/memory-adapter.js';
-import { StrandsFramework } from '../../frameworks/strands-adapter.js';
-import { durableStrandsModel } from '../../frameworks/strands-durable-model.js';
-import { VoltAgentFramework } from '../../frameworks/voltagent-adapter.js';
 import type { ITool } from '../../types.js';
 import {
   flushDurableAgentMemory,
@@ -57,7 +56,7 @@ const finish = (tool = false): LanguageModelV3StreamPart => ({
   },
 });
 async function fixture(
-  framework: 'voltagent' | 'strands',
+  engine: DurableEngine,
   replay: 'safe' | 'unsafe',
   body: () => Promise<unknown>,
   controls: {
@@ -197,24 +196,13 @@ async function fixture(
       };
     },
   };
-  const model =
-    framework === 'voltagent'
-      ? raw
-      : durableStrandsModel(
-          new VercelModel({
-            provider: durableLanguageModel(raw, { layer: 'provider' }),
-          }),
-          'scripted/1',
-        );
-  const Framework =
-    framework === 'voltagent' ? VoltAgentFramework : StrandsFramework;
+  const bound = engine.bind(raw);
   const makeAgent = () =>
-    new Framework().createTempAgent({
+    bound.createAgent({
       purpose: 'agent-run',
       agentId: 'assistant',
       name: 'Assistant',
       instructions: 'Use probe once.',
-      model,
       memoryAdapter: storage,
       tools: controls.tools ?? [
         {
@@ -251,10 +239,7 @@ async function fixture(
       const chunks = [];
       for await (const chunk of response.fullStream) {
         chunks.push(chunk);
-        if (
-          chunk.type === 'text-delta' &&
-          (chunk.text ?? chunk.delta) === 'PARTIAL'
-        )
+        if (chunk.type === 'text-delta' && chunk.text === 'PARTIAL')
           partialSeen.resolve();
       }
       // Some SDK versions report an error part, others reject the text promise.
@@ -293,13 +278,27 @@ async function fixture(
     },
   };
 }
-for (const framework of ['voltagent', 'strands'] as const) {
+it('every selectable engine framework has a conformance registry entry', () => {
+  const runtime = APP_SETTINGS_REGISTRY.find(
+    (setting) => setting.key === 'runtime',
+  );
+  expect(runtime?.descriptor).toMatchObject({ kind: 'enum' });
+  const values =
+    runtime?.descriptor.kind === 'enum' ? runtime.descriptor.values : [];
+  expect(values.length).toBeGreaterThan(0);
+  expect(durableEngines.map((engine) => engine.id)).toEqual(
+    expect.arrayContaining([...values]),
+  );
+});
+
+for (const engine of durableEngines) {
+  const framework = engine.id;
   for (const replay of ['safe', 'unsafe'] as const) {
     it(`${framework}: interrupted ${replay} body recovers through the real tool loop`, async () => {
       const entered = gate();
       const release = gate();
       let executions = 0;
-      const f = await fixture(framework, replay, async () => {
+      const f = await fixture(engine, replay, async () => {
         executions++;
         if (executions === 1) {
           entered.resolve();
@@ -340,7 +339,7 @@ for (const framework of ['voltagent', 'strands'] as const) {
   }
   it(`${framework}: completed model and tool tapes replay without repeating external effects`, async () => {
     let executions = 0;
-    const f = await fixture(framework, 'unsafe', async () => {
+    const f = await fixture(engine, 'unsafe', async () => {
       executions++;
       return 'EFFECT';
     });
@@ -351,10 +350,11 @@ for (const framework of ['voltagent', 'strands'] as const) {
   });
 }
 
-for (const framework of ['voltagent', 'strands'] as const) {
+for (const engine of durableEngines) {
+  const framework = engine.id;
   it(`${framework}: a crash before tool intent re-enters the native step once`, async () => {
     let effects = 0;
-    const f = await fixture(framework, 'unsafe', async () => ++effects);
+    const f = await fixture(engine, 'unsafe', async () => ++effects);
     f.armBeforeIntent();
     const old = f.consume(f.lease).catch((error) => error);
     await Promise.race([
@@ -374,7 +374,7 @@ for (const framework of ['voltagent', 'strands'] as const) {
   });
   it(`${framework}: mid-stream crash retains aborted output and refuses provider redispatch`, async () => {
     const release = gate();
-    const f = await fixture(framework, 'unsafe', async () => 'unused', {
+    const f = await fixture(engine, 'unsafe', async () => 'unused', {
       partial: release,
     });
     const old = f.consume(f.lease).catch((error) => error);
@@ -410,7 +410,7 @@ for (const framework of ['voltagent', 'strands'] as const) {
       const answer = gate();
       let effects = 0;
       const requests: Array<{ id: string; remaining: number }> = [];
-      const f = await fixture(framework, 'unsafe', async () => ++effects, {
+      const f = await fixture(engine, 'unsafe', async () => ++effects, {
         now: () => now,
         beforeTool: () =>
           waitDurableToolApproval('volatile', 60_000, async (id, remaining) => {
@@ -460,27 +460,22 @@ for (const framework of ['voltagent', 'strands'] as const) {
     });
 }
 
-it('VoltAgent refuses an immutable native tool whose body cannot be decorated with the durable port', async () => {
-  let executions = 0;
-  const execute = async () => {
-    executions++;
-    return 'EFFECT';
-  };
-  const tool = Object.freeze(
-    Object.assign(
-      createTool({
-        name: 'probe',
-        description: 'Probe',
-        parameters: z.object({}),
-        execute,
-      }),
-      { execute },
-    ),
-  );
-  const f = await fixture('voltagent', 'unsafe', async () => 'unused', {
-    tools: [tool],
+// Engine-specific expectation, declared by the registry entry: only an engine
+// that accepts a native tool body it may fail to decorate supplies one.
+for (const engine of durableEngines) {
+  const undecoratable = engine.undecoratableTool;
+  if (!undecoratable) continue;
+  it(`${engine.id}: refuses a native tool whose body cannot be decorated with the durable port`, async () => {
+    let executions = 0;
+    const native = undecoratable(async () => {
+      executions++;
+      return 'EFFECT';
+    });
+    const f = await fixture(engine, 'unsafe', async () => 'unused', {
+      tools: [native.tool],
+    });
+    await expect(f.consume(f.lease)).rejects.toBeInstanceOf(native.refusal);
+    expect(f.calls).toHaveLength(0);
+    expect(executions).toBe(0);
   });
-  await expect(f.consume(f.lease)).rejects.toBeInstanceOf(ToolDeniedError);
-  expect(f.calls).toHaveLength(0);
-  expect(executions).toBe(0);
-});
+}

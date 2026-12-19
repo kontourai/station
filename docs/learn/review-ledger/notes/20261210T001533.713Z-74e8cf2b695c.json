@@ -1,0 +1,7 @@
+{
+  "revision": "38980a27e9e1c367ef28412bf2bc750bc76d019a",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the Default Agent browser journey. The saved model remains Llama3.2. The retired /clear command is rejected in Chat, /new creates an empty draft, prior work stays in saved conversations, and the marked Station refusal displays its exact provider reason.","inputs":["tests/default-agent-workflow.spec.ts"]}
+  ]
+}

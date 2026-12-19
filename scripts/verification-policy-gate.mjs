@@ -7,7 +7,8 @@ import {
   execFileSyncBounded,
 } from './lib/bounded-capture.mjs';
 import { invokedDirectly } from './lib/module-entry.mjs';
-import { FAST_STATIC_COMMANDS } from './run-ci-fast.mjs';
+import { localGrantInventoryErrors } from './local-grant-inventory.mjs';
+import { FAST_EARLY_COMMANDS, FAST_STATIC_COMMANDS } from './run-ci-fast.mjs';
 import {
   CI_FAST_TIMEOUT_MS,
   LANES,
@@ -77,6 +78,16 @@ export const DIRECT_OPT_IN = Object.freeze({
   'test:prepush:repeat':
     'bounded reliability measurement; no completion receipt',
 });
+/**
+ * #3372: the cheap ratchets ci:fast runs before its selector and typecheck,
+ * canonical here as the static allowlist below is.
+ */
+export const CI_FAST_EARLY_COMMANDS = Object.freeze([
+  Object.freeze([
+    process.execPath,
+    Object.freeze(['scripts/state-primitives-ratchet.mjs']),
+  ]),
+]);
 export const CI_FAST_STATIC_COMMANDS = Object.freeze([
   Object.freeze([
     process.execPath,
@@ -323,8 +334,9 @@ const VERIFICATION_POLICY_SECTION_LINES = [
   '',
   '`ci:fast` is bounded diagnostic feedback, not completion evidence: it has a',
   'fifteen-minute coordinator deadline, uses `STATION_CI_FAST_BASE` (default',
-  '`origin/main`) in its request identity, runs the affected selection before a',
-  'fixed bounded static invariant set. A selector exit 3 is reported as a',
+  '`origin/main`) in its request identity, runs a cheap early ratchet',
+  '(state-primitives) before the affected selection, then a fixed bounded',
+  'static invariant set. A selector exit 3 is reported as a',
   'diagnostic defer after those invariants, never completion evidence; the',
   'separately phase-attested `full-regression` gate remains required. Its',
   '20-unit scheduler reservation overlaps the 80-unit full test phase, so',
@@ -478,11 +490,11 @@ export function verificationPolicyErrors({
   manifest = packageJson,
   docs = guidance,
   lanes = LANES,
+  ciFastEarlyCommands = FAST_EARLY_COMMANDS,
   ciFastStaticCommands = FAST_STATIC_COMMANDS,
   ciFastDeadlineGuidance = ciFastDeadlineDocs,
 } = {}) {
   const errors = [];
-  errors.push(...instructionGateErrors());
   errors.push(...validateLaneCatalog(lanes).errors);
   for (const lane of lanes.filter((lane) => lane.id !== 'test-changed')) {
     const expected = `node scripts/run-verification.mjs request ${lane.id}`;
@@ -506,6 +518,13 @@ export function verificationPolicyErrors({
   )
     errors.push(
       'ci:fast must run only its fixed bounded static invariant allowlist',
+    );
+  if (
+    JSON.stringify(ciFastEarlyCommands) !==
+    JSON.stringify(CI_FAST_EARLY_COMMANDS)
+  )
+    errors.push(
+      'ci:fast must run its early ratchets before the selector and typecheck',
     );
   const { evidence } = JSON.parse(
     readFileSync(resolve(root, '.veritas/repo-map.json'), 'utf8'),
@@ -888,7 +907,9 @@ export function executableVerificationPolicyErrors({
 
 export function main() {
   const errors = [
+    ...instructionGateErrors(),
     ...verificationPolicyErrors(),
+    ...localGrantInventoryErrors(),
     ...executableVerificationPolicyErrors(),
   ];
   if (errors.length) {

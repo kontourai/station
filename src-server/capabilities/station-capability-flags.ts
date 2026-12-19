@@ -27,6 +27,7 @@ export const STATION_CAPABILITY_FLAGS: Readonly<StationCapabilityFlags> = {
   // import in src-server/routes/chat/conversations.ts. Hosted deployments
   // withdraw it: see servesConversationStationHandoff.
   conversationStationHandoff: true,
+  conversationStationCheckpoint: true,
   childWorkSteering: true,
   // The personal Station serves these routes when its Session groups preview is enabled.
   cliSessionGroups: true,
@@ -107,6 +108,7 @@ export const STATION_CAPABILITY_FLAGS: Readonly<StationCapabilityFlags> = {
   // field (its schema has never heard of it) and the sender would believe
   // a durable claim exists when none does.
   delegationAttemptClaims: true,
+  delegationAttemptSettlement: true,
   // #2875 slice 1: the receiver understands the `project-portable-prepared`
   // workspace variant and starts it only when its admitted checkout is at
   // the requested version when checked (typed refusals otherwise, before
@@ -382,7 +384,11 @@ const DEPLOYMENT_SERVED_FLAGS: Readonly<
   peerChatTunnelV1: (deployment) =>
     !deployment.hosted && deployment.peerChatEnabled === true,
   delegationLocalConversationV1: (deployment) => !deployment.hosted,
+  delegationAttemptSettlement: (deployment) => !deployment.hosted,
   conversationStationHandoff: servesConversationStationHandoff,
+  conversationStationCheckpoint: (deployment) =>
+    servesConversationStationHandoff(deployment) &&
+    deployment.peerChatEnabled === true,
   sessionInventoryInputRead: servesSessionInventoryInputRead,
   webPushNotifications: servesWebPushNotifications,
   connectionRoutes: servesConnectionRoutes,

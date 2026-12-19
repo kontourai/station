@@ -11,6 +11,7 @@
  */
 
 import type { OrchestrationSessionSummary } from '@kontourai/station-sdk';
+import * as sdk from '@kontourai/station-sdk';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
@@ -39,7 +40,8 @@ import {
   publishReferenceableConversations,
   type ReferenceableConversations,
 } from '../../chat/conversationReferenceDrag';
-import { InboxGroupList, InboxRow } from '../../chat-dock/ChatDockInboxRows';
+import { InboxRow } from '../../chat-dock/ChatDockInboxRows';
+import { InboxGroupList } from '../../chat-dock/InboxGroupList';
 import {
   resetPendingUndoForTest,
   undoLatestAction,
@@ -47,16 +49,14 @@ import {
 import { inboxRowChips } from '../inbox-row-chips';
 import * as snoozePresets from '../snooze-presets';
 
-// The details sheet's on-demand reads (git, pull requests, basis) need a
-// connection scope; with none they stay disabled, which is all these tests
-// need of them.
-const discardAuthority = vi.hoisted(() => ({ enabled: false }));
+// Only tests exercising host-scoped actions or reads supply a current scope.
+const hostAuthority = vi.hoisted(() => ({ enabled: false }));
 vi.mock('../../../contexts/ApiBaseContext', async (importOriginal) => ({
   ...(await importOriginal<
     typeof import('../../../contexts/ApiBaseContext')
   >()),
   useHostRequestAuthorityScope: () =>
-    discardAuthority.enabled
+    hostAuthority.enabled
       ? {
           apiBase: 'http://station.test',
           authorityKey: 'inbox-row-test',
@@ -235,7 +235,7 @@ describe('the row says exactly what the ladder says', () => {
 
   it('without its facts a row says only what its label says', () => {
     renderRow({ item: rowFor().item, facts: undefined });
-    expect(statusText()).toBe('Running');
+    expect(statusText()).toBe('Working');
   });
 
   it('a needs-approval row shows the status and opens the chat; it offers no inline decision', () => {
@@ -246,7 +246,7 @@ describe('the row says exactly what the ladder says', () => {
       pendingReview: true,
     });
     renderRow(row, { onActivate, onSnoozeWake: vi.fn() });
-    expect(statusText()).toBe('Needs approval');
+    expect(statusText()).toBe('Needs you');
     expect(screen.queryByRole('button', { name: /approve|deny/i })).toBeNull();
     screen
       .getByRole('button', { name: /^Migrate sessions table.*station/ })
@@ -254,24 +254,79 @@ describe('the row says exactly what the ladder says', () => {
     expect(onActivate).toHaveBeenCalledWith(row.item);
   });
 
-  it('status is never colour-only: every rung renders an icon beside its word', () => {
-    const rungs: Partial<OrchestrationSessionSummary>[] = [
-      {},
-      { lifecycleState: 'needs_input', transitionReason: 'input_requested' },
-      { lifecycleState: 'failed', hasActiveTurn: false },
-      { lifecycleState: 'idle', hasActiveTurn: false },
-    ];
-    for (const over of rungs) {
-      renderRow(rowFor(over));
-      const status = screen.getByTestId('inbox-row-status');
-      expect(
-        status.querySelector('svg.inbox-row__status-glyph'),
-      ).not.toBeNull();
-      expect(status.querySelector('.inbox-row__word')?.textContent).not.toBe(
-        '',
-      );
-      cleanup();
-    }
+  it.each([
+    {
+      fixture: {},
+      word: 'Working',
+      kind: 'working',
+      shape: '.live-status-glyph__orbit',
+    },
+    {
+      fixture: {
+        lifecycleState: 'review_pending',
+        transitionReason: 'review_requested',
+        pendingReview: true,
+      },
+      word: 'Needs you',
+      kind: 'needs-you',
+      shape: 'path[d="M8 3v6m0 3v1"]',
+    },
+    {
+      fixture: {
+        lifecycleState: 'needs_input',
+        transitionReason: 'input_requested',
+      },
+      word: 'Needs you',
+      kind: 'needs-you',
+      shape: 'path[d="M8 3v6m0 3v1"]',
+    },
+    {
+      fixture: { lifecycleState: 'failed', hasActiveTurn: false },
+      word: 'Failed',
+      kind: 'failed',
+      shape: 'path[d="M3.5 3.5l9 9m0-9-9 9"]',
+    },
+    {
+      fixture: { lifecycleState: 'idle', hasActiveTurn: false },
+      word: 'Idle',
+      kind: 'idle',
+      shape: '.live-status-glyph__dot',
+    },
+    {
+      fixture: FOLD_FIXTURES.turnCompleted.summary,
+      word: 'Idle',
+      kind: 'idle',
+      shape: '.live-status-glyph__dot',
+    },
+    {
+      fixture: FOLD_FIXTURES.turnCutOff.summary,
+      word: 'Cut off',
+      kind: 'cut-off',
+      shape: 'svg',
+    },
+    {
+      fixture: { lifecycleState: 'canceled' },
+      word: 'Canceled',
+      kind: 'canceled',
+      shape: 'path[d="M4 4h8v8H4z"]',
+    },
+  ] satisfies Array<{
+    fixture: Partial<OrchestrationSessionSummary>;
+    word: string;
+    kind: string;
+    shape: string;
+  }>)('draws the $kind mark for $word', ({ fixture, word, kind, shape }) => {
+    renderRow(rowFor(fixture));
+    expect(
+      screen.getByTestId('inbox-row-status').querySelector('.inbox-row__word')
+        ?.textContent,
+    ).toBe(word);
+    const mark = screen
+      .getByTestId('inbox-row-status')
+      .querySelector('[data-kind]');
+    expect(mark?.getAttribute('data-kind')).toBe(kind);
+    expect(mark?.getAttribute('data-animate')).toBe('false');
+    expect(mark?.querySelector(shape)).toBeTruthy();
   });
 
   it('a silent run is not rendered with the healthy-running tone or icon', () => {
@@ -282,7 +337,11 @@ describe('the row says exactly what the ladder says', () => {
         ?.getAttribute('d');
     const healthy = renderRow(rowFor());
     const healthyTone = screen.getByTestId('inbox-row-status').dataset.tone;
-    const healthyGlyph = glyphPath();
+    expect(
+      screen
+        .getByTestId('inbox-row-status')
+        .querySelector('[data-kind="working"]'),
+    ).toBeTruthy();
     expect(healthyTone).toBe('active');
     healthy.unmount();
 
@@ -308,7 +367,7 @@ describe('the row says exactly what the ladder says', () => {
     expect(screen.getByText('7m · quiet 6m')).toBeTruthy();
     expect(screen.getByTestId('inbox-row-status').dataset.tone).toBe('caution');
     expect(glyphPath()).toBeTruthy();
-    expect(glyphPath()).not.toBe(healthyGlyph);
+
     // The turn is open and nothing is owed: it stays in the Running lane.
     expect(screen.getByTestId('inbox-row').dataset.lane).toBe('running');
   });
@@ -317,11 +376,11 @@ describe('the row says exactly what the ladder says', () => {
 describe('what a screen reader and a ticking clock each get', () => {
   it('names the visible status and describes the compact running duration', () => {
     renderRow(rowFor());
-    expect(statusText()).toBe('Running · Bash');
+    expect(statusText()).toBe('Working · Bash');
     expect(screen.getByText('1m').getAttribute('aria-hidden')).toBe('true');
     expect(
       screen.getByRole('button', {
-        name: /^Migrate sessions table.*Running · Bash.*station/,
+        name: /^Migrate sessions table.*Working · Bash.*station/,
         description: 'Running for 1 minute',
       }),
     ).toBeTruthy();
@@ -1281,12 +1340,70 @@ describe('an unsent composer draft on touch chrome (U11)', () => {
   });
 });
 
+it('loads browser counts only for opted-in local rows and counts matching live tabs', async () => {
+  const row = rowFor({ threadId: 'local-chat', projectSlug: 'station' });
+  const rowDetails = {
+    issues: false,
+    engine: false,
+    pullRequests: false,
+    subagents: false,
+    browserTabs: true,
+  };
+  const project = { projectId: 'station-id', principalKey: 'viewer' };
+  const tab = {
+    ...project,
+    projectSlug: 'station',
+    threadId: 'local-chat',
+    state: 'live',
+  };
+  const request = vi
+    .spyOn(sdk, 'authenticatedFetch')
+    .mockImplementation(async (url) => {
+      switch (String(url)) {
+        case 'http://station.test/api/browser/projects/station/access':
+          return Response.json({ success: true, data: project });
+        case 'http://station.test/api/browser/sessions?projectSlug=station':
+          return Response.json({
+            success: true,
+            data: [
+              tab,
+              { ...tab, threadId: 'other-chat' },
+              { ...tab, state: 'closed' },
+            ],
+          });
+        default:
+          throw new Error(`Unexpected browser request ${url}`);
+      }
+    });
+  hostAuthority.enabled = true;
+  try {
+    renderRow(row, { rowDetails });
+    expect(
+      await screen.findByRole('img', { name: '1 browser tab' }),
+    ).toBeTruthy();
+    expect(request).toHaveBeenCalledTimes(2);
+    request.mockClear();
+    renderRow(row, { rowDetails: { ...rowDetails, browserTabs: false } });
+    renderRow(
+      { ...row, item: { ...row.item, environmentId: 'peer' } },
+      { rowDetails },
+    );
+    await act(async () => {
+      await vi.dynamicImportSettled();
+    });
+    expect(request).not.toHaveBeenCalled();
+  } finally {
+    hostAuthority.enabled = false;
+    request.mockRestore();
+  }
+});
+
 describe('a Draft row on touch chrome', () => {
   beforeEach(() => {
-    discardAuthority.enabled = true;
+    hostAuthority.enabled = true;
   });
   afterEach(() => {
-    discardAuthority.enabled = false;
+    hostAuthority.enabled = false;
     vi.useRealTimers();
   });
   const draftRow = (): Row => {
@@ -1787,7 +1904,7 @@ it('renders the answer rung for an input request after server projection', () =>
       pendingReview: false,
     }),
   );
-  expect(statusText()).toBe('Needs input');
+  expect(statusText()).toBe('Needs you');
 });
 
 describe('a collapsed inbox section that holds the open chat', () => {

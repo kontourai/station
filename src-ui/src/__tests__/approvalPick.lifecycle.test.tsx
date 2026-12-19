@@ -28,9 +28,11 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
   cleanup,
+  fireEvent,
   render,
   renderHook,
   screen,
+  waitFor,
 } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -116,13 +118,15 @@ vi.mock('@kontourai/station-sdk/client', async (importOriginal) => ({
   queueExecutionMessage,
 }));
 
-vi.mock('../hooks/useActiveChatSessions', () => ({
-  useSendMessage: () => vi.fn(),
+vi.mock('../hooks/useActiveChatSessions', async () => ({
+  useSendMessage: (await import('../hooks/useActiveChatSessionMessaging'))
+    .useSendMessage,
   useCancelMessage: () => vi.fn(),
 }));
 
 import type { ConversationInboxQueuedReceipt } from '@kontourai/station-contracts/orchestration';
 import { ApprovalModeChip } from '../components/badges/ApprovalModeChip';
+import { SessionModelPicker } from '../components/session/SessionModelPicker';
 import {
   hydrateActiveChats,
   serializeActiveChats,
@@ -261,10 +265,11 @@ function renderComposer() {
     composer.rerender();
   };
   /** Sends a turn through the real hook; returns what went on the wire. */
-  const send = async (text = 'go'): Promise<Wire> => {
+  const send = async (text = 'go', throughComposer = false): Promise<Wire> => {
     sendExecutionMessage.mockClear();
     await act(async () => {
-      await sender.result.current(SESSION_ID, engine, 'conv-1', text);
+      if (throughComposer) await composer.result.current.handleSend(text);
+      else await sender.result.current(SESSION_ID, engine, 'conv-1', text);
     });
     composer.rerender();
     expect(sendExecutionMessage).toHaveBeenCalledTimes(1);
@@ -446,6 +451,7 @@ describe('an approval pick as a server-ordered command (#2436)', () => {
     cleanup();
     activeChatsStore.removeChat(SESSION_ID);
     stationConfig.current = undefined;
+    vi.unstubAllGlobals();
     vi.clearAllMocks();
   });
 
@@ -496,12 +502,15 @@ describe('an approval pick as a server-ordered command (#2436)', () => {
     const { pick } = renderComposer();
     await pick('ask');
 
-    expect(setOrchestrationApprovalMode).toHaveBeenCalledWith({
-      threadId: SESSION_ID,
-      approvalMode: 'ask',
-      basedOnSequence: null,
-      apiBase: 'http://station.test',
-    });
+    // Sent now, before any send (the request module loads on first use).
+    await waitFor(() =>
+      expect(setOrchestrationApprovalMode).toHaveBeenCalledWith({
+        threadId: SESSION_ID,
+        approvalMode: 'ask',
+        basedOnSequence: null,
+        apiBase: 'http://station.test',
+      }),
+    );
     const recorded = await setOrchestrationApprovalMode.mock.results[0]?.value;
     expect(chat().approvalPosture).toBe('ask');
     expect(chat().approvalPostureSequence).toBe(recorded.sequence);
@@ -954,7 +963,7 @@ describe('an approval pick as a server-ordered command (#2436)', () => {
     expect(wire.model?.options ?? {}).not.toHaveProperty('approvalMode');
   });
 
-  test('model controls are untouched by a pick, and a model reset keeps a queued pick', async () => {
+  test('model controls are untouched by an approval pick', async () => {
     const { composer, step, pick, send } = renderComposer();
     step(() => composer.result.current.handleModelSelect(modelX));
     step(() =>
@@ -966,6 +975,136 @@ describe('an approval pick as a server-ordered command (#2436)', () => {
     expect(wire.model?.options).toEqual({ effort: 'low' });
     expect(wire.setApprovalMode).toBe('ask');
   });
+
+  test('a confirmed reset uses the new model’s reported options for the next pick', () => {
+    startedSession();
+    activeChatsStore.updateChat(SESSION_ID, {
+      defaultModel: modelX.id,
+      model: 'previous-model',
+      providerOptions: { effort: 'low' },
+    });
+    const { composer, step } = renderComposer();
+    step(() => composer.result.current.handleModelReset());
+    step(() =>
+      fold({
+        method: 'session.configured',
+        metadata: {
+          effectiveModel: modelX.id,
+          effectiveModelOptions: { effort: 'high' },
+        },
+      }),
+    );
+    expect(chat().requestedModel).toBeUndefined();
+    expect(chat().requestedProviderOptions).toBeUndefined();
+    expect(chat().providerOptions).toEqual({ effort: 'high' });
+    step(() =>
+      composer.result.current.handleModelRuntimeOptionChange('fastMode', true),
+    );
+    expect(chat().requestedProviderOptions).toEqual({
+      effort: 'high',
+      fastMode: true,
+    });
+  });
+
+  test.each([false, true])(
+    'a model reset keeps the queued approval and only later options (Fast mode picked: %s)',
+    async (pickFast) => {
+      activeChatsStore.updateChat(SESSION_ID, {
+        model: 'previous-model',
+        providerOptions: { effort: 'high', thinking: false },
+        requestedModel: 'previous-model',
+        requestedProviderOptions: { effort: 'low' },
+      });
+      const { composer, step, pick, send } = renderComposer();
+      await pick('ask');
+      step(() => composer.result.current.handleModelReset());
+      if (pickFast) {
+        step(() =>
+          composer.result.current.handleModelRuntimeOptionChange(
+            'fastMode',
+            true,
+          ),
+        );
+      }
+      const wire = await send('Use the default model', true);
+      expect(wire.setApprovalMode).toBe('ask');
+      expect(wire.model).toEqual(
+        pickFast ? { options: { fastMode: true } } : undefined,
+      );
+    },
+  );
+
+  test.each([false, true])(
+    'sends options alone on replies using the picker with agent scope %s',
+    async (agentEngineScoped) => {
+      vi.stubGlobal('matchMedia', () => ({
+        matches: false,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      }));
+      startedSession();
+      activeChatsStore.updateChat(SESSION_ID, {
+        model: modelX.id,
+        requestedModel: null,
+        requestedProviderOptions: {},
+      });
+      const { composer, send } = renderComposer();
+      const models: SelectableModel[] = [
+        {
+          ...modelX,
+          capabilities: {
+            supportsFastMode: true,
+            supportsEffort: true,
+            supportedEffortLevels: ['low', 'high'],
+          },
+        },
+      ];
+      const picker = () => (
+        <SessionModelPicker
+          models={models}
+          currentModel={modelX.id}
+          agentEngineScoped={agentEngineScoped}
+          runtimeOptions={
+            chat().requestedProviderOptions ?? chat().providerOptions
+          }
+          onRuntimeOptionChange={
+            composer.result.current.handleModelRuntimeOptionChange
+          }
+          onSelect={composer.result.current.handleModelSelect}
+          onClose={composer.result.current.handleModelClose}
+        />
+      );
+      const { rerender } = render(picker());
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Fast mode' }));
+      rerender(picker());
+      fireEvent.click(screen.getByRole('radio', { name: 'High' }));
+      expect((await send('Use Fast mode and high effort', true)).model).toEqual(
+        {
+          options: { fastMode: true, effort: 'high' },
+        },
+      );
+
+      act(() =>
+        turnStarted('t1', undefined, {
+          effectiveModelOptions: { fastMode: true, effort: 'high' },
+        }),
+      );
+      act(() => turnCompleted('t1'));
+      rerender(picker());
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Fast mode' }));
+      rerender(picker());
+      fireEvent.click(
+        agentEngineScoped
+          ? screen.getByRole('button', { name: 'Use default effort' })
+          : screen.getByRole('radio', { name: 'Model default' }),
+      );
+      expect(
+        (await send('Turn Fast mode off and use default effort', true)).model,
+      ).toEqual({
+        options: { fastMode: false },
+      });
+    },
+  );
 
   describe('migration of persisted picks (#2436 §5)', () => {
     function persistWith(fields: Record<string, unknown>) {

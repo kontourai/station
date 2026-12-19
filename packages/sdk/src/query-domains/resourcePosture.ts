@@ -1,7 +1,7 @@
 import type { HostResourceSnapshot } from '@kontourai/station-contracts/system-status';
 import { _getApiBase } from '../api';
 import { apiErrorMessage } from '../api-core';
-import { authenticatedFetch } from '../client/http';
+import { type ApiRequestScope, authenticatedFetch } from '../client/http';
 import { type QueryConfig, useApiQuery } from '../query-core';
 // ── Runtime resource posture (station#3089) ───────────────────────────────
 //
@@ -36,9 +36,11 @@ export async function fetchResourcePosture(): Promise<ResourcePostureVM> {
 
 export async function fetchResourcePostureForApiBase(
   apiBase: string,
+  options?: { requestScope?: ApiRequestScope; signal?: AbortSignal },
 ): Promise<ResourcePostureVM> {
   const response = await authenticatedFetch(
     `${apiBase}/api/system/resource-posture`,
+    options,
   );
   const result = await response.json();
   if (!result.success) {
@@ -49,11 +51,15 @@ export async function fetchResourcePostureForApiBase(
 
 export function useResourcePostureForApiBaseQuery(
   apiBase: string,
-  config?: QueryConfig<ResourcePostureVM>,
+  config?: QueryConfig<ResourcePostureVM> & { requestScope?: ApiRequestScope },
 ) {
+  const requestScope = config?.requestScope;
   return useApiQuery<ResourcePostureVM>(
-    ['resource-posture', apiBase],
-    () => fetchResourcePostureForApiBase(apiBase),
+    requestScope
+      ? ['resource-posture', apiBase, requestScope.authorityKey]
+      : ['resource-posture', apiBase],
+    (signal) =>
+      fetchResourcePostureForApiBase(apiBase, { requestScope, signal }),
     {
       ...config,
       staleTime: config?.staleTime ?? 10_000,

@@ -135,7 +135,7 @@ vi.mock('../WorkspaceHomeRoleSection', () => ({
 }));
 
 import * as React from 'react';
-import { ProjectSidebarBoards } from '../../../components/project-sidebar/ProjectSidebarBoards';
+import { ProjectSidebarApps } from '../../../components/project-sidebar/ProjectSidebarApps';
 import { PluginDetailPanel } from '../PluginDetailPanel';
 import type { ReadyPlugin } from '../types';
 
@@ -208,7 +208,7 @@ async function renderBoth() {
     <QueryClientProvider client={queryClient}>
       <PluginDetailPanel {...detailProps()} />
       <nav aria-label="Sidebar">
-        <ProjectSidebarBoards
+        <ProjectSidebarApps
           collapsed={false}
           isMobile={false}
           navigate={state.navigate}
@@ -268,7 +268,7 @@ describe('Add to my apps', () => {
     ]);
     expect(state.navigate).toHaveBeenCalledWith('/boards/drops');
     expect(
-      within(sidebar).getByRole('button', { name: 'Drops actions' }),
+      await within(sidebar).findByRole('button', { name: 'Drops actions' }),
     ).toBeTruthy();
     expect(within(sidebar).getByText('Drops')).toBeTruthy();
 
@@ -307,6 +307,19 @@ describe('Add to my apps', () => {
     expect(screen.queryByRole('button', { name: /to my apps/ })).toBeNull();
   });
 
+  test('links to the offered preview without granting access or placing an app', async () => {
+    state.previews = [{ id: 'pane-apps', enabled: false }];
+    await renderBoth();
+    fireEvent.click(
+      within(paneRow('Drops')).getByRole('button', {
+        name: 'Feature previews',
+      }),
+    );
+    expect(state.navigate).toHaveBeenCalledWith(
+      '/settings?view=feature-previews&highlight=feature-previews',
+    );
+    expect(state.addCalls).toEqual([]);
+  });
   test('an older Station that cannot add apps says to update instead', async () => {
     state.capability = { isPending: false, data: false };
     await renderBoth();

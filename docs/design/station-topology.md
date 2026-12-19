@@ -96,6 +96,65 @@ holding an endpoint does not authorize local compute, files, credentials,
 agents, or inference. Conversely, a local binding or a reachable endpoint does
 not make its owner a Project member or a room authority.
 
+## Access decisions for a multiplayer fleet
+
+The [current access table](../guides/machine-relationships.md#who-can-open-connect-and-run-work)
+describes shipped behavior. The following design separates adding capacity
+from using it. The personal **Station Fleet** preview now provides
+[owner-reviewed comparison and receiver limits](../guides/machine-relationships.md#choose-a-station-for-a-project-task).
+It covers explicit personal destinations. Organization scheduling, cost
+reservations and automatic replacement after a lost response stay outside
+that authority.
+
+- **Manage destinations** belongs to the sending Station's owner initially.
+  A future grant can name a delegate and expire independently. A browser
+  confirmation should bind the owner, current Device, sending Station, exact
+  receiver identity, origin, requested permissions and request ID. A changed
+  destination requires a new decision. Never transfer this permission through
+  a Project role or a saved address. Show both Station names and the direction
+  before requesting approval. Replacing an existing connection is a separate
+  decision.
+- **Use a destination** requires the person's current Project permission and
+  a matching receiver offer. The [role presets](../../packages/contracts/src/project-membership.ts)
+  define actions for each role. A contributor's execute action alone cannot
+  start an Agent on a shared Task. A Project admin can manage members but
+  cannot grant compute or administer the host through that role. The receiver
+  retains control of local Agents, credentials, files, tools and limits.
+  A shared runner credential alone cannot identify a teammate. Until an
+  execution path carries verifiable person and tenant authority, keep that
+  path out of independent-human placement.
+- **Place work** only among eligible destinations. Missing capabilities,
+  stale readiness, missing budget or an unconfirmed reservation must not
+  create eligibility. Resource displays are diagnostic. Before automatic
+  placement, [#493](https://github.com/kontourai/station/issues/493) must
+  enforce capacity, quotas and reservations. Preserve the original attempt
+  across disconnects. A missed acknowledgement does not authorize another
+  run on a different machine.
+- **Revoke access** at the authority that issued it. Name the person, grant,
+  resource and issuing Station in the review. Recheck before saving a grant,
+  accepting work and serving protected data. Separate preventing future use,
+  cancelling work, retaining evidence and deleting copies. Removing a route
+  or unlinking an identity must preserve authorship and cannot recall data
+  already delivered.
+
+### Design references
+
+A person should be able to see and forget the Stations they open from a
+particular Device without changing where other people can send work. That
+control belongs in **Stations you can open**. A separate list on each sending
+Station shows its task destinations.
+
+[Syncthing](https://docs.syncthing.net/intro/getting-started.html) separates
+introducing devices from selecting folders to share.
+[Tailscale grants](https://tailscale.com/docs/features/access-control/grants)
+distinguish network and application permissions.
+[GitHub runner groups](https://docs.github.com/en/actions/how-tos/manage-runners/self-hosted-runners/manage-access)
+restrict which repositories can use a pool.
+[Teleport access requests](https://goteleport.com/docs/identity-governance/access-requests/)
+illustrate temporary authorization for a particular resource. Together these
+patterns support keeping setup rare and reviewable while routine work uses
+the person's existing Project access.
+
 ## Worked examples
 
 1. **Solo, co-located.** One laptop runs one Station instance. Its local

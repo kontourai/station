@@ -1,0 +1,7 @@
+{
+  "revision": "b3c66043e3b8d796d301189c10d49c65388352ee",
+
+  "notes": [
+    {"path":"docs/design/first-release-settings.md","note":"Checked the historical fresh-install counts against the new date annotation and the budget decision against Settings and the catalog test. Only a Station owner with Developer tools enabled sees the editor on supported hosts.","inputs":["docs/design/first-release-settings.md"]}
+  ]
+}

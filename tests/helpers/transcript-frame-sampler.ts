@@ -1,5 +1,5 @@
 import { writeFileSync } from 'node:fs';
-import type { Page, TestInfo } from '@playwright/test';
+import type { Locator, Page, TestInfo } from '@playwright/test';
 
 /** One rAF sample of the conversation transcript's geometry. */
 export interface TranscriptFrame {
@@ -365,4 +365,77 @@ export function trackedRowDrift(
     previous = { t: frame.t, offset: frame.tracked.offset };
   }
   return { max, at, frames: compared, unmounted };
+}
+
+/** The transcript row's key around `element`, for `recordPaintedRowTops`. */
+export async function transcriptRowKey(element: Locator): Promise<string> {
+  const key = await element.evaluate(
+    (node) =>
+      node.closest<HTMLElement>('.chat-message-anchor[data-chat-message-key]')
+        ?.dataset.chatMessageKey ?? '',
+  );
+  if (!key) throw new Error('The element is not inside a transcript row');
+  return key;
+}
+
+/**
+ * Starts recording the viewport top of the transcript row keyed `key` in every
+ * frame the page paints (`null` while the row is not rendered), sampled just
+ * before paint as `installTranscriptFrameSampler` samples: a ResizeObserver
+ * correction made in the same frame is included, one deferred to a later
+ * frame is not. `stop` waits for `settleFrames` frames that render the row,
+ * then returns every sample.
+ */
+export async function recordPaintedRowTops(page: Page, key: string) {
+  await page.evaluate((rowKey) => {
+    const samples: Array<number | null> = [];
+    const state = { samples, rendered: 0, stopped: false };
+    Object.assign(window, { __paintedRowTops: state });
+    const probe = document.createElement('div');
+    probe.style.cssText =
+      'position:fixed;left:-2px;top:-2px;width:1px;height:1px;pointer-events:none';
+    document.documentElement.append(probe);
+    const frameLoop = () => {
+      if (state.stopped) {
+        probe.remove();
+        return;
+      }
+      const observer = new ResizeObserver(() => {
+        observer.disconnect();
+        const row = document.querySelector(
+          `.chat-message-anchor[data-chat-message-key="${CSS.escape(rowKey)}"]`,
+        );
+        const top = row?.getClientRects().length
+          ? row.getBoundingClientRect().top
+          : null;
+        if (top !== null) state.rendered += 1;
+        samples.push(top);
+        requestAnimationFrame(frameLoop);
+      });
+      observer.observe(probe);
+    };
+    requestAnimationFrame(frameLoop);
+  }, key);
+  return {
+    stop: async (settleFrames = 30): Promise<Array<number | null>> => {
+      type State = {
+        samples: Array<number | null>;
+        rendered: number;
+        stopped: boolean;
+      };
+      await page.waitForFunction(
+        (frames) =>
+          (window as unknown as { __paintedRowTops: State }).__paintedRowTops
+            .rendered >= frames,
+        settleFrames,
+        { polling: 'raf', timeout: 20_000 },
+      );
+      return page.evaluate(() => {
+        const state = (window as unknown as { __paintedRowTops: State })
+          .__paintedRowTops;
+        state.stopped = true;
+        return state.samples;
+      });
+    },
+  };
 }

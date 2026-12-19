@@ -1,0 +1,7 @@
+{
+  "revision": "152636d686ee5d05bacb4dd4465dfd0184aef811",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the Inbox refresh status against ListRefreshStatus and the mobile dock header. Wave 2 places the same completion message on a compact live-region glyph in the toolbar. The browser assertions still require the exact completion label, all four fresh reads, restored focus, retained list position and the original reader draft.","inputs":["docs/guides/responsive-ui.md","tests/chat-dock-inbox-open.spec.ts"]}
+  ]
+}

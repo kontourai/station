@@ -1,4 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
+
+const openSetup = vi.hoisted(() => vi.fn());
+vi.mock('../connectionModalEvents', () => ({
+  openConnectionsModal: openSetup,
+}));
+
 import {
   subscribeToTrayNavigation,
   trayNavigationTarget,
@@ -29,7 +35,9 @@ describe('trayNavigationTarget', () => {
     let listener:
       | ((event: {
           destination:
+            | 'desktopSetup'
             | 'connections'
+            | 'stationOverview'
             | 'pairedDevices'
             | 'coreUpdates'
             | 'desktopUpdates'
@@ -48,10 +56,17 @@ describe('trayNavigationTarget', () => {
     const stop = subscribeToTrayNavigation(navigate, paired, native as never);
     await Promise.resolve();
     await Promise.resolve();
+    listener?.({ destination: 'desktopSetup' });
+    expect(openSetup).toHaveBeenCalledExactlyOnceWith({
+      mode: 'desktop-setup',
+    });
+    expect(navigate).not.toHaveBeenCalled();
     listener?.({ destination: 'connections' });
     listener?.({ destination: 'coreUpdates' });
     listener?.({ destination: 'desktopUpdates' });
     listener?.({ destination: 'serverUpdates' });
+    listener?.({ destination: 'stationOverview' });
+    expect(navigate).toHaveBeenCalledWith('/station', undefined);
     listener?.({ destination: 'pairedDevices' });
     expect(navigate).toHaveBeenCalledWith('/customize', undefined);
     expect(navigate).toHaveBeenCalledWith('/settings', {

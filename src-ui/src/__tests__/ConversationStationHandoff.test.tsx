@@ -11,6 +11,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import type React from 'react';
 import { beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -22,6 +23,7 @@ import {
 const handoffConversationToStation = vi.fn();
 const readCapability = vi.fn(async () => true);
 const gitStatus = vi.fn();
+let patches = false;
 
 vi.mock('@kontourai/station-sdk/client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@kontourai/station-sdk/client')>()),
@@ -32,7 +34,10 @@ vi.mock('@kontourai/station-sdk/client', async (importOriginal) => ({
 vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@kontourai/station-sdk')>()),
   useFeaturePreviewsQuery: () => ({
-    data: [{ id: 'paired-station-chats', enabled: true }],
+    data: [
+      { id: 'paired-station-chats', enabled: true },
+      { id: 'parallel-worktree', enabled: patches },
+    ],
   }),
   useGitStatusQuery: () => ({ data: gitStatus() }),
 }));
@@ -59,7 +64,9 @@ vi.mock('../hooks/useExecutionStationCatalog', () => ({
       },
     ],
   }),
-  useExecutionStationCatalog: () => ({
+}));
+vi.mock('../hooks/useStationModelCatalog', () => ({
+  useStationModelCatalog: () => ({
     stations: [],
     stationName: 'Receiver',
     loading: false,
@@ -71,6 +78,10 @@ vi.mock('../hooks/useExecutionStationCatalog', () => ({
         available: true,
         executionAgentId: 'receiver-engine',
         expectedDefinitionFingerprint: 'sha256:profile',
+        capabilities: {
+          supportsEffort: true,
+          supportedEffortLevels: ['low', 'high'],
+        },
       },
     ],
   }),
@@ -177,6 +188,7 @@ async function chooseReceiver() {
 
 describe('continuing a chat on a paired Station', () => {
   beforeEach(() => {
+    patches = false;
     vi.clearAllMocks();
     // Queued one-shot answers must not leak into the next test.
     handoffConversationToStation.mockReset();
@@ -193,6 +205,44 @@ describe('continuing a chat on a paired Station', () => {
       behind: 0,
       lastCommit: null,
     });
+  });
+
+  test('passes picker effort to the first send after reloading an uncertain handoff', async () => {
+    handoffConversationToStation
+      .mockRejectedValueOnce(new Error('Unconfirmed'))
+      .mockResolvedValueOnce(receipt);
+    const first = renderDialog();
+    await chooseReceiver();
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Agent & model: Claude, Receiver model',
+      }),
+    );
+    const picker = within(
+      screen.getByRole('dialog', { name: 'Agent & model' }),
+    );
+    fireEvent.click(picker.getByRole('radio', { name: 'High' }));
+    fireEvent.keyDown(picker.getByRole('searchbox'), { key: 'Escape' });
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Continue on Receiver' }),
+    );
+    await screen.findByRole('button', { name: 'Retry safely' });
+    first.unmount();
+    const second = renderDialog();
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Retry safely' }),
+    );
+    await waitFor(() =>
+      expect(second.onContinuedOnStation).toHaveBeenCalledWith(
+        expect.objectContaining({
+          modelId: 'model-r',
+          providerOptions: { effort: 'high' },
+        }),
+      ),
+    );
+    expect(handoffConversationToStation.mock.calls[1]?.[2]).toEqual(
+      handoffConversationToStation.mock.calls[0]?.[2],
+    );
   });
 
   test('says what stays behind, retries an unconfirmed handoff with the same key, then hands the dock the new chat', async () => {
@@ -248,6 +298,105 @@ describe('continuing a chat on a paired Station', () => {
     );
     // Settled: nothing is left to replay.
     expect(Object.keys(sessionStorage)).toEqual([]);
+  });
+
+  test('sends only the approved digest, retaining the same request after a reload without storing patch text', async () => {
+    patches = true;
+    const digest = 'c'.repeat(64);
+    const patch = 'diff --git a/one.ts b/one.ts\n+reviewed-change';
+    const fetch = vi.fn(
+      async (_input: RequestInfo | URL, _init?: RequestInit) =>
+        Response.json({ success: true, data: { digest, patch } }),
+    );
+    vi.stubGlobal('fetch', fetch);
+    handoffConversationToStation
+      .mockRejectedValueOnce(
+        Object.assign(new Error('lost'), { outcome: 'indeterminate' }),
+      )
+      .mockRejectedValueOnce(
+        Object.assign(new Error('Enable Parallel worktree changes.'), {
+          status: 404,
+          code: 'feature_preview_disabled',
+        }),
+      )
+      .mockResolvedValueOnce({ ...receipt, checkpointDigest: digest });
+    try {
+      const first = renderDialog();
+      await chooseReceiver();
+      expect(fetch).not.toHaveBeenCalled();
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Review last turn’s patch' }),
+      );
+      const check = await screen.findByRole('checkbox', {
+        name: 'Include patch as context on Receiver',
+      });
+      expect((check as HTMLInputElement).checked).toBe(false);
+      expect(
+        (screen.getByLabelText('Last turn patch') as HTMLTextAreaElement).value,
+      ).toBe(patch);
+      expect(handoffConversationToStation).not.toHaveBeenCalled();
+      fireEvent.click(check);
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Continue on Receiver' }),
+      );
+      await screen.findByRole('button', { name: 'Retry safely' });
+      const sent = handoffConversationToStation.mock.calls[0]![2];
+      expect(sent.checkpointDigest).toBe(digest);
+      const preview = JSON.parse(String(fetch.mock.calls[0]?.[1]?.body));
+      expect(preview.reviewKey).toBe(sent.idempotencyKey);
+      expect(preview.idempotencyKey).toBeUndefined();
+      expect(JSON.stringify(sessionStorage)).not.toContain('reviewed-change');
+      first.unmount();
+      const second = renderDialog();
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Retry safely' }),
+      );
+      await screen.findByText(
+        'To retry, enable Parallel worktree changes in Settings.',
+      );
+      expect(handoffConversationToStation.mock.calls[1]![2]).toEqual(sent);
+      fireEvent.click(screen.getByRole('button', { name: 'Retry safely' }));
+      await waitFor(() =>
+        expect(second.onContinuedOnStation).toHaveBeenCalledOnce(),
+      );
+      expect(handoffConversationToStation.mock.calls[2]![2]).toEqual(sent);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  test('a busy source during recovery keeps the unconfirmed import key', async () => {
+    handoffConversationToStation
+      .mockRejectedValueOnce(
+        Object.assign(new Error('Lost reply'), {
+          status: 502,
+          outcome: 'indeterminate',
+        }),
+      )
+      .mockRejectedValueOnce(
+        Object.assign(new Error('Busy'), {
+          status: 409,
+          code: 'conversation_handoff_predecessor_busy',
+        }),
+      )
+      .mockResolvedValueOnce(receipt);
+    const { onContinuedOnStation } = renderDialog();
+    await chooseReceiver();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Continue on Receiver' }),
+    );
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Retry safely' }),
+    );
+    expect(
+      await screen.findByText('Wait for this chat to finish, then retry.'),
+    ).toBeTruthy();
+    expect(onContinuedOnStation).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry safely' }));
+    await waitFor(() => expect(onContinuedOnStation).toHaveBeenCalledTimes(1));
+    expect(handoffConversationToStation.mock.calls[2]![2]).toEqual(
+      handoffConversationToStation.mock.calls[0]![2],
+    );
   });
 
   test("the source Station's definite refusal, read by the real client, is shown and the next attempt is a new request", async () => {

@@ -10,6 +10,16 @@ import type { TaskRoomAttachment } from './project-task-room.js';
 
 export const TASK_ROOM_WORK_VERSION = 'station.task-room-work/v1' as const;
 
+/**
+ * Bounds for selected review comments. These equal the matching
+ * `TASK_REVIEW_LIMITS` entries; a contract test keeps them in step. They live
+ * here so shared work parsing does not load the full review contract.
+ */
+export const SHARED_REVIEW_SELECTION_LIMITS = Object.freeze({
+  eventsPerThread: 200,
+  bodyChars: 4000,
+});
+
 export const TASK_ROOM_CONTEXT_VERSION =
   'station.task-room-context/v1' as const;
 export interface TaskRoomContextReference {
@@ -74,7 +84,7 @@ export type TaskRoomWorkOutcome =
       reason: 'access' | 'conflict' | 'capacity' | 'input' | 'context';
     };
 
-// UNWIRED(#4659): negotiation only; no shared runtime is mounted yet.
+// Shared Task agents negotiate these independently of personal Task work.
 export const TASK_ROOM_SHARED_WORK_VERSION =
   'station.task-room-shared-work/v1' as const;
 export const TASK_ROOM_SHARED_CONTEXT_VERSION =
@@ -100,6 +110,15 @@ export interface SharedResultRef extends SharedThreadRef {
   /** SHA-256 of the published UTF-8 markdown, including any truncation notice. */
   contentDigest: string;
 }
+export interface SharedAnswerAcceptance {
+  reference: SharedResultRef;
+  approverId: string;
+  acceptedAt: string;
+}
+export interface SharedAnswerDecisions {
+  canApprove: boolean;
+  accepted: readonly SharedAnswerAcceptance[];
+}
 export interface SharedContextSelection {
   version: typeof TASK_ROOM_SHARED_CONTEXT_VERSION;
   brief: { documentRevision: string; digest: string };
@@ -111,7 +130,18 @@ export interface SharedContextSnapshot {
   brief: TaskRoomContextSnapshot;
   results: readonly { reference: SharedResultRef; markdown: string }[];
 }
+export interface SharedReviewSelectionItem {
+  readonly threadId: string;
+  /** One-based position in the full append-only history, including state changes. */
+  readonly ordinal: number;
+  readonly body: string;
+}
+
 export interface SharedAgentRequest {
+  /** Required on new submissions. Earlier v1 journal entries omit this field. */
+  expectedDefinitionFingerprint?: string;
+  /** Only selected comments on a single exact published answer. */
+  review?: readonly SharedReviewSelectionItem[];
   version: typeof TASK_ROOM_SHARED_WORK_VERSION;
   expectedActorId: string;
   taskCreatedAt: string;
@@ -137,6 +167,8 @@ export interface SharedWorkRefusalReply extends SharedWithdrawalCommand {
     | 'input'
     | 'context'
     | 'capacity'
+    | 'definition'
+    | 'thread'
     | 'conflict'
     | 'unavailable';
 }
@@ -148,6 +180,7 @@ export type SharedWorkCapability =
       resultVersion: typeof TASK_ROOM_SHARED_RESULT_VERSION;
       mode: 'model-only';
       nextTurn: 'durable';
+      definitionBinding: 'required';
       agents: readonly {
         agentId: string;
         definitionFingerprint: string;
@@ -214,11 +247,20 @@ const threadKeys = [
   'conversationId',
   'originSessionId',
 ] as const;
-function threadFields(value: Record<string, unknown>): boolean {
+/** Check the identity fields shared by requests, threads and recovery reads. */
+export function hasSharedTaskIdentity(
+  value: unknown,
+): value is SharedTaskIdentity {
   return (
+    sharedObject(value) &&
     sharedText(value.projectId, 160) &&
     sharedText(value.taskId, 160) &&
-    timestamp(value.taskCreatedAt) &&
+    timestamp(value.taskCreatedAt)
+  );
+}
+function threadFields(value: Record<string, unknown>): boolean {
+  return (
+    hasSharedTaskIdentity(value) &&
     sharedText(value.conversationId, 160) &&
     sharedText(value.originSessionId, 160)
   );
@@ -238,9 +280,7 @@ export function isSharedWithdrawalCommand(
     ]) &&
     value.version === TASK_ROOM_SHARED_WORK_VERSION &&
     sharedText(value.expectedActorId, 512) &&
-    sharedText(value.projectId, 160) &&
-    sharedText(value.taskId, 160) &&
-    timestamp(value.taskCreatedAt) &&
+    hasSharedTaskIdentity(value) &&
     sharedText(value.operationId, 160) &&
     digest(value.inputDigest)
   );
@@ -266,12 +306,12 @@ export function isSharedWorkRefusalReply(
       value.reason === 'input' ||
       value.reason === 'context' ||
       value.reason === 'capacity' ||
+      value.reason === 'definition' ||
+      value.reason === 'thread' ||
       value.reason === 'conflict' ||
       value.reason === 'unavailable') &&
     sharedText(value.expectedActorId, 512) &&
-    sharedText(value.projectId, 160) &&
-    sharedText(value.taskId, 160) &&
-    timestamp(value.taskCreatedAt) &&
+    hasSharedTaskIdentity(value) &&
     sharedText(value.operationId, 160) &&
     digest(value.inputDigest)
   );
@@ -301,6 +341,16 @@ export function isSharedResultRef(value: unknown): value is SharedResultRef {
     digest(value.contentDigest)
   );
 }
+export function isSharedAnswerAcceptance(
+  value: unknown,
+): value is SharedAnswerAcceptance {
+  return (
+    closed(value, ['reference', 'approverId', 'acceptedAt']) &&
+    isSharedResultRef(value.reference) &&
+    sharedText(value.approverId, 256) &&
+    timestamp(value.acceptedAt)
+  );
+}
 export function isSharedContextSelection(
   value: unknown,
 ): value is SharedContextSelection {
@@ -315,11 +365,44 @@ export function isSharedContextSelection(
     value.results.every(isSharedResultRef)
   );
 }
+export function sharedReviewSelectionText(value: unknown): string | undefined {
+  if (!Array.isArray(value) || !value.length || value.length > 8) return;
+  const seen = new Set<string>();
+  const lines = ['Selected review comments:'];
+  for (const item of value) {
+    if (
+      !closed(item, ['threadId', 'ordinal', 'body']) ||
+      typeof item.threadId !== 'string' ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+        item.threadId,
+      ) ||
+      typeof item.ordinal !== 'number' ||
+      !Number.isSafeInteger(item.ordinal) ||
+      item.ordinal < 1 ||
+      item.ordinal > SHARED_REVIEW_SELECTION_LIMITS.eventsPerThread ||
+      !boundedText(item.body, SHARED_REVIEW_SELECTION_LIMITS.bodyChars) ||
+      !item.body.trim()
+    )
+      return;
+    const key = item.threadId + ':' + item.ordinal;
+    if (seen.has(key)) return;
+    seen.add(key);
+    lines.push(lines.length + '. ' + JSON.stringify(item.body));
+  }
+  const text = lines.join('\n');
+  return new TextEncoder().encode(text).length <= 8192 ? text : undefined;
+}
+
 export function isSharedAgentRequest(
   value: unknown,
 ): value is SharedAgentRequest {
   if (
+    !sharedObject(value) ||
     !closed(value, [
+      ...('review' in value ? ['review'] : []),
+      ...('expectedDefinitionFingerprint' in value
+        ? ['expectedDefinitionFingerprint']
+        : []),
       'version',
       'expectedActorId',
       'taskCreatedAt',
@@ -335,13 +418,29 @@ export function isSharedAgentRequest(
     !timestamp(value.taskCreatedAt) ||
     !sharedText(value.operationId, 160) ||
     !sharedText(value.agentId, 160) ||
+    ('expectedDefinitionFingerprint' in value &&
+      (typeof value.expectedDefinitionFingerprint !== 'string' ||
+        !/^sha256:[0-9a-f]{64}$/.test(value.expectedDefinitionFingerprint))) ||
     !sharedText(value.modelId, 512) ||
     !boundedText(value.prompt, 12000) ||
     !isSharedContextSelection(value.context)
   )
     return false;
   if (!sharedObject(value.target)) return false;
-  if (value.target.kind === 'new-thread') return closed(value.target, ['kind']);
+  if (value.target.kind === 'new-thread')
+    return !('review' in value) && closed(value.target, ['kind']);
+  if ('review' in value) {
+    const [answer] = value.context.results;
+    const thread = value.target.thread;
+    if (
+      !sharedReviewSelectionText(value.review) ||
+      value.context.results.length !== 1 ||
+      !answer ||
+      !isSharedThreadRef(thread) ||
+      threadKeys.some((key) => answer[key] !== thread[key])
+    )
+      return false;
+  }
   return (
     value.target.kind === 'thread' &&
     closed(value.target, ['kind', 'thread']) &&

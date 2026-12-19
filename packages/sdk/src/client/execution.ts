@@ -25,12 +25,6 @@ import {
   type StagedConversationHandoff,
   type TurnDeliveryInspection,
 } from '@kontourai/station-contracts/orchestration';
-import {
-  type PeerConversationHandoffReceiptV1,
-  type PeerConversationHandoffRequestV1,
-  parsePeerChatTargetRefusal,
-  parsePeerConversationHandoffReceipt,
-} from '@kontourai/station-contracts/peer-chat';
 import type {
   SkillExperienceInventoryV1,
   SkillExperienceStartInputV1,
@@ -46,10 +40,13 @@ import {
   StationHttpError,
 } from './api-error-message';
 import { ChatHttpError } from './chatHttpError';
+import {
+  chatRefusal,
+  providerTurnIdentityUnavailable,
+  readExecutionBody,
+} from './execution-response';
 import { type ClientRequestOptions, getJson, mutateJson } from './http';
-import { rethrowDeadline } from './request-deadline';
 import { chooseSentTurnKey, rememberSentTurnKey } from './sent-turn-key';
-import { hasStationEnvelopeMarker, isStationAnswer } from './station-envelope';
 /**
  * #2436: an approval-posture decision a send carries (a pick made before the
  * chat had a session, or while offline), and its compare-and-set basis: the
@@ -66,7 +63,11 @@ export type ApprovalPickCarry =
     };
 
 export type ForegroundMessageInput = ForegroundMessageFields &
-  ApprovalPickCarry & { skillExperience?: SkillExperienceStartInputV1 };
+  ApprovalPickCarry & {
+    skillExperience?: SkillExperienceStartInputV1;
+    /** Restricted first sends require a route older hosts cannot silently downgrade. */
+    initialChatMemoryMode?: import('@kontourai/station-contracts/knowledge-memory').InitialChatMemoryMode;
+  };
 
 interface ForegroundMessageFields extends CoordinatorForegroundTurnContext {
   /** Hold an eligible follow-up in the server inbox if the conversation is busy. */
@@ -98,6 +99,8 @@ interface ForegroundMessageFields extends CoordinatorForegroundTurnContext {
 export interface ForegroundMessageReceipt {
   conversationId: string;
   sessionId: string;
+  /** Only on the fresh foreground response when Station confirmed a pending proposal. */
+  privateMemory?: 'pending-review';
   /** Exact provider identity required for accepted outbound settlement. */
   providerTurnId: string;
   target: { kind: 'agent'; id: AgentId };
@@ -216,71 +219,6 @@ function snapshotExecutionOptions(
     : undefined;
 }
 
-/** A refused execution request, marked with whether Station answered it. */
-function chatRefusal(
-  response: Response,
-  body: unknown,
-  fallback: string,
-  binding?: {
-    apiBase: string;
-    mutationKey?: string;
-    opts?: ClientRequestOptions;
-  },
-): ChatHttpError {
-  const relay =
-    binding &&
-    /\/api\/environments\/peers\/([^/]+)\/chat-api$/.exec(binding.apiBase);
-  const observation =
-    relay &&
-    binding?.opts?.requestScope &&
-    response.status === 424 &&
-    hasStationEnvelopeMarker(response)
-      ? parsePeerChatTargetRefusal(body, {
-          environmentId: decodeURIComponent(relay[1]!),
-          mutationKey: binding.mutationKey,
-        })
-      : null;
-  const stationEnvelope = relay
-    ? !!observation ||
-      (hasStationEnvelopeMarker(response) &&
-        [401, 403].includes(response.status))
-    : isStationAnswer(response, body);
-  return new ChatHttpError(
-    envelopeError(response, body, fallback),
-    stationEnvelope,
-  );
-}
-
-/**
- * The parsed body. A failure whose body is not JSON (a proxy's HTML 502)
- * throws a `ChatHttpError` with the status it arrived under (#2708); an
- * unreadable 2xx is a protocol failure and rethrows the parse error.
- */
-async function readExecutionBody(response: Response): Promise<unknown> {
-  try {
-    return await response.json();
-  } catch (error) {
-    rethrowDeadline(error);
-    if (!response.ok) {
-      const failed = `Execution API error: ${response.status}`;
-      throw chatRefusal(response, undefined, failed);
-    }
-    throw error;
-  }
-}
-
-function providerTurnIdentityUnavailable(message: string): ChatHttpError & {
-  outcome: 'indeterminate';
-} {
-  const error = new ChatHttpError(
-    409,
-    message,
-    FOREGROUND_MESSAGE_INDETERMINATE_CODE,
-  ) as ChatHttpError & { outcome: 'indeterminate' };
-  error.outcome = 'indeterminate';
-  return error;
-}
-
 function indeterminateDetail(
   result: ExecutionErrorResponse,
 ): ForegroundMessageIndeterminate | null {
@@ -386,6 +324,17 @@ export async function sendExecutionMessageWithInventory(
   opts = snapshotExecutionOptions(opts);
   const clientTurnId = chooseSentTurnKey(input.clientTurnId);
   try {
+    const mode = input.initialChatMemoryMode;
+    if (
+      mode !== undefined &&
+      ((mode !== 'read-only' && mode !== 'temporary') ||
+        input.automaticBackground ||
+        input.whenBusy ||
+        input.mcpPromptOrigin ||
+        input.target.environment?.kind !== 'current')
+    ) {
+      throw new Error('Choose private memory for a new chat on this Station.');
+    }
     if (input.skillExperience) {
       if (input.automaticBackground)
         throw new Error(
@@ -411,8 +360,13 @@ export async function sendExecutionMessageWithInventory(
         );
     }
     const { automaticBackground, ...body } = input;
+    const route = mode
+      ? '/with-private-memory'
+      : automaticBackground
+        ? '/background'
+        : '';
     const response = await mutateJson(
-      `${apiBase}/api/orchestration/chat${automaticBackground ? '/background' : ''}`,
+      `${apiBase}/api/orchestration/chat${route}`,
       'POST',
       opts,
       { ...body, clientTurnId },
@@ -472,6 +426,11 @@ export async function queueExecutionMessage(
 ): Promise<QueuedFollowUpResult> {
   opts = snapshotExecutionOptions(opts);
   input = { ...input };
+  if (
+    'initialChatMemoryMode' in input &&
+    input.initialChatMemoryMode !== undefined
+  )
+    throw new Error('Private memory choices cannot be queued as a follow-up.');
   const { automaticBackground, ...body } = input;
   const response = await mutateJson(
     `${apiBase}/api/orchestration/chat${automaticBackground ? '/background' : ''}`,
@@ -784,47 +743,6 @@ export async function handoffExecutionMessage(
   return receipt as ForegroundMessageReceipt & {
     handoff: ConversationHandoffReceipt;
   };
-}
-
-/**
- * Continue a conversation on a paired Station. Its own Station sends the
- * conversation's bounded text history there, and the paired Station saves it
- * as a new conversation for the same Agent. No turn is sent: the caller sends
- * the first one through that Station's connection to the returned
- * conversation. A same-key retry returns the same conversation.
- */
-export async function handoffConversationToStation(
-  apiBase: string,
-  environmentId: string,
-  input: PeerConversationHandoffRequestV1,
-  opts?: ClientRequestOptions,
-): Promise<PeerConversationHandoffReceiptV1> {
-  const response = await mutateJson(
-    `${apiBase}/api/environments/peers/${encodeURIComponent(environmentId)}/conversation-handoffs`,
-    'POST',
-    opts,
-    input,
-  );
-  const result = (await readExecutionBody(response)) as {
-    success?: boolean;
-    data?: unknown;
-  };
-  if (!response.ok || result?.success !== true)
-    throw chatRefusal(
-      response,
-      result,
-      'The paired Station did not take this chat.',
-      { apiBase, opts },
-    );
-  const receipt = parsePeerConversationHandoffReceipt(result.data, {
-    environmentId,
-  });
-  // A success this client cannot read may still have created the chat there.
-  if (!receipt)
-    throw providerTurnIdentityUnavailable(
-      "The paired Station didn't confirm the handoff. Retrying won't create a second chat.",
-    );
-  return receipt;
 }
 
 /** Observe durable handoff effect truth without replaying mutable target setup. */

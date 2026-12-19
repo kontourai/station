@@ -23,6 +23,7 @@ import {
 } from '@kontourai/station-contracts/managed-policy';
 import { Agent, AgentRegistry, VoltOpsClient } from '@voltagent/core';
 import { MockLanguageModelV3 } from 'ai/test';
+import { Hono } from 'hono';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
 import { ensureStationHomeSchema } from '../../domain/home-schema-gate.js';
@@ -64,18 +65,10 @@ vi.mock(
   },
 );
 
-vi.mock('../frameworks/voltagent-hono-runtime.js', () => ({
-  stationHonoServer: vi.fn((config: any) => () => ({
+vi.mock('../bootstrap/station-http-server.js', () => ({
+  stationHttpServer: vi.fn((config: any) => ({
     start: vi.fn(async () => {
-      const handlers = new Proxy({}, { get: () => vi.fn() }) as Record<
-        string,
-        () => void
-      >;
-      await config.configureFullApp({
-        app: { routes: [] },
-        routes: handlers,
-        middlewares: handlers,
-      });
+      await config.configure(new Hono());
       return { port: 0 };
     }),
     stop: vi.fn(async () => {}),

@@ -11,7 +11,7 @@ import { useIsMobile } from '../hooks/useIsMobile';
 import type { DockMode } from '../types';
 import { isShallowEqual } from '../utils/isShallowEqual';
 import type { OpenFilePreviewIntent } from '../workspace-panes/openFilePreviewIntent';
-import type { NavigationState } from './navigation-store';
+import type { ActiveChatHistory, NavigationState } from './navigation-store';
 import { navigationStore, parseNavigationTarget } from './navigation-store';
 
 export { navigationStore } from './navigation-store';
@@ -42,7 +42,7 @@ export type NavigationActions = {
     },
   ) => void;
   setConversation: (id: string | null) => void;
-  setActiveChat: (id: string | null) => void;
+  setActiveChat: (id: string | null, intent?: ActiveChatHistory) => void;
   setDockState: (open: boolean, maximized?: boolean) => void;
   collapseMaximizedDock: () => void;
   setDockMode: (mode: DockMode) => void;
@@ -120,9 +120,12 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
     navigationStore.setConversation(id);
   }, []);
 
-  const setActiveChat = useCallback((id: string | null) => {
-    navigationStore.setActiveChat(id);
-  }, []);
+  const setActiveChat = useCallback(
+    (id: string | null, intent?: ActiveChatHistory) => {
+      navigationStore.setActiveChat(id, intent);
+    },
+    [],
+  );
 
   const setDockState = useCallback((open: boolean, maximized?: boolean) => {
     navigationStore.setDockState(open, maximized);
@@ -310,4 +313,29 @@ export function useNavigationActions(): NavigationActions {
  */
 export function useNavigationOptional() {
   return useContext(NavigationContext);
+}
+
+/**
+ * Whether a click on an `<a>` is the plain left-click whose default navigation
+ * we are allowed to replace. A modified click is the browser's own "open in a
+ * new tab/window/download" gesture: intercepting it would both break that
+ * gesture and record an acknowledgement for a row the user never left, so
+ * those clicks fall through to the anchor's untouched default.
+ */
+export function isPlainLeftClick(event: {
+  button: number;
+  metaKey: boolean;
+  ctrlKey: boolean;
+  shiftKey: boolean;
+  altKey: boolean;
+  defaultPrevented: boolean;
+}): boolean {
+  return (
+    !event.defaultPrevented &&
+    event.button === 0 &&
+    !event.metaKey &&
+    !event.ctrlKey &&
+    !event.shiftKey &&
+    !event.altKey
+  );
 }

@@ -501,7 +501,9 @@ test.describe('Project Sidebar', () => {
     await expect(dialog.getByRole('button', { name: /Coding/ })).toBeVisible({
       timeout: 5_000,
     });
-    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await dialog
+      .getByRole('button', { name: 'Close layout picker', exact: true })
+      .click();
 
     const requestsAfterClose = catalogRequests;
     // Proving the absence of the former timer-driven request requires

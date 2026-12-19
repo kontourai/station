@@ -16,12 +16,18 @@ import { isObjectRecord } from './record-guard.js';
 import type { SettingValueDescriptor } from './settings-registry.js';
 
 export interface FeatureSettings {
+  toastMode?: 'all' | 'important' | 'quiet';
   /** Text-to-speech readback of the latest agent response via the active TTS provider. */
   ttsReadbackEnabled: boolean;
   /** Subscribe to Web Push notifications for high-priority alerts. */
   pushNotificationsEnabled: boolean;
   /** Show the global voice pill for speech-to-speech (S2S) sessions. */
   voiceS2SEnabled: boolean;
+  /** Voice URI on the current device. An empty string uses the system default. */
+  speechVoice?: string;
+  speechRate?: number;
+  /** Browser voice URI by Station connection and agent slug on this device. */
+  agentVoices?: Record<string, string>;
   /** Show mobile pairing QR code and network discovery in Settings. */
   mobilePairingEnabled: boolean;
   /** Reveal streamed assistant text at a steady paint cadence on this device. */
@@ -114,14 +120,18 @@ export interface InboxSectionsState {
   external?: boolean;
 }
 
-/**
- * kontourai/station-archive#3314: the project sidebar's "Open chats" and "Drafts"
- * sections — each independently collapsible AND removable from the sidebar
- * altogether. Boolean fields on purpose (not a tri-state enum), so the
- * device-settings store's shared composite boolean-field validator covers
- * imported values without a bespoke check.
- */
-export interface SidebarSectionsState {
+export const SIDEBAR_SECTION_IDS = [
+  'shortcuts',
+  'orbit',
+  'projects',
+  'apps',
+] as const;
+export type SidebarSectionId = (typeof SIDEBAR_SECTION_IDS)[number];
+
+/** True folds the named section. Preserve the older chat and draft choices. */
+export interface SidebarSectionsState
+  extends Partial<Record<SidebarSectionId, boolean>> {
+  order?: SidebarSectionId[];
   openChatsCollapsed: boolean;
   openChatsHidden: boolean;
   draftsCollapsed: boolean;
@@ -362,15 +372,11 @@ export const FONT_CHOICE_PATTERN =
   '^(?:[a-z][a-z-]{1,23}|custom:[^\\r\\n]{1,64})$';
 
 /**
- * Interface motion (#4692). `system`, the default, follows the device's
- * `prefers-reduced-motion`; `reduce` reduces motion on this interface even
- * when the device does not ask for it.
+ * System and Expressive both respect the device's reduced-motion preference.
+ * Reduced also limits motion on devices that allow it.
  */
-export type MotionPreference = 'system' | 'reduce';
-export const MOTION_PREFERENCES = [
-  'system',
-  'reduce',
-] as const satisfies readonly MotionPreference[];
+export const MOTION_PREFERENCES = ['system', 'reduce', 'expressive'] as const;
+export type MotionPreference = (typeof MOTION_PREFERENCES)[number];
 
 export interface DeviceSettings {
   theme: ThemePreference;
@@ -395,7 +401,7 @@ export interface DeviceSettings {
   colorThemeAccent: string | null;
   /** Text size and spacing density; see {@link DensityPreference}. */
   density: DensityPreference;
-  /** Whether motion follows the device or is reduced; see {@link MotionPreference}. */
+  /** Interface motion preference; see {@link MotionPreference}. */
   motion: MotionPreference;
   /** Interface text size in percent of the type scale; see {@link TEXT_SIZE_DEFAULT}. */
   textSize: number;
@@ -412,6 +418,7 @@ export interface DeviceSettings {
   chatDockAutoHide: boolean;
   chatDockHeight: number;
   chatDockWidth: number;
+  chatInboxWidth: number;
   diffStyle: 'unified' | 'split';
   diffWrap: boolean;
   /**
@@ -422,6 +429,13 @@ export interface DeviceSettings {
   inboxStatus: InboxStatusFilter;
   inboxOpen: boolean;
   inboxSections: InboxSectionsState;
+  chatRowDetails: {
+    subagents: boolean;
+    pullRequests: boolean;
+    issues: boolean;
+    browserTabs: boolean;
+    engine: boolean;
+  };
   chatDetailsCollapsed: Partial<Record<'setup' | 'usage' | 'work', boolean>>;
   /** archive#3314: sidebar "Open chats"/"Drafts" collapse + removal state. */
   sidebarSections: SidebarSectionsState;
@@ -440,6 +454,10 @@ export interface DeviceSettings {
   chatShowReasoning: boolean;
   /** Allow expanding tool calls to view arguments/results. */
   chatShowToolDetails: boolean;
+  showEstimatedCosts: boolean;
+  replySignature: Partial<
+    Record<'model' | 'cost' | 'duration' | 'tokens' | 'time', boolean>
+  >;
   /**
    * Chat message font size in px. `null` means "follow the Station-configured
    * default" (`AppConfig.defaultChatFontSize`) — a number is stored only once
@@ -498,7 +516,9 @@ export interface DeviceSettings {
    * /developer deep links keep working when off. Never had a prior key: Developer was previously always visible.
    */
   developerToolsEnabled: boolean;
+  accountDisplay?: Record<string, string>;
   /** Developer-only UI previews, independently opted in on this device. */
+  experimentalAccountEnabled?: boolean;
   experimentalFlowEnabled?: boolean;
   experimentalReadinessEnabled?: boolean;
   experimentalTrustEnabled?: boolean;
@@ -869,8 +889,8 @@ export const DEVICE_SETTINGS_REGISTRY = [
     scope: 'account',
     descriptor: { kind: 'enum', values: MOTION_PREFERENCES },
     label: 'Motion',
-    help: 'System follows this device’s reduced-motion setting; Reduced keeps animations to a minimum.',
-    description: 'Interface motion: follow the device, or always reduce.',
+    help: 'Station limits animations when you choose Reduced or your device requests less motion.',
+    description: 'Interface motion preference.',
     defaultValue: 'system',
   }),
   // Per device, not per account: a size and an installed font belong to the
@@ -979,6 +999,15 @@ export const DEVICE_SETTINGS_REGISTRY = [
     defaultValue: 400,
   }),
   defineDeviceSetting({
+    key: 'chatInboxWidth',
+    scope: 'device',
+    descriptor: { kind: 'number', integer: true },
+    label: 'Chats column width',
+    help: 'The Chats column reopens at this width on this device.',
+    description: 'Last committed Chats column width in pixels.',
+    defaultValue: 300,
+  }),
+  defineDeviceSetting({
     key: 'diffStyle',
     scope: 'account',
     descriptor: { kind: 'enum', values: ['unified', 'split'] },
@@ -1043,6 +1072,21 @@ export const DEVICE_SETTINGS_REGISTRY = [
     defaultValue: DEFAULT_INBOX_SECTIONS,
   }),
   defineDeviceSetting({
+    key: 'chatRowDetails',
+    scope: 'device',
+    descriptor: { kind: 'composite' },
+    label: 'Row details',
+    help: 'Choose which details appear on Chats rows on this device.',
+    description: 'The details shown at the end of each Chats row.',
+    defaultValue: {
+      subagents: true,
+      pullRequests: true,
+      issues: false,
+      browserTabs: false,
+      engine: true,
+    },
+  }),
+  defineDeviceSetting({
     key: 'chatDetailsCollapsed',
     scope: 'device',
     descriptor: { kind: 'composite' },
@@ -1056,9 +1100,8 @@ export const DEVICE_SETTINGS_REGISTRY = [
     scope: 'device',
     descriptor: { kind: 'composite' },
     label: 'Sidebar sections',
-    help: 'The sidebar’s Open chats and Drafts sections reopen as you left them on this device.',
-    description:
-      'Collapsed and removed state of the sidebar Open chats and Drafts sections.',
+    help: 'Keep the sidebar order and collapsed sections on this device.',
+    description: 'Sidebar section order and visibility.',
     // archive#3314 — new sections state; never had a pre-unification key.
     defaultValue: DEFAULT_SIDEBAR_SECTIONS,
   }),
@@ -1194,6 +1237,24 @@ export const DEVICE_SETTINGS_REGISTRY = [
     defaultValue: true,
   }),
   defineDeviceSetting({
+    key: 'showEstimatedCosts',
+    scope: 'device',
+    descriptor: { kind: 'boolean' },
+    label: 'Show estimated costs',
+    help: 'Show estimated costs alongside reported costs on this device.',
+    description: 'Display cost estimates marked est.',
+    defaultValue: true,
+  }),
+  defineDeviceSetting({
+    key: 'replySignature',
+    scope: 'device',
+    descriptor: { kind: 'composite' },
+    label: 'Reply signature',
+    help: 'Choose reply fields.',
+    description: 'Choose reply fields.',
+    defaultValue: {},
+  }),
+  defineDeviceSetting({
     key: 'chatReturnBehavior',
     scope: 'device',
     descriptor: { kind: 'enum', values: ['auto', 'send', 'newline'] },
@@ -1304,6 +1365,24 @@ export const DEVICE_SETTINGS_REGISTRY = [
       'Show Developer navigation and independent opt-ins for experimental Flow delivery, Veritas readiness, and Trust tools on this device. Deep links to /developer keep working either way.',
     // archive#3313: developer surfaces are opt-in; which navigation entries a
     // device shows is that device's preference, with account scope while signed in.
+    defaultValue: false,
+  }),
+  defineDeviceSetting({
+    key: 'accountDisplay',
+    scope: 'device',
+    descriptor: { kind: 'composite' },
+    label: 'Account appearance and usage views',
+    help: 'Keep display preferences and saved usage views on this device.',
+    description: 'Local account appearance and saved usage views.',
+    defaultValue: {},
+  }),
+  defineDeviceSetting({
+    key: 'experimentalAccountEnabled',
+    scope: 'device',
+    descriptor: { kind: 'boolean' },
+    label: 'Account and usage preview',
+    help: 'Try separate account, usage and access pages on this device.',
+    description: 'Open your account menu to browse usage and manage access.',
     defaultValue: false,
   }),
   defineDeviceSetting({
@@ -1482,6 +1561,7 @@ export const DEVICE_SETTINGS_PRIOR_KEYS: readonly string[] =
 export const DIRECT_MANIPULATION_DEVICE_KEYS = [
   'chatDockHeight',
   'chatDockWidth',
+  'chatInboxWidth',
   'regionArrangement',
   'layoutPanels',
   'dockSlotPlacement',
@@ -1528,12 +1608,15 @@ export const PREFERENCE_DEVICE_KEYS = [
   'diffStyle',
   'diffWrap',
   'inboxStatus',
+  'chatRowDetails',
   'sidebarSections',
   'shortcutOverrides',
   'skillShortcuts',
   'modelPickerPreferences',
   'chatShowReasoning',
   'chatShowToolDetails',
+  'showEstimatedCosts',
+  'replySignature',
   'chatFontSize',
   'chatAnswerWidth',
   'chatReturnBehavior',
@@ -1542,6 +1625,8 @@ export const PREFERENCE_DEVICE_KEYS = [
   'openLastStationOnLaunch',
   'terminalScreenReader',
   'developerToolsEnabled',
+  'accountDisplay',
+  'experimentalAccountEnabled',
   'experimentalFlowEnabled',
   'experimentalReadinessEnabled',
   'experimentalTrustEnabled',

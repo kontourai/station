@@ -10,7 +10,10 @@
   isolation: isolate;
 }
 
-#chat-dock .chat-message-anchor[data-history-entry] > .message-row {
+/* History is shown, not arriving: wherever a transcript renders (the dock,
+   the chat workspace pane, a child's transcript), a row the conversation
+   already had stays still when it mounts or scrolls back into view. */
+.chat-message-anchor[data-history-entry] > .message-row {
   animation-name: none;
 }
 
@@ -95,36 +98,25 @@
   color: var(--error-text, var(--text-primary));
 }
 
-.message__model-badge {
-  font-family: var(--font-mono);
-  font-size: 0.64em;
-  color: var(--text-muted);
-  margin-bottom: 4px;
-  font-style: italic;
-  opacity: 0.6;
+.message__model-badge,
+.message__model-claim {
+  font-size: max(var(--st-meta), var(--st-chip-label-min));
+  color: var(--text-secondary);
+  line-height: var(--st-leading);
+  overflow-wrap: anywhere;
 }
 
-/* ── Envelope-sourced model claims (archive#1434) ──
-   Replaces the bare badge above on a row whose turn provenance envelope is
-   readable. Each claim carries its own label, because the envelope models
-   "what Station requested" and "what the engine reported" as separate
-   facts: a row may state both, and neither may be shown unlabelled. Wraps
-   rather than truncating — a model id the reader can't finish reading is
-   the kind of half-fact this surface exists to avoid. */
+.message__model-badge,
+.message__model-claims {
+  margin-bottom: var(--k-space-1);
+}
+
 .message__model-claims {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   gap: 2px 10px;
-  margin-bottom: 4px;
   min-width: 0;
-}
-
-.message__model-claim {
-  font-family: var(--font-mono);
-  font-size: 0.64em;
-  color: var(--text-secondary);
-  overflow-wrap: anywhere;
 }
 
 /* Not `text-transform`, and the label/value gap is a real space in the JSX
@@ -177,6 +169,7 @@
   margin-top: var(--k-space-1);
 }
 .message.user .load-full-content {
+  background: transparent;
   color: inherit;
   border-color: currentColor;
 }
@@ -384,15 +377,30 @@
   margin: 0 12px 8px;
 }
 
+/* Keep the collapsed disclosure reachable in a short dock. Expanded
+   diagnostics can give space back and scroll inside the banner. */
+.chat-dock__body > .chat-dock__session-failure:has(details:not([open])) {
+  flex-shrink: 0;
+}
+
 /* The banner steps aside (the composer's own line repeats what failed). The
    transcript only gives up its padding and shrinks to nothing: it is never
    taken out of the layout, so a stale reading cannot remove the conversation. */
-.chat-dock__body[data-composer-priority] > .chat-dock__session-failure {
+.chat-dock__body[data-composer-priority=""] > .chat-dock__session-failure {
   display: none;
 }
 
 .chat-dock__body[data-composer-priority] > .chat-messages {
   padding-block: 0;
+}
+
+/* Yield to the fixed Send row when a failure shares the dock. Keep the
+   normal draft sizing path for a dock without a failure banner. */
+.chat-dock__body
+  > .chat-dock__session-failure
+  ~ .chat-input
+  .chat-input__textarea-wrapper {
+  flex-shrink: 1;
 }
 
 .chat-error-details {
@@ -650,15 +658,25 @@
 }
 .message-row--compact:not(.message-row--user) > .message-meta {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: flex-end;
   gap: var(--k-space-1);
   margin-top: -10px;
 }
+.message-meta > .message-action-bar__meta {
+  flex-basis: auto;
+}
+.message-meta__controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--k-space-1);
+  margin-inline-start: auto;
+}
 .message-meta__time {
-  /* The timestamp keeps its one line; the Basis chip beside it shrinks. */
   flex: none;
-  margin-left: auto;
+  margin-inline-start: var(--k-space-1);
   white-space: nowrap;
   color: var(--k-text-muted);
   font-size: var(--k-text-xs);
@@ -672,14 +690,14 @@
 
 /* Narration a folded turn moved into its sheet, between the calls it was
    written between: the transcript's own prose, quieter than the answer. */
-.tool-call-batch-sheet__note {
+.tool-call-batch__note {
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
 }
-.tool-call-batch-sheet__note > :first-child {
+.tool-call-batch__note > :first-child {
   margin-top: 0;
 }
-.tool-call-batch-sheet__note > :last-child {
+.tool-call-batch__note > :last-child {
   margin-bottom: 0;
 }
 
@@ -780,8 +798,7 @@
 .message-details__lead > .message-attribution {
   margin: 0;
 }
-/* The sheet states the model as a chip beside the engine and Station chips,
-   in their type and weight, rather than the bubble's small monospace line. */
+/* Match the engine and Station chips in the details sheet. */
 .message-details__lead .message__model-claims {
   margin: 0;
   gap: var(--k-space-1);
@@ -792,12 +809,9 @@
   background: var(--k-panel-raised);
   /* The attribution chips' text colour, in canonical tokens. */
   color: color-mix(in srgb, var(--k-text) 50%, var(--k-text-muted));
-  font-family: inherit;
-  font-size: var(--k-text-sm);
-  font-style: normal;
+  font-size: max(var(--k-text-sm), var(--st-chip-label-min));
   font-weight: 600;
   line-height: 1.4;
-  opacity: 1;
   margin: 0;
 }
 .message-details__lead .message__model-claim-label {
@@ -849,6 +863,39 @@
   min-height: 44px;
   font-size: var(--st-prose);
   color: var(--text-secondary);
+}
+
+/* The passive fallback can use the same transcript clearance as the pill
+   when it sits directly between the live transcript and the composer. */
+.chat-dock__body:not([data-composer-priority]):has(
+    > .chat-messages[data-surface="transcript"]
+  )
+  > .chat-stream-status[data-chat-stream-status]:not(:has(button)):has(
+    ~ .chat-input
+  ) {
+  position: relative;
+  z-index: var(--layer-sticky);
+  flex: none;
+  justify-content: flex-end;
+  align-items: flex-end;
+  min-height: 0;
+  height: 0;
+  padding: 0 var(--k-space-2);
+  pointer-events: none;
+}
+
+.chat-dock__body:not([data-composer-priority]):has(
+    > .chat-messages[data-surface="transcript"]
+  )
+  > .chat-stream-status[data-chat-stream-status]:not(:has(button)):has(
+    ~ .chat-input
+  )
+  > .chat-stream-status__label {
+  padding: var(--k-space-1) var(--k-space-2);
+  border: var(--k-border-thin) solid var(--k-line-strong);
+  border-radius: var(--k-radius-control);
+  background: var(--k-panel);
+  font-size: var(--k-text-sm);
 }
 
 /* #2880: the decision-delivery note can carry two sentences (a refused reply
@@ -1031,13 +1078,6 @@
   visibility: hidden;
 }
 
-.chat-dock__reader {
-  display: contents;
-}
-.chat-dock__reader[hidden] {
-  display: none;
-}
-
 /* The status row floats over the transcript's end instead of taking a line
    of the composer: a status appearing, changing or leaving resized the
    transcript above it, and a reader pinned to the end saw every row move
@@ -1098,4 +1138,32 @@
 }
 .message__turn-diff {
   height: min(60vh, 40rem);
+}
+
+/* The transcript scrolls above the hinge. Keep the composer, approvals and
+   queue in normal flow so the keyboard can reclaim the lower segment. */
+.chat-dock__body[data-laptop]:not([data-laptop-blocked]):has(> .chat-input)
+  > .chat-messages {
+  flex: 0 0 var(--fold-split-start);
+  margin-bottom: var(--fold-split-gap);
+}
+
+.chat-dock__body[data-laptop]:not([data-laptop-blocked]) > .chat-input {
+  flex: 1;
+  min-height: 0;
+  padding: var(--k-space-3);
+  padding-bottom: max(var(--k-space-3), var(--safe-bottom));
+}
+
+.chat-dock__body[data-laptop]:not([data-laptop-blocked]) .chat-input__capsule,
+.chat-dock__body[data-laptop]:not([data-laptop-blocked])
+  .chat-input__textarea-wrapper
+  > textarea {
+  flex: 1;
+  max-height: none;
+}
+
+.chat-dock__body > .chat-input[data-touch="wide"] {
+  padding-inline: var(--k-space-3);
+  padding-bottom: max(var(--k-space-3), var(--safe-bottom));
 }

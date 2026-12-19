@@ -17,6 +17,7 @@ interface ProjectSidebarNavProps {
   /** Current route path; drives the active highlight. Defaults to the live URL
    *  so callers that don't track navigation state still work. */
   activePath?: string;
+  currentPin?: boolean;
   onAfterNavigate?: () => void;
 }
 
@@ -25,6 +26,7 @@ export function ProjectSidebarNav({
   isMobile,
   navigate,
   activePath,
+  currentPin,
   onAfterNavigate,
 }: ProjectSidebarNavProps) {
   const regionModel = useRegionModelOptional();
@@ -54,7 +56,7 @@ export function ProjectSidebarNav({
     const isCurrent = destination.regionSurface
       ? (activePath ?? window.location.pathname) === '/' &&
         regionModel?.regions.main.occupant === destination.regionSurface
-      : activeDestination?.id === destination.id;
+      : activeDestination?.id === destination.id && !currentPin;
     // SHELL-05: the route chunk takes ~1.4 s to arrive on a cold destination, and
     // the row the user clicked said nothing for all of it. `pendingSurfaceId`
     // is the suspended route outlet itself, not a timer started at click, and

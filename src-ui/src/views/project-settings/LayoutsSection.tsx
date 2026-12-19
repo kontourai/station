@@ -5,7 +5,7 @@ import {
   useDeleteProjectLayoutMutation,
   useProjectLayoutsQuery,
 } from '@kontourai/station-sdk';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
@@ -16,6 +16,7 @@ import { userFacingErrorMessage } from '../../utils/errorText';
 
 export function LayoutsSection({ slug }: { slug: string }) {
   const [showAdd, setShowAdd] = useState(false);
+  const addLayoutButton = useRef<HTMLButtonElement>(null);
   const [adding, setAdding] = useState<string | null>(null);
   const [applyError, setApplyError] = useState<unknown>(null);
   const [pendingRemoval, setPendingRemoval] = useState<LayoutMetadata | null>(
@@ -73,6 +74,7 @@ export function LayoutsSection({ slug }: { slug: string }) {
       description="Add focused views for the work this project needs."
       actions={
         <Button
+          ref={addLayoutButton}
           size="sm"
           onClick={() => {
             setApplyError(null);
@@ -131,6 +133,7 @@ export function LayoutsSection({ slug }: { slug: string }) {
           title="Add layout"
           subtitle="Pick a view to add to this project."
           closeLabel="Close layout picker"
+          returnFocusTarget={addLayoutButton.current}
           onClose={() => setShowAdd(false)}
         >
           <ProjectLayoutCatalog

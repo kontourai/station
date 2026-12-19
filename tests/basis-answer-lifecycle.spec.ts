@@ -2,6 +2,7 @@ import { readFileSync, rmSync } from 'node:fs';
 import type { Server } from 'node:http';
 import { join } from 'node:path';
 import type { StationAnswerAssessmentReadTarget } from '@kontourai/station-contracts/answer-assessment';
+import type { AnySessionInventoryProjection } from '@kontourai/station-contracts/session-inventory';
 import type { StationBasisProjection } from '@kontourai/station-contracts/task-basis';
 import type { TaskTurnReferenceProjection } from '@kontourai/station-sdk';
 import { validateTrustBundle } from '@kontourai/surface';
@@ -142,21 +143,39 @@ test('inspect before Keep, retain the exact answer, restart, and revoke its asse
     await expect(dock.getByText(REPLY, { exact: true })).toBeVisible({
       timeout: 30_000,
     });
-    const inventoryRead = page.waitForResponse(
-      (response) =>
-        response.url().includes('/inventory?') &&
-        response.url().includes('scope=current-answer') &&
-        response.ok(),
-    );
-    await dock
-      .getByRole('button', { name: /^Basis/ })
-      .first()
-      .click();
-    const inventory = (await (await inventoryRead).json()) as {
-      data: { scope: { sessionId: string; turnId: string } };
-    };
-    const { sessionId, turnId } = inventory.data.scope;
+    const inventoryPath =
+      /^\/api\/orchestration\/sessions\/([^/]+)\/inventory$/;
+    const [inventoryResponse] = await Promise.all([
+      page.waitForResponse((response) => {
+        const url = new URL(response.url());
+        return (
+          response.request().method() === 'GET' &&
+          inventoryPath.test(url.pathname) &&
+          url.searchParams.get('scope') === 'current-answer'
+        );
+      }),
+      dock.getByRole('button', { name: /^Basis for the answer/ }).click(),
+    ]);
+    expect(inventoryResponse.status()).toBe(200);
+    const inventoryUrl = new URL(inventoryResponse.url());
+    const match = inventoryPath.exec(inventoryUrl.pathname);
+    const turnId = inventoryUrl.searchParams.get('turnId');
+    if (!match || !turnId)
+      throw new Error('The answer inventory did not name its exact turn');
+    const sessionId = decodeURIComponent(match[1]);
     expect(sessionId).toContain(':');
+    const { data: inventory } = (await inventoryResponse.json()) as {
+      data: AnySessionInventoryProjection;
+    };
+    expect(inventory.scope).toEqual({
+      kind: 'current-answer',
+      sessionId,
+      turnId,
+    });
+    expect(inventory.basisBinding).toMatchObject({ sessionId, turnId });
+    await expect(
+      dock.getByRole('complementary', { name: 'Chat inventory', exact: true }),
+    ).toBeVisible();
     const portable = await apiJson<{ success: boolean }>(
       page,
       `/api/orchestration/sessions/${encodeURIComponent(sessionId)}/inventory/app-read`,

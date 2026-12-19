@@ -1,0 +1,7 @@
+{
+  "revision": "8ff71db333d4990eda78b7ec9c301bd42e6988ca",
+
+  "notes": [
+    {"path":"docs/design/connections-onboarding.md","note":"Only the mocked refusal string changed, to the new copy that names the command to run.","inputs":["src-ui/src/__tests__/OnboardingGate.test.tsx"]}
+  ]
+}

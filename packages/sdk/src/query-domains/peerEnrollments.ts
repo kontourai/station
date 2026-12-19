@@ -8,7 +8,8 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
-import type { ApiRequestScope } from '../client/http';
+import { envelopeError } from '../client/api-error-message';
+import { type ApiRequestScope, authenticatedFetch } from '../client/http';
 import {
   cancelPeerEnrollment,
   completePeerEnrollment,
@@ -95,4 +96,48 @@ export function useCancelPeerEnrollmentMutation(
   return useEnrollmentMutation(apiBase, requestScope, (id: string) =>
     cancelPeerEnrollment(apiBase, id, { requestScope }),
   );
+}
+
+/** The operator must confirm the same row on the same sending Station. */
+export function useRemovePeerCredentialMutation() {
+  const client = useQueryClient();
+  return useMutation({
+    retry: false,
+    mutationFn: async ({
+      environmentId,
+      removalRevision,
+      requestScope,
+    }: {
+      environmentId: string;
+      removalRevision: string;
+      requestScope: ApiRequestScope;
+    }) => {
+      if (
+        !environmentId ||
+        environmentId === '.' ||
+        environmentId === '..' ||
+        !/^[A-Za-z0-9_-]{43}$/.test(removalRevision)
+      )
+        throw new Error('Review this connection again before removing it.');
+      const response = await authenticatedFetch(
+        `${requestScope.apiBase}/api/environments/peers/${encodeURIComponent(environmentId)}/revisions/${removalRevision}`,
+        { method: 'DELETE', requestScope, redirect: 'error' },
+      );
+      const fallback = 'Could not remove this connection.';
+      if (!response.ok) throw envelopeError(response, undefined, fallback);
+      const result = (await response.json()) as { success?: boolean } | null;
+      if (result?.success !== true) throw new Error(fallback);
+    },
+    onSuccess: async (_, { environmentId }) => {
+      await Promise.all([
+        client.invalidateQueries({ queryKey: ['peer-credentials'] }),
+        client.invalidateQueries({
+          predicate: ({ queryKey }) =>
+            queryKey[0] === 'orchestration-delegation-options' &&
+            queryKey[2] === environmentId,
+          refetchType: 'none',
+        }),
+      ]);
+    },
+  });
 }

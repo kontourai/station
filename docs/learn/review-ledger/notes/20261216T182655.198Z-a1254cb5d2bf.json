@@ -1,0 +1,7 @@
+{
+  "revision": "11b194ab4bfc1fe4f869f2d9dfefd6cb72eb9382",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"The Orbit search reads string slugs from stored agents and branded slugs from templates. Reviewed the lookup and search paths, with no change to the creation, pinning or navigation steps.","inputs":["docs/user/settings.md","src-ui/src/views/standing-agents/OrbitSwitcher.tsx"]}
+  ]
+}

@@ -123,6 +123,15 @@ rows in place. `ListRefreshPull` wraps the reading surface.
 Repeated manual requests join the one in progress. Connection recovery and
 provider mutations keep their existing action owners.
 
+A list that is re-read often passes its background activity as an
+[`UpdatingSource`](../../src-ui/src/components/refresh/updatingSource.ts)
+rather than a flag: reading `isFetching` in the list's owner re-renders every
+row each time a background read starts and ends. Home and the chat Inbox feed
+theirs from `WorkListsUpdatingProbe`, a leaf whose disabled observers share the
+lists' cache entries without starting a read. For the same reason, a reader
+that needs only a count or a lookup from the session list selects it with
+`select` ([SDK reference](../reference/sdk.md)).
+
 Engine availability events refresh active reads of the Agents catalog and cached
 connection lists, details and ACP discovery through
 [useServerEvents](../../src-ui/src/hooks/useServerEvents.ts). Connection caches
@@ -176,6 +185,10 @@ with its feature. A new rule should have real consumers and one style owner.
   and [PageRow](../../src-ui/src/components/PageRow.tsx). The row owns its
   label, density-sensitive description and internal spacing. Compare the
   description at both densities before adding a feature override.
+- Pass one compact button or link directly to the `PageSection` actions slot.
+  It shares the title line whenever it fits, with the description underneath.
+  Larger groups wrap at the available section width. Keep phone targets at
+  least 44px tall and check the narrow pane inside a desktop window too.
 - Use `PageSectionGroup` for a named group inside a settings section. It owns
   the space above the group, heading size, and gap before its controls.
   Avoid browser-default heading margins and nested cards inside a settings card.
@@ -230,13 +243,23 @@ values can legitimately use `style`; `ResponsiveDialogSurface` is an existing
 example. Do not ban its measured viewport/anchor values or replace them with
 hardcoded offsets to satisfy a blanket “no inline styles” slogan.
 
+Chrome shares one invalidation set across every `:has()` that sits outside its
+selector's subject (`.a:has(.b) .c`). Because `:has()` arguments here include
+attribute selectors, any element insertion or removal, or a textarea's text
+rewrite, can restyle every element in the document that matches one of those
+subjects. Give such a subject a class, id or attribute, never only a tag or a
+`:not()`; [has-invalidation-scope.test.ts](../../src-ui/src/__tests__/has-invalidation-scope.test.ts)
+enforces this and lists the one reviewed exception. For the same reason, work that runs on every keystroke or frame
+should avoid inserting and removing elements.
+
 Map a status value to a tone with the helpers in
 [station-tones.ts](../../src-ui/src/components/kontour/station-tones.ts) and
 render it with `StatusChip` (`components/StatusChip`): a dot, a soft fill and the
 tone's ink, which always shows the label. A kind or scope is a `Tag` and a number a
-`Count` (`quiet` for a row's own count, `attention` for one that needs the person). The kit's `StatusBadge` and `Badge` are uppercase mono tags that Station
-does not use for state in the shell (panes, which import published packages only,
-still do). The chip reads the five state tones of the role layer, `--st-success`,
+`Count` (`quiet` for a row's own count, `attention` for one that needs the person).
+Use sentence case for chip and badge labels in the shell and panes. The only
+uppercase treatment is the [live-list label](../guides/ui-copy.md#rules).
+The chip reads the five state tones of the role layer, `--st-success`,
 `--st-warning`, `--st-danger`, `--st-info` and `--st-neutral`, each with `-ink`,
 `-soft` and `-line` partners; they derive from `--k-positive`, `--k-caution`,
 `--k-negative`, `--k-active` and `--k-neutral`, so colour themes recolour them.

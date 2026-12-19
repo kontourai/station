@@ -57,6 +57,25 @@
   height: 0.6rem;
 }
 
+/* A navigation list's rows: one line each, at the control height a nav row
+   takes (its touch floor included), with the row's own inline padding. */
+.skeleton-list[data-compact] {
+  gap: 0;
+  padding: 0;
+}
+
+.skeleton-list[data-compact] .skeleton-list__item {
+  min-height: max(var(--st-control-h), var(--touch-target-min, 0px));
+  padding: 0 var(--k-space-2);
+  gap: var(--k-space-2);
+}
+
+.skeleton-list[data-compact] .skeleton-list__icon {
+  width: 22px;
+  height: 22px;
+  flex-basis: 22px;
+}
+
 /* Region placeholder (SkeletonBlock): the non-list half of the loading
    vocabulary. Blocks stack at the rhythm of a settings section / page body so
    the region holds its height while its data arrives. */

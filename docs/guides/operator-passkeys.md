@@ -67,8 +67,10 @@ authority.
    verification (biometric or PIN), asks for no attestation, and accepts any
    authenticator, including a synced passkey. Only the public key is stored.
 4. Enroll a **second** passkey, such as a security key or another device, so
-   losing one does not lock you out. Each passkey needs its own host
-   confirmation; one confirmation enrolls one passkey.
+   losing one does not lock you out. Choose **Add another passkey**: within
+   five minutes of the host's confirmation, one confirmation covers this
+   second passkey too. A third passkey, or one made after the five minutes,
+   needs a new request and a new host confirmation.
 
 ## Sign in from a paired browser
 
@@ -121,20 +123,28 @@ the host channel remains available with no identity provider or passkey setup.
 
 ## Change device access from the browser
 
-A browser on the Station host without a configured HTTPS consent origin can no
-longer change device access from this panel. Use `station environment access …`
-on the host instead.
+To approve an invited person's browser, open **Review** in **Devices**.
+Check the account name and expand **Account details** to verify the provider
+and account ID. Choose the account's Project access, then **Continue**.
+The separate consent page names the browser, account and read-only grant.
+Enter the six digits the guest sees and confirm with a fresh owner passkey.
+If asked, enroll and sign in first, then return to the request.
 
-To approve an invited person's browser, open pairing management and choose the
-account's Project access. Approve opens a separate passkey review naming the
-browser, Station account and read-only access; account details expose the
-provider and account ID. Confirm with a fresh
-passkey; the request stays pending until that confirmation succeeds. If needed,
-enroll and sign in as described above, then return and approve again. Without a
-configured HTTPS consent origin, use the host CLI's `--bind-account` path.
+Passkey review needs a trusted HTTPS consent origin. Without one, follow
+the [host approval instructions](deployment-authentication.md#invite-and-manage-people-from-a-project)
+and use the dialog's `--bind-account` command on the Station host. Approval
+starts the browser read-only. [Allowing replies](deployment-authentication.md#browser-invitation-entry)
+is a separate access change.
 
-1. Sign in as operator. Choose **Change access**, select permissions, and choose
-   **Apply**. Revoking a device or removing its revoked record uses the same flow.
+A local launcher sign-in or a Device with administration rights can manage
+ordinary Devices within its grant. For operator changes without an HTTPS
+consent origin, use `station environment access …` on the host.
+
+For a change made through the operator passkey session, follow these steps.
+
+1. Sign in as operator. Choose **Change access** and select permissions.
+   Choose **Save** in Devices or **Apply** in the connection panel.
+   Revoking a device or removing its revoked record uses the same flow.
 2. The panel opens a separate consent-origin review. If the browser blocks the
    new window, choose **Review access change** in the panel. Review the Device
    name and ID and the before/after access. Granting full access shows a warning.
@@ -172,8 +182,8 @@ the Project-sharing enable route, with one passkey confirmation per Project
    even with an operator session. Sign in as operator as above.
 2. Open the Project's **Settings → People and access**. If you are not signed
    in, the section offers **Sign in as operator**. Once you are, it offers
-   **Enable Project sharing**.
-3. Choose **Enable Project sharing**. A separate consent-origin review opens.
+   **Enable sharing**.
+3. Choose **Enable sharing**. A separate consent-origin review opens.
    It names the Project and the **Owner**: the identity this browser acts as.
    Behind Tailscale Serve with WhoIs that is your tailnet identity, so your
    other tailnet devices manage the Project too. A browser with no person

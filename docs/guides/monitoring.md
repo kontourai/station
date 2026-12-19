@@ -930,6 +930,32 @@ Developer → Monitoring → Activity provides five views over existing Station 
 | Context | Latest statistics for a selected session with an assigned Agent and conversation identity. Engine observations and Station estimates are labeled separately. Missing conversations or unreported measurement sources do not produce a percentage. Occupancy is not token consumption. |
 | Routing | Recent consuming and serving inference receipts, using each reader's own bounds. |
 
+Enable the **Usage views** Feature Preview in Settings to switch between
+daily, model, provider and project views for this Station. The separate
+**Usage by agent** preview adds the Agent grouping. Use **New view** to save
+your period, measure, grouping, engine split, project filter and chart or
+table choice as a tab on this device. Each person has separate tabs for each
+Station, and re-pairing preserves them. While **Usage by agent** is off, saved
+Agent tabs stay stored but hidden, and an open Agent tab returns to **By day**.
+
+Monitoring → Usage summarizes tokens, costs and the busiest project for the
+selected period and project filter. Choose **Engine** under **Split by** to
+stack the bars by engine. Token shares describe reported tokens in the selected
+window. The outside-engine breakdown below the chart keeps reported costs and
+Station estimates separate. Its subscription column shows a provider-reported
+current plan when the engine's usage in that window can be attributed to one
+signed-in saved profile. Claude Code and Codex use the account's enabled
+provider allowance read. Muse Code uses its native account read. The plan
+describes the account today. Recorded costs and estimates describe usage in
+the selected period.
+
+Use **Show estimates** in Monitoring → Usage or **Show estimated costs** in
+Settings → This device → Chat to hide estimated amounts on this device. Engine
+account activity, Profile insights, and Project Usage share this setting. Estimated amounts are marked **est.**
+Reported amounts keep their original currency or unit. When the header
+allowance preview is on, open the Station capsule to see the same provider
+allowance readings as Usage account meters.
+
 Developer → System → Performance polls host CPU and memory diagnostics every
 five seconds while mounted. The CPU probe keeps its shared cache and sampling
 interval; host memory and Station-process RSS/heap have a separate observation
@@ -949,7 +975,7 @@ caller purpose from a closed vocabulary
 which consumers drive its rate (#4992). Each read records:
 
 - `station.orchestration.session_read_model.reads`, by `purpose` and `scope`
-  (`all`, or `threads` for a `threadIds` read)
+  (`all`, or `threads` when a caller selects threads or asks for a limited list)
 - `station.orchestration.session_read_model.duration` (ms), by `purpose` and
   `phase`. `total` includes the awaited adapter session sync; `build` is the
   synchronous fold that holds the main thread.
@@ -973,7 +999,13 @@ rate.
 
 ## Profile usage and paired people
 
-The [Profile page](../../src-ui/src/pages/ProfilePage.tsx) puts the current
+With the [Account and usage preview](../user/settings.md#developer-tools),
+open your initials and choose **Usage & insights** for Station reports or
+**Access & permissions** for paired people. **My account** contains identity
+and personal preferences. A saved Overview layout applies to the daily report.
+Operator breakdown and multi-Station receipts keep their own scopes.
+
+By default the [Profile page](../../src-ui/src/pages/ProfilePage.tsx) puts the current
 identity next to usage on the connected Station. These are different scopes:
 the identity does not make the Station-wide retained-source summary a personal total.
 Lifetime counts combine saved messages with completed external-engine turns.
@@ -1097,8 +1129,12 @@ persisted cursor. Older aggregation cursors recover identities from a bounded
 look-behind when their active turn boundary is still available. A late
 turn-duration record closes its known parent turn
 without clearing a newer turn's usage. Unknown or evicted ancestry does not
-close the current turn. The next person prompt or background task notice
-starts a separate turn and flushes any remaining usage for the previous turn.
+close the current turn. A person prompt or a background task notice that starts
+a new turn flushes any remaining usage for the previous turn. Consecutive notices
+reuse a provider turn that is still waiting for content. A person prompt closes
+a waiting provider turn without recording usage for it. The bounded cursor
+remembers that displacement so a late duration for that turn cannot complete
+it again.
 The bounded per-turn conversation window retains all Claude and Muse usage
 observations, including split observations already persisted before this fix.
 Codex session-cumulative observations still use the latest snapshot. This
@@ -1156,6 +1192,9 @@ Station uses its current registry name when available. Otherwise it uses the
 latest Agent name recorded for included usage, then the Agent ID if no name
 was recorded. A Session that starts without an assignment has no Agent until
 one is recorded. Receipts without an assignment appear under **Unattributed**.
+Station records an Agent rename only when a new Session starts, so if you only
+continue an existing Session after renaming the Agent and then delete it, its
+usage shows the earlier name.
 For cumulative receipts, the retained observation determines the Agent bucket.
 Rows retain reported and estimated costs separately, including their currency
 and pricing snapshot buckets. The same observation window and coverage limits
@@ -1230,7 +1269,8 @@ rate limit; an explicit retry can reauthorize it. This surface grants no access 
 
 ### Operator view of this instance
 
-Open **Profile → This Station → View station usage**.
+Open **Profile → Operator breakdown** or, in the device preview,
+**Usage & insights → Breakdown**.
 Activity bars rank recorded messages and completed turns; **Tokens & costs** opens
 the full measurement table. The authorized local operator can inspect usage by engine or
 provider, model, person/principal, and UTC day. **Unknown / unallocated** keeps

@@ -57,9 +57,8 @@ export function LearningSourceDialog({
               Refresh source
             </Button>
           ) : null}
-          <Button variant="primary" onClick={onClose}>
-            Close
-          </Button>
+          {/* A dismiss is never the primary. */}
+          <Button onClick={onClose}>Close</Button>
         </>
       }
     >

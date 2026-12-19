@@ -1,0 +1,7 @@
+{
+  "revision": "4be1f4a8b04844d6987d73792a2cec123adaf5f5",
+
+  "notes": [
+    {"path":"docs/guides/self-configuring-agent.md","note":"Reference rule now names the conversation-reference contract subpath that builds and parses the link","inputs":["docs/guides/self-configuring-agent.md","src-server/routes/chat/conversation-reference-read.ts"]}
+  ]
+}

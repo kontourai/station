@@ -1,0 +1,53 @@
+{
+  "revision": "0d9be5d16b1800cacbb7888d7404da039bc438aa",
+
+  "notes": [
+    {"path":"docs/guides/starter-work.md","note":"Reviewed the Inbox walkthrough and link against the mounted provider recovery, accepted pairing and newer revision cases. A temporary absence hides the old copy without retiring the request. Accepted inline replies show their confirmation without restoring controls.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Reviewed the Inbox walkthrough and link against the mounted provider recovery, accepted pairing and newer revision cases. A temporary absence hides the old copy without retiring the request. Accepted inline replies show their confirmation without restoring controls.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Reviewed the Inbox walkthrough and link against the mounted provider recovery, accepted pairing and newer revision cases. A temporary absence hides the old copy without retiring the request. Accepted inline replies show their confirmation without restoring controls.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Reviewed the Inbox walkthrough and link against the mounted provider recovery, accepted pairing and newer revision cases. A temporary absence hides the old copy without retiring the request. Accepted inline replies show their confirmation without restoring controls.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the Inbox walkthrough and link against the mounted provider recovery, accepted pairing and newer revision cases. A temporary absence hides the old copy without retiring the request. Accepted inline replies show their confirmation without restoring controls.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the badge, navigation and authority claims against the current scoped queries. The header starts the same Inbox notification read as the page and bell, and defers its count until that read settles. The closed-bell Chromium case exercises expiration ahead of a stale attention snapshot.","inputs":["src-ui/src/components/header/HeaderActions.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed the badge, navigation and authority claims against the current scoped queries. The header starts the same Inbox notification read as the page and bell, and defers its count until that read settles. The closed-bell Chromium case exercises expiration ahead of a stale attention snapshot.","inputs":["src-ui/src/components/header/HeaderActions.tsx"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","note":"Reviewed the badge, navigation and authority claims against the current scoped queries. The header starts the same Inbox notification read as the page and bell, and defers its count until that read settles. The closed-bell Chromium case exercises expiration ahead of a stale attention snapshot.","inputs":["src-ui/src/components/header/HeaderActions.tsx"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Reviewed the bell's action and inspection journey against the shared decision evidence and focused bell cases. A local confirmation remains visible without decision controls, and a newer live revision can offer its own controls.","inputs":["src-ui/src/components/notifications/NotificationHistory.tsx"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Traced the documented Inbox approval and response actions through their current request owners. Verified accepted pairing and exception mutations, scoped exact requests and replies, and that a projected gate review still links to the owner without offering a decision. Provider, authorization and decision-grade content requirements remain part of these actions.","inputs":["src-ui/src/components/attention/AttentionCard.tsx"]},
+
+    {"path":"docs/reference/session-api.md","note":"Traced the documented Inbox approval and response actions through their current request owners. Verified accepted pairing and exception mutations, scoped exact requests and replies, and that a projected gate review still links to the owner without offering a decision. Provider, authorization and decision-grade content requirements remain part of these actions.","inputs":["src-ui/src/components/attention/AttentionCard.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the exact input path through the bound request context and existing foreground command. A successful response updates the scope-bound Inbox evidence and the originating surface's confirmation. The send contract, authority checks and failure semantics continue to come from the existing execution owner.","inputs":["src-ui/src/components/attention/NeedsInputReply.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Traced exact local and paired decision dispatch through the existing connection and capability checks. Only the accepted command receipt contributes exact local settlement; peer replies remain on their delegated endpoints. The shared display evidence stays within the request's active Station and viewer cache.","inputs":["src-ui/src/components/conversation/useApprovalAnswering.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Traced exact local and paired decision dispatch through the existing connection and capability checks. Only the accepted command receipt contributes exact local settlement; peer replies remain on their delegated endpoints. The shared display evidence stays within the request's active Station and viewer cache.","inputs":["src-ui/src/components/conversation/useApprovalAnswering.ts"]},
+
+    {"path":"docs/design/station-connection.md","note":"Traced exact local and paired decision dispatch through the existing connection and capability checks. Only the accepted command receipt contributes exact local settlement; peer replies remain on their delegated endpoints. The shared display evidence stays within the request's active Station and viewer cache.","inputs":["src-ui/src/components/conversation/useApprovalAnswering.ts"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Traced exact local and paired decision dispatch through the existing connection and capability checks. Only the accepted command receipt contributes exact local settlement; peer replies remain on their delegated endpoints. The shared display evidence stays within the request's active Station and viewer cache.","inputs":["src-ui/src/components/conversation/useApprovalAnswering.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed request inspection against the existing exact-event checks and the accepted receipt shared with Inbox and bell. Failed or uncertain command responses still go through their own retry and reconciliation path.","inputs":["src-ui/src/components/attention/RequestInspectionDialog.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Reviewed request inspection against the existing exact-event checks and the accepted receipt shared with Inbox and bell. Failed or uncertain command responses still go through their own retry and reconciliation path.","inputs":["src-ui/src/components/attention/RequestInspectionDialog.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Reviewed request inspection against the existing exact-event checks and the accepted receipt shared with Inbox and bell. Failed or uncertain command responses still go through their own retry and reconciliation path.","inputs":["src-ui/src/components/attention/RequestInspectionDialog.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Reviewed request inspection against the existing exact-event checks and the accepted receipt shared with Inbox and bell. Failed or uncertain command responses still go through their own retry and reconciliation path.","inputs":["src-ui/src/components/attention/RequestInspectionDialog.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed request inspection against the existing exact-event checks and the accepted receipt shared with Inbox and bell. Failed or uncertain command responses still go through their own retry and reconciliation path.","inputs":["src-ui/src/components/attention/RequestInspectionDialog.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the Project review layout and the distinction between proposed-change decisions, Flow reviews and independent receipts. A successful bulk result shares only the returned terminal change IDs with the Inbox.","inputs":["src-ui/src/components/review/ReviewLayout.tsx"]},
+
+    {"path":"docs/contexts/evidence-governance/CONTEXT.md","note":"Reviewed the Project review layout and the distinction between proposed-change decisions, Flow reviews and independent receipts. A successful bulk result shares only the returned terminal change IDs with the Inbox.","inputs":["src-ui/src/components/review/ReviewLayout.tsx"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Reviewed the Project review layout and the distinction between proposed-change decisions, Flow reviews and independent receipts. A successful bulk result shares only the returned terminal change IDs with the Inbox.","inputs":["src-ui/src/components/review/ReviewLayout.tsx"]}
+  ]
+}

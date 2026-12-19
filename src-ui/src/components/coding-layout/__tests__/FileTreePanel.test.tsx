@@ -111,6 +111,32 @@ function renderPanel(onFileSelect = vi.fn()) {
 }
 
 describe('FileTreePanel', () => {
+  test('a rejected rename prompt can be canceled and returns focus to the file row', async () => {
+    vi.doMock('../../modals/PromptModal', () => {
+      throw new Error('Prompt chunk unavailable');
+    });
+    try {
+      renderPanel();
+      const file = screen.getByRole('button', { name: /app\.ts/ });
+      file.focus();
+      fireEvent.contextMenu(file);
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Rename' }));
+
+      const dialog = await screen.findByRole('dialog', { name: 'Rename' });
+      expect(dialog.contains(document.activeElement)).toBe(true);
+      expect(
+        within(dialog).getByText("Couldn't load the prompt."),
+      ).toBeTruthy();
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+
+      expect(screen.queryByRole('dialog', { name: 'Rename' })).toBeNull();
+      await waitFor(() => expect(document.activeElement).toBe(file));
+      expect(renameMutate).not.toHaveBeenCalled();
+    } finally {
+      vi.doUnmock('../../modals/PromptModal');
+    }
+  });
+
   test('reuses filtering for menu changes and refreshes results when search or tree changes', () => {
     const filter = vi.spyOn(treeFilter, 'filterTree');
     const onFileSelect = vi.fn();
@@ -189,11 +215,11 @@ describe('FileTreePanel', () => {
     expect(deleteMutate).toHaveBeenCalledWith({ target: 'README.md' });
   });
 
-  test('New File from a directory creates inside it', () => {
+  test('New File from a directory creates inside it', async () => {
     renderPanel();
     fireEvent.contextMenu(screen.getByText('src'));
     fireEvent.click(screen.getByRole('menuitem', { name: 'New File' }));
-    fireEvent.change(screen.getByRole('textbox'), {
+    fireEvent.change(await screen.findByRole('textbox'), {
       target: { value: 'new.ts' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Create' }));
@@ -203,11 +229,11 @@ describe('FileTreePanel', () => {
     });
   });
 
-  test('Rename pre-fills the name and mutates with the new path', () => {
+  test('Rename pre-fills the name and mutates with the new path', async () => {
     renderPanel();
     fireEvent.contextMenu(screen.getByText('app.ts'));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Rename' }));
-    const input = screen.getByRole('textbox') as HTMLInputElement;
+    const input = await screen.findByRole<HTMLInputElement>('textbox');
     expect(input.value).toBe('app.ts');
     fireEvent.change(input, { target: { value: 'main.ts' } });
     fireEvent.click(screen.getByRole('button', { name: 'Rename' }));
@@ -217,11 +243,11 @@ describe('FileTreePanel', () => {
     });
   });
 
-  test('a name with a slash is rejected before mutating', () => {
+  test('a name with a slash is rejected before mutating', async () => {
     renderPanel();
     fireEvent.contextMenu(screen.getByText('src'));
     fireEvent.click(screen.getByRole('menuitem', { name: 'New File' }));
-    fireEvent.change(screen.getByRole('textbox'), {
+    fireEvent.change(await screen.findByRole('textbox'), {
       target: { value: 'a/b.ts' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Create' }));
@@ -270,7 +296,7 @@ describe('FileTreePanel', () => {
       expect(document.activeElement).toBe(newFile);
 
       fireEvent.click(newFile);
-      const name = screen.getByRole('textbox', { name: 'Name' });
+      const name = await screen.findByRole('textbox', { name: 'Name' });
       await act(async () => {
         await new Promise(requestAnimationFrame);
       });
@@ -301,6 +327,50 @@ describe('FileTreePanel', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'New file or folder' }));
     expect(screen.getByRole('menuitem', { name: 'New Folder' })).toBeTruthy();
+  });
+
+  test('an empty folder is one line and one action, with no repository step and no filter field', () => {
+    filesState.data = [];
+    renderPanel();
+    const row = document.querySelector('.empty--compact');
+    expect(row, 'no empty row').not.toBeNull();
+    // "No files yet" and New file only: the repository step is Diff's.
+    expect(row?.textContent).toBe('No files yetNew file');
+    expect(row?.querySelector('.empty__description')).toBeNull();
+    expect(row?.textContent).not.toMatch(/repository/i);
+    // A filter over nothing is not drawn.
+    expect(
+      screen.queryByRole('searchbox', { name: 'Filter files' }),
+    ).toBeNull();
+    // The one action opens the same root menu the header's + does.
+    fireEvent.click(screen.getByRole('button', { name: 'New file' }));
+    expect(screen.getByRole('menuitem', { name: 'New Folder' })).toBeTruthy();
+  });
+
+  test('the filter field comes with the first file', () => {
+    renderPanel();
+    expect(
+      screen.getByRole('searchbox', { name: 'Filter files' }),
+    ).toBeTruthy();
+  });
+
+  test('a project with no folder says so, and what to add', () => {
+    filesState.data = [];
+    render(
+      <FileTreePanel
+        projectSlug="project"
+        workingDir=""
+        onFileSelect={vi.fn()}
+      />,
+    );
+    const row = document.querySelector('.empty--compact');
+    expect(row?.textContent).toContain('No folder set');
+    expect(row?.textContent).toContain('Add a repository to this project');
+    expect(screen.queryByRole('button', { name: 'New file' })).toBeNull();
+    expect(
+      screen.queryByRole('searchbox', { name: 'Filter files' }),
+    ).toBeNull();
+    expect(document.querySelector('.file-tree-panel__hint')).toBeNull();
   });
 
   test('Add to chat uses the bounded Project preview and attaches its normalized context', async () => {

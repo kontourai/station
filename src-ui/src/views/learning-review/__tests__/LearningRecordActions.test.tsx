@@ -177,13 +177,46 @@ test('the existing Task lesson entry prepares and pins the actual record before 
   fireEvent.change(screen.getByLabelText('Expected effect'), {
     target: { value: 'Retain review evidence' },
   });
+  fireEvent.change(screen.getByLabelText('Proposed instructions'), {
+    target: { value: 'Check the source before approving.' },
+  });
+  expect(screen.queryByRole('button', { name: 'Propose to owner' })).toBeNull();
+  const publish = screen.getByRole('checkbox', {
+    name: 'Publish to Project members on activation',
+  });
+  expect((publish as HTMLInputElement).checked).toBe(false);
+  fireEvent.click(publish);
+  fireEvent.click(screen.getByRole('button', { name: 'Review proposal' }));
+  expect(screen.getByText('task-one · decision · evidence · v3')).toBeTruthy();
+  expect(
+    screen.getByText('Source revision').nextElementSibling?.textContent,
+  ).toBe(evidence.revision);
+  expect(screen.getByText('demo · project-id')).toBeTruthy();
+  expect(screen.getByText(/Only the Station operator/)).toBeTruthy();
+  expect(
+    screen.getByText(/access to this Project and the source/),
+  ).toBeTruthy();
+  expect(screen.getByText('Check the source before approving.')).toBeTruthy();
+  expect(context.apply).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+  fireEvent.change(screen.getByLabelText('Proposed instructions'), {
+    target: { value: 'Check both sources before approving.' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Review proposal' }));
+  expect(screen.getByText('Check both sources before approving.')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Propose to owner' }));
   await waitFor(() =>
     expect(context.apply).toHaveBeenCalledWith(
       expect.objectContaining({
         action: 'propose',
         proposal: expect.objectContaining({
-          body: 'Canonical source body',
+          body: 'Check both sources before approving.',
+          targets: [
+            expect.objectContaining({
+              kind: 'project-lesson',
+              id: 'project-id',
+            }),
+          ],
           supporting: [evidence],
         }),
       }),
@@ -200,6 +233,76 @@ test('the existing Task lesson entry prepares and pins the actual record before 
     },
     scope,
   );
+});
+
+test('a changed lesson revision refuses the reviewed draft and requires a fresh review', async () => {
+  const context = fixture();
+  render(
+    <QueryClientProvider client={context.client}>
+      <TaskLearningPanel
+        taskId="task-one"
+        projectId="project-id"
+        projectSlug="demo"
+        taskCreatedAt="2026-10-30T09:00:00.000Z"
+        authority={data.authority}
+      />
+    </QueryClientProvider>,
+  );
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Review as learning' }),
+  );
+  fireEvent.change(await screen.findByLabelText('Expected effect'), {
+    target: { value: 'Fewer errors' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Review proposal' }));
+  context.resolve.mockResolvedValue({
+    scope,
+    supporting: [{ ...evidence, revision: '4' }],
+    counter: [],
+    conflicts: [],
+    targets: proposal.record.proposal.targets,
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Propose to owner' }));
+  await screen.findByText('Source version changed');
+  expect(screen.queryByLabelText('Learning action')).toBeNull();
+  expect(context.apply).not.toHaveBeenCalled();
+  expect(screen.queryByText('Canonical source body')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Review as learning' }),
+  );
+  expect(
+    (await screen.findByText('Source revision')).nextElementSibling
+      ?.textContent,
+  ).toBe('4');
+});
+
+test('reusing a Project slug cannot carry an open lesson draft to the replacement Project', async () => {
+  const context = fixture();
+  const panel = (projectId: string) => (
+    <QueryClientProvider client={context.client}>
+      <TaskLearningPanel
+        taskId="task-one"
+        projectId={projectId}
+        projectSlug="demo"
+        taskCreatedAt="2026-10-30T09:00:00.000Z"
+        authority={data.authority}
+      />
+    </QueryClientProvider>
+  );
+  const view = render(panel('project-id'));
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Review as learning' }),
+  );
+  fireEvent.change(await screen.findByLabelText('Expected effect'), {
+    target: { value: 'Fewer errors' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Review proposal' }));
+  expect(screen.getByText('Canonical source body')).toBeTruthy();
+  view.rerender(panel('replacement'));
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(screen.queryByText('Canonical source body')).toBeNull();
+  expect(context.apply).not.toHaveBeenCalled();
 });
 
 test('a stored verified rating prepares only on click, and revoked refresh cannot reopen cached source content', async () => {
@@ -349,6 +452,10 @@ test.each([
     }
     context.revoke();
     if (operation === 'mutation') {
+      if (mode === 'proposal')
+        fireEvent.click(
+          screen.getByRole('button', { name: 'Review proposal' }),
+        );
       fireEvent.click(
         screen.getByRole('button', {
           name:
@@ -437,7 +544,9 @@ test.each(['decision', 'index', 'detail'] as const)(
     }
     context.revoke();
     if (operation === 'decision') {
-      fireEvent.click(screen.getByRole('button', { name: 'Submit to owner' }));
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Activate for Task briefs' }),
+      );
     } else {
       await act(async () => {
         await expect(

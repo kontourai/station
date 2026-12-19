@@ -1,0 +1,9 @@
+{
+  "revision": "b797796feb0367b80dbb2b77630c4ee03928c7a7",
+
+  "notes": [
+    {"path":"docs/learn/media/connections-models.png","note":"Historical Models page capture. AgentConnectionView changed (the preview gate on Program and Environment); the capture shows the model page from its recorded revision and does not show the engine page controls.","inputs":["docs/learn/media/connections-models.png","src-ui/src/views/AgentConnectionView.tsx"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"Historical Models and Engines navigation recording. The engine page's Program and Environment controls are now a Feature Preview that is off by default, so the recording, which does not show them, still illustrates the navigation it was captured for; the controls are documented in the Connections guide.","inputs":["docs/learn/media/connections-tour.webm","src-ui/src/views/AgentConnectionView.tsx"]}
+  ]
+}

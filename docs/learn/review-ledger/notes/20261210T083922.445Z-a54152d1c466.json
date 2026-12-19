@@ -1,0 +1,7 @@
+{
+  "revision": "3fd6ebd83e0ef13c15943e209000968d33d24425",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"The real-browser backdrop fixture now loads AnchoredMenu.css and mounts the navigation provider required by the shell. Its 30 active cases cover viewport reach, hit testing on the opener and surrounding chrome, and stacking above pending approvals.","inputs":["src-ui/src/__tests__/menu-dismiss-backdrop.hit-test.test.tsx"]}
+  ]
+}

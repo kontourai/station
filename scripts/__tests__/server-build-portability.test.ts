@@ -1,5 +1,5 @@
 import { execFile, execFileSync, spawn } from 'node:child_process';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import {
   cpSync,
   existsSync,
@@ -25,6 +25,7 @@ import { load } from 'js-yaml';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs.js';
 import { EventStore } from '../../src-server/services/orchestration/event-store.js';
+import * as sigstore from '../../src-server/services/plugins/plugin-sigstore-verifier.js';
 import { stageBundledRegistry } from '../lib/bundled-registry.mjs';
 import { withDesktopRuntimeListenerLease } from '../lib/desktop-runtime-port-lease.mjs';
 import {
@@ -40,6 +41,7 @@ import {
   WINDOWS_DESKTOP_RUNTIME_RESOURCE_DIR,
   WINDOWS_DESKTOP_RUNTIME_TAURI_CONFIG,
 } from '../lib/desktop-server-runtime.mjs';
+import { stageOptionalPluginPackages } from '../lib/optional-plugin-packages.mjs';
 import {
   captureOwnedProcessOutput,
   executeOwnedCommand,
@@ -1238,6 +1240,8 @@ describe('server build package portability', () => {
     // Every id has a behavioral keeper here or in desktop-runtime-pruning. A new rule must add
     // one; a dropped rule fails its test rather than only this list.
     expect(RUNTIME_PACKAGE_PRUNE_RULES.map((rule) => rule.id)).toEqual([
+      'domino-test-fixtures',
+      'telemetry-node-distributions',
       'compiled-sdk-development-sources',
       'cedar-node-runtime-only',
       'rxjs-node-runtime-only',
@@ -2039,6 +2043,142 @@ describe('server build package portability', () => {
   }, 210_000);
 });
 
+describe('optional plugin release staging', () => {
+  const id = 'sample';
+  const version = '1.0.0';
+  const tag = 'sample-release-v1.0.0';
+  const origin = 'https://github.com/kontourai/station-plugins';
+  const workflow = origin + '/.github/workflows/release.yml@refs/tags/' + tag;
+  const source = origin + '.git#sample-v1.0.0';
+  const access = {
+    permissions: ['navigation.dock'],
+    capabilities: ['navigation'],
+  };
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  function release(change = '') {
+    const projectRoot = makeTempDir('optional-package-');
+    const outputRoot = join(projectRoot, 'output');
+    const registry = 'examples/registry';
+    const output = join(outputRoot, registry);
+    mkdirSync(join(projectRoot, registry), { recursive: true });
+    mkdirSync(output, { recursive: true });
+    const catalog = join(output, 'kontour.json');
+    const other = { id: 'other', source: 'https://example.org/other.git#v1' };
+    writeFileSync(
+      catalog,
+      JSON.stringify({ version: 1, plugins: [{ id, version, source }, other] }),
+    );
+    const manifest = {
+      name: id,
+      version,
+      entrypoint: 'app.js',
+      layout: { slug: id, source: './layout.json' },
+      ...access,
+      ...(change === 'permission' ? { permissions: ['plugin.server'] } : {}),
+    };
+    const bytes = JSON.stringify({
+      'plugin.json': JSON.stringify(manifest),
+      'layout.json': JSON.stringify({ slug: id }),
+      'app.js': 'export default 1',
+      'app.css': '.example {}',
+      LICENSE: 'Sample',
+      ...(change === 'path' ? { '../outside': 'hidden' } : {}),
+    });
+    const sha256 = createHash('sha256').update(bytes).digest('hex');
+    writeFileSync(
+      join(projectRoot, registry, 'optional-packages.json'),
+      JSON.stringify([
+        {
+          id,
+          version,
+          workflow: 'release.yml',
+          entrypoint: 'app.js',
+          sha256,
+          ...access,
+        },
+      ]),
+    );
+    const base = origin + '/releases/download/' + tag + '/sample';
+    vi.stubGlobal('fetch', async (url: string) => {
+      if (url === base + '.json')
+        return new Response(change === 'digest' ? bytes + ' ' : bytes);
+      if (url === base + '.sigstore.json') return new Response('proof');
+      throw Error('Unexpected URL ' + url);
+    });
+    // Substitute only the cryptographic result. Pin matching, digest checks
+    // and the package written for the registry all run in the real stager.
+    if (change !== 'invalid proof') {
+      vi.spyOn(sigstore, 'createPluginSigstoreVerifier').mockReturnValue({
+        verify({ artifactDigest, bundleBytes }) {
+          expect(artifactDigest).toBe('sha256:' + sha256);
+          expect(new TextDecoder().decode(bundleBytes)).toBe('proof');
+          return {
+            state: 'verified',
+            signedAt: '2026-12-16T14:28:26.000Z',
+            identity: {
+              subjectAlternativeName: workflow,
+              buildConfigUri: workflow,
+              issuer: 'https://token.actions.githubusercontent.com',
+              runnerEnvironment: 'github-hosted',
+              sourceRepositoryUri: origin,
+              sourceRepositoryRef: 'refs/tags/' + tag,
+              repositoryId: change === 'signer' ? '123' : '1496784990',
+              ownerId: '278266410',
+              trigger: 'push',
+            },
+          };
+        },
+      });
+    }
+    return {
+      stage: () => stageOptionalPluginPackages({ projectRoot, outputRoot }),
+      other,
+      output,
+      catalog,
+    };
+  }
+
+  it('makes only the selected layout available locally without an install record or dependency scripts', async () => {
+    const { stage, other, output, catalog } = release();
+    await stage();
+    expect(JSON.parse(readFileSync(catalog, 'utf8')).plugins).toEqual([
+      { id, version, source: './packages/sample' },
+      other,
+    ]);
+    const dir = join(output, 'packages/sample');
+    expect(readdirSync(dir).sort()).toEqual([
+      'LICENSE',
+      'app.css',
+      'app.js',
+      'layout.json',
+      'plugin.json',
+    ]);
+    expect(readFileSync(join(dir, 'app.js'), 'utf8')).toBe('export default 1');
+  });
+  it.each([
+    ['digest', /digest/],
+    ['invalid proof', /Refused provenance/],
+    ['signer', /signer/],
+    ['permission', /reviewed manifest/],
+    ['path', /package files/],
+  ] as const)(
+    'refuses a changed %s before publishing any local source',
+    async (change, error) => {
+      const { stage, output, catalog } = release(change);
+      await expect(stage()).rejects.toThrow(error);
+      expect(JSON.parse(readFileSync(catalog, 'utf8')).plugins[0].source).toBe(
+        source,
+      );
+      expect(readdirSync(join(output, 'packages'))).toEqual([]);
+    },
+  );
+});
+
 describe('bundled registry distribution', () => {
   function sourceFixture() {
     const root = makeTempDir('station-bundled-registry-');
@@ -2052,6 +2192,15 @@ describe('bundled registry distribution', () => {
         version: 1,
         plugins: [{ id: 'rounds', source: '../rounds' }],
         tools: [{ id: 'tool', source: './integrations/tool' }],
+      }),
+    );
+    writeFileSync(
+      join(root, 'examples/registry/kontour.json'),
+      JSON.stringify({
+        version: 1,
+        plugins: [
+          { id: 'external', source: 'https://example.org/plugin.git#v1' },
+        ],
       }),
     );
     writeFileSync(
@@ -2106,6 +2255,10 @@ describe('bundled registry distribution', () => {
         ),
       ).plugins[0].source,
     ).toBe('../rounds');
+    expect(
+      readFileSync(join(outputRoot, 'examples/registry/kontour.json'), 'utf8'),
+    ).toBe(readFileSync(join(root, 'examples/registry/kontour.json'), 'utf8'));
+    expect(existsSync(join(outputRoot, 'examples/external'))).toBe(false);
     expect(
       existsSync(join(outputRoot, 'examples/rounds/private-untracked.txt')),
     ).toBe(false);

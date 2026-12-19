@@ -13,26 +13,9 @@ import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
 import { fulfillStationShellRead } from './helpers/station-shell-fixtures';
 
 /**
- * archive#304 regression, re-homed by #1536 F.
- *
- * The dock's project-context row USED to render the working directory as a
- * visible segment truncated from the start via a `direction: rtl` parent span,
- * and without bidi isolation its leading neutral characters (`~`, `/`) were
- * visually reordered to the end — `~/dev/github/kontourai` rendered as
- * `/dev/github/~kontourai`, a literal tilde spliced mid-path. This spec's
- * per-glyph Range probe was the only place that could see it, since the DOM
- * text is unchanged by bidi reordering.
- *
- * That segment is gone: on a 110-character worktree path it left the
- * conversation title beside it about one character wide, so the row is the
- * project's NAME and its branch, and the path is the badge's `title` (plus
- * "Copy project path" in the dock header's More menu). A tooltip has no rtl
- * truncation and no bidi container, so #304's failure mode is not merely
- * untested here — it is unreachable. What still needs proving is that the path
- * ARRIVES, whole and in order, in the channel that now carries it: the
- * resolution behind it (station#1146's session-cwd, the `~` form vs an absolute
- * one) is exactly as before, and a tooltip that dropped or mangled it would be
- * invisible to every jsdom test.
+ * The leading ~ and / used to move within paths under RTL truncation
+ * (archive#304). #4898 moved the dock's Project choice to the start composer.
+ * Check that the full resolved folder still reaches that composer in order.
  */
 
 const json = (body: unknown) => ({
@@ -164,6 +147,17 @@ async function mockShell(page: Page) {
       const sessions: BrowserSessionView[] = [];
       return route.fulfill(json({ success: true, data: sessions }));
     }
+    if (
+      route.request().method() === 'GET' &&
+      PROJECTS.some(
+        (project) => path === `/api/projects/${project.slug}/chat-defaults`,
+      )
+    ) {
+      return route.fulfill({
+        status: 404,
+        json: { success: false, error: 'Not found' },
+      });
+    }
     const projectMatch = path.match(/^\/api\/projects\/([^/]+)$/);
     if (projectMatch) {
       const project = PROJECTS.find((p) => p.slug === projectMatch[1]);
@@ -230,22 +224,15 @@ async function mockShell(page: Page) {
   await page.route('**/events', (route) => route.abort());
 }
 
-async function bindChatToProject(page: Page, project: string): Promise<void> {
-  await page
-    .getByRole('region', { name: 'Dock', exact: true })
-    .getByRole('button', { name: 'New chat', exact: true })
-    .click();
-  const modal = page.getByRole('region', { name: 'New chat', exact: true });
-  await expect(modal).toBeVisible({ timeout: 15_000 });
-  // The start composer's project chip is remembered: choosing a project
-  // binds the dock to it for new chats, which is what renders the dock's
-  // project-context row. Nothing starts.
-  await modal.getByRole('button', { name: /^Project: / }).click();
-  await page
-    .getByRole('dialog', { name: 'Choose project' })
-    .locator(`[data-context-value="${project}"]`)
-    .click();
-  await modal.press('Escape');
+async function bindChatToProject(page: Page, project: string) {
+  const dock = page.getByRole('region', { name: 'Dock', exact: true });
+  await dock.getByRole('button', { name: 'New chat', exact: true }).click();
+  const draft = dock.getByRole('region', { name: 'New chat', exact: true });
+  const picker = page.getByRole('dialog', { name: 'Choose project' });
+  await draft.getByRole('button', { name: /^Project: / }).click();
+  await picker.locator(`[data-context-value="${project}"]`).click();
+  await expect(picker).toBeHidden();
+  return draft;
 }
 
 for (const scenario of [
@@ -268,29 +255,16 @@ for (const scenario of [
     await mockShell(page);
     await page.goto('/?dock=open');
 
-    // Bind a chat to the scenario's project so the dock renders its
-    // project-context row.
-    await bindChatToProject(page, scenario.project);
-    await expect(
-      page.getByRole('region', { name: 'New chat', exact: true }),
-    ).toBeHidden();
-
-    const badge = page.locator('.chat-dock__project-badge');
-    await expect(badge).toBeVisible({ timeout: 15_000 });
-    // New's destination: the name is the visible text, and "New chats" is
-    // the accessible name's lead (beside New, printing it would repeat it).
-    await expect(badge).toHaveAccessibleName(`New chats: ${scenario.name}`);
-    await expect(badge.locator('.chat-dock__project-badge-name')).toHaveText(
-      scenario.name,
-    );
-    // The path arrives whole in the channel that carries it now — same string,
-    // same `~` or absolute form, no truncation and no reordering possible.
-    await expect(badge).toHaveAttribute(
-      'title',
-      `${scenario.name} — ${scenario.expected}`,
-    );
-    // And the retired segment is really gone rather than merely hidden: a
-    // `display: none` span would still satisfy the assertions above.
+    const draft = await bindChatToProject(page, scenario.project);
+    const project = draft.getByRole('button', {
+      name: `Project: ${scenario.name}`,
+      exact: true,
+    });
+    await expect(project).toBeVisible();
+    await expect(project).toHaveText(scenario.name);
+    const folder = draft.locator('.start-composer__folder');
+    await expect(folder).toHaveText(`Runs in ${scenario.expected}`);
+    await expect(folder).toHaveAttribute('title', scenario.expected);
     await expect(page.locator('.chat-dock__project-dir')).toHaveCount(0);
   });
 }
@@ -303,25 +277,21 @@ test('project-context clicks do not toggle the dock (#1064)', async ({
   await mockShell(page);
   await page.goto('/?dock=open');
 
-  await bindChatToProject(page, 'home-proj');
+  const draft = await bindChatToProject(page, 'home-proj');
+  const project = draft.getByRole('button', {
+    name: 'Project: Home Project',
+    exact: true,
+  });
+  await expect(project).toBeVisible();
 
-  // #1536 F: the row's interactive element is the project badge — the path
-  // segment that used to carry the coding-layout link is retired, and the badge
-  // is what opens the project switcher.
-  const badge = page.locator('.chat-dock__project-badge');
-  await expect(badge).toBeVisible({ timeout: 15_000 });
-  const dock = page.locator('.chat-dock');
+  const dock = page.getByRole('region', { name: 'Dock', exact: true });
   const before = (await dock.boundingBox())?.height ?? 0;
   expect(before).toBeGreaterThan(100);
-
-  // archive#1064 folded this row into the dock header, whose own onClick toggles the
-  // dock. Without stopPropagation on the context's handlers, every attempt to
-  // switch project also collapsed/expanded the dock.
-  await badge.click();
-  await page.waitForTimeout(500);
-  expect((await dock.boundingBox())?.height ?? 0).toBe(before);
-  // The click did what it is for, so this is not passing on an inert element.
-  await expect(page.getByRole('dialog', { name: 'Projects' })).toBeVisible({
-    timeout: 10_000,
-  });
+  await project.click();
+  await expect(
+    page.getByRole('dialog', { name: 'Choose project', exact: true }),
+  ).toBeVisible();
+  await expect
+    .poll(async () => (await dock.boundingBox())?.height)
+    .toBe(before);
 });

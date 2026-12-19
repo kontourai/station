@@ -1,6 +1,6 @@
 import type { MobileDeviceHostFailure } from '@kontourai/station-contracts/mobile-device';
 import { MobileDeviceRequestError } from '@kontourai/station-sdk/mobile-device';
-import { describeReadFailure } from '../components/state';
+import { describeWriteFailure } from '../components/state';
 
 /**
  * The Device pane's typed reasons (#1969, #1970).
@@ -31,9 +31,9 @@ export const DEVICE_HOST_FAILURE_COPY: Record<
   DeviceOutcomeCopy
 > = {
   'not-configured': {
-    title: 'Set up devices to start a simulator',
+    title: 'Set up a simulator or emulator',
     description:
-      'Choose Set up devices, or set Device helper URL in Settings › Advanced › Host options and restart Station.',
+      'Connect an iOS simulator or Android emulator on this computer or a device host.',
   },
   'invalid-configuration': {
     title: 'Device helper address refused',
@@ -71,7 +71,7 @@ export function describeDeviceActionFailure(
   if (!(error instanceof MobileDeviceRequestError))
     return {
       title: 'The device did not respond',
-      description: describeReadFailure(error),
+      description: describeWriteFailure(error, 'run that device action'),
     };
   switch (error.code) {
     case 'device-not-running':
@@ -103,6 +103,6 @@ export function describeDeviceActionFailure(
     };
   return {
     title: 'The device action did not complete',
-    description: describeReadFailure(error),
+    description: describeWriteFailure(error, 'run that device action'),
   };
 }

@@ -43,6 +43,7 @@ export { ChatHttpError } from './chatHttpError';
 export * from './cli-session-groups';
 export { setClientOriginResolver } from './client-origin.js';
 export * from './cloud-move';
+export { createConnectedAppResource } from './connected-app-resource';
 export * from './conversationStationHandoff';
 export * from './conversations';
 export * from './custom-appearance';
@@ -125,6 +126,7 @@ export * from './runtime-event-content';
 export * from './scheduler';
 export * from './send-execution-message';
 export { sentTurnKey } from './sent-turn-key';
+export * from './session-engine-mode';
 export * from './session-outputs';
 export * from './session-reads';
 export * from './skill-experiences';
@@ -132,16 +134,23 @@ export * from './skills';
 export * from './task-basis';
 export * from './task-outputs';
 export {
+  acceptSharedAnswer,
+  fetchPendingSharedTaskRoomRequests,
+  fetchSharedAnswerDecisions,
   fetchSharedTaskRoomCapabilities,
   fetchSharedTaskRoomRequests,
   fetchSharedTaskRoomResult,
+  fetchSharedTaskRoomResults,
   fetchTaskRoomAgentRequests,
+  type PendingSharedTaskRoomRequest,
+  type SharedTaskRoomResultSummary,
   type SharedWorkRequestOptions,
   submitSharedTaskRoomAgentRequest,
   submitTaskRoomAgentRequest,
   TaskRoomWorkNotSentError,
   TaskRoomWorkProtocolError,
   taskRoomModelOptionsDigest,
+  withdrawPendingSharedTaskRoomRequest,
   withdrawSharedTaskRoomRequest,
 } from './task-room-work';
 export * from './task-tool-results';

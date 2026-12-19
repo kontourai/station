@@ -4,13 +4,21 @@ import type {
   DeviceToolchainStatus,
   DeviceToolState,
 } from '@kontourai/station-contracts/device-toolchain';
+import type {
+  MobileDeviceInventory,
+  MobileDeviceSummary,
+} from '@kontourai/station-contracts/mobile-device';
 import type { ApiRequestScope } from '@kontourai/station-sdk/client';
+import { useMobileDeviceInventoryQuery } from '@kontourai/station-sdk/mobile-devices-query';
 import { type ReactNode, useId, useState } from 'react';
 import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
 import { ArrowLeftGlyph } from '../../components/icons/Glyph';
+import { StatusSummary } from '../../components/StatusSummary';
 import { SkeletonBlock } from '../../components/state';
 import { Toggle } from '../../components/Toggle';
+import { openExternalLink } from '../../platform/openExternalLink';
+import { DEVICE_HOST_FAILURE_COPY } from '../deviceOutcome';
 import { DeviceShares } from './DeviceShares';
 import { DeviceToolVersions } from './DeviceToolVersions';
 import {
@@ -38,40 +46,238 @@ const PHASE_LABEL = {
   publishing: 'finishing',
 } as const;
 
-const PLATFORM_COPY: Record<
-  DevicePlatformReadiness['platform'],
-  Record<DevicePlatformReadiness['reason'], string>
+const REMEDY: Record<
+  Exclude<DevicePlatformReadiness['reason'], 'ready'>,
+  string
 > = {
-  ios: {
-    ready: 'Xcode and iOS Simulator are available.',
-    'requires-macos': 'iOS Simulators need macOS with Xcode.',
-    'xcode-missing':
-      'Xcode command line tools were not found. Install Xcode, then check again.',
-    'android-sdk-missing': 'iOS support was not detected.',
-    'adb-missing': 'iOS support was not detected.',
-    'emulator-missing': 'iOS support was not detected.',
-    'android-cmdline-tools-missing': 'iOS support was not detected.',
-    'java-missing': 'iOS support was not detected.',
-    'ffmpeg-missing': 'iOS support was not detected.',
-  },
-  android: {
-    ready: 'The Android SDK and Emulator are available.',
-    'requires-macos': 'Android support was not detected.',
-    'xcode-missing': 'Android support was not detected.',
-    'android-sdk-missing':
-      'The Android SDK was not found. Install it with Android Studio or set ANDROID_HOME to your SDK directory.',
-    'adb-missing':
-      "Android SDK Platform-Tools are missing. Install them in Android Studio's SDK Manager.",
-    'emulator-missing':
-      "The Android Emulator is missing. Install it in Android Studio's SDK Manager.",
-    'android-cmdline-tools-missing':
-      "Android SDK Command-line Tools are missing. Install them in Android Studio's SDK Manager.",
-    'java-missing':
-      'Java was not found. Install Android Studio, which includes Java, or set Java location in Settings › Advanced.',
-    'ffmpeg-missing':
-      'ffmpeg was not found, so Android screens cannot be shown. Install ffmpeg, then check again.',
-  },
+  'requires-macos':
+    'iOS requires macOS. To use a remote Mac, enable Developer tools and add it under Device hosts.',
+  'xcode-missing':
+    'Install Xcode and open it to finish setup. Select Xcode in Settings › Locations › Command Line Tools.',
+  'android-sdk-missing':
+    'Install the SDK with Android Studio or set Android SDK location in Settings › Advanced.',
+  'adb-missing':
+    'Install Android SDK Platform-Tools in Android Studio’s SDK Manager.',
+  'emulator-missing':
+    'The Android Emulator is missing. Install it in Android Studio’s SDK Manager.',
+  'android-cmdline-tools-missing':
+    'Install Android SDK Command-line Tools (latest) in Android Studio’s SDK Manager.',
+  'java-missing':
+    'Java is missing. Set its location in Settings › Advanced or install Android Studio.',
+  'ffmpeg-missing':
+    'ffmpeg was not found, so Android screens cannot be shown. Install ffmpeg, then check again.',
 };
+
+function platformSummary(
+  platform: DevicePlatformReadiness,
+  inventory: MobileDeviceInventory | undefined,
+  devices: MobileDeviceSummary[],
+): { label: string; tone: 'neutral' | 'positive' | 'caution' } {
+  if (!platform.ready) return { label: 'Setup needed', tone: 'caution' };
+  if (!inventory) return { label: 'Tools found', tone: 'neutral' };
+  if (!devices.length)
+    return inventory.state === 'ready'
+      ? { label: 'No devices', tone: 'caution' }
+      : { label: 'Unknown', tone: 'neutral' };
+  const starting = devices.filter((device) => device.starting).length;
+  const running = devices.filter(
+    (device) => device.booted && !device.starting,
+  ).length;
+  const stopped = devices.length - running - starting;
+  return {
+    label: [
+      running && `${running} running`,
+      starting && `${starting} starting`,
+      stopped && `${stopped} stopped`,
+    ]
+      .filter(Boolean)
+      .join(' · '),
+    tone: running ? 'positive' : 'neutral',
+  };
+}
+
+function PlatformHelp({
+  platform,
+  empty,
+}: {
+  platform: DevicePlatformReadiness;
+  empty: boolean;
+}) {
+  const ios = platform.platform === 'ios';
+  if (platform.ready && !empty) return null;
+  const message =
+    platform.reason !== 'ready'
+      ? REMEDY[platform.reason]
+      : ios
+        ? 'Install an iOS runtime in Xcode › Settings › Components. In Window › Devices and Simulators, add a simulator.'
+        : 'In Android Studio’s Device Manager, choose Create device, select a phone and download a system image.';
+  return (
+    <>
+      <span>{message}</span>
+      {platform.reason !== 'requires-macos' &&
+      platform.reason !== 'ffmpeg-missing' ? (
+        <Button
+          size="sm"
+          variant="ghost"
+          onClick={() =>
+            void openExternalLink(
+              ios
+                ? 'https://developer.apple.com/xcode/'
+                : platform.ready
+                  ? 'https://developer.android.com/studio/run/managing-avds'
+                  : 'https://developer.android.com/studio',
+            )
+          }
+        >
+          {ios
+            ? 'Xcode setup'
+            : platform.ready
+              ? 'Android device guide'
+              : 'Android setup'}
+        </Button>
+      ) : null}
+    </>
+  );
+}
+
+function megabytes(bytes: number): string {
+  return `${Math.max(1, Math.round(bytes / 1_000_000))} MB`;
+}
+
+/**
+ * Offer Station's pinned ffmpeg for Android screens. Clicking Install is the
+ * consent, stated beside it as for the device helper. Where Station cannot
+ * offer one, the caller shows the install-it-yourself message instead.
+ */
+function FfmpegInstall({
+  ffmpeg,
+  pending,
+  onRun,
+}: {
+  ffmpeg: Exclude<
+    DeviceFfmpegState,
+    { state: 'ready' } | { state: 'unavailable' }
+  >;
+  pending: boolean;
+  onRun: (action: DeviceToolchainAction) => void;
+}) {
+  if (ffmpeg.state === 'installing')
+    return (
+      <span role="status">
+        Installing ffmpeg… {megabytes(ffmpeg.receivedBytes)} of{' '}
+        {megabytes(ffmpeg.totalBytes)}
+      </span>
+    );
+  return (
+    <span className="device-setup__ffmpeg">
+      <span>
+        {ffmpeg.state === 'failed'
+          ? `ffmpeg did not install: ${ffmpeg.detail}`
+          : 'Android screens need ffmpeg, which was not found.'}
+      </span>
+      <span>
+        By installing, you agree to download ffmpeg {ffmpeg.version} (
+        {megabytes(ffmpeg.bytes)}) into Station’s own folder.
+      </span>
+      <Button
+        size="sm"
+        pending={pending}
+        onClick={() => onRun({ kind: 'install-ffmpeg', consent: true })}
+      >
+        {ffmpeg.state === 'failed' ? 'Retry install' : 'Install ffmpeg'}
+      </Button>
+    </span>
+  );
+}
+
+function DevicePlatformChecks({
+  requestScope,
+  status,
+  pending,
+  onRun,
+  onRecheck,
+}: {
+  requestScope: ApiRequestScope;
+  status: DeviceToolchainStatus;
+  pending: boolean;
+  onRun: (action: DeviceToolchainAction) => void;
+  onRecheck: () => Promise<DeviceToolchainStatus>;
+}) {
+  const inventory = useMobileDeviceInventoryQuery(requestScope, {
+    refetchOnMount: 'always',
+  });
+  const list = inventory.isError ? undefined : inventory.data;
+  const ffmpeg = status.ffmpeg;
+  return (
+    <section className="device-setup__step">
+      <h3 className="device-setup__step-title">Simulators and emulators</h3>
+      <ul className="device-setup__platforms">
+        {status.platforms.map((platform) => {
+          const devices =
+            list?.devices.filter((d) => d.platform === platform.platform) ?? [];
+          return (
+            <li key={platform.platform} className="device-setup__platform">
+              <StatusSummary
+                title={platform.platform === 'ios' ? 'iOS' : 'Android'}
+                badge={platformSummary(platform, list, devices)}
+              />
+              {platform.reason === 'ffmpeg-missing' &&
+              ffmpeg &&
+              ffmpeg.state !== 'unavailable' &&
+              ffmpeg.state !== 'ready' ? (
+                <FfmpegInstall
+                  ffmpeg={ffmpeg}
+                  pending={pending}
+                  onRun={onRun}
+                />
+              ) : (
+                <PlatformHelp
+                  platform={platform}
+                  empty={list?.state === 'ready' && !devices.length}
+                />
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      <div role="status" className="device-setup__muted">
+        {inventory.isPending
+          ? 'Looking for devices…'
+          : !list || list.state === 'unavailable'
+            ? list?.failure
+              ? DEVICE_HOST_FAILURE_COPY[list.failure].title
+              : 'The device list could not be read.'
+            : list.state === 'partial'
+              ? 'The device list may be incomplete.'
+              : list.devices.length
+                ? 'When setup finishes, start or open a device in the Device pane.'
+                : 'You only need one platform. Check again after adding a device.'}
+      </div>
+      <Button
+        size="sm"
+        pending={pending || inventory.isFetching}
+        onClick={() => {
+          void Promise.allSettled([onRecheck(), inventory.refetch()]);
+        }}
+      >
+        Check again
+      </Button>
+      {list?.devices.length ? (
+        <>
+          <h3 className="device-setup__step-title">Share with Projects</h3>
+          <div className="device-setup__muted">
+            You can use devices locally without sharing.
+          </div>
+          <div className="device-setup__muted">
+            When you share a device, Project admins and owners can see its
+            screen and take control.
+          </div>
+          <DeviceShares requestScope={requestScope} />
+        </>
+      ) : null}
+    </section>
+  );
+}
 
 type Line = {
   tone: 'progress' | 'ready' | 'problem';
@@ -167,56 +373,6 @@ function hubReady(status: DeviceToolchainStatus): boolean {
       status.hub.state === 'installed' &&
       status.hubProcess.state !== 'crashed' &&
       status.hubProcess.state !== 'blocked')
-  );
-}
-
-function megabytes(bytes: number): string {
-  return `${Math.max(1, Math.round(bytes / 1_000_000))} MB`;
-}
-
-/**
- * Offer Station's pinned ffmpeg for Android screens. Clicking Install is the
- * consent, stated beside it as for the device helper. Where Station cannot
- * offer one, the caller shows the install-it-yourself message instead.
- */
-function FfmpegInstall({
-  ffmpeg,
-  pending,
-  onRun,
-}: {
-  ffmpeg: Exclude<
-    DeviceFfmpegState,
-    { state: 'ready' } | { state: 'unavailable' }
-  >;
-  pending: boolean;
-  onRun: (action: DeviceToolchainAction) => void;
-}) {
-  if (ffmpeg.state === 'installing')
-    return (
-      <span role="status">
-        Installing ffmpeg… {megabytes(ffmpeg.receivedBytes)} of{' '}
-        {megabytes(ffmpeg.totalBytes)}
-      </span>
-    );
-  return (
-    <span className="device-setup__ffmpeg">
-      <span>
-        {ffmpeg.state === 'failed'
-          ? `ffmpeg did not install: ${ffmpeg.detail}`
-          : 'Android screens need ffmpeg, which was not found.'}
-      </span>
-      <span>
-        Clicking Install is your consent to download ffmpeg {ffmpeg.version} (
-        {megabytes(ffmpeg.bytes)}) into Station’s own folder, not system-wide.
-      </span>
-      <Button
-        size="sm"
-        pending={pending}
-        onClick={() => onRun({ kind: 'install-ffmpeg', consent: true })}
-      >
-        {ffmpeg.state === 'failed' ? 'Retry install' : 'Install ffmpeg'}
-      </Button>
-    </span>
   );
 }
 
@@ -366,57 +522,16 @@ export default function DeviceSetupWizard({
         </Choice>
       );
     } else if (step === 1) {
-      body = (
-        <section className="device-setup__step">
-          <h3 className="device-setup__step-title">Check simulator support</h3>
-          <ul className="device-setup__platforms">
-            {data.platforms.map((platform) => (
-              <li
-                key={platform.platform}
-                className={`device-setup__platform${platform.ready ? ' device-setup__platform--ready' : ''}`}
-              >
-                <strong>
-                  {platform.platform === 'ios' ? 'iOS' : 'Android'}
-                </strong>
-                {platform.platform === 'android' &&
-                platform.reason === 'ffmpeg-missing' &&
-                data.ffmpeg &&
-                data.ffmpeg.state !== 'unavailable' &&
-                data.ffmpeg.state !== 'ready' ? (
-                  <FfmpegInstall
-                    ffmpeg={data.ffmpeg}
-                    pending={action.isPending}
-                    onRun={run}
-                  />
-                ) : (
-                  <span>
-                    {PLATFORM_COPY[platform.platform][platform.reason]}
-                  </span>
-                )}
-              </li>
-            ))}
-          </ul>
-          <p className="device-setup__muted">
-            You can use either platform. A missing one does not block the other.
-          </p>
-          <Button
-            size="sm"
-            pending={status.isFetching}
-            onClick={() => void status.refetch()}
-          >
-            Check again
-          </Button>
-          {hubReady(data) ? (
-            <>
-              <h3 className="device-setup__step-title">Share with Projects</h3>
-              <p className="device-setup__muted">
-                Devices are yours. Admins of a Project can view and control only
-                the devices you share with it.
-              </p>
-              <DeviceShares requestScope={requestScope} />
-            </>
-          ) : null}
-        </section>
+      body = hubReady(data) ? (
+        <DevicePlatformChecks
+          requestScope={requestScope}
+          status={data}
+          pending={action.isPending || status.isFetching}
+          onRun={run}
+          onRecheck={status.recheck}
+        />
+      ) : (
+        <p role="status">Go back to check the device helper.</p>
       );
     } else {
       body = (
@@ -471,6 +586,8 @@ export default function DeviceSetupWizard({
 
   const canContinue =
     !refused &&
+    !status.isError &&
+    !action.isPending &&
     status.data !== undefined &&
     status.data.canManage !== false &&
     hubReady(status.data);

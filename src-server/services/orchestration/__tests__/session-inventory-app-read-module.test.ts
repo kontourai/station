@@ -3,6 +3,7 @@ import {
   type SessionInventoryGroupPage,
   type SessionInventoryProjection,
 } from '@kontourai/station-contracts/session-inventory';
+import { STATION_SESSION_INVENTORY_MCP_V2_VERSION } from '@kontourai/station-contracts/session-inventory-mcp';
 import { createStationAnswerBinding } from '@kontourai/station-contracts/task-basis';
 import { sessionReadAuthorityFromRequest } from '@kontourai/station-contracts/tenancy';
 import { composeBasisProjection } from '@kontourai/surface/basis';
@@ -160,8 +161,10 @@ describe('SessionInventoryAppReadModule', () => {
     const pageWith = (
       scope: typeof pageScope,
       routeFamily: 'orchestration' | 'task',
+      version?: typeof STATION_SESSION_INVENTORY_MCP_V2_VERSION,
     ) =>
       module.page({
+        version,
         scope,
         routeFamily,
         occurrenceId: opened.occurrenceId,
@@ -178,6 +181,13 @@ describe('SessionInventoryAppReadModule', () => {
     await expect(
       pageWith({ ...pageScope, turnId: 'other-turn' }, 'orchestration'),
     ).resolves.toEqual({ status: 'unavailable' });
+    await expect(
+      pageWith(
+        pageScope,
+        'orchestration',
+        STATION_SESSION_INVENTORY_MCP_V2_VERSION,
+      ),
+    ).resolves.toEqual({ status: 'unavailable' });
     expect(page).not.toHaveBeenCalled();
     // ...and still pages under the exact binding it was minted for.
     await expect(pageWith(pageScope, 'orchestration')).resolves.toMatchObject({
@@ -185,6 +195,52 @@ describe('SessionInventoryAppReadModule', () => {
     });
     expect(read).toHaveBeenCalledTimes(2);
   });
+
+  test.each(['open', 'page'])(
+    'withholds %s if disabled during the final owner read',
+    async (operation) => {
+      let enabled = true;
+      let reads = 0;
+      const module = make({
+        authorize: () => true,
+        isEnabled: async () => enabled,
+        read: async () => {
+          if (operation === 'open' && ++reads === 2) enabled = false;
+          return { status: 'found', projection: validProjection('open') };
+        },
+        page: async () => {
+          if (++reads === 2) enabled = false;
+          return { status: 'found', page: validPage() };
+        },
+      });
+      const input = {
+        scope: pageScope,
+        routeFamily: 'orchestration' as const,
+        callerBinding: caller,
+        authority: authority(),
+      };
+      const opened = await module.open(input);
+      if (operation === 'open')
+        expect(opened).toEqual({ status: 'unavailable' });
+      else {
+        if (opened.status !== 'available')
+          throw new Error('expected live occurrence');
+        const token = {
+          ...input,
+          occurrenceId: opened.occurrenceId,
+          ...opened.continuations[0]!,
+        };
+        await expect(module.page(token)).resolves.toEqual({
+          status: 'unavailable',
+        });
+        enabled = true;
+        await expect(module.page(token)).resolves.toEqual({
+          status: 'unavailable',
+        });
+      }
+      expect(reads).toBe(2);
+    },
+  );
 
   test('terminates a reserved occurrence when authorization drifts across owner reads', async () => {
     let current = true;

@@ -86,6 +86,7 @@ import {
   PUBLIC_DEVICE_PAIRING_REQUEST_PATH,
   PUBLIC_DEVICE_PAIRING_UI_BOOTSTRAP_MINT_PATH,
   PUBLIC_DEVICE_PAIRING_UI_BOOTSTRAP_PATH,
+  PUBLIC_HOST_ENROLLMENT_REQUESTS_PATH,
   PUBLIC_STATION_HANDSHAKE_PATH,
   PUBLIC_STATION_PROOF_PATH,
 } from '@kontourai/station-contracts/environment-security';
@@ -497,6 +498,7 @@ const PAIRING_SCOPE_DOMAIN_PREFIXES: readonly string[] = [
   // and where they are, and carries no stored value, so it does not belong
   // on the tier that reads and writes configuration.
   '/api/settings',
+  '/api/security',
   '/api/coding',
   '/api/templates',
   '/config',
@@ -517,19 +519,8 @@ const PAIRING_SCOPE_DOMAIN_PREFIXES: readonly string[] = [
   '/api/feedback',
   '/api/insights',
   '/api/voice',
-  // VoltAgent's framework-owned HTTP/RPC surface. These mount after
-  // Station's routes during full-app composition, so they are classified by
-  // the same table before the runtime enumeration guard accepts startup.
-  '/tools',
-  '/workflows',
-  '/api/logs',
-  '/updates',
-  '/api/memory',
-  '/observability',
-  '/setup-observability',
-  '/triggers',
-  '/mcp',
-  '/a2a',
+  // Station's API reference (`openapi/runtime.ts`). #6654 removed the agent
+  // framework's own route groups; their paths are unmapped and refused.
   '/doc',
   '/ui',
 ];
@@ -682,6 +673,40 @@ export const PAIRING_SCOPE_ROUTE_TABLE: readonly PairingScopeRouteRule[] = [
     scope: PAIRING_SCOPE_ACCESS_MANAGE,
     origin: 'explicit',
   },
+  // Live security posture and tamper-evident security audit log: operator-only
+  // (`access:manage` floor across the whole family plus `isOperatorInPersonNotAgent`
+  // in the handler, so any future `/api/security/*` leaf fails closed).
+  {
+    id: '/api/security:operator-default',
+    method: '*',
+    prefix: '/api/security',
+    scope: PAIRING_SCOPE_ACCESS_MANAGE,
+    origin: 'explicit',
+  },
+  {
+    id: '/api/security/posture:operator-read',
+    method: 'GET',
+    prefix: '/api/security/posture',
+    exact: true,
+    scope: PAIRING_SCOPE_ACCESS_MANAGE,
+    origin: 'explicit',
+  },
+  {
+    id: '/api/security/audit/events:operator-read',
+    method: 'GET',
+    prefix: '/api/security/audit/events',
+    exact: true,
+    scope: PAIRING_SCOPE_ACCESS_MANAGE,
+    origin: 'explicit',
+  },
+  {
+    id: '/api/security/audit/verify:operator-read',
+    method: 'GET',
+    prefix: '/api/security/audit/verify',
+    exact: true,
+    scope: PAIRING_SCOPE_ACCESS_MANAGE,
+    origin: 'explicit',
+  },
   // #4305: the route itself also requires the Station operator; the scope
   // only decides which paired devices may reach that check.
   {
@@ -797,6 +822,7 @@ export const PAIRING_SCOPE_ROUTE_TABLE: readonly PairingScopeRouteRule[] = [
     }),
   ),
   ...[
+    '/api/home-authority/rooms/:taskId/replica-approval',
     '/api/home-authority/channels/:channelId/bindings',
     '/api/home-authority/channels/:channelId/bindings/:controllerDeviceId/inspect',
   ].map(
@@ -837,6 +863,27 @@ export const PAIRING_SCOPE_ROUTE_TABLE: readonly PairingScopeRouteRule[] = [
     exact: true,
     scope: PAIRING_SCOPE_ACCESS_MANAGE,
     origin: 'explicit',
+  },
+  // Only the human setup leaves. Replica traffic still needs home:transfer.
+  ...(['GET', 'POST'] as const).map(
+    (method): PairingScopeRouteRule => ({
+      id: `/api/home-authority/project-rooms/setup/:slug/:projectId:${method}:administration`,
+      method,
+      prefix: '/api/home-authority/project-rooms/setup/:slug/:projectId',
+      exact: true,
+      scope: PAIRING_SCOPE_ACCESS_MANAGE,
+      origin: 'explicit',
+      personalTokens: 'refused',
+    }),
+  ),
+  {
+    id: '/api/home-authority/project-rooms/status:administration',
+    method: 'GET',
+    prefix: '/api/home-authority/project-rooms/status',
+    exact: true,
+    scope: PAIRING_SCOPE_ACCESS_MANAGE,
+    origin: 'explicit',
+    personalTokens: 'refused',
   },
   // Home-authority preparation and transfer participation is a separate,
   // explicitly granted capability. Every present and future method beneath
@@ -932,6 +979,17 @@ export const PAIRING_SCOPE_ROUTE_TABLE: readonly PairingScopeRouteRule[] = [
     scope: PAIRING_SCOPE_ACCESS_MANAGE,
     origin: 'explicit',
   },
+  // #6584: Open Factory runs read a Project checkout's Git objects, create a
+  // Task and record human gate answers. Access management is necessary,
+  // never sufficient: every leaf also requires the operator in person and
+  // not an agent, and run leaves require current Task authority.
+  {
+    id: '/api/open-factory-runs:operator',
+    method: '*',
+    prefix: '/api/open-factory-runs',
+    scope: PAIRING_SCOPE_ACCESS_MANAGE,
+    origin: 'explicit',
+  },
   // Epic #3439: Automation reads return bounded projections — hashed
   // transport keys, outcome codes, ids and secret-free sources, never a
   // payload or secret. The shared ledger is operator management.
@@ -983,9 +1041,9 @@ export const PAIRING_SCOPE_ROUTE_TABLE: readonly PairingScopeRouteRule[] = [
       }),
     ),
   ]),
-  // VoltAgent's landing document is a concrete root endpoint, not a catch-all
-  // family. Keep it method-specific so an added root mutation remains
-  // unclassified until deliberately reviewed.
+  // Station's landing document (`station-landing-route.ts`) is a concrete
+  // root endpoint, not a catch-all family. Keep it method-specific so an
+  // added root mutation remains unclassified until deliberately reviewed.
   {
     id: '/:landing-read',
     method: 'GET',
@@ -1244,6 +1302,14 @@ export const PAIRING_SCOPE_ROUTE_TABLE: readonly PairingScopeRouteRule[] = [
     origin: 'explicit',
   },
   {
+    id: '/api/usage-telemetry/installation:manage',
+    method: 'POST',
+    prefix: '/api/usage-telemetry/installation',
+    exact: true,
+    scope: PAIRING_SCOPE_ACCESS_MANAGE,
+    origin: 'explicit',
+  },
+  {
     id: '/api/usage-telemetry/feedback:manage',
     method: 'POST',
     prefix: '/api/usage-telemetry/feedback',
@@ -1311,6 +1377,27 @@ export const PAIRING_SCOPE_ROUTE_TABLE: readonly PairingScopeRouteRule[] = [
     scope: PAIRING_SCOPE_ORCHESTRATION_OPERATE,
     origin: 'explicit',
   },
+  // Shared model discovery, requester status and published answers all
+  // require a participating browser. Personal Task history stays readable.
+  ...[
+    '/api/tasks/:taskId/room/agent-requests/shared-capabilities',
+    '/api/tasks/:taskId/room/agent-requests/shared',
+    '/api/tasks/:taskId/room/agent-decisions/shared',
+    '/api/tasks/:taskId/room/agent-results/shared',
+    '/api/tasks/:taskId/room/agent-results/:sessionId/:turnId',
+    '/api/tasks/:taskId/room/agent-results/:sessionId/:turnId/review',
+  ].flatMap((prefix) =>
+    READ_METHODS.map(
+      (method): PairingScopeRouteRule => ({
+        id: `${prefix}:${method}:operate`,
+        method,
+        prefix,
+        exact: true,
+        scope: PAIRING_SCOPE_ORCHESTRATION_OPERATE,
+        origin: 'explicit',
+      }),
+    ),
+  ),
   // The preview request uses POST only so the selected file path and line
   // range stay out of URLs and proxies. It is nevertheless a bounded,
   // project-owned read: no mutation, caller-supplied root, or cross-project
@@ -2087,6 +2174,14 @@ export const PAIRING_SCOPE_ROUTE_TABLE: readonly PairingScopeRouteRule[] = [
     origin: 'explicit',
   },
   {
+    id: '/api/orchestration/sessions/:threadId/engine-mode:operate',
+    method: 'POST',
+    prefix: '/api/orchestration/sessions/:threadId/engine-mode',
+    exact: true,
+    scope: PAIRING_SCOPE_ORCHESTRATION_OPERATE,
+    origin: 'explicit',
+  },
+  {
     id: '/api/orchestration/sessions/:threadId/goal:operate',
     method: 'POST',
     prefix: '/api/orchestration/sessions/:threadId/goal',
@@ -2563,17 +2658,9 @@ export const PAIRING_SCOPE_ROUTE_TABLE: readonly PairingScopeRouteRule[] = [
     scope: PAIRING_SCOPE_ACCESS_MANAGE,
     origin: 'explicit',
   },
-  // archive#1123: `/api/environments/peers/**` reads and writes the
-  // outbound peer-credential store — bearer credentials this Station
-  // presents to OTHER Stations, plus the leaf that returns one in the
-  // clear to an internal caller (see `peer-credential-routes.ts`). Every
-  // method, one tier, the same access:manage ceiling `/api/pairing` uses:
-  // this is provisioning/admin surface, not something any merely-paired
-  // remote device — however broadly scoped — should ever reach. archive#2051
-  // sends every ordinary protected caller, including direct loopback and SSH,
-  // through this table after credential verification. The only no-scope path
-  // is Station's exact internal-token attestation, not an address-derived
-  // compatibility exception.
+  // The peer family requires access:manage. Enrollment, credential changes
+  // and chat have separate live authority checks. The outbound bearer stays
+  // on this Station. Loopback and SSH callers also pass through this table.
   {
     id: '/api/environments/peers:manage',
     method: '*',
@@ -2628,6 +2715,24 @@ export const PAIRING_SCOPE_ROUTE_TABLE: readonly PairingScopeRouteRule[] = [
     id: '/api/connections/agent/:id/credential-usage:manage',
     method: '*',
     prefix: '/api/connections/agent/:id/credential-usage',
+    scope: PAIRING_SCOPE_ACCESS_MANAGE,
+    origin: 'explicit',
+  },
+  // Only the personal operator may use either route. Binding or changing a
+  // credential requires account management, even on an owner device.
+  {
+    id: '/api/projects/:slug/work-items/tracker:operate',
+    method: 'POST',
+    prefix: '/api/projects/:slug/work-items/tracker',
+    exact: true,
+    scope: PAIRING_SCOPE_ORCHESTRATION_OPERATE,
+    origin: 'explicit',
+  },
+  {
+    id: '/api/projects/:slug/work-items/tracker/account:manage',
+    method: 'POST',
+    prefix: '/api/projects/:slug/work-items/tracker/account',
+    exact: true,
     scope: PAIRING_SCOPE_ACCESS_MANAGE,
     origin: 'explicit',
   },
@@ -3398,6 +3503,26 @@ export const EXTERNAL_SURFACE_CAPABILITY_TABLE: readonly ExternalSurfaceCapabili
         'direct-loopback launcher page carrying no credential; the capability arrives in its URL fragment',
     },
     {
+      id: 'public:host-enrollment-request',
+      transport: 'http',
+      method: 'POST',
+      prefix: PUBLIC_HOST_ENROLLMENT_REQUESTS_PATH,
+      match: 'exact',
+      capability: 'public',
+      reason:
+        'pinned-listener host enrollment: proves a single-use nonce in the owner-only Station home',
+    },
+    {
+      id: 'public:host-enrollment-complete',
+      transport: 'http',
+      method: 'POST',
+      prefix: `${PUBLIC_HOST_ENROLLMENT_REQUESTS_PATH}/:id/complete`,
+      match: 'exact',
+      capability: 'public',
+      reason:
+        'pinned-listener host enrollment: completes a reserved request against its challenge',
+    },
+    {
       id: 'public:pairing-ui-bootstrap-mint',
       transport: 'http',
       method: 'POST',
@@ -3469,6 +3594,16 @@ export const EXTERNAL_SURFACE_CAPABILITY_TABLE: readonly ExternalSurfaceCapabili
       match: 'exact',
       capability: 'public',
       reason: 'explicit HEAD semantics for public liveness probe',
+    },
+    {
+      id: 'mcp-token:plugin-tools',
+      transport: 'http',
+      method: 'POST',
+      prefix: '/mcp/plugin-tools',
+      match: 'prefix',
+      capability: 'mcp-token',
+      reason:
+        'Loopback peer and session credential scoped to one installed plugin server',
     },
     {
       id: 'mcp-token:oauth-proxy',
@@ -3763,18 +3898,47 @@ export interface RuntimeHttpRouteRegistration {
 // PROPFIND) instead of treating `ALL` as a broad authorization grant.
 const HonoAllMethods = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'];
 
+// Most mounts share /api, so include the next literal segment there.
+// Parameterized prefixes ignore empty segments. Keep the original path for
+// the actual match, including exact rules where empty segments matter.
+function coverageFamily(path: string): string {
+  const [first, second] = path.split('/').filter(Boolean);
+  if (!first || first.startsWith(':')) return '';
+  if (first !== 'api') return first;
+  return second && !second.startsWith(':') ? `api/${second}` : '';
+}
+
+function indexHttpCoverageRules() {
+  const families = new Map<string, ExternalSurfaceCapabilityRule[]>();
+  for (const rule of EXTERNAL_SURFACE_CAPABILITY_TABLE) {
+    if (rule.transport !== 'http') continue;
+    const family = coverageFamily(rule.prefix);
+    const rules = families.get(family);
+    if (rules) rules.push(rule);
+    else families.set(family, [rule]);
+  }
+  return families;
+}
+
 /** Returns every registered Hono route method that lacks a table entry. */
 export function findUnclassifiedRuntimeHttpRoutes(
   routes: readonly RuntimeHttpRouteRegistration[],
 ): string[] {
+  // Coverage needs any matching rule. Live authorization still resolves the
+  // most specific rule across the entire table, including method tie-breaks.
+  const families = indexHttpCoverageRules();
+  const general = families.get('');
   const uncovered = new Set<string>();
   for (const route of routes) {
+    const rules = families.get(coverageFamily(route.path));
     const methods =
       route.method.toUpperCase() === 'ALL'
         ? HonoAllMethods
         : [route.method.toUpperCase()];
     for (const method of methods) {
-      if (!requiredExternalSurfaceCapability('http', method, route.path)) {
+      const matches = (rule: ExternalSurfaceCapabilityRule) =>
+        ruleMatchesExternalSurface(rule, method, route.path);
+      if (!rules?.some(matches) && !general?.some(matches)) {
         uncovered.add(`${method} ${route.path}`);
       }
     }
@@ -4155,10 +4319,28 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     { method: 'DELETE', path: '/api/orchestration/coordinator' },
     { method: 'GET', path: '/api/orchestration/standing-agents' },
     { method: 'POST', path: '/api/orchestration/standing-agents' },
+    // Orbit only reads the person's own local routines. Receipts also
+    // require access to the home chat and a matching run in that chat.
+    { method: 'GET', path: '/api/orchestration/standing-agents/agenda' },
+    {
+      method: 'GET',
+      path: '/api/orchestration/standing-agents/:id/routines/:name/receipts/:logId',
+    },
     { method: 'GET', path: '/api/orchestration/standing-agents/:id' },
     { method: 'PATCH', path: '/api/orchestration/standing-agents/:id' },
     { method: 'DELETE', path: '/api/orchestration/standing-agents/:id' },
     { method: 'POST', path: '/api/orchestration/standing-agents/:id/start' },
+    { method: 'GET', path: '/api/orchestration/standing-agents/:id/placement' },
+    {
+      method: 'GET',
+      path: '/api/orchestration/standing-agents/:id/event-sources',
+    },
+    { method: 'GET', path: '/api/orchestration/standing-agents/:id/channels' },
+    { method: 'POST', path: '/api/orchestration/standing-agents/:id/channels' },
+    {
+      method: 'DELETE',
+      path: '/api/orchestration/standing-agents/:id/channels',
+    },
     { method: 'GET', path: '/api/orchestration/standing-agents/:id/routines' },
     { method: 'POST', path: '/api/orchestration/standing-agents/:id/routines' },
     {
@@ -4223,6 +4405,11 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     // exact membership/share/Task checks own resource visibility. Administration
     // retains the family's operate tier and separately requires Station operator.
     { method: 'GET', path: '/api/projects/:slug/shared-work' },
+    { method: 'GET', path: '/api/projects/:slug/shared-work/:taskId/presence' },
+    {
+      method: 'POST',
+      path: '/api/projects/:slug/shared-work/:taskId/presence',
+    },
     { method: 'GET', path: '/api/projects/:slug/shared-work/:taskId/history' },
     { method: 'GET', path: '/api/projects/:slug/shared-work/:taskId/document' },
     {
@@ -4300,6 +4487,8 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     // authority. No station-control tool names either leaf.
     { method: 'GET', path: '/api/tasks/:taskId/resume' },
     { method: 'POST', path: '/api/tasks/:taskId/resume' },
+    // The operator reads retained results from the Task's own lead.
+    { method: 'GET', path: '/api/tasks/:taskId/remote-delegations' },
     // #5064 a person reopens a Task the Project Overview auto-resolved. It
     // writes one timestamp (`overviewReopenedAt`) on that Task's own record:
     // no status transition, no dispatch, no external or provider effect, and
@@ -4327,11 +4516,60 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     // No station-control tool names either route.
     { method: 'POST', path: '/api/tasks/from-work-item' },
     { method: 'GET', path: '/api/tasks/:taskId/work-item' },
+    // #6583 a done Task as an Open Factory benchmark case. All three answer
+    // renderings and parse results only: nothing is written, started or sent
+    // to a provider. The draft read uses the family read tier; the export
+    // and file check are POSTs and take operate, so a read-tier device cannot
+    // carry Task content out as files. The handlers also require the
+    // operator in person and not an agent, current Task read access and the
+    // `open-factory-benchmarks` Feature Preview; no station-control tool
+    // names them.
+    { method: 'GET', path: '/api/tasks/:taskId/benchmark/open-factory' },
+    {
+      method: 'POST',
+      path: '/api/tasks/:taskId/benchmark/open-factory/export',
+    },
+    {
+      method: 'POST',
+      path: '/api/tasks/:taskId/benchmark/open-factory/inspect',
+    },
+    // #6583 replaying that case on local models, behind its own preview.
+    // The engine list and the run list use the family read tier; planning,
+    // starting, stopping and judging are POSTs and take operate. Starting
+    // runs engines in new worktrees, so the handlers also require the
+    // operator in person and not an agent, current access that may dispatch
+    // this Task and both benchmark Feature Previews; no station-control tool
+    // names them.
+    {
+      method: 'GET',
+      path: '/api/tasks/:taskId/benchmark/open-factory/replay/engines',
+    },
+    {
+      method: 'POST',
+      path: '/api/tasks/:taskId/benchmark/open-factory/replay/plan',
+    },
+    {
+      method: 'GET',
+      path: '/api/tasks/:taskId/benchmark/open-factory/replay/runs',
+    },
+    {
+      method: 'POST',
+      path: '/api/tasks/:taskId/benchmark/open-factory/replay/runs',
+    },
+    {
+      method: 'POST',
+      path: '/api/tasks/:taskId/benchmark/open-factory/replay/runs/:runId/cancel',
+    },
+    {
+      method: 'POST',
+      path: '/api/tasks/:taskId/benchmark/open-factory/replay/runs/:runId/arms/:index/verdict',
+    },
     // Task review exposes Task content and personal comments: sensitive to the
     // exact room/Project authority. Reads use read standing; append-only person
     // comments and transitions use operate standing. Send starts an agent turn
     // through the lead conversation inbox.
     { method: 'GET', path: '/api/tasks/:taskId/write-back' },
+    { method: 'POST', path: '/api/tasks/:taskId/write-back' },
     { method: 'GET', path: '/api/tasks/:taskId/review' },
     { method: 'GET', path: '/api/tasks/:taskId/review/code' },
     { method: 'POST', path: '/api/tasks/:taskId/review/code' },
@@ -4398,6 +4636,20 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     // The personal Activity roster composes only current, visibility-filtered
     // room publications and an identity-free connected-client aggregate.
     { method: 'GET', path: '/api/live-activity' },
+    {
+      method: 'POST',
+      path: '/api/tasks/:taskId/room/agent-results/:sessionId/:turnId/review',
+    },
+    {
+      method: 'POST',
+      path: '/api/tasks/:taskId/room/agent-results/:sessionId/:turnId/review/:threadId',
+    },
+    { method: 'POST', path: '/api/tasks/:taskId/room/agent-decisions/shared' },
+    { method: 'POST', path: '/api/tasks/:taskId/room/agent-requests/shared' },
+    {
+      method: 'DELETE',
+      path: '/api/tasks/:taskId/room/agent-requests/shared/:operationId',
+    },
     { method: 'POST', path: '/api/tasks/:taskId/room/messages' },
     // Human review appends to the caller's authorized personal Task room;
     // it neither invokes an agent nor changes Task/workflow acceptance.
@@ -4519,6 +4771,7 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     { method: 'GET', path: '/api/tool-library/catalog' },
     { method: 'GET', path: '/api/tool-library/requests' },
     { method: 'POST', path: '/api/tool-library/add' },
+    { method: 'POST', path: '/api/tool-library/attachments' },
     { method: 'POST', path: '/api/tool-library/sources/:id/discover' },
     { method: 'POST', path: '/api/tool-library/requests' },
     { method: 'POST', path: '/api/tool-library/requests/:id/:action' },
@@ -4674,6 +4927,7 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     // on local state with no cross-environment read, so the family default
     // (POST → orchestration:operate) is exactly right.
     { method: 'POST', path: '/api/attention/:id/ack' },
+    { method: 'POST', path: '/api/attention/:id/ack-version' },
     { method: 'POST', path: '/api/attention/:id/snooze' },
     { method: 'DELETE', path: '/api/attention/:id/snooze' },
     { method: 'GET', path: '/api/auth/badge-photo/:id' },
@@ -4695,6 +4949,9 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     // admits only GET/HEAD on this path, so no other verb rides this
     // audit.)
     { method: 'GET', path: '/api/auth/authority' },
+    { method: 'GET', path: '/api/auth/history-link' },
+    { method: 'POST', path: '/api/auth/history-link' },
+    { method: 'GET', path: '/api/auth/history-link/conversations' },
     { method: 'POST', path: '/api/auth/terminal' },
     { method: 'GET', path: '/api/branding' },
     // #2412 (owner decision 2026-09-23): the coding family stays at its
@@ -4831,6 +5088,8 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     // Detail and GET-shaped MCP-UI decisions are explicit rules above.
     { method: 'GET', path: '/integrations' },
     { method: 'POST', path: '/integrations' },
+    { method: 'POST', path: '/integrations/reviewed' },
+    { method: 'POST', path: '/integrations/:id/environment' },
     { method: 'DELETE', path: '/integrations/:id' },
     { method: 'PUT', path: '/integrations/:id' },
     // These lifecycle leaves mutate only this Station's integration definition
@@ -4841,6 +5100,8 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     // read or clear only the request principal's own credential.
     { method: 'GET', path: '/integrations/:id/account' },
     { method: 'DELETE', path: '/integrations/:id/account' },
+    // A resource read contacts the saved server. The handler also requires a verified person.
+    { method: 'POST', path: '/integrations/:id/app-resource' },
     { method: 'POST', path: '/integrations/:id/oauth/authorize' },
     { method: 'POST', path: '/integrations/:id/oauth/callback' },
     { method: 'POST', path: '/integrations/:id/reconnect' },
@@ -4877,6 +5138,9 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
       method: 'POST',
       path: '/integrations/:serverId/ui/:toolName/initial-result',
     },
+    { method: 'GET', path: '/api/knowledge/memory/chat-modes' },
+    { method: 'GET', path: '/api/knowledge/memory/chats/:conversationId' },
+    { method: 'PUT', path: '/api/knowledge/memory/chats/:conversationId' },
     { method: 'POST', path: '/api/knowledge/memory/root' },
     { method: 'GET', path: '/api/knowledge/memory/erasure-preview' },
     { method: 'POST', path: '/api/knowledge/memory/proposals' },
@@ -4953,6 +5217,7 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     // delegation: both can resolve a target Environment and run an Agent.
     // POST therefore inherits the orchestration family's operate scope.
     { method: 'POST', path: '/api/orchestration/chat' },
+    { method: 'POST', path: '/api/orchestration/chat/with-private-memory' },
     {
       method: 'GET',
       path: '/api/orchestration/pane-host/:projectSlug/catalog',
@@ -5089,6 +5354,10 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     { method: 'POST', path: '/api/orchestration/delegations/options' },
     { method: 'GET', path: '/api/orchestration/events' },
     { method: 'GET', path: '/api/orchestration/external-history' },
+    // Third-party history's setting. The route itself also requires owner
+    // standing, and refuses a change that may be an agent's.
+    { method: 'GET', path: '/api/orchestration/external-history/settings' },
+    { method: 'PUT', path: '/api/orchestration/external-history/settings' },
     {
       method: 'GET',
       path: '/api/orchestration/external-history/:id/transcript',
@@ -5119,6 +5388,13 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     { method: 'GET', path: '/api/orchestration/sessions' },
     { method: 'GET', path: '/api/orchestration/sessions/:threadId' },
     { method: 'GET', path: '/api/orchestration/sessions/:threadId/goal' },
+    // #5869: whether the chat is held (an automation rule started it, or a
+    // held chat's Agent delegated to it), read with Session read authority.
+    // One boolean about a Session the caller can already read.
+    {
+      method: 'GET',
+      path: '/api/orchestration/sessions/:threadId/automation-hold',
+    },
     // #4771: the Session's one worktree output record, read with Session
     // read authority; it names the Session's own repository, worktree path
     // and branch, which the Session's own events already disclose.
@@ -5241,6 +5517,10 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     },
     {
       method: 'POST',
+      path: '/api/orchestration/sessions/:threadId/checkpoints/:turnId/comments',
+    },
+    {
+      method: 'POST',
       path: '/api/orchestration/sessions/:threadId/checkpoints/:turnId/restore-preview',
     },
     {
@@ -5328,7 +5608,11 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
       path: '/api/projects/:slug/identity/execution-root',
     },
     { method: 'POST', path: '/api/projects/attach' },
+    { method: 'GET', path: '/api/project-contributions/offer' },
     { method: 'PUT', path: '/api/project-contributions/offer' },
+    { method: 'GET', path: '/api/project-contributions/capacity' },
+    { method: 'PUT', path: '/api/project-contributions/capacity' },
+    { method: 'POST', path: '/api/project-contributions/placement' },
     { method: 'POST', path: '/api/project-contributions/query' },
     // Reorders this Station's own project list and returns it. A mutation
     // within its family and no more sensitive than the rest of it: it reads
@@ -5366,6 +5650,8 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     { method: 'GET', path: '/api/projects/:slug/memory/:id' },
     { method: 'PUT', path: '/api/projects/:slug/memory/:id' },
     { method: 'DELETE', path: '/api/projects/:slug/memory/:id' },
+    // Current people only. The learning owner checks Project and source Task access.
+    { method: 'GET', path: '/api/projects/:slug/learning/published/lessons' },
     // This Station's Project-scoped learning records and canonical sources.
     // Intents change owner lifecycle state, not execution/installation grants;
     // POST source/evidence reads conservatively retain the operate tier.
@@ -5401,6 +5687,12 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     // naming the working directory `GET /:slug` already returns. A read that
     // never fetches or writes, behind the `stale-project-checkout` preview.
     { method: 'GET', path: '/api/projects/:slug/checkout-freshness' },
+    // #6582: what the Project's factory.yaml declares, read on request from
+    // its verified checkout root through the Flow Agents inspector: names,
+    // references, digests and bounded prompt text, never secret values. A
+    // read that never runs, fetches or writes, behind the
+    // `open-factory-inspection` preview and the current Project operator.
+    { method: 'GET', path: '/api/projects/:slug/open-factory' },
     // archive#1502 — the resolution surface. BOTH of its leaves take
     // the `/api/projects` family tier (read for `resolution`, operate for
     // `bind`) as a RECORDED decision, not by omission.
@@ -5476,6 +5768,7 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     // cards. Start and the status sweep compose the room's execute tier,
     // exactly as an agent request does; the view is the room's read.
     { method: 'GET', path: '/api/projects/:slug/room/coordinator' },
+    { method: 'POST', path: '/api/projects/:slug/room/coordinator/proposals' },
     {
       method: 'POST',
       path: '/api/projects/:slug/room/coordinator/proposals/:proposalId/start',
@@ -5721,6 +6014,8 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     { method: 'GET', path: '/api/projects/:slug/trust-bundles/:id' },
     { method: 'GET', path: '/api/projects/:slug/work-items' },
     { method: 'GET', path: '/api/projects/:slug/work-items/claim' },
+    { method: 'GET', path: '/api/projects/:slug/work-items/assignments' },
+    { method: 'POST', path: '/api/projects/:slug/work-items/assignments' },
     { method: 'GET', path: '/api/projects/:slug/workflow/tasks' },
     { method: 'GET', path: '/api/projects/:slug/workflow/tasks/:taskSlug' },
     // Creation receipts and host Git acquisition remain operator-only at their
@@ -5766,6 +6061,8 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     { method: 'GET', path: '/api/registry/integrations' },
     { method: 'DELETE', path: '/api/registry/integrations/:id' },
     { method: 'POST', path: '/api/registry/integrations/install' },
+    { method: 'GET', path: '/api/registry/integrations/review' },
+    { method: 'POST', path: '/api/registry/integrations/install-reviewed' },
     { method: 'GET', path: '/api/registry/integrations/installed' },
     { method: 'POST', path: '/api/registry/integrations/sync' },
     { method: 'GET', path: '/api/registry/layouts' },
@@ -5862,8 +6159,7 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     { method: 'GET', path: '/api/system/voice-port' },
     // Workload memory budgets of this Station's own host: the budgets, their
     // sources and host memory (read tier), and the operator's saved budgets
-    // (the family's operate tier, like the feature-preview switch; the write
-    // is also behind its Feature Preview). The session read answers only for
+    // (operate tier). The session read answers only for
     // the verified station-control caller's own session.
     { method: 'GET', path: '/api/system/workload' },
     { method: 'PUT', path: '/api/system/workload/settings' },
@@ -6002,6 +6298,9 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     { method: 'GET', path: '/config/delegation-grants/sessions/:id' },
     { method: 'POST', path: '/config/first-run' },
     { method: 'POST', path: '/config/new-chat-default' },
+    // #6048 "Use this network": the family tier is the floor; the handler
+    // answers only the local operator (home possession), never an agent.
+    { method: 'POST', path: '/config/lan-listener/network' },
     { method: 'GET', path: '/events' },
     { method: 'POST', path: '/invoke' },
     { method: 'GET', path: '/monitoring/events' },
@@ -6017,6 +6316,7 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     { method: 'POST', path: '/notifications/:id/read' },
     { method: 'POST', path: '/notifications/:id/snooze' },
     { method: 'DELETE', path: '/notifications/activity' },
+    { method: 'DELETE', path: '/notifications/activity/:id' },
     { method: 'GET', path: '/notifications/providers' },
     { method: 'GET', path: '/scheduler/events' },
     { method: 'GET', path: '/scheduler/jobs' },
@@ -6054,6 +6354,8 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     // only the operator credential, so a paired device that reaches it with
     // the family read scope is refused there; the scope is the floor.
     { method: 'GET', path: '/api/plugins/recovery-backups' },
+    // The catalog handler also requires the operator as a person.
+    { method: 'GET', path: '/api/plugins/operational-contributions' },
     // The plugin family scope admits the request. The recovery handler checks
     // the caller and reserves changes to browser admission for the operator.
     { method: 'GET', path: '/api/plugins/safe-mode' },
@@ -6125,6 +6427,8 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     { method: 'GET', path: '/api/plugins/:name/settings' },
     { method: 'PUT', path: '/api/plugins/:name/settings' },
     { method: 'POST', path: '/api/plugins/:name/update' },
+    // Same command authority as update, additionally restricted to the local operator.
+    { method: 'POST', path: '/api/plugins/:name/releases' },
     // station#1744 (routes added by station#1377): the retained-recovery
     // leaves of `plugin-install-routes.ts`. `GET /:name/retained-generations`
     // pages `packageMcpJournal.history()` — this Station's own generation

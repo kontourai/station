@@ -76,8 +76,6 @@
 
     "src-ui/src/components/modals/NewChatModal.tsx",
 
-    "src-ui/src/components/badges/EngineApprovalDisclosureChip.tsx",
-
     "src-ui/src/components/chat/MessageBubble.tsx",
 
     "src-ui/src/components/chat/message-bubble/MessageContent.tsx",
@@ -125,8 +123,6 @@
     "src-ui/src/components/ModelSelector.tsx",
 
     "src-ui/src/components/AutocompleteSelector.tsx",
-
-    "src-ui/src/hooks/useAnchoredPopup.tsx",
 
     "src-ui/src/hooks/useWorkingChatFocus.ts",
 
@@ -308,6 +304,14 @@
 
     "src-ui/src/components/chat-dock/useInboxGroups.ts",
 
+    "packages/contracts/src/conversation-pull-request-links.ts",
+
+    "packages/contracts/src/linked-pull-request-search.ts",
+
+    "src-ui/src/components/search/GlobalFind.tsx",
+
+    "src-ui/src/components/chat-dock/useFilteredInboxGroups.ts",
+
     "src-ui/src/components/chat/TranscriptTurnRail.tsx",
 
     "src-ui/src/components/chat/TranscriptTurnRail.css",
@@ -392,7 +396,59 @@
 
     "src-ui/src/app-shell/after-home-paint.ts",
 
-    "src-ui/src/lib/retryableUiChunk.ts"
+    "src-ui/src/lib/retryableUiChunk.ts",
+
+    "src-ui/src/components/AnchoredMenu.tsx",
+
+    "src-server/services/agents/agent-definition-fingerprint.ts",
+
+    "src-server/services/agents/__tests__/agent-definition-fingerprint.test.ts",
+
+    "src-ui/src/components/chat-dock/FleetPlacement.tsx",
+
+    "src-ui/src/components/chat-dock/useFleetPlacement.ts",
+
+    "src-ui/src/__tests__/FleetPlacement.browser.test.tsx",
+
+    "src-ui/src/components/chat/ConversationHistory.tsx",
+
+    "src-ui/src/components/chat/StationHistoryChooser.tsx",
+
+    "src-ui/src/connections/history-profile.ts",
+
+    "src-ui/src/__tests__/station-history-chooser.browser.test.tsx",
+
+    "src-ui/src/hooks/useStationModelCatalog.ts",
+
+    "src-ui/src/components/conversation/AutopilotPostureControl.tsx",
+
+    "src-ui/src/views/settings/__tests__/AutopilotGrantSettings.test.tsx",
+
+    "src-ui/src/__tests__/MessageBubble.basisChip.test.tsx",
+
+    "src-ui/src/components/conversation/ChatAutopilot.tsx",
+
+    "src-server/services/peers/peer-handoff-checkpoint.ts",
+
+    "src-server/services/peers/peer-conversation-handoff.ts",
+
+    "src-ui/src/components/chat/ConversationHandoff.css",
+
+    "tests/helpers/peer-chat-stations.ts",
+
+    "src-ui/src/components/chat/TaskProposalDetails.tsx",
+
+    "src-ui/src/__tests__/MessageBubble.answerSessionIdentity.test.tsx",
+
+    "src-ui/src/lib/peer-chat-migration.ts",
+
+    "src-ui/src/components/voice/ChatVoiceCall.tsx",
+
+    "src-ui/src/providers/voice/voicePlayback.ts",
+
+    "src-ui/src/components/chat-dock/InboxTaskRow.tsx",
+
+    "src-ui/src/components/chat-dock/InboxDetailsActions.tsx"
   ],
 
   "checks": [

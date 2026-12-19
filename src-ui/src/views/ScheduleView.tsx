@@ -2,15 +2,16 @@ import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '../components/Button';
 import { ConfirmModal } from '../components/modals/ConfirmModal';
+import { HideableHeldReadNote } from '../components/notifications/HideableHeldReadNote';
 import { PageSection } from '../components/PageSection';
 import { PageFrameActions } from '../components/page-frame';
 import { JobDetail, relTime } from '../components/scheduler';
 import { jobLabel } from '../components/scheduler/jobName';
+import { useJustCreatedPage } from '../components/scheduler/justCreated';
 import { runMatchesLink } from '../components/scheduler/runLink';
 import {
   ErrorState,
   FilteredEmpty,
-  HeldReadNote,
   ReadFailure,
   readFailureRetryable,
   SkeletonBlock,
@@ -32,6 +33,7 @@ import {
   useToggleJob,
 } from '../hooks/useScheduler';
 import { errorText } from '../utils/errorText';
+import { describeStationFailure } from '../utils/stationFailure';
 import { TableFilter } from './SortableTable';
 import {
   duplicateAutomationPrefill,
@@ -70,6 +72,8 @@ function parseQualifiedScheduleRun(runId: string | null) {
 }
 
 export function ScheduleView() {
+  // A row made from this page says "Created" until the person leaves it.
+  useJustCreatedPage();
   const authority = useHostRequestAuthorityScope();
   const {
     data: jobs = [],
@@ -126,7 +130,11 @@ export function ScheduleView() {
       ?.focus();
     setFocusMenuOf(null);
   }, [focusMenuOf]);
-  const [runError, setRunError] = useState<string | null>(null);
+  const [runError, setRunError] = useState<{
+    authority: typeof authority;
+    title: string;
+    job: SchedulerJob;
+  } | null>(null);
   const [retryFailure, setRetryFailure] = useState<ReturnType<
     typeof selectSchedulerFailure
   > | null>(null);
@@ -243,16 +251,16 @@ export function ScheduleView() {
       const label = jobLabel(job);
       setRunError(null);
       const onError = (e: Error) => {
-        const message = `Couldn't ${action} '${label}': ${errorText(e)}`;
-        setRunError(message);
-        showToast(message);
+        const title = `Couldn't ${action} '${label}': ${errorText(e)}`;
+        setRunError({ authority, title, job });
+        showToast(title);
       };
       toggleJob.mutate(
         { target: job.name, enabled: action === 'resume' },
         { onError },
       );
     },
-    [toggleJob, showToast],
+    [authority, toggleJob, showToast],
   );
   const pendingAction: PendingRowAction | undefined = deleteJob.isPending
     ? { name: String(deleteJob.variables), action: 'delete' }
@@ -298,9 +306,26 @@ export function ScheduleView() {
       : []),
   ].filter((time) => time > 0);
   const heldNote = (
-    <HeldReadNote
+    <HideableHeldReadNote
       since={heldTimes.length ? Math.min(...heldTimes) : 0}
       failed={Boolean(refreshFailed) || runsHeldFailed}
+      warning={{
+        id: 'automations',
+        label: 'Automations could not be refreshed',
+        facts: [
+          refreshFailed
+            ? [
+                jobsUpdatedAt,
+                jobsFailure
+                  ? describeStationFailure(jobsFailure).title
+                  : undefined,
+              ]
+            : null,
+          runsHeldFailed
+            ? [runsQuery.dataUpdatedAt, runsFailure?.detail]
+            : null,
+        ],
+      }}
       retrying={
         fetchingJobs ||
         fetchingStatus ||
@@ -385,7 +410,17 @@ export function ScheduleView() {
               </ul>
             </section>
           )}
-          {runError && <p role="alert">{runError}</p>}
+          {runError && runError.authority === authority && (
+            <ErrorState
+              variant="compact"
+              title={runError.title}
+              action={
+                <Button size="sm" onClick={() => openAutomation(runError.job)}>
+                  Open automation
+                </Button>
+              }
+            />
+          )}
 
           {runTarget && runsFailure && !runsOnPage ? (
             <ReadFailure

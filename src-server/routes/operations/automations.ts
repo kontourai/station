@@ -4,7 +4,7 @@
  *
  * Reads return bounded projections: hashed transport keys, closed outcome
  * and reason codes, ids, and sources without their webhook secret. Every
- * mutation is refused unless `operator(request)` proves a person acting in
+ * configuration mutation is refused unless `operator(request)` proves a person acting in
  * person (never an agent session, Station Control or a hosted tenant); the
  * composition derives that from trusted request ingress. This surface edits
  * only `dispatch-task` rules: isolated-repair rules and the sources that
@@ -17,7 +17,7 @@
  * `automation-steps` preview is on; off, the field is refused as any unknown
  * field is. `POST /runs/:target/answer` records a person's choice at a
  * stepped run's question. It is the only thing that admits the run's next
- * step, so it takes the operator in person like every other mutation.
+ * step. Team runs require the named reviewer, other runs the operator.
  */
 
 import {
@@ -30,8 +30,12 @@ import {
   type AutomationPollRecord,
   type AutomationRule,
   type AutomationRuleList,
+  type AutomationRunFacts,
   type AutomationSource,
   type AutomationSourceList,
+  GITHUB_NEW_ITEM_EVENTS,
+  type GitHubNewItemEventType,
+  type GitHubNewItemResource,
 } from '@kontourai/station-contracts/automation';
 import {
   isHostedSessionReadAuthority,
@@ -40,6 +44,7 @@ import {
 import { type Context, Hono } from 'hono';
 import { z } from 'zod';
 import { readBoundedRequestBody } from '../../security/bounded-request-body.js';
+import { automationResponsibilitySchema } from '../../services/automation/automation-config-validation.js';
 import { automationConfigurationFingerprint } from '../../services/automation/automation-intent.js';
 import type {
   AutomationStepAnswerOutcome,
@@ -62,6 +67,15 @@ import {
 import type { SteppedEngineCheck } from '../../services/automation/stepped-engine.js';
 import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import type { Logger } from '../../utils/logger.js';
+import { mayReviewAutomation } from './automation-operator-proof.js';
+
+/** A new item stream's name (its resource) to the event type it polls for. */
+const NEW_ITEM_TYPE_BY_RESOURCE: ReadonlyMap<string, GitHubNewItemEventType> =
+  new Map(
+    (Object.keys(GITHUB_NEW_ITEM_EVENTS) as GitHubNewItemEventType[]).map(
+      (type) => [GITHUB_NEW_ITEM_EVENTS[type].resource, type],
+    ),
+  );
 
 const AUTOMATION_DELIVERIES_DEFAULT_LIMIT = 50;
 const AUTOMATION_DELIVERIES_MAX_LIMIT = 200;
@@ -72,10 +86,20 @@ export type AutomationOperator = Readonly<{
   assertCurrent(): Promise<void>;
 }>;
 
+type ReviewerSession = Readonly<{ principalId: string; current(): boolean }>;
+
 export interface AutomationRouteDependencies {
   preview: FeaturePreviewSelector | undefined;
   listDeliveries(limit: number): AutomationDeliveryRecord[];
   listPolls(): AutomationPollRecord[];
+  /**
+   * #5869: drops a stopped new item stream's cursor so its next look takes
+   * a new baseline. False when the stream has not stopped.
+   */
+  resetStoppedPollStream?(input: {
+    sourceId: string;
+    resource: GitHubNewItemResource;
+  }): boolean;
   /** Runtime composition derives this only from trusted request ingress. */
   readAuthorityForRequest?: (request: Request) => SessionReadAuthority;
   /** Absent: the configuration surface answers 404 (not supported). */
@@ -106,8 +130,14 @@ export interface AutomationRouteDependencies {
     intentId: string;
     waitId: string;
     choiceId: string;
-    principalId: string;
+    principalId?: string;
+    reviewerId?: string;
   }): Promise<AutomationStepAnswerOutcome>;
+  reviewerSession?(request: Request): Promise<ReviewerSession | undefined>;
+  teamRuns?(rules: readonly AutomationRule[]): AutomationRuleList['teamRuns'];
+  teamRun?(
+    rule: Pick<AutomationRule, 'action' | 'rateLimit'>,
+  ): AutomationRunFacts | undefined;
   /** Throws unless the request is a person acting in person. */
   operator?(request: Request): Promise<AutomationOperator>;
 }
@@ -209,7 +239,12 @@ const DISPATCH_RULE = dispatchRuleOf(dispatchAction);
 // `steps` is named only while its preview is on: off, it is an unknown
 // field of a strict object and is refused like one.
 const STEPPED_DISPATCH_RULE = dispatchRuleOf(
-  dispatchAction.extend({ steps: ruleSteps.optional() }).strict(),
+  dispatchAction
+    .extend({
+      steps: ruleSteps.optional(),
+      responsibility: automationResponsibilitySchema.optional(),
+    })
+    .strict(),
 );
 /** An answer names the wait it answers, then one of that wait's choices. */
 const stepWaitId = z.string().regex(/^[0-9a-f]{32}$/);
@@ -285,8 +320,13 @@ function parseEpisodeTarget(
 /** Why an answer to a run's question was refused. */
 const ANSWER_REFUSALS: Record<
   Exclude<AutomationStepAnswerOutcome['kind'], 'answered'>,
-  { status: 400 | 404 | 409; message: string }
+  { status: 400 | 403 | 404 | 409; message: string }
 > = {
+  'reviewer-required': {
+    status: 403,
+    message:
+      'Only the assigned reviewer can answer this question. Sign in with that account.',
+  },
   'not-found': { status: 404, message: 'No automation run with that id.' },
   'not-waiting': {
     status: 409,
@@ -413,12 +453,15 @@ export function createAutomationRoutes(
 
   /**
    * Shared guard. `maintenance` (disable, delete) stays available while the
-   * preview is off; everything else needs it. A mutation needs `operator`.
+   * preview is off; everything else needs it. Only a step answer may use reviewer proof.
    */
   const guard = async (
     c: Context,
-    kind: 'read' | 'mutation' | 'maintenance',
-    work: (operator: AutomationOperator | undefined) => Promise<Response>,
+    kind: 'read' | 'mutation' | 'maintenance' | 'answer',
+    work: (
+      operator: AutomationOperator | undefined,
+      reviewer?: ReviewerSession,
+    ) => Promise<Response>,
   ): Promise<Response> => {
     c.header('Cache-Control', 'no-store');
     if (hidden(c.req.raw))
@@ -426,12 +469,20 @@ export function createAutomationRoutes(
     if (kind !== 'maintenance' && !previewOn()) return previewDisabled(c);
     try {
       let operator: AutomationOperator | undefined;
+      let reviewer: ReviewerSession | undefined;
+      if (
+        kind === 'answer' &&
+        deps.reviewerSession &&
+        mayReviewAutomation(c.req.raw)
+      )
+        reviewer = await deps.reviewerSession(c.req.raw);
       if (kind !== 'read') {
         if (!deps.operator)
           throw new RouteRefusal(404, 'Automations not found');
         try {
           operator = await deps.operator(c.req.raw);
         } catch {
+          if (reviewer?.current()) return await work(undefined, reviewer);
           throw new RouteRefusal(
             403,
             'Changing Automations needs the operator, in person.',
@@ -439,7 +490,7 @@ export function createAutomationRoutes(
           );
         }
       }
-      return await work(operator);
+      return await work(operator, reviewer);
     } catch (error) {
       if (error instanceof GitHubNewItemsPreviewDisabled)
         return c.json(GITHUB_NEW_ITEMS_PREVIEW_REFUSAL, 404);
@@ -490,13 +541,23 @@ export function createAutomationRoutes(
     (
       operator: AutomationOperator | undefined,
       needsPreview: boolean,
-      eventType?: AutomationRule['match']['type'],
+      rule?: Pick<AutomationRule, 'action' | 'match' | 'rateLimit'>,
     ) =>
     async () => {
       await operator?.assertCurrent();
       if (needsPreview && !previewOn())
         throw new RouteRefusal(404, 'Automation observations are off.');
-      assertGitHubNewItemsPreview(eventType, deps.newItemsPreview);
+      assertGitHubNewItemsPreview(rule?.match.type, deps.newItemsPreview);
+      if (
+        rule?.action.kind === 'dispatch-task' &&
+        rule.action.responsibility &&
+        !deps.teamRun?.(rule)
+      )
+        throw new RouteRefusal(
+          409,
+          'Check the Project ID and the current owner and reviewer grants.',
+          'team-access-changed',
+        );
     };
   const ruleOf = (rules: readonly AutomationRule[], ruleId: string) =>
     rules.find((rule) => rule.id === ruleId);
@@ -565,6 +626,45 @@ export function createAutomationRoutes(
           polls: withNextPollTimes(polls, sources),
         },
       });
+    }),
+  );
+
+  /**
+   * #5869: start a stopped new item stream again from now. Items opened
+   * while it was stopped never start runs: the next look is a new baseline.
+   * The operator in person, with both previews on, as for changing a rule.
+   */
+  app.post('/sources/:target/streams/:stream/reset', (c) =>
+    guard(c, 'mutation', async (operator) => {
+      const type = NEW_ITEM_TYPE_BY_RESOURCE.get(c.req.param('stream'));
+      if (!type) throw new RouteRefusal(400, 'Invalid automation stream');
+      assertGitHubNewItemsPreview(type, deps.newItemsPreview);
+      if (!deps.resetStoppedPollStream)
+        throw new RouteRefusal(404, 'Automations not found');
+      const source = store()
+        .read()
+        .sources.find(({ id }) => id === c.req.param('target'));
+      if (!source || source.kind !== 'github-poll')
+        throw new RouteRefusal(
+          404,
+          'Automation source not found',
+          'automation_not_found',
+        );
+      // The write lock re-proves the operator, then this stream's preview.
+      await current(operator, true)();
+      assertGitHubNewItemsPreview(type, deps.newItemsPreview);
+      if (
+        !deps.resetStoppedPollStream({
+          sourceId: source.id,
+          resource: GITHUB_NEW_ITEM_EVENTS[type].resource,
+        })
+      )
+        throw new RouteRefusal(
+          409,
+          'That stream has not stopped, so there is nothing to start again.',
+          'automation_stream_not_stopped',
+        );
+      return c.json({ success: true });
     }),
   );
 
@@ -658,7 +758,9 @@ export function createAutomationRoutes(
   app.get('/rules', (c) =>
     guard(c, 'read', async () => {
       const configuration = store().read();
+      const teamRuns = deps.teamRuns?.(configuration.rules);
       const data: AutomationRuleList = {
+        ...(teamRuns ? { teamRuns } : {}),
         configurationFingerprint:
           automationConfigurationFingerprint(configuration),
         rules: configuration.rules,
@@ -680,7 +782,7 @@ export function createAutomationRoutes(
       await assertSteppedEngine(rule);
       const created = await store().createRule(
         { ...rule, sourceId },
-        current(operator, true, rule.match.type),
+        current(operator, true, rule),
       );
       return c.json({ success: true, data: created }, 201);
     }),
@@ -707,7 +809,7 @@ export function createAutomationRoutes(
           kinds: ['dispatch-task'],
           rule,
         },
-        current(operator, true, rule.match.type),
+        current(operator, true, rule),
       );
       return c.json({ success: true, data: updated });
     }),
@@ -737,7 +839,7 @@ export function createAutomationRoutes(
           expectedFingerprint: input.expectedFingerprint,
           mode: 'live',
         },
-        current(operator, true, rule.match.type),
+        current(operator, true, rule),
       );
       return c.json({ success: true });
     }),
@@ -823,7 +925,7 @@ export function createAutomationRoutes(
   );
 
   app.post('/runs/:target/answer', (c) =>
-    guard(c, 'mutation', async (operator) => {
+    guard(c, 'answer', async (operator, reviewer) => {
       const target = c.req.param('target');
       if (!digest.safeParse(target).success)
         throw new RouteRefusal(400, 'Invalid automation run');
@@ -842,15 +944,23 @@ export function createAutomationRoutes(
           'automation_step_wait_required',
         );
       const input = parse(stepAnswer, raw);
-      if (!deps.answerStep || !operator)
+      if (!deps.answerStep)
         throw new RouteRefusal(404, 'Automations not found');
       // Re-proved here, immediately before the choice is recorded.
-      await operator.assertCurrent();
+      await operator?.assertCurrent();
+      const reviewerId = reviewer?.current() ? reviewer.principalId : undefined;
+      if (!operator && !reviewerId)
+        throw new RouteRefusal(
+          403,
+          ANSWER_REFUSALS['reviewer-required'].message,
+          'reviewer-required',
+        );
       const outcome = await deps.answerStep({
         intentId: target,
         waitId: input.waitId,
         choiceId: input.choiceId,
-        principalId: operator.id,
+        ...(operator ? { principalId: operator.id } : {}),
+        ...(reviewerId ? { reviewerId } : {}),
       });
       if (outcome.kind !== 'answered') {
         const refusal = ANSWER_REFUSALS[outcome.kind];

@@ -171,15 +171,22 @@
   min-width: 0;
 }
 
+/* A 14px mark, so the note reads by shape as well as by ink: in muted ink
+   it is a clock, in caution ink (offline) a broken signal. */
+.held-read-note__glyph {
+  display: inline-flex;
+  flex: none;
+  font-size: var(--st-icon-sm);
+}
+
 .held-read-note[data-offline="true"] {
   color: var(--st-warning-ink);
 }
 
-/* A phone's 44px hit area for the family's one action and the held note's
-   Refresh. The token is set on the phone breakpoint only; without it the
-   fallback is the SDK's own small-button minimum, so a desktop keeps the
-   compact control instead of shrinking below it. */
+/* Short labels like Retry can be narrower than the touch target. Keep the
+   SDK's intrinsic width and compact height on a fine-pointer desktop. */
 .empty__action .button,
 .held-read-note .button {
+  min-width: var(--touch-target-min, auto);
   min-height: var(--touch-target-min, var(--st-control-h-sm));
 }

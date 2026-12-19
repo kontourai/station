@@ -1,18 +1,18 @@
 /**
- * VoltAgent StorageAdapter implementation using file-based NDJSON storage.
- * Aligns with VoltAgent storage interfaces.
+ * Station's conversation memory storage, as file-based NDJSON.
+ * Implements `ConversationMemoryStorage` (`domain/conversation-memory-storage.ts`).
  */
 
+import type { UIMessage } from 'ai';
 import type {
   Conversation,
+  ConversationMemoryStorage,
   ConversationQueryOptions,
   CreateConversationInput,
   GetMessagesOptions,
-  StorageAdapter,
   WorkflowStateEntry,
   WorkingMemoryScope,
-} from '@voltagent/core';
-import type { UIMessage } from 'ai';
+} from '../../domain/conversation-memory-storage.js';
 import { createLogger } from '../../utils/logger.js';
 import {
   applyConversationQueryOptions,
@@ -54,11 +54,8 @@ export interface FileMemoryAdapterOptions {
   usageAggregator?: any;
 }
 
-/**
- * File-based storage adapter for VoltAgent memory.
- * Implements the StorageAdapter interface for conversation storage.
- */
-export class FileMemoryAdapter implements StorageAdapter {
+/** File-based conversation memory storage for the agent engines. */
+export class FileMemoryAdapter implements ConversationMemoryStorage {
   private usageAggregator?: any;
   private paths: MemoryAdapterPaths;
   private conversations;

@@ -1,0 +1,128 @@
+.station-sky {
+  display: var(--st-decoration-display, block);
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  --zenith: color-mix(in srgb, var(--k-bg), var(--k-active) 8%);
+  --sky: color-mix(in srgb, var(--zenith), var(--k-action) 12%);
+  --horizon: color-mix(in srgb, var(--sky), var(--k-negative) 37%);
+  --sun: color-mix(in srgb, var(--k-caution), var(--k-text) 65%);
+  --mist: color-mix(in srgb, var(--horizon), var(--k-text) 45%);
+  --far: color-mix(in srgb, var(--horizon), var(--k-active) 25%);
+  --middle: color-mix(in srgb, var(--far), var(--sky) 50%);
+  --ridge: color-mix(in srgb, var(--middle), var(--zenith) 40%);
+  --forest: color-mix(in srgb, var(--sky), var(--zenith) 50%);
+  --near: var(--zenith);
+  --water: color-mix(in srgb, var(--k-text), var(--k-action) 30%);
+}
+
+[data-theme="light"] .station-sky {
+  --zenith: color-mix(in srgb, var(--k-bg), var(--k-action) 17%);
+  --sky: var(--k-bg);
+  --horizon: color-mix(in srgb, var(--k-bg), var(--k-caution) 30%);
+  --sun: color-mix(in srgb, var(--k-caution), var(--k-panel) 26%);
+  --mist: var(--k-panel);
+  --far: color-mix(in srgb, var(--k-bg), var(--k-action) 33%);
+  --middle: color-mix(in srgb, var(--far), var(--k-action) 30%);
+  --ridge: color-mix(in srgb, var(--middle), var(--forest) 45%);
+  --forest: color-mix(in srgb, var(--k-action), var(--k-text) 30%);
+  --near: color-mix(in srgb, var(--forest), var(--k-text) 55%);
+  --water: color-mix(in srgb, var(--k-panel), var(--horizon) 45%);
+}
+
+[data-theme="light"] .station-sky__stars {
+  display: none;
+}
+.station-landscape {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1440 / 400;
+}
+
+/* Only the protected visual sheet can turn this layer on. */
+.workspace-landscape {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.workspace-landscape .station-sky {
+  opacity: 0.84;
+}
+
+[data-theme="light"] .workspace-landscape .station-sky {
+  opacity: 0.46;
+}
+
+:root:has(.chat-dock.is-collapsed) #root > .workspace-landscape {
+  bottom: var(--dock-bottom-clearance);
+}
+
+/* The dock covers the page even when its own panes are translucent. */
+.chat-dock__workspace:has(> .workspace-landscape) {
+  position: relative;
+  isolation: isolate;
+  anchor-scope: --station-transcript;
+}
+
+.chat-dock__workspace:has(> .workspace-landscape) [data-surface="transcript"] {
+  anchor-name: --station-transcript;
+}
+
+.chat-dock__workspace > .workspace-landscape {
+  position: absolute;
+  /* With a single column, keep the river above the growing composer. */
+  position-anchor: --station-transcript;
+  bottom: anchor(bottom, 0px);
+}
+
+.chat-dock__workspace > .workspace-landscape .station-sky {
+  opacity: 0.48;
+}
+
+.chat-dock__workspace > .workspace-landscape .station-landscape {
+  max-height: 100%;
+}
+
+/* With side panes, the picture spans the entire row. In maximized chat the
+   right edge aligns with the window, so the ridges meet the sidebar's. */
+.chat-dock__workspace:has(
+    > :is(.chat-dock-inbox, .session-context-card, .chat-inspector)
+  )
+  > .workspace-landscape {
+  bottom: 0;
+}
+
+.chat-dock.is-maximized
+  .chat-dock__workspace:has(
+    > :is(.chat-dock-inbox, .session-context-card, .chat-inspector)
+  )
+  > .workspace-landscape {
+  inset: auto 0 0 auto;
+  width: 100vw;
+  height: 100vh;
+}
+
+.station-sky[data-scene="coast"] {
+  --horizon: color-mix(in srgb, var(--sky), var(--k-caution) 34%);
+  --middle: color-mix(in srgb, var(--sky), var(--k-action) 36%);
+}
+
+.station-sky[data-scene="dunes"] {
+  --horizon: color-mix(in srgb, var(--sky), var(--k-caution) 44%);
+  --far: color-mix(in srgb, var(--horizon), var(--k-negative) 26%);
+  --middle: color-mix(in srgb, var(--far), var(--near) 24%);
+  --ridge: color-mix(in srgb, var(--far), var(--near) 47%);
+  --forest: color-mix(in srgb, var(--far), var(--near) 72%);
+  --near: color-mix(in srgb, var(--k-text), var(--k-bg) 88%);
+}
+
+[data-theme="light"] .station-sky[data-scene="dunes"] {
+  --near: color-mix(in srgb, var(--k-text), var(--k-negative) 24%);
+}

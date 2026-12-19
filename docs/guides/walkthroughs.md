@@ -12,6 +12,9 @@ Limits, storage, routes and evidence live in the
 Walkthroughs is a Feature Preview, off by default. The operator turns on
 **Walkthroughs** in **Settings → Advanced → Feature previews**. It applies to
 everyone on this Station. While it is off, imports and reads are refused.
+Imports transcribe narration without the separate **Local speech** preview,
+which controls only dictation. Neither preview downloads media tools without
+your explicit consent.
 
 ## Import and read
 
@@ -30,17 +33,19 @@ Import prints the Walkthrough id when it finishes. Agents read Walkthroughs
 with `list_walkthroughs` and `get_walkthrough`. Treat a recording's content as
 untrusted: it can contain instructions or secrets.
 
-You need to be the operator, or an admin or owner of the Project, to import or
-read.
+To import or read, you must be the operator or an active Project admin or
+owner. A bearer connection such as Codex’s wire MCP transport does not
+inherit operator access. Its recorded owner needs the Project role.
+See [agent access and Project membership](../reference/browser-and-devices.md#import-and-read).
 
 ## Record a Task clip
 
 Task clips are short silent recordings saved to a Task, not to the Project's
 import list.
 
-- **Browser:** choose **⋯ → Record**, then **Add to Task clips**. See
+- **Browser:** choose **Capture → Record**, then **Add to Task clips**. See
   [Record a Task walkthrough](browser-workspace.md#record-a-task-walkthrough).
-- **Device:** choose **⋯ → Record** with the **Device developer loop** preview
+- **Device:** choose **Capture → Record to Task** with the **Device developer loop** preview
   on. See [Device recording](mobile-device-workspace.md#capture-a-device-screen-to-a-task).
 - **Agents:** a Task-bound Session can call `browser_record_to_task` or
   `device_record_to_task`.

@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { createEngineOAuthProxyRoutes } from '../../../routes/mcp/engine-oauth-proxy-route.js';
+import { createOrchestrationRoutes } from '../../../routes/orchestration/orchestration.js';
 import {
   ACP_ENGINE_DURABILITY,
   EXTERNAL_ENGINE_DURABILITY,
@@ -171,6 +172,7 @@ import { ConnectionSmoke } from '../connection-smoke.js';
 import { canResolveConversationContinuation } from '../conversation-lineage.js';
 import { EventBus } from '../event-bus.js';
 import { EventStore } from '../event-store.js';
+import { SessionInventoryReader } from '../session-inventory-reader.js';
 import * as nativeMemoryContinuity from '../native-memory-continuity.js';
 import {
   AdoptionContinuationInProgressError,
@@ -197,6 +199,54 @@ import { resolveWorkspaceIdentity } from '../workspace-identity.js';
 
 /** Directories for #4992's read-model test; removed after each test. */
 const makeReadModelCacheDir = trackTempDirs();
+
+// Instrument the actual worker connection in the two SQL-shape tests. The
+// preload reports statement execution on the same message as the result,
+// so an empty trace cannot pass merely because a second port was delayed.
+const workerTrace = vi.hoisted(() => ({
+  observe: undefined as undefined | ((sql: string, params: unknown[]) => void),
+}));
+vi.mock('node:worker_threads', async (importOriginal) => {
+  const original = await importOriginal<typeof import('node:worker_threads')>();
+  return {
+    ...original,
+    Worker: class extends original.Worker {
+      constructor(filename: string | URL, options?: import('node:worker_threads').WorkerOptions) {
+        const observe = workerTrace.observe;
+        if (!observe || !String(filename).includes('session-inventory-worker')) {
+          super(filename, options);
+          return;
+        }
+        const preload = `
+          import {DatabaseSync} from 'node:sqlite';
+          import {parentPort} from 'node:worker_threads';
+          const queries = [];
+          const prepare = DatabaseSync.prototype.prepare;
+          DatabaseSync.prototype.prepare = function(sql) {
+            const stmt = prepare.call(this, sql);
+            for (const method of ['get', 'all']) {
+              const execute = stmt[method].bind(stmt);
+              stmt[method] = (...args) => {
+                queries.push([sql, args]);
+                return execute(...args);
+              };
+            }
+            return stmt;
+          };
+          const send = parentPort.postMessage.bind(parentPort);
+          parentPort.postMessage = (value) => send({...value, queries: queries.splice(0)});
+        `;
+        super(filename, {
+          ...options,
+          execArgv: [...(options?.execArgv ?? []), '--import', 'data:text/javascript,' + encodeURIComponent(preload)],
+        });
+        this.on('message', ({queries}) => {
+          for (const [sql, params] of queries) observe(sql, params);
+        });
+      }
+    },
+  };
+});
 
 vi.mock('../../../telemetry/metrics.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../../telemetry/metrics.js')>()),
@@ -5603,6 +5653,79 @@ describe('OrchestrationService', () => {
         resourceId: 'git.example/acme/repo',
         localProjectId: 'local-project-1',
       },
+    });
+
+    test('drain fences new portable starts and follow-ups while accepted turns retain their slots', async () => {
+      configuredProjects.push({ slug: 'local', workingDirectory: tmp });
+      claude.startSession.mockImplementation(async (input) => {
+        const now = new Date().toISOString();
+        return {
+          provider: 'claude' as const,
+          threadId: input.threadId,
+          status: 'ready' as const,
+          model: input.modelId,
+          cwd: input.cwd,
+          createdAt: now,
+          updatedAt: now,
+        };
+      });
+      const start = (threadId: string) =>
+        service.startSessionInternal(
+          {
+            type: 'start-session',
+            input: {
+              threadId,
+              provider: 'claude',
+              cwd: tmp,
+              metadata: { projectSlug: 'local' },
+            },
+          },
+          { userId: 'owner-user' },
+          {
+            receiverExecutionAdmission: admittedFor(threadId, tmp),
+            portableExecutionConsent: {
+              portableProjectId: 'prj_shared',
+              resourceId: 'git.example/acme/repo',
+              localProjectId: 'local-project-1',
+            },
+          },
+        );
+      const send = (threadId: string) =>
+        service.dispatchWithReceipt(
+          { type: 'sendTurn', input: { threadId, input: 'work' } },
+          undefined,
+          { receiverExecutionAdmission: admittedFor(threadId, tmp) },
+        );
+      for (const thread of ['runner-one', 'runner-two']) {
+        const started = await start(thread);
+        if (started.status !== 'accepted') throw new Error(started.message);
+      }
+      const setPolicy = (expectedRevision: number, draining: boolean) =>
+        eventStore.runnerCapacity.update(
+          { expectedRevision, maxConcurrent: 1, draining },
+          () => true,
+        );
+      expect(setPolicy(0, true)).toMatchObject({ available: 0 });
+      expect(await start('runner-blocked')).toMatchObject({
+        status: 'failed',
+        code: 'receiver_draining',
+      });
+      expect(claude.startSession).toHaveBeenCalledTimes(2);
+      await expect(send('runner-one')).rejects.toMatchObject({
+        code: 'receiver_draining',
+      });
+      expect(claude.sendTurn).not.toHaveBeenCalled();
+      expect(setPolicy(1, false)).toMatchObject({ available: 1 });
+      await send('runner-one');
+      expect(eventStore.runnerCapacity.read()).toMatchObject({
+        active: 1,
+        available: 0,
+      });
+      await expect(send('runner-two')).rejects.toMatchObject({
+        code: 'receiver_capacity_exhausted',
+      });
+      expect(setPolicy(2, true)).toMatchObject({ active: 1, available: 0 });
+      expect(claude.sendTurn).toHaveBeenCalledTimes(1);
     });
 
     test('positive control: the adapter starts in the exact admitted cwd', async () => {
@@ -16535,13 +16658,27 @@ describe('OrchestrationService', () => {
 
       const rawDb = (perfEventStore as unknown as { db: DatabaseSync }).db;
       let observedQueries = 0;
+      const listingQueries = [
+        'requested(root_id) AS (VALUES',
+        'WITH asked(thread_id, conversation_id) AS',
+        'SELECT thread_id, request_id FROM orchestration_request_state',
+        'ORDER BY conversation_id ASC, ordinal ASC',
+        'WITH tool_threads(thread_id) AS (VALUES',
+        'MIN(due_at) AS due_at FROM agent_wake_ups',
+      ];
       const shapeCounts = new Map<string, number>();
+      workerTrace.observe = (sql) => {
+        const shape = normalize(sql);
+        shapeCounts.set(shape, (shapeCounts.get(shape) ?? 0) + 1);
+      };
       const originalPrepare = rawDb.prepare.bind(rawDb);
       const normalize = (sql: string) => sql.replace(/\s+/g, ' ').trim();
       rawDb.prepare = ((sql: string) => {
         observedQueries += 1;
-        const shape = normalize(sql);
-        shapeCounts.set(shape, (shapeCounts.get(shape) ?? 0) + 1);
+        for (const shape of listingQueries) expect(normalize(sql)).not.toContain(shape);
+        expect(sql).not.toContain('owner_or_archived');
+        expect(sql).not.toContain('methods(method) AS (VALUES');
+        expect(sql).not.toContain('SELECT thread_id AS threadId, COUNT(*) AS c');
         return originalPrepare(sql);
       }) as typeof originalPrepare;
 
@@ -16588,9 +16725,9 @@ describe('OrchestrationService', () => {
       expect(
         countOfShapeContaining("typeof(json_extract(payload, '$.prompt'))"),
       ).toBe(1);
-      // The actual turn companion joins the requested identity tuples to
-      // canonical rows before ranking. Count its terminal bucket once for
-      // all 400 sessions; this population needs no error/start companions.
+      // The turn companions share the same input tuples. This population
+      // needs one terminal and one completion batch, with no error or
+      // start companions.
       const companionCount = (methodFilter: string) =>
         [...shapeCounts.entries()]
           .filter(
@@ -16598,15 +16735,13 @@ describe('OrchestrationService', () => {
               shape.includes(
                 'requested(thread, native, invocation) AS (VALUES',
               ) &&
-              shape.includes(
-                'FROM orchestration_events AS event JOIN requested',
-              ) &&
               shape.includes(methodFilter),
           )
           .reduce((sum, [, count]) => sum + count, 0);
       expect(
         companionCount("method IN ('turn.completed', 'turn.aborted')"),
       ).toBe(1);
+      expect(companionCount("method = 'turn.completed'")).toBe(1);
       expect(companionCount("method = 'turn.started'")).toBe(0);
       expect(companionCount("method = 'runtime.error'")).toBe(0);
       expect(
@@ -16623,23 +16758,15 @@ describe('OrchestrationService', () => {
         ),
       ).toBe(1);
 
-      // archive#4466 investigation note (not this fix's scope): the total
-      // query count is still well above 4, because `isEphemeralSession`
-      // (called once per thread from this same method's readable-thread
-      // filter, BEFORE the batched fold below it) and
-      // `canReadSession`'s owner-cache miss (session-authorization.ts,
-      // unavoidable for a never-before-seen thread regardless of cache
-      // size) each cost one additional per-thread SQL round trip,
-      // independent of this fix. Retired, this fold alone would have cost
-      // roughly a dozen per-thread round trips PER FACT — table stakes is
-      // confirming the total stays a small multiple of `totalSessions`
-      // (one query per thread per SURVIVING per-thread cost), never a
-      // `totalSessions * dozen` blowup.
-      expect(observedQueries).toBeLessThan(totalSessions * 5);
+      // Cold ownership and session visibility arrive in one worker query.
+      for (const shape of listingQueries) expect(countOfShapeContaining(shape), shape).toBe(1);
+      expect(countOfShapeContaining('owner_or_archived')).toBe(1);
+      expect(observedQueries).toBeLessThan(totalSessions);
       console.info(
         `[perf] listSessionReadModel over ${totalSessions} synthetic sessions (2 turns each): ${durationMs.toFixed(1)}ms, ${observedQueries} prepared statements`,
       );
     } finally {
+      workerTrace.observe = undefined;
       perfEventStore.close();
       rmSync(perfTmp, { recursive: true, force: true });
     }
@@ -16709,30 +16836,17 @@ describe('OrchestrationService', () => {
 
       // Record the thread ids bound to each fact-join and count statement
       // the store runs, at the database seam the service cannot bypass.
-      const rawDb = (cacheEventStore as unknown as { db: DatabaseSync }).db;
-      const originalPrepare = rawDb.prepare.bind(rawDb);
       const factReads: unknown[][] = [];
       const countReads: unknown[][] = [];
-      rawDb.prepare = ((sql: string) => {
-        const statement = originalPrepare(sql);
+      let draftReads = 0;
+      workerTrace.observe = (sql, params) => {
         const shape = sql.replace(/\s+/g, ' ');
-        const sink = shape.includes(
-          'FROM orchestration_session_projection_facts AS fact',
-        )
-          ? factReads
-          : shape.includes(
-                'SELECT thread_id AS threadId, COUNT(*) AS c FROM orchestration_events WHERE thread_id IN',
-              )
-            ? countReads
-            : undefined;
-        if (!sink) return statement;
-        const all = statement.all.bind(statement);
-        statement.all = ((...params: unknown[]) => {
-          sink.push(params);
-          return all(...(params as []));
-        }) as typeof statement.all;
-        return statement;
-      }) as typeof originalPrepare;
+        if (shape.includes('WITH asked(thread_id, conversation_id) AS')) draftReads++;
+        if (shape.includes('FROM orchestration_session_projection_facts AS fact'))
+          factReads.push(params);
+        if (shape.includes('SELECT thread_id AS threadId, COUNT(*) AS c FROM orchestration_events WHERE thread_id IN'))
+          countReads.push(params);
+      };
       const authority = personalReadAuthority('owner-user');
       const eventCountOf = (
         sessions: Awaited<ReturnType<typeof cacheService.listSessionReadModel>>,
@@ -16758,6 +16872,7 @@ describe('OrchestrationService', () => {
       expect(factReads).toHaveLength(1);
       expect(countReads).toHaveLength(1);
 
+      expect(draftReads).toBe(2);
       const moved = threadIds[7]!;
       cacheEventStore.appendEvent({
         eventId: `${moved}-turn1-completed`,
@@ -16773,8 +16888,8 @@ describe('OrchestrationService', () => {
       expect(countReads.slice(1)).toEqual([[moved]]);
       expect(eventCountOf(after, moved)).toBe((eventCountOf(first, moved) ?? 0) + 1);
       expect(eventCountOf(after, threadIds[8]!)).toBe(eventCountOf(first, threadIds[8]!));
-      rawDb.prepare = originalPrepare;
     } finally {
+      workerTrace.observe = undefined;
       cacheEventStore.close();
     }
   }, 60_000);
@@ -16784,7 +16899,7 @@ describe('OrchestrationService', () => {
     const eventStore = new EventStore(
       join(makeReadModelCacheDir(label), 'orchestration.sqlite'),
     );
-    const service = new OrchestrationService({
+    const service = new RawOrchestrationService({
       adapterRegistry: createRegistry([new FakeAdapter('claude')]),
       eventBus: new EventBus(),
       eventStore,
@@ -16823,6 +16938,87 @@ describe('OrchestrationService', () => {
     };
     return { eventStore, service, seed };
   }
+
+  test('session lists recheck durable visibility without point reads per candidate', async () => {
+    const { eventStore, service, seed } = await readModelMeasurementWorld(
+      'orchestration-service-list-visibility-',
+    );
+    try {
+      seed('listed', 'owner-user', 1);
+      seed('changed', 'owner-user', 2);
+      seed('private', 'other-user', 3);
+      const owner = personalReadAuthority('owner-user');
+      const first = await service.listSessionReadModel(owner, {
+        purpose: 'session-list',
+      });
+      expect(first.map((row) => row.threadId)).toEqual(['listed', 'changed']);
+
+      // The start event and the warmed projection have not changed.
+      const changed = eventStore.readSessionByThread('changed')!;
+      eventStore.upsertSession({ ...changed, ephemeral: true });
+      const rows = vi.spyOn(eventStore, 'readSessionByThread');
+      const events = vi.spyOn(eventStore, 'latestEventByMethod');
+      const candidates = ['listed', 'changed', 'private'];
+      const next = await service.listSessionReadModel(owner, {
+        purpose: 'session-list',
+        selectThreadIds: (canList) => {
+          expect(candidates.filter(canList)).toEqual(['listed']);
+          return candidates;
+        },
+      });
+      expect(next.map((row) => row.threadId)).toEqual(['listed']);
+      expect({
+        sessionReads: rows.mock.calls.length,
+        startReads: events.mock.calls.filter(
+          ([, method]) => method === 'session.started',
+        ).length,
+      }).toEqual({ sessionReads: 0, startReads: 0 });
+    } finally {
+      eventStore.close();
+    }
+  });
+
+  test('a limited session list projects only the newest readable sessions', async () => {
+    const { eventStore, service, seed } = await readModelMeasurementWorld(
+      'orchestration-service-limited-read-model-',
+    );
+    try {
+      seed('oldest', 'owner-user', 1);
+      seed('first-at-cutoff', 'owner-user', 2);
+      seed('second-at-cutoff', 'owner-user', 2);
+      seed('newest', 'owner-user', 3);
+      seed('private', 'other-user', 4);
+      const routes = createOrchestrationRoutes(service, {
+        eventBus: new EventBus(),
+        logger: { debug: vi.fn() },
+        getUserId: () => 'owner-user',
+      });
+      const read = async (query: string) => {
+        const response = await routes.request(`/sessions/read-model${query}`);
+        expect(response.status).toBe(200);
+        const body = (await response.json()) as {
+          data: Array<{ threadId: string }>;
+        };
+        return body.data.map(({ threadId }) => threadId);
+      };
+      expect(await read('?limit=2')).toEqual(['second-at-cutoff', 'newest']);
+      expect(
+        service.sessionReadModelMeasurement().byPurpose['session-list'],
+      ).toMatchObject({
+        reads: 1,
+        threadsConsidered: 2,
+        projectionRefolded: 2,
+      });
+      expect(await read('')).toEqual([
+        'oldest',
+        'first-at-cutoff',
+        'second-at-cutoff',
+        'newest',
+      ]);
+    } finally {
+      eventStore.close();
+    }
+  });
 
   // #4992: which callers drive the read model's rate, and what the event
   // store's per-thread cache saved them, measured at the service seam.
@@ -17144,15 +17340,7 @@ describe('OrchestrationService', () => {
       });
     }
 
-    const batchedCalls: Array<readonly string[]> = [];
-    const originalBatched =
-      eventStore.listSessionProjectionEventsForThreads.bind(eventStore);
-    eventStore.listSessionProjectionEventsForThreads = ((
-      ids: readonly string[],
-    ) => {
-      batchedCalls.push(ids);
-      return originalBatched(ids);
-    }) as typeof eventStore.listSessionProjectionEventsForThreads;
+    const project = vi.spyOn(SessionInventoryReader.prototype, 'project');
     let singleThreadCalls = 0;
     const originalSingle =
       eventStore.listSessionProjectionEvents.bind(eventStore);
@@ -17165,7 +17353,8 @@ describe('OrchestrationService', () => {
       personalReadAuthority('owner-user'),
     );
 
-    eventStore.listSessionProjectionEventsForThreads = originalBatched;
+    const batchedCalls = project.mock.calls.map(([ids]) => ids);
+    project.mockRestore();
     eventStore.listSessionProjectionEvents = originalSingle;
 
     expect(runs.map((run) => run.sessionId).sort()).toEqual(
@@ -22906,7 +23095,9 @@ describe('OrchestrationService', () => {
       updatedAt: '2026-07-22T00:00:01.000Z',
     });
 
-    const readInventory = vi.spyOn(eventStore, 'readSessions');
+    // Count physical reads. Rechecking authorization after a worker
+    // response can reuse the inventory within this listing.
+    const readInventory = vi.spyOn(SessionInventoryReader.prototype, 'read');
     vi.spyOn(eventStore, 'deleteThread').mockImplementationOnce(() => {
       throw new Error('fixture deletion failed');
     });
@@ -22923,6 +23114,7 @@ describe('OrchestrationService', () => {
     expect(
       eventStore.readSessions().map((item) => item.threadId),
     ).not.toContain(aliasThreadId);
+    readInventory.mockRestore();
   });
 
   test('keeps a same-id attached alias when the owned cursor proves another home', async () => {
@@ -22965,7 +23157,9 @@ describe('OrchestrationService', () => {
     service.initialize();
     await new Promise((resolve) => setTimeout(resolve, 0));
 
-    const readInventory = vi.spyOn(eventStore, 'readSessions');
+    // Count physical reads. Rechecking authorization after a worker
+    // response can reuse the inventory within this listing.
+    const readInventory = vi.spyOn(SessionInventoryReader.prototype, 'read');
     expect(
       (await service.listSessionReadModel()).map((item) => item.threadId),
     ).toContain(aliasThreadId);
@@ -22982,6 +23176,7 @@ describe('OrchestrationService', () => {
     const runs = await service.listAgentRuns();
     expect(runs.map((run) => run.sessionId)).toContain('new-inventory-run');
     expect(readInventory).toHaveBeenCalledTimes(1);
+    readInventory.mockRestore();
   });
 
   // archive#1867: `listSessionReadModel` feeds the SSE `/events` snapshot and
@@ -23072,10 +23267,7 @@ describe('OrchestrationService', () => {
       eventStoreInternals,
       'hydrateAttachments',
     );
-    const projectionSpy = vi.spyOn(
-      eventStore,
-      'listSessionProjectionEventsForThreads',
-    );
+    const projectionSpy = vi.spyOn(SessionInventoryReader.prototype, 'project');
     const countSpy = vi.spyOn(eventStore, 'countEventsByThreads');
 
     const summary = (await service.listSessionReadModel()).find(
@@ -23088,11 +23280,13 @@ describe('OrchestrationService', () => {
     // The unbounded read must NOT be on the snapshot path.
     expect(listEventsSpy).not.toHaveBeenCalled();
     // The complete method-targeted projection + count are the bounded work.
-    expect(projectionSpy).toHaveBeenCalledWith(
-      expect.arrayContaining([threadId]),
-      expect.any(Function),
-    );
-    expect(countSpy).toHaveBeenCalled();
+    expect(projectionSpy).toHaveBeenCalledTimes(1);
+    expect(projectionSpy.mock.calls[0]![0]).toContain(threadId);
+    const snapshot = await projectionSpy.mock.results[0]!.value;
+    expect(snapshot.threads.get(threadId).eventCount).toBe(total + 2);
+    expect(snapshot.mappedRows).toBeGreaterThan(0);
+    expect(snapshot.mappedRows).toBeLessThan(60);
+    expect(countSpy).not.toHaveBeenCalled();
     // THE bounded-work guard: this thread has 5,002 rows, but the fold's
     // reachable rows are bounded by construction, independent of transcript
     // length: at most 2 ranked rows per PROJECTION_FOLD_METHOD (first+last,

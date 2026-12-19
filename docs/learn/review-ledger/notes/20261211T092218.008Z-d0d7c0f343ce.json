@@ -1,0 +1,7 @@
+{
+  "revision": "d21600824466e610f68f70286ed9056e8cd9afaa",
+
+  "notes": [
+    {"path":"docs/guides/plugins.md","note":"Reviewed the optional capability failure after restoring Reload Station as its only action. The loader's reconnect retry and extension notification behavior are unchanged.","inputs":["docs/guides/plugins.md","src-ui/src/components/DeferredCapabilityBoundary.tsx"]}
+  ]
+}

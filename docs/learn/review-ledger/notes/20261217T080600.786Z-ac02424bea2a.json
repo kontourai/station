@@ -1,0 +1,7 @@
+{
+  "revision": "a7f6de35a7272d7a76dee3534eb8f285d44b91f0",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"A late-refused ACP registration now reconnects the record only when the take-back restored it (#5833). module-map's description of the ACP route is unchanged by this.","inputs":["src-server/routes/connections/acp.ts"]}
+  ]
+}

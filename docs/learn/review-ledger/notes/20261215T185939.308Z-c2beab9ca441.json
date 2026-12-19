@@ -1,0 +1,9 @@
+{
+  "revision": "4580b0c356ea3495f6da0798cd8a77c173b67ce4",
+
+  "notes": [
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Traced the personal Station search route through the conversation access check and batched workMapSnapshots lookup. Search uses peek to compare the persisted and cached observations for freshness without enrolling links for refresh. Inventory retains get. Reviewed subscribeStatus separately. It still requires enabled feedback, one matching linked identity and provider support before starting the parent-owned watch with its options and poller baseline. Source inspection only, with no live forge access.","inputs":["src-server/runtime/routes/runtime-pull-request-feedback.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Traced the personal Station search route through the conversation access check and batched workMapSnapshots lookup. Search uses peek to compare the persisted and cached observations for freshness without enrolling links for refresh. Inventory retains get. Reviewed subscribeStatus separately. It still requires enabled feedback, one matching linked identity and provider support before starting the parent-owned watch with its options and poller baseline. Source inspection only, with no live forge access.","inputs":["src-server/runtime/routes/runtime-pull-request-feedback.ts"]}
+  ]
+}

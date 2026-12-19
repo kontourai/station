@@ -8,10 +8,16 @@ import type {
   ProjectAccessCommand,
   ProjectAccessCommandResult,
 } from '@kontourai/station-sdk/project-access';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
+import {
+  LinkGlyph,
+  PeopleGlyph,
+  ShieldGlyph,
+} from '../../components/icons/Glyph';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
 import { PageSection } from '../../components/PageSection';
+import { InvitationScope } from '../../components/people/InvitationScope';
 import {
   InvitationLinkReveal,
   InviteFlow,
@@ -38,6 +44,7 @@ export function AccessPanelView({
   writeDisabledReason,
   expectedActor,
   stationActions,
+  addressAction,
   invitationShareId,
 }: {
   view: ProjectAccessAdministrationView;
@@ -47,10 +54,16 @@ export function AccessPanelView({
   /** Captured with the rendered action or confirmation; never replaced by a refresh. */
   expectedActor?: string;
   stationActions?: ReactNode;
+  addressAction?: ReactNode;
   invitationShareId?: string;
 }) {
+  const returnToInvite = useRef(false);
   const [notice, setNotice] = useState<string>();
-  const [link, setLink] = useState<{ url: string; expiresAt: string }>();
+  const [link, setLink] = useState<{
+    url: string;
+    expiresAt: string;
+    role: string;
+  }>();
   const [error, setError] = useState<string>();
   const [confirmation, setConfirmation] = useState<{
     title: string;
@@ -90,8 +103,10 @@ export function AccessPanelView({
               invitationShareId,
             ),
             expiresAt: outcome.invitation.expiresAt,
+            role: ROLE_NAMES[outcome.invitation.role],
           });
-        setNotice('Invitation created. Copy the link to share it.');
+        else
+          setNotice('Invitation created. Check the Station sign-in address.');
       } else setNotice('Access updated.');
       setConfirmation(undefined);
       return outcome.kind === 'invited';
@@ -109,7 +124,6 @@ export function AccessPanelView({
           principalId={member.principal.id}
           name={member.principal.display}
           meta={ROLE_NAMES[member.role]}
-          actions={<span>Transfer ownership to change the owner.</span>}
         />
       );
     return (
@@ -125,7 +139,7 @@ export function AccessPanelView({
         actions={
           <ResponsiveSurfaceActions className="project-access__actions">
             <ProjectRolePicker
-              label={<>Role for {member.principal.display}</>}
+              label="Role"
               aria-label={`Role for ${member.principal.display}`}
               disabled={busy || readOnly || !canGrant(member.role)}
               title={readOnly ? writeDisabledReason : undefined}
@@ -153,7 +167,7 @@ export function AccessPanelView({
                     member.status === 'active'
                       ? 'Revoke Project access?'
                       : 'Restore Project access?',
-                  message: `Only ${member.principal.display}'s Project membership changes; their account and device access don't.`,
+                  message: `${member.principal.display}’s account and Device access stay the same.`,
                   command: stamp({
                     kind: 'change-member',
                     scope: view.scope,
@@ -192,19 +206,34 @@ export function AccessPanelView({
     );
   }
 
-  const invitationForm = (
+  const invitationForm = (review?: {
+    blocked: boolean;
+    confirm: () => Promise<boolean>;
+  }) => (
     <>
-      {(!invitationShareId || !link) && (
+      {!link && (
         <InviteFlow
+          headingRef={(heading) => {
+            if (heading && returnToInvite.current) {
+              returnToInvite.current = false;
+              heading.focus();
+            }
+          }}
           fromTask={!!invitationShareId}
+          addressAction={addressAction}
           {...(view.invitationOrigin
             ? { invitationOrigin: view.invitationOrigin }
             : {})}
           busy={busy}
-          {...(readOnly ? { writeDisabledReason } : {})}
+          writeDisabledReason={
+            review?.blocked
+              ? 'Check published Tasks before inviting.'
+              : writeDisabledReason
+          }
           canGrant={canGrant}
-          create={({ email, role }) =>
-            submit(
+          create={async ({ email, role }) => {
+            if (review && !(await review.confirm())) return false;
+            return submit(
               stamp({
                 kind: 'invite',
                 scope: view.scope,
@@ -214,18 +243,22 @@ export function AccessPanelView({
                   Date.now() + 7 * 86400_000 - 60_000,
                 ).toISOString(),
               }),
-            )
-          }
+            );
+          }}
         />
       )}
       {link && (
         <InvitationLinkReveal
           link={link.url}
+          roleName={link.role}
           expiresAt={link.expiresAt}
-          onCopied={(copied) =>
-            setNotice(
-              copied ? 'Invitation copied.' : 'Couldn’t copy the invitation.',
-            )
+          onAnother={
+            invitationShareId || readOnly
+              ? undefined
+              : () => {
+                  returnToInvite.current = true;
+                  setLink(undefined);
+                }
           }
         />
       )}
@@ -237,14 +270,19 @@ export function AccessPanelView({
       )}
     </>
   );
-  if (invitationShareId) return invitationForm;
+  if (invitationShareId && !link)
+    return (
+      <InvitationScope view={view} shareId={invitationShareId}>
+        {invitationForm}
+      </InvitationScope>
+    );
+  if (invitationShareId) return invitationForm();
 
   return (
     <PageSection
       id="section-access"
       className="project-access"
       title="People and access"
-      description="Who can participate in this Project."
     >
       {readOnly && (
         <p role="note" className="project-access__read-only">
@@ -253,20 +291,20 @@ export function AccessPanelView({
       )}
       <ol className="project-access__journey" aria-label="Invitation steps">
         <li>
-          <strong>1. Create a link</strong>
-          <span>Choose their Project role.</span>
+          <LinkGlyph />
+          <span>Send a private link.</span>
         </li>
         <li>
-          <strong>2. They join</strong>
-          <span>They sign in and accept the invitation.</span>
+          <PeopleGlyph />
+          <span>Guest signs in and accepts.</span>
         </li>
         <li>
-          <strong>3. Approve their browser</strong>
-          <span>The Station operator reviews their access request.</span>
+          <ShieldGlyph />
+          <span>Operator approves the browser.</span>
         </li>
       </ol>
       {stationActions}
-      {invitationForm}
+      {invitationForm()}
       <h3>Project members</h3>
       <PersonList
         items={view.members}
@@ -275,8 +313,7 @@ export function AccessPanelView({
         busy={busy}
       />
       <p className="project-access__hint">
-        Project roles and browser approval are separate. Joining never grants
-        private work or computer access.
+        Project roles cover shared work. Each browser needs separate approval.
       </p>
       <h3>Invitations</h3>
       {view.invitations.length === 0 ? (

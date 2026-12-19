@@ -10,6 +10,7 @@ import { parseWorkspacePaneDescriptor } from '@kontourai/station-contracts/works
 import {
   authenticatedFetch,
   type LayoutComponent,
+  type PluginActivationContext,
 } from '@kontourai/station-sdk';
 import { createElement } from 'react';
 import { shellAdmitsPluginBundles } from '../app-shell/shellBootAdmission';
@@ -17,16 +18,13 @@ import { isolatedPluginLayout } from '../components/plugins/isolatedPluginLayout
 import type { PluginFrameHostProps } from '../components/plugins/PluginFrameHost';
 import { nativePlatformPromise } from '../platform/native';
 import { desktopPluginBundleUrl } from '../platform/native/pluginBundleUrl';
+import type { NativePlatformAdapter } from '../platform/native/types';
 import { log } from '../utils/logger';
 import { ensurePluginSharedRuntimeReady } from './pluginSharedRuntime';
 import {
   isLoopbackPluginOrigin,
   remotePluginConsentRequired,
 } from './remotePluginConsentPolicy';
-
-interface PluginActivationContext {
-  readonly apiBase: string;
-}
 
 type PluginDisposer = () => void;
 
@@ -38,6 +36,7 @@ export const PLUGIN_REGISTRY_INVENTORY_TIMEOUT_MS = 8_000;
  */
 export const PLUGIN_REGISTRY_INVENTORY_ATTEMPTS = 3;
 const PLUGIN_REGISTRY_INVENTORY_RETRY_DELAY_MS = 1_000;
+const PLUGIN_REGISTRY_PREFETCHED_CSS_TIMEOUT_MS = 20_000;
 /** Most healthy probes skipped between re-reads of an unavailable inventory. */
 const HEALTHY_PROBE_BACKOFF_CEILING = 7;
 
@@ -94,7 +93,7 @@ function prefetchStylesheet(
   return {
     read() {
       const deadline = AbortSignal.timeout(
-        PLUGIN_REGISTRY_INVENTORY_TIMEOUT_MS,
+        PLUGIN_REGISTRY_PREFETCHED_CSS_TIMEOUT_MS,
       );
       const expire = () => controller.abort(deadline.reason);
       deadline.addEventListener('abort', expire, { once: true });
@@ -143,6 +142,13 @@ export interface PluginBundleExports {
   ) => PluginDisposer | undefined;
 }
 
+declare global {
+  interface Window {
+    __station_ai_plugins?: Record<string, PluginBundleExports>;
+    __station_ai_plugin_drafts?: Record<string, PluginBundleExports>;
+  }
+}
+
 interface RegisteredPluginLayout {
   readonly component: LayoutComponent;
   readonly owner: PluginLayoutOwner;
@@ -167,7 +173,7 @@ export interface PluginLayoutOwner {
 }
 
 /** The sole authority predicate for mounting and isolated byte transfer. */
-export function authorizesPluginLayout(
+function authorizesPluginLayout(
   owner: PluginLayoutOwner,
   generation: number,
   contribution: LayoutCatalogContribution | undefined,
@@ -211,9 +217,7 @@ function isSameOriginBundleUrl(url: string): boolean {
  * every read here is paired with the admission check in `loadPlugin`.
  */
 function readBundleRegistration(name: string): PluginBundleExports | undefined {
-  return (window as any).__station_ai_plugins?.[name] as
-    | PluginBundleExports
-    | undefined;
+  return window.__station_ai_plugins?.[name];
 }
 
 interface BundleNodeMarker {
@@ -243,9 +247,7 @@ export interface PluginDraftBundle {
 function readDraftRegistration(
   registrationKey: string,
 ): PluginBundleExports | undefined {
-  return (window as any).__station_ai_plugin_drafts?.[registrationKey] as
-    | PluginBundleExports
-    | undefined;
+  return window.__station_ai_plugin_drafts?.[registrationKey];
 }
 
 /**
@@ -254,9 +256,7 @@ function readDraftRegistration(
  * revision's.
  */
 function unloadDraftBundle(registrationKey: string): void {
-  const drafts = (window as any).__station_ai_plugin_drafts as
-    | Record<string, unknown>
-    | undefined;
+  const drafts = window.__station_ai_plugin_drafts;
   if (drafts) delete drafts[registrationKey];
   document.querySelectorAll(`[${DRAFT_NODE_ATTRIBUTE}]`).forEach((node) => {
     if (node.getAttribute(DRAFT_NODE_ATTRIBUTE) === registrationKey)
@@ -303,6 +303,7 @@ export class PluginRegistry {
   constructor(
     private readonly platformPromise: PromiseLike<{
       readonly platform: 'web' | 'tauri';
+      readonly activatePlugin?: NativePlatformAdapter['activatePlugin'];
     }> = nativePlatformPromise,
     private readonly admitsBundles: () => boolean = () => true,
   ) {}
@@ -649,7 +650,7 @@ export class PluginRegistry {
       const assetUrl = async (asset: 'bundle.js' | 'bundle.css') => {
         if (desktopDelivery) {
           const url = await desktopPluginBundleUrl(apiBase, name, asset);
-          if (!url) throw new Error('Unsupported Desktop plugin origin.');
+          if (!url) throw new Error('Unsupported desktop plugin origin.');
           return url;
         }
         return `${apiBase}/api/plugins/${encodeURIComponent(name)}/${asset}`;
@@ -704,7 +705,14 @@ export class PluginRegistry {
         return false;
       }
 
-      const disposer = pluginExports.activate?.({ apiBase });
+      // The desktop adapter adds device ports for local bundles only.
+      const disposer = desktopDelivery
+        ? (await this.platformPromise).activatePlugin?.(
+            pluginExports,
+            apiBase,
+            signal,
+          )
+        : pluginExports.activate?.({ apiBase });
       if (disposer) this.pluginDisposers.set(name, disposer);
 
       // Register named component exports
@@ -777,9 +785,10 @@ export class PluginRegistry {
     await ensurePluginSharedRuntimeReady();
     if (!this.isCurrentConfiguredOrigin(apiBase, apiBaseGeneration))
       return undefined;
-    if (!(window as any).require) {
-      const shared = (window as any).__station_ai_shared || {};
-      (window as any).require = (m: string) => {
+    const host: Window & { require?: (name: string) => unknown } = window;
+    if (!host.require) {
+      const shared = host.__station_ai_shared ?? {};
+      host.require = (m: string) => {
         // Alias old package names
         if (shared[m]) return shared[m];
         if (m.startsWith('react')) return shared.react;
@@ -1094,7 +1103,7 @@ export class PluginRegistry {
     // (archive#4302), so the property is enforced at admission in
     // `loadPlugin`, which requires each pass to observe its own registration
     // rather than trusting whatever the window holds.
-    delete (window as any).__station_ai_plugins;
+    delete window.__station_ai_plugins;
     const loadState = await this.initialize();
     if (!this.admitsBundles()) {
       this.setLoadStatus('paused');

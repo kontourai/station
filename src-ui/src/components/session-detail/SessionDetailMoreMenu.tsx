@@ -1,24 +1,22 @@
-import type React from 'react';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
-import { useMenuFocus } from '../../hooks/useMenuFocus';
+import { useId, useRef, useState } from 'react';
+import { AnchoredMenu } from '../AnchoredMenu';
 import '../header/HeaderMenu.css';
+import '../ActionOverflowMenu.css';
 
 export interface SessionDetailMenuAction {
   key: string;
   label: string;
   onSelect: () => void;
+  /**
+   * Listed but unavailable, with the reason under the label, as the dock's
+   * overflow menu shows an unavailable action.
+   */
+  disabled?: boolean;
+  disabledReason?: string;
 }
 
 const MENU_GAP_PX = 6;
 
-/**
- * The session detail header's secondary commands (Copy session ID, and for a
- * delegated task, Delegate subtask). Same primitives as the dock's More menu —
- * `.menu-surface` / `.menu-row`, `useMenuFocus` for focus entry, roving arrow
- * keys and return focus, and a portalled fixed box placed from the trigger's
- * own rect so the detail's scroll region cannot clip it.
- */
 export function SessionDetailMoreMenu({
   actions,
   label = 'More session actions',
@@ -27,38 +25,8 @@ export function SessionDetailMoreMenu({
   label?: string;
 }) {
   const [open, setOpen] = useState(false);
-  const [position, setPosition] = useState<React.CSSProperties>({});
-  const triggerRef = useRef<HTMLButtonElement | null>(null);
-  const menuRef = useMenuFocus<HTMLDivElement>(open, () => setOpen(false));
-
-  useEffect(() => {
-    if (!open) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
-      event.stopPropagation();
-      setOpen(false);
-      triggerRef.current?.focus();
-    };
-    document.addEventListener('keydown', onKeyDown, true);
-    return () => document.removeEventListener('keydown', onKeyDown, true);
-  }, [open]);
-
-  useLayoutEffect(() => {
-    if (!open) return;
-    const menu = menuRef.current;
-    const trigger = triggerRef.current;
-    if (!menu || !trigger) return;
-    const menuRect = menu.getBoundingClientRect();
-    const triggerRect = trigger.getBoundingClientRect();
-    const overflowsBelow = menuRect.bottom > window.innerHeight;
-    const fitsAbove = triggerRect.top - MENU_GAP_PX >= menuRect.height;
-    if (overflowsBelow && fitsAbove) {
-      setPosition({
-        bottom: `${window.innerHeight - triggerRect.top + MENU_GAP_PX}px`,
-        right: `${Math.max(0, window.innerWidth - triggerRect.right)}px`,
-      });
-    }
-  }, [open, menuRef]);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const reasonIdPrefix = useId();
 
   if (actions.length === 0) return null;
 
@@ -72,58 +40,55 @@ export function SessionDetailMoreMenu({
         title={label}
         aria-haspopup="menu"
         aria-expanded={open}
-        onClick={(event) => {
-          const rect = event.currentTarget.getBoundingClientRect();
-          // Opens below; the layout effect flips it above once the menu's
-          // real height is known (a coarse pointer's 44px rows included).
-          setPosition({
-            top: `${rect.bottom + MENU_GAP_PX}px`,
-            right: `${Math.max(0, window.innerWidth - rect.right)}px`,
-          });
-          setOpen((wasOpen) => !wasOpen);
-        }}
+        onClick={() => setOpen((wasOpen) => !wasOpen)}
       >
         <span aria-hidden="true">⋯</span>
       </button>
-      {open
-        ? createPortal(
-            <>
-              <button
-                type="button"
-                tabIndex={-1}
-                className="header-menu__dismiss-backdrop session-detail-more__backdrop"
-                aria-label={`Close ${label.toLowerCase()}`}
-                onClick={() => setOpen(false)}
-              />
-              <div
-                ref={menuRef}
-                className="menu-surface session-detail-more__menu"
-                role="menu"
-                aria-label={label}
-                tabIndex={-1}
-                style={{ position: 'fixed', ...position }}
-              >
-                {actions.map((action) => (
-                  <button
-                    key={action.key}
-                    type="button"
-                    role="menuitem"
-                    className="menu-row"
-                    onClick={() => {
-                      setOpen(false);
-                      triggerRef.current?.focus();
-                      action.onSelect();
-                    }}
-                  >
-                    <span className="menu-row__glyph" aria-hidden="true" />
-                    {action.label}
-                  </button>
-                ))}
-              </div>
-            </>,
-            document.body,
-          )
-        : null}
+      <AnchoredMenu
+        open={open}
+        anchorRef={triggerRef}
+        placement="end"
+        gap={MENU_GAP_PX}
+        layer="--layer-surface-popover"
+        className="menu-surface session-detail-more__menu"
+        label={label}
+        backdropLabel={`Close ${label.toLowerCase()}`}
+        backdropClassName="session-detail-more__backdrop"
+        onClose={() => setOpen(false)}
+      >
+        {actions.map((action) => {
+          const explained = Boolean(action.disabled && action.disabledReason);
+          const reasonId = `${reasonIdPrefix}${action.key}-reason`;
+          return (
+            <button
+              key={action.key}
+              type="button"
+              role="menuitem"
+              className={`menu-row${explained ? ' action-overflow__row--explained' : ''}`}
+              disabled={action.disabled && !explained}
+              aria-disabled={explained || undefined}
+              aria-describedby={explained ? reasonId : undefined}
+              onClick={() => {
+                if (explained) return;
+                setOpen(false);
+                action.onSelect();
+              }}
+            >
+              <span className="menu-row__glyph" aria-hidden="true" />
+              {explained ? (
+                <span className="action-overflow__row-text">
+                  <span>{action.label}</span>
+                  <span id={reasonId} className="action-overflow__reason">
+                    {action.disabledReason}
+                  </span>
+                </span>
+              ) : (
+                action.label
+              )}
+            </button>
+          );
+        })}
+      </AnchoredMenu>
     </>
   );
 }

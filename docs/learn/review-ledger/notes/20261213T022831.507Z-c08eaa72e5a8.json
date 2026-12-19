@@ -1,0 +1,7 @@
+{
+  "revision": "f7d971d0dcfb9b874e31aefd7d0548c76cdc2006",
+
+  "notes": [
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Reviewed the integrated Chromium trace and the independent reading check. Both readers must reach the end of a genuinely overflowing history before Home, then return to zero, keep their draft and message selections during the post, and follow by keyboard or touch. The same visit still requires tab return and access refresh while authorized. The change only waits for the end position to settle, without changing the interaction or claimed coverage.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","tests/helpers/guest-task-reading.ts"]}
+  ]
+}

@@ -126,9 +126,9 @@ cancel old readers and cannot publish late results. Host authority change
 retires all leases, including direct leases composed under that host, and clears
 the old query namespace. It does not destroy durable drafts.
 
-The resolver chooses host for the current Station; otherwise it prefers a
-verified, usable, independently paired target Device profile, then the saved
-server peer relationship if no direct route is usable before an operation.
+For a new chat on the current Station, the resolver chooses the host.
+On another Station it prefers a verified direct Device profile. If that
+route is unavailable before starting, it uses the saved peer connection.
 A pairing offer, matching label, discovery result, or server peer credential is
 not a direct Device pairing. Browser reachability, HTTPS/CORS, native binding,
 and broker support are part of usability.
@@ -345,7 +345,16 @@ the table, `:id` is one validated decoded segment, not an arbitrary suffix.
 
 A chat another Station owns does not read the source Station's own
 per-conversation records (summary, skill experience, pull-request links,
-Scheduled); the source holds none for it and the tunnel admits none.
+Scheduled or answer Basis). Session and turn IDs can coincide across Stations.
+Paired chats show answer details and the full text of Task proposals.
+To create a Task from a proposal, rate or share an answer, follow up on the
+Work map or open a developer trace, open the chat on the Station that owns
+it. These actions use that Station’s records.
+A relay uses the Project list and keeps the chat’s Project label. It skips
+Project detail, chat defaults and session continuity reads. The checkpoint
+history and restore routes remain available independently of live rewind.
+Relay chats keep editable drafts while withholding live rewind and MCP
+reconnect controls.
 The connection provider re-resolves a chat only when a profile fact it routes
 on changes, not when a health tick refreshes profile timestamps.
 
@@ -358,9 +367,13 @@ invalid segments, unsupported query keys and excessive query/body sizes.
 Request budget, CSRF, scope coverage and agent-origin checks remain active.
 
 Continuing a source conversation on the paired Station is not a tunnel
-operation. The source's own `conversation-handoffs` route sends its history and
-the receiver saves it as a new conversation; only that conversation's first
-turn then goes through the tunnel's `chat` leaf. See
+operation. The source's own `conversation-handoffs` route sends its history,
+optionally with a reviewed checkpoint patch. Review stays on the source and
+requires permission to mutate the selected Session. On confirmation,
+the receiver saves it as a new conversation under the paired Station's
+identity. The Project picker requests a fresh peer connection even when
+a direct Device connection is already open. The tab keeps that peer binding
+for the first turn through the tunnel's `chat` leaf and for later replies. See
 [continuing a chat on a paired Station](chat-composer.md#continuing-a-chat-on-a-paired-station).
 
 Every admitted mutation reparses its body and rejects spoofed actor,
@@ -463,8 +476,11 @@ Use one `describeStationFailure` entry point, composing the established
 provider/domain failures. It returns safe copy, recovery action, retryability,
 authority and delivery disposition. All UI sinks consume the translated result.
 Examples: `Reconnect to <Station>` for target 401;
-`<Station> didn't accept this message.` for target 403;
-`Reconnect to <source>` for source 401.
+`<Station> didn't accept this message.` for a refused (403) chat send;
+`Reconnect to <source>` for source 401. A caller names what a refused request
+was doing: `describeReadFailure` says `<Station> refused this device access.`,
+and `describeWriteFailure` says `<Station> refused to <action>.` (for example
+`create the board`).
 Unknown errors get a useful fixed fallback. Raw `error.message` or `.code` is
 diagnostic data, never UI copy. Preserve domain-specific safe hints and their
 capability gates.

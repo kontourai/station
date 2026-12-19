@@ -1,13 +1,17 @@
-import type { ConversationPullRequestLinkObservation } from '@kontourai/station-contracts/conversation-pull-request-links';
+import {
+  type ConversationPullRequestLinkObservation,
+  linkedPullRequestChecks,
+  linkedPullRequestDescription,
+  linkedPullRequestVisualState,
+} from '@kontourai/station-contracts/conversation-pull-request-links';
 import { useEffect, useState } from 'react';
 import { useProjects } from '../../contexts/ProjectsContext';
 import { useRegionModelOptional } from '../../contexts/RegionModelContext';
 import { toastStore } from '../../contexts/ToastContext';
 import { useOpenPullRequestInRegion } from '../../contexts/useOpenInRegion';
 import { useLinkedPullRequestsPreview } from '../../hooks/useLinkedPullRequestsPreview';
-import { RowMenu } from '../notifications/RowMenu';
+import { AnchoredMenuActions } from '../AnchoredMenuActions';
 import { LinkedPullRequestMark } from '../pull-requests/LinkedPullRequestMark';
-import { linkedPullRequestDescription } from '../pull-requests/linked-pull-request-search';
 
 const checks = {
   passing: 'Passing',
@@ -19,9 +23,11 @@ const checks = {
 export function InboxLinkedPullRequest({
   links,
   projectSlug,
+  forceVisual = false,
 }: {
   links: ConversationPullRequestLinkObservation[];
   projectSlug?: string;
+  forceVisual?: boolean;
 }) {
   const { projects } = useProjects();
   const projectId = projects.find(
@@ -29,7 +35,8 @@ export function InboxLinkedPullRequest({
   )?.id;
   const openPullRequest = useOpenPullRequestInRegion();
   const model = useRegionModelOptional();
-  const visual = useLinkedPullRequestsPreview();
+  const preview = useLinkedPullRequestsPreview();
+  const visual = forceVisual || preview;
   const [opened, setOpened] = useState<{
     surfaceId: string;
     returnFocus: HTMLButtonElement;
@@ -74,15 +81,15 @@ export function InboxLinkedPullRequest({
 
   const primary = links[0];
   if (!primary) return null;
-  const status =
-    primary.status.state === 'current' ? primary.status : undefined;
-  const state = status?.checks
-    ? checks[status.checks]
-    : status?.pullRequestState === 'MERGED'
+  const currentChecks = linkedPullRequestChecks(primary);
+  const visualState = linkedPullRequestVisualState(primary);
+  const state = currentChecks
+    ? checks[currentChecks]
+    : visualState === 'merged'
       ? 'Merged'
-      : status?.pullRequestState === 'CLOSED'
+      : visualState === 'closed'
         ? 'Closed'
-        : status?.isDraft
+        : visualState === 'draft'
           ? 'Draft'
           : undefined;
   const content =
@@ -100,7 +107,7 @@ export function InboxLinkedPullRequest({
   return (
     <span
       className="inbox-row__pull-request"
-      data-checks={status?.checks}
+      data-checks={currentChecks}
       data-visual={visual ? '' : undefined}
     >
       {links.length === 1 ? (
@@ -114,7 +121,7 @@ export function InboxLinkedPullRequest({
           {triggerContent}
         </button>
       ) : (
-        <RowMenu
+        <AnchoredMenuActions
           label={
             visual
               ? `Open one of ${links.length} linked pull requests, first ${description}`

@@ -1,0 +1,7 @@
+{
+  "revision": "0bb17323c1223b098a9eabbf58a60078e241805f",
+
+  "notes": [
+    {"path":"docs/reference/station-docs.md","note":"Reviewed the regenerated TaskDispatcher and TaskGraph topic against the run service, Project grant binding and operator-only response checks. The host records Git facts without starting a Session or delivering an evidence verdict. The static manual and privacy boundaries remain accurate.","inputs":["src-server/tools/station-docs-content.ts"]}
+  ]
+}

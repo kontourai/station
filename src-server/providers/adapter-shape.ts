@@ -16,7 +16,9 @@ import type {
   SessionGrantScope,
 } from '@kontourai/station-contracts/input-request';
 import type { ModelInventoryExecutionIdentity } from '@kontourai/station-contracts/model-inventory';
+import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/model-provider-ambiguous';
 import type {
+  EngineApprovalDecisions,
   EngineId,
   ModelLaunchCapabilities,
   ProviderContinuityCapabilities,
@@ -102,6 +104,18 @@ export class SendTurnRefusedError extends Error {
   ) {
     super(message);
     this.name = 'SendTurnRefusedError';
+  }
+}
+
+export class RelayedTurnRefusedError extends SendTurnRefusedError {
+  readonly code = MODEL_PROVIDER_AMBIGUOUS_CODE;
+
+  constructor(
+    message: string,
+    readonly finishAfterSettlement: (settled: boolean) => void,
+  ) {
+    super(message, 'model_unavailable');
+    this.name = 'RelayedTurnRefusedError';
   }
 }
 
@@ -351,9 +365,8 @@ export interface ProviderAdapterMetadata {
    * {@link ProviderAdapterShape.earlyParkRefusal} together account for
    * everything this engine keeps in its process past a turn (tasks,
    * subagents, scheduled wakeups, stateful tool servers). Only then may
-   * Station park a finished-by-design Session seconds after its turn
-   * settles. Absent: the account is partial or there is none, and such
-   * Sessions wait for the ordinary idle park.
+   * Station park a finished-by-design Session or trim excess warm chats
+   * before ordinary idle expiry.
    */
   openEngineWork?: 'complete';
   /**
@@ -375,6 +388,8 @@ export interface ProviderAdapterMetadata {
    * narrower.
    */
   sessionGrantScopes?: readonly ('rule' | 'all')[];
+  /** Approval actions the adapter can offer on its runtime requests. */
+  approvalDecisions?: EngineApprovalDecisions;
   /**
    * #5869: declared only by an adapter whose engine may run an automation
    * rule in steps, with the ground it qualifies on (`stepped-automation.ts`).
@@ -524,6 +539,22 @@ export function isProviderInterruptTurnResult(
   }
 }
 
+export type BuiltinProviderAdapterMetadata = ProviderAdapterMetadata & {
+  approvalDecisions: EngineApprovalDecisions;
+};
+
+export type SessionEngineModeResult =
+  | { state: 'applied'; modeId: string }
+  | {
+      state: 'refused';
+      reason:
+        | 'busy'
+        | 'unsupported-mode'
+        | 'permission-required'
+        | 'session-not-live';
+    }
+  | { state: 'indeterminate' };
+
 export interface ProviderAdapterShape {
   /** This adapter can add coordinator tools to this Session without a successor. */
   readonly coordinatorToolsRefresh?: true;
@@ -552,6 +583,11 @@ export interface ProviderAdapterShape {
     threadId: string,
   ): ProviderPreparedTurnBinding | undefined;
 
+  setLiveEngineMode?(
+    threadId: string,
+    modeId: string,
+    access: { current(): boolean; mayGrantFullAccess(): boolean },
+  ): Promise<SessionEngineModeResult>;
   startSession(input: ProviderSessionStartInput): Promise<ProviderSession>;
   /** Optional independent-continuation capability for attached sessions. */
   adoptSession?(
@@ -767,11 +803,9 @@ export interface ProviderAdapterShape {
   /** True only for an observed read-only or plan posture on this live Session. */
   isSessionWorkspaceReadOnly?(threadId: string): boolean;
   /**
-   * #2540: why the thread's engine must not be parked seconds after a
-   * finished turn, beyond {@link hasOpenEngineWork}: state it holds that a
-   * restart would lose, or facts it has not reported. `undefined` when
-   * nothing refuses. Read only by the finished-session park, never by the
-   * idle, recovery or relaunch parks.
+   * #2540: state a restart would lose or facts the engine has not reported,
+   * beyond {@link hasOpenEngineWork}. Only the finished-session park and
+   * warm chat limit consult this. Return `undefined` when nothing refuses.
    */
   earlyParkRefusal?(threadId: string): string | undefined;
   stopAll(): Promise<void>;

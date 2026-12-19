@@ -1,0 +1,17 @@
+{
+  "revision": "0ccedea38cb329f42c03c0eb3042f322ba0ec4a7",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the role queries after removing Playwright-only options from Testing Library. String role names still use exact matching.","inputs":["src-ui/src/__tests__/ChatInputArea.test.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the role queries after removing Playwright-only options from Testing Library. String role names still use exact matching.","inputs":["src-ui/src/__tests__/SessionModelPicker.test.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the role queries after removing Playwright-only options from Testing Library. String role names still use exact matching.","inputs":["src-ui/src/__tests__/StartComposerParity.test.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the role queries after removing Playwright-only options from Testing Library. String role names still use exact matching.","inputs":["src-ui/src/__tests__/StartComposerParity.test.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the role queries after removing Playwright-only options from Testing Library. String role names still use exact matching.","inputs":["src-ui/src/components/chat-start/__tests__/StartModelPicker.test.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the role queries after removing Playwright-only options from Testing Library. String role names still use exact matching.","inputs":["src-ui/src/__tests__/NewChatModalEngineChips.test.tsx"]}
+  ]
+}

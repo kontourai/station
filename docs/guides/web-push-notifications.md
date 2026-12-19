@@ -93,8 +93,10 @@ Registering this worker does not subscribe to push or grant notification consent
 the selected Station request authority. **Subscribed** requires an exact
 match between the browser subscription and the Station registration, or
 a successful registration response from that authority. Mount, browser
-reconnect, window focus, and Station or authority changes check the
-registration. These checks read the existing worker and Station state.
+reconnect, window focus, and Station or authority changes recheck browser
+permission. Only a grant allows the subscription lookup. With permission
+undecided or blocked, Station shows push as off and leaves the offline
+worker running. A premature lookup can terminate the page in WebKit.
 Registration writes and browser permission prompts occur through **Enable
 push notifications**. Earlier Station responses without registration
 status can still confirm an explicit successful registration.
@@ -107,7 +109,8 @@ also requires that selected authority's exact registration.
 
 Turning off **Push notifications** in Settings, importing an off preference,
 or resetting device defaults unsubscribes the browser and attempts to clear
-the registration. The separate **Unsubscribe** action does the same. Cleanup
+the registration while permission is granted. The separate **Unsubscribe**
+action does the same. Cleanup
 uses only the authority that owned the registration and reports failure
 when the local browser is off but the Station record could not be cleared.
 Repeated Enable calls share one pending attempt. Disabling or unsubscribing
@@ -147,8 +150,8 @@ notification stream and do not trigger push. The authenticated person reads,
 marks read, and dismisses their own entries through the
 [person notification routes](../reference/api.md#person-notifications). The
 first producer is a Project room mention (#4799), shown under **For you** on
-the Notifications page. A per-person notification preference, account-bound
-Device push, other producers and a full inbox view remain future work.
+the Inbox. A per-person notification preference, account-bound Device push,
+other producers and a dedicated private-feed view remain future work.
 
 The router consumes `NOTIFICATION_DELIVERED`. It also handles content changes to
 previously seen, delivered, unread enveloped records on `NOTIFICATION_UPDATED`;
@@ -175,7 +178,12 @@ seconds while there was input in the last two minutes or the document shows a
 chat whose turn is running; the second reason renews at most 60 times (one
 hour) since the last input or window focus, counted per document across all
 of its chats and turns, not per turn. Hiding or unloading a document reports
-`hidden` once, and a document that never reported sends nothing. There are caps of 32 documents per device,
+`hidden` once, and a document that never reported sends nothing. A document
+starts reporting in the first idle period after its first view: one that
+opened on Home's composer waits until that composer paints (at most 30
+seconds), so until then it does not quiet the person's other surfaces
+([`AfterFirstView`](../../src-ui/src/app-shell/AfterFirstView.tsx) in
+`App.tsx`). There are caps of 32 documents per device,
 32 operator tabs, and 256 device streams overall. A document beyond a cap does
 not qualify as live.
 
@@ -252,9 +260,9 @@ else a validated relative `metadata.link`, else `/notifications`. It also
 carries `openedNotification=<id>`, which the loaded page uses to mark that
 record read and then removes, and `station=<environmentId>`, the sending
 Station, so a page connected to another saved Station switches to it before
-opening; the root route with these parameters is not an error. The current composed payload does not carry the legacy service
-worker's approval-action fields, so those old action branches are not this
-channel's live payload path.
+opening; the root route with these parameters is not an error. The push carries the decision IDs published by the Station hosting the
+request. For approvals, a browser notification opens Station where the
+current choices are available.
 
 On a tap, the worker closes that notification, focuses a window and posts it
 the link (`station-notification-open`), so the running app opens it in place;

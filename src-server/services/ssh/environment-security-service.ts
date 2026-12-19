@@ -77,6 +77,7 @@ import {
   isPeerConversationHandoff,
 } from '../../routes/environments/peer-chat-policy.js';
 import { isHostedTenantExecutionRequired } from '../../runtime/bootstrap/hosted-tenant-mode.js';
+import type { CredentialMintKind } from '../../security/runtime-request-security.js';
 import { sleep } from '../../utils/sleep.js';
 import { principalForDeviceBinding } from '../access/device-binding-principal.js';
 import { StationGroupsService } from '../access/station-groups-service.js';
@@ -213,6 +214,27 @@ function parseLockRecord(value: unknown): EnvironmentSecurityLockRecord {
     );
   }
   return lock as unknown as EnvironmentSecurityLockRecord;
+}
+
+function isPeerEnrollmentMutation({
+  method,
+  path,
+}: {
+  method: string;
+  path: string;
+}): boolean {
+  if (method.toUpperCase() === 'POST') {
+    return (
+      path === '/api/environments/peers/enrollments' ||
+      /^\/api\/environments\/peers\/enrollments\/[a-f0-9-]{36}\/complete$/.test(
+        path,
+      )
+    );
+  }
+  return (
+    method.toUpperCase() === 'DELETE' &&
+    /^\/api\/environments\/peers\/enrollments\/[a-f0-9-]{36}$/.test(path)
+  );
 }
 
 /**
@@ -490,9 +512,7 @@ export class EnvironmentSecurityService {
   }
 
   /** Pass-through to the pairing store's mint-kind lookup (archive#3677 PR 3). */
-  credentialMintKind(
-    candidate: string,
-  ): 'local-grant' | 'ui-bootstrap' | undefined {
+  credentialMintKind(candidate: string): CredentialMintKind | undefined {
     return this.#devicePairingService?.credentialMintKind(candidate);
   }
 
@@ -687,17 +707,24 @@ export class EnvironmentSecurityService {
         request.method.toUpperCase(),
       ) &&
       (request.path === '/api/environments/peers' ||
-        request.path.startsWith('/api/environments/peers/')) &&
-      // The owner's own devices may send foreground chat through the bridge
-      // (D14), and continue a conversation there; peer-credential
-      // administration stays operator-only.
-      !(
-        (isPeerChatMutation(request.method, request.path) ||
-          isPeerConversationHandoff(request.method, request.path)) &&
-        this.credentialHasOwnerStanding(candidate)
-      )
+        request.path.startsWith('/api/environments/peers/'))
     ) {
-      return false;
+      // Home sign-ins can use a saved peer and request reviewed enrollment.
+      // A paired owner device can use the peer only. Neither can write its
+      // credential directly. The route still checks scope and live authority.
+      const homeSignIn =
+        !this.#hosted && this.credentialMintKind(candidate) !== undefined;
+      const conversation =
+        isPeerChatMutation(request.method, request.path) ||
+        isPeerConversationHandoff(request.method, request.path);
+      if (
+        !(homeSignIn && isPeerEnrollmentMutation(request)) &&
+        !(
+          conversation &&
+          (homeSignIn || this.credentialHasOwnerStanding(candidate))
+        )
+      )
+        return false;
     }
     if (
       matchPairingScopeRule(request.method, request.path)?.personalTokens ===

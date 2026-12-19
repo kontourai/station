@@ -4,6 +4,53 @@ import {
   normalizeGitHubPullRequest,
 } from '../github-pull-request-provider.js';
 
+import recorded from './fixtures/github-feedback-observation.json' with {
+  type: 'json',
+};
+
+test('two check readers share the same observation, with no diff and no review text in the response', async () => {
+  const transport = vi.fn(async (args: string[]) => ({
+    stdout: args[1] === 'graphql' ? JSON.stringify(recorded) : '',
+  }));
+  const provider = new GitHubPullRequestProvider(transport);
+  const checkout = {
+    ...context,
+    repository: {
+      owner: 'acme',
+      name: 'widgets',
+      remote: 'https://github.com/acme/widgets.git',
+    },
+  };
+  const [a, b] = await Promise.all([
+    provider.getReviewSnapshot(checkout, '42', 'checks'),
+    provider.getReviewSnapshot(checkout, '42', 'checks'),
+  ]);
+  if (!('data' in a) || !('data' in b))
+    throw Error('Missing check observation');
+  expect(a.data).toMatchObject({
+    part: 'checks',
+    diff: { state: 'unavailable' },
+    discussion: [],
+    checks: {
+      state: 'available',
+      checks: expect.arrayContaining([
+        expect.objectContaining({ required: true }),
+      ]),
+    },
+  });
+  expect(a.data).toEqual(b.data);
+  expect(
+    transport.mock.calls.filter(([args]) =>
+      args.join(' ').includes('statusCheckRollup'),
+    ),
+  ).toHaveLength(1);
+  expect(JSON.stringify(transport.mock.calls)).not.toContain('reviewThreads(');
+  expect(JSON.stringify(transport.mock.calls)).not.toContain('latestReviews(');
+  expect(JSON.stringify(transport.mock.calls)).not.toContain(
+    'application/vnd.github.diff',
+  );
+});
+
 const context = {
   repository: {
     owner: 'kontourai',
@@ -340,6 +387,54 @@ describe('GitHubPullRequestProvider', () => {
       identity,
     );
     expect(transport.mock.calls[0]?.[1]).not.toHaveProperty('workingDirectory');
+  });
+
+  test('reference reads ask for identity fields only, any state, and keep a search one argument', async () => {
+    const transport = vi.fn().mockResolvedValue({
+      stdout: JSON.stringify([
+        {
+          number: 12,
+          url: 'https://github.com/kontourai/station/pull/12',
+          title: 'Twelve',
+          state: 'MERGED',
+          author: { login: 'casey' },
+          headRefName: 'feature',
+          baseRefName: 'main',
+          isDraft: false,
+        },
+      ]),
+    });
+    const provider = new GitHubPullRequestProvider(transport);
+
+    await expect(
+      provider.listPullRequestReferences(context, {
+        search: '--json body',
+        limit: 20,
+      }),
+    ).resolves.toMatchObject({
+      available: true,
+      data: [{ ref: '12', title: 'Twelve', state: 'MERGED' }],
+    });
+    const args = transport.mock.calls.find(([argv]) => argv[0] === 'pr')?.[0];
+    expect(args).toEqual([
+      'pr',
+      'list',
+      '--repo',
+      'github.com/kontourai/station',
+      '--json',
+      'number,url,title,state,author,headRefName,baseRefName,isDraft',
+      '--state',
+      'all',
+      '--search=--json body',
+      '--limit',
+      '20',
+    ]);
+    await provider.listPullRequestReferences(context, { limit: 50 });
+    const recent = transport.mock.calls
+      .filter(([argv]) => argv[0] === 'pr')
+      .at(-1)?.[0];
+    expect(recent).not.toContainEqual(expect.stringMatching(/^--search/));
+    expect(recent?.slice(-2)).toEqual(['--limit', '50']);
   });
 
   test('lists pull requests with summary fields and an explicit limit', async () => {

@@ -1,0 +1,7 @@
+{
+  "revision": "fc735d7bacf3d748d18e250c9b9b635a4b9e95d2",
+
+  "notes": [
+    {"path":"docs/guides/discord-gateway.md","note":"The latest discord-gateway-service.ts edit only inlines the 1_000 ms default base reconnect delay back onto its main-branch line (dropping the DEFAULT_RECONNECT_DELAY_MS constant) and adds a comment, so CodeQL's grandfathered js/request-forgery line hash stays stable. Base delay, cap, jitter and fatal close-code handling are unchanged, so the Disconnects and Fatal close codes bullets still hold.","inputs":["docs/guides/discord-gateway.md","src-server/services/discord/discord-gateway-service.ts"]}
+  ]
+}

@@ -256,6 +256,14 @@ export const credentialProfileApplyRequestSchema = z.object({
 // Integrations
 const untrustedContentPermissionSchema = z.enum(['ask', 'allow', 'deny']);
 
+export const appResourceSchema = z
+  .object({
+    action: z.enum(['status', 'read']),
+    endpoint: z.string().max(2048),
+    uri: z.string().max(2048),
+  })
+  .strict();
+
 export const integrationSchema = z.object({
   id: z.string().refine(isSafeToolServerId, {
     message:
@@ -325,6 +333,7 @@ export const integrationSchema = z.object({
       intervalMs: z.number().optional(),
     })
     .optional(),
+  appResourceUri: z.string().max(2048).url().optional(),
   // #3279: each person connects their own account for this integration.
   credentialOwnership: z
     .object({
@@ -404,7 +413,13 @@ function isAuthorizationServerIssuer(value: string): boolean {
   }
 }
 
-export const integrationEnabledSchema = z.object({ enabled: z.boolean() });
+export const integrationEnabledSchema = z.object({
+  enabled: z.boolean(),
+  executionReview: z
+    .string()
+    .regex(/^[0-9a-f]{64}$/)
+    .optional(),
+});
 export const integrationToolsApplySchema = z.object({
   disabledTools: z.array(z.string()),
 });
@@ -453,6 +468,21 @@ export const invokeStreamSchema = z.object({
 export const toolApprovalSchema = z.object({ approved: z.boolean() });
 
 export const globalInvokeSchema = z.object({
+  visual: z
+    .object({
+      mode: z.enum(['ask', 'guide']),
+      frames: z
+        .array(
+          z
+            .string()
+            .max(700_000)
+            .regex(/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]*={0,2}$/),
+        )
+        .min(1)
+        .max(4),
+    })
+    .strict()
+    .optional(),
   prompt: z.string().max(CHAT_INPUT_MAX_CHARS),
   schema: z.any().optional(),
   tools: z.array(z.string()).optional(),

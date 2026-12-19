@@ -10,12 +10,16 @@
  *  - Provider selection persists to localStorage
  *  - Context provider toggles (geolocation, timezone) render and toggle
  *  - Exactly one floating mic (the S2S pill) on mobile when voice is enabled
- *  - VoiceOrb is still rendered inside the chat input area
+ *  - Dictation preserves a draft through permission denial and retry
+ *  - Station Voice starts only on request and reviews speech before sending
  *  - /api/system/capabilities response populates provider dropdowns
  */
-import { expect, test } from '@playwright/test';
+import { agentId } from '@kontourai/station-contracts/agent-identity';
+import type { OrchestrationSessionSummary } from '@kontourai/station-contracts/orchestration';
+import { expect } from '@playwright/test';
+import { checkDictationRetry, installSpeechInput } from './helpers/dictation';
+import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
 import {
-  openChatRegion,
   seedActiveChats,
   seedOrchestrationRoutes,
 } from './helpers/orchestration';
@@ -185,7 +189,7 @@ test.describe('Voice Providers — Settings UI', () => {
     // It cannot catch a default that resolves to nothing: WebSpeech is
     // registered at startup, so it is always the first option, and the
     // browser shows the first option for an unmatched value. The
-    // VoiceOrb "changes appearance while listening" test catches that case
+    // dictation retry test catches that case
     // (the orb renders disabled).
     await page.route('**/api/system/capabilities', (r) =>
       r.fulfill({
@@ -233,7 +237,9 @@ test.describe('Voice Providers — Settings UI', () => {
 
   test('context provider toggle changes enabled state', async ({ page }) => {
     await openSettings(page);
-    await expect(page.locator('text=Message Context')).toBeVisible();
+    await expect(
+      page.getByText('Message context', { exact: true }),
+    ).toBeVisible();
     // Timezone is registered unconditionally, so it renders on desktop too.
     const toggle = page.getByRole('switch', { name: 'Timezone' });
     const before = await toggle.getAttribute('aria-checked');
@@ -247,9 +253,16 @@ test.describe('Voice Providers — Settings UI', () => {
     await expect(toggle).toHaveAttribute('aria-checked', before as string);
   });
 
-  test('WisprFlow hint is displayed below STT dropdown', async ({ page }) => {
+  test('dictation app guidance is displayed alongside the speech-to-text setting', async ({
+    page,
+  }) => {
     await openSettings(page);
-    await expect(page.locator('text=WisprFlow')).toBeVisible();
+    await expect(
+      page.getByText(
+        'Using a dictation app? Focus the chat input and use its shortcut.',
+        { exact: true },
+      ),
+    ).toBeVisible();
   });
 
   test('TTS readback toggle is still present', async ({ page }) => {
@@ -310,29 +323,7 @@ test.describe('Voice Providers — global floating mic', () => {
         JSON.stringify({ voiceS2SEnabled: true }),
       );
     });
-    await page.addInitScript(() => {
-      function SpeechRecognitionMock(this: any) {
-        this.continuous = false;
-        this.interimResults = false;
-        this.start = () => this.onstart?.();
-        this.stop = () => this.onend?.();
-        this.abort = () => {};
-        this.onstart = null;
-        this.onresult = null;
-        this.onerror = null;
-        this.onend = null;
-      }
-      (window as any).SpeechRecognition = SpeechRecognitionMock;
-      (window as any).webkitSpeechRecognition = SpeechRecognitionMock;
-      Object.defineProperty(navigator, 'mediaDevices', {
-        configurable: true,
-        value: {
-          getUserMedia: async () => ({
-            getTracks: () => [{ stop: () => {} }],
-          }),
-        },
-      });
-    });
+    await installSpeechInput(page);
     await page.route('**/api/**', (r) => {
       r.fulfill({
         status: 200,
@@ -397,34 +388,81 @@ test.describe('Voice Providers — global floating mic', () => {
   });
 });
 
-test.describe('Voice Providers — VoiceOrb in chat input', () => {
+test('dictation retries a denied microphone and appends once without sending', async ({
+  page,
+}) => {
+  await installSpeechInput(page, true);
+  await page.goto('/');
+  const form = page.getByRole('form', { name: 'Start work' });
+  await checkDictationRetry(
+    page,
+    form.getByRole('textbox', { name: 'What would you like done?' }),
+    form.getByRole('button', { name: 'Speak message' }),
+  );
+});
+
+test.describe('Voice Providers — Station Voice calls', () => {
+  // Keep the fixture's conversation and preview requests under Playwright routing.
+  test.use({ serviceWorkers: 'block' });
+
   test.beforeEach(async ({ page }) => {
     // This suite exercises the chat control, not first-run onboarding. Keep the
     // independently tested engine picker from intercepting the dock controls.
     await page.addInitScript(() => {
       window.localStorage.setItem('station:onboarding-setup-dismissed', '1');
     });
-    await seedActiveChats(page, [
-      {
-        sessionId: 'session-voice',
-        conversationId: 'conv-1',
-        agentSlug: 'dev-agent',
-        model: 'claude-sonnet',
-        provider: 'bedrock',
-        providerOptions: {},
-        orchestrationSessionStarted: false,
-        ephemeralMessages: [],
-        inputHistory: [],
-      },
-    ]);
-    await seedOrchestrationRoutes(page);
-    await mockRuntimeConversation(page, {
+    const conversation = {
       id: 'conv-1',
-      agentSlug: 'dev-agent',
+      agentSlug: agentId('dev-agent'),
       title: 'Dev Agent Chat',
       projectSlug: 'dev',
       provider: 'station-agent',
       model: 'claude-sonnet',
+    };
+    const { id, agentSlug, title, projectSlug, provider, model } = conversation;
+    await seedActiveChats(page, [
+      {
+        sessionId: id,
+        conversationId: id,
+        agentSlug,
+        model,
+        provider,
+        providerOptions: {},
+        orchestrationSessionStarted: true,
+        ephemeralMessages: [],
+        inputHistory: [],
+      },
+    ]);
+    await seedOrchestrationRoutes(page, {
+      conversationLookups: { [id]: { ...conversation, currentSessionId: id } },
+    });
+    // Restored provider chats are reconciled against this catalog on mount.
+    // An empty live catalog can prune the fixture before Talk loads.
+    const session: OrchestrationSessionSummary = {
+      threadId: id,
+      conversationId: id,
+      assignedAgentSlug: agentSlug,
+      displayTitle: title,
+      projectSlug,
+      provider,
+      model,
+      status: 'ready',
+      lifecycleState: 'idle',
+      controlMode: 'station-owned',
+      answerability: { answerable: true },
+      isLoaded: true,
+      isPersisted: true,
+      eventCount: 0,
+      createdAt: '2026-07-19T10:00:00Z',
+      updatedAt: '2026-07-19T10:05:00Z',
+    };
+    await page.route('**/api/orchestration/sessions/read-model', (route) =>
+      route.request().method() === 'GET'
+        ? route.fulfill({ json: { success: true, data: [session] } })
+        : rejectUnexpectedFixtureRequest(route),
+    );
+    await mockRuntimeConversation(page, {
+      ...conversation,
       canContinue: true,
       turns: () => [],
     });
@@ -435,53 +473,148 @@ test.describe('Voice Providers — VoiceOrb in chat input', () => {
         body: CAPABILITIES_RESPONSE,
       }),
     );
-    // Stub SpeechRecognition (not available in headless Chromium)
-    await page.addInitScript(() => {
-      function SpeechRecognitionMock(this: any) {
-        this.continuous = false;
-        this.interimResults = false;
-        this.start = () => this.onstart?.();
-        this.stop = () => this.onend?.();
-        this.abort = () => {};
-        this.onstart = null;
-        this.onresult = null;
-        this.onerror = null;
-        this.onend = null;
-      }
-      (window as any).SpeechRecognition = SpeechRecognitionMock;
-      (window as any).webkitSpeechRecognition = SpeechRecognitionMock;
-      Object.defineProperty(navigator, 'mediaDevices', {
-        configurable: true,
-        value: {
-          getUserMedia: async () => ({
-            getTracks: () => [{ stop: () => {} }],
-          }),
-        },
+    await installSpeechInput(
+      page,
+      false,
+      `${'Review these release notes. '.repeat(100)}Final sentence.`,
+    );
+  });
+
+  for (const width of [390, 1440]) {
+    test(`Station Voice reviews speech before sending at ${width}px`, async ({
+      page,
+    }, testInfo) => {
+      await page.setViewportSize({ width, height: 850 });
+      await page.route('**/api/feature-previews', (route) =>
+        route.fulfill({
+          json: {
+            success: true,
+            data: [
+              {
+                id: 'station-voice',
+                label: 'Station Voice',
+                enabled: true,
+                description: 'Chat voice',
+              },
+            ],
+          },
+        }),
+      );
+      const sends: string[] = [];
+      page.on('request', (request) => {
+        if (
+          request.method() === 'POST' &&
+          new URL(request.url()).pathname.endsWith('/chat')
+        )
+          sends.push(request.url());
       });
+      await page.goto('/?dock=open&maximize=true&chat=conv-1');
+      await page.getByRole('button', { name: 'Talk', exact: true }).click();
+      const call = page.getByRole('dialog', { name: /Voice with/ });
+      await expect(call.getByRole('checkbox')).not.toBeChecked();
+      await expect(page.locator('html')).not.toHaveAttribute(
+        'data-mic-started',
+        'yes',
+      );
+      await call.getByRole('button', { name: 'Start call' }).click();
+      await expect(page.locator('html')).toHaveAttribute(
+        'data-mic-started',
+        'yes',
+      );
+      const activity = call.locator('.call-activity');
+      await expect(activity).toBeVisible();
+      const pulseDuration = () =>
+        activity
+          .locator('span')
+          .first()
+          .evaluate((element) =>
+            Number.parseFloat(getComputedStyle(element).animationDuration),
+          );
+      await expect.poll(pulseDuration).toBeGreaterThan(0.1);
+      for (const theme of ['dark', 'light'] as const) {
+        await page.emulateMedia({ colorScheme: theme });
+        await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+        await call.evaluate(async (element) => {
+          const transitions = element
+            .getAnimations({ subtree: true })
+            .filter((animation) => animation instanceof CSSTransition);
+          await Promise.allSettled(
+            transitions.map((animation) => animation.finished),
+          );
+        });
+        await page.screenshot({
+          path: testInfo.outputPath(`listening-${width}-${theme}.png`),
+        });
+      }
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await expect.poll(pulseDuration).toBeLessThan(0.001);
+      if (width === 1440) {
+        const handle = call.getByText('Dev Agent', { exact: true });
+        const start = await call.boundingBox();
+        await handle.hover();
+        await page.mouse.down();
+        await page.mouse.move(550, 250, { steps: 5 });
+        await page.mouse.up();
+        expect((await call.boundingBox())!.x).toBeLessThan(start!.x - 100);
+      }
+      await call.getByRole('button', { name: 'Minimize' }).click();
+      const strip = page.getByRole('region', { name: /Voice with/ });
+      await expect(strip).toHaveCSS('display', 'grid');
+      await expect(strip).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+      await expect(
+        strip.getByRole('button', { name: 'End call' }),
+      ).toBeInViewport({ ratio: 1 });
+      await expect(strip.locator('.call-activity')).toBeInViewport({
+        ratio: 1,
+      });
+      await page.screenshot({
+        path: testInfo.outputPath(`compact-${width}.png`),
+      });
+      await strip.getByRole('button', { name: 'Mute' }).click();
+      await expect(strip.getByText('Muted')).toBeVisible();
+      await expect(strip.locator('.call-activity')).toHaveCount(0);
+      await strip.getByRole('button', { name: 'Resume' }).click();
+      await expect(strip.getByText('Listening')).toBeVisible();
+      await strip.getByRole('button', { name: 'Expand' }).click();
+      await call.getByRole('button', { name: 'Done speaking' }).click();
+      await expect(call.getByText('the release notes')).toBeVisible();
+      await expect(activity).toHaveCount(0);
+      await expect(
+        call.getByRole('button', { name: 'Send message' }),
+      ).toBeEnabled();
+      for (const theme of ['dark', 'light'] as const) {
+        await page.emulateMedia({ colorScheme: theme });
+        await call.evaluate(async (element) => {
+          await Promise.allSettled(
+            element
+              .getAnimations({ subtree: true })
+              .map((animation) => animation.finished),
+          );
+        });
+        await expect(
+          call.getByRole('button', { name: 'End call' }),
+        ).toBeInViewport({ ratio: 1 });
+        await expect(call).toBeInViewport({ ratio: 1 });
+        await page.screenshot({
+          path: testInfo.outputPath(`call-${width}-${theme}.png`),
+        });
+      }
+      if (width === 1440) {
+        await call.getByRole('button', { name: 'Try again' }).click();
+        await call.getByRole('button', { name: 'Done speaking' }).click();
+        const transcript = call.getByRole('region', { name: 'Transcript' });
+        await expect(transcript).toContainText('Final sentence.');
+        await call.getByRole('button', { name: 'Send message' }).focus();
+        await page.keyboard.press('Shift+Tab');
+        await expect(transcript).toBeFocused();
+        await page.keyboard.press('End');
+        await expect
+          .poll(() => transcript.evaluate((el) => el.scrollTop))
+          .toBeGreaterThan(0);
+      }
+      await call.getByRole('button', { name: 'End call' }).click();
+      await expect(call).toHaveCount(0);
+      expect(sends).toEqual([]);
     });
-  });
-
-  test('VoiceOrb renders in chat input when SpeechRecognition is available', async ({
-    page,
-  }) => {
-    await page.goto('/projects/dev/layouts/code?chat=conv-1');
-    await openChatRegion(page);
-    const orb = page.locator('[data-testid="voice-orb"]');
-    await expect(orb).toBeVisible({ timeout: 10000 });
-  });
-
-  test('VoiceOrb changes appearance while listening', async ({ page }) => {
-    await page.goto('/projects/dev/layouts/code?chat=conv-1');
-    await openChatRegion(page);
-
-    const orb = page.locator('[data-testid="voice-orb"]');
-    await expect(orb).toBeVisible();
-
-    await orb.click();
-
-    await expect(orb).toHaveAttribute('title', 'Click to stop');
-
-    await orb.click();
-    await expect(orb).toHaveAttribute('title', 'Click to speak');
-  });
+  }
 });

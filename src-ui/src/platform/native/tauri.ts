@@ -1,8 +1,11 @@
+import commands from './nativeCommandContract.json';
 import { readNativeCommandError } from './nativeCommandError';
 import { validateNativeShareText } from './share';
 import { parseNativeImageList } from './share-image';
 import { invokeTauri, listenTauriPlugin } from './tauriInvoke';
+import { activateDesktopPlugin } from './tauriPluginActivation';
 import type {
+  ActivatablePlugin,
   BundledServerOwnership,
   BundledServerPhase,
   BundledServerStatus,
@@ -119,6 +122,11 @@ const INITIAL_TAURI_CAPABILITIES: Record<
     state: 'enabled',
     reason: 'The native host can deliver typed events through Tauri core.',
   },
+  'audio-input-activity': {
+    id: 'audio-input-activity',
+    state: 'disabled',
+    reason: 'Microphone activity requires a supported desktop host.',
+  },
   'local-browser-preview': {
     id: 'local-browser-preview',
     state: 'disabled',
@@ -180,6 +188,7 @@ const CAPABILITY_IDS: NativeCapabilityId[] = [
   'desktop-tray',
   'haptics',
   'host-event-bridge',
+  'audio-input-activity',
   'local-browser-preview',
   'workspace-pane-pop-out',
   'pairing-deep-link',
@@ -488,7 +497,9 @@ const BUNDLED_SERVER_OWNERSHIPS = new Set<BundledServerOwnership>([
  * arbitrary path — is refused before delivery, never turned into UI.
  */
 const TRAY_NAVIGATION_DESTINATIONS = new Set([
+  'desktopSetup',
   'connections',
+  'stationOverview',
   'pairedDevices',
   'coreUpdates',
   'desktopUpdates',
@@ -499,6 +510,10 @@ function isClosedTrayNavigationDestination(
   value: unknown,
 ): value is NativeTrayNavigationEvent['destination'] {
   return typeof value === 'string' && TRAY_NAVIGATION_DESTINATIONS.has(value);
+}
+
+function isNullableString(value: unknown): value is string | null {
+  return value === null || typeof value === 'string';
 }
 
 function isNullableInteger(value: unknown): boolean {
@@ -531,41 +546,21 @@ function parseBundledServerStatus(value: unknown): BundledServerStatus | null {
       candidate.ownership as BundledServerOwnership,
     ) ||
     typeof candidate.canRunInBackground !== 'boolean' ||
-    !(candidate.logPath === null || typeof candidate.logPath === 'string') ||
+    !isNullableString(candidate.logPath) ||
     typeof candidate.message !== 'string' ||
-    !(candidate.apiBase === null || typeof candidate.apiBase === 'string') ||
+    !isNullableString(candidate.apiBase) ||
     !isNullableInteger(candidate.port) ||
     !(
       candidate.generation === undefined ||
       isNullableInteger(candidate.generation)
     ) ||
-    !(
-      candidate.instanceId === null ||
-      candidate.instanceId === undefined ||
-      typeof candidate.instanceId === 'string'
-    ) ||
-    !(
-      candidate.bootId === null ||
-      candidate.bootId === undefined ||
-      typeof candidate.bootId === 'string'
-    ) ||
+    !isNullableString(candidate.instanceId ?? null) ||
+    !isNullableString(candidate.bootId ?? null) ||
     !isNullableInteger(candidate.lastExitCode) ||
     !isNullableNumber(candidate.nextRetryInMs) ||
-    !(
-      candidate.detail === undefined ||
-      candidate.detail === null ||
-      typeof candidate.detail === 'string'
-    ) ||
-    !(
-      candidate.errorLogPath === undefined ||
-      candidate.errorLogPath === null ||
-      typeof candidate.errorLogPath === 'string'
-    ) ||
-    !(
-      candidate.desktopLogPath === undefined ||
-      candidate.desktopLogPath === null ||
-      typeof candidate.desktopLogPath === 'string'
-    ) ||
+    !isNullableString(candidate.detail ?? null) ||
+    !isNullableString(candidate.errorLogPath ?? null) ||
+    !isNullableString(candidate.desktopLogPath ?? null) ||
     typeof candidate.failClosed !== 'boolean'
   ) {
     return null;
@@ -574,7 +569,7 @@ function parseBundledServerStatus(value: unknown): BundledServerStatus | null {
     phase: candidate.phase as BundledServerPhase,
     attempt: candidate.attempt as number,
     maxAttempts: candidate.maxAttempts as number,
-    apiBase: candidate.apiBase as string | null,
+    apiBase: candidate.apiBase,
     port: candidate.port as number | null,
     ...(candidate.generation === undefined
       ? {}
@@ -587,11 +582,12 @@ function parseBundledServerStatus(value: unknown): BundledServerStatus | null {
       : { bootId: candidate.bootId as string | null }),
     lastExitCode: candidate.lastExitCode as number | null,
     nextRetryInMs: candidate.nextRetryInMs as number | null,
-    logPath: candidate.logPath as string | null,
+    logPath: candidate.logPath,
     // Older hosts omit these; normalize so consumers see one stable shape.
     errorLogPath: (candidate.errorLogPath ?? null) as string | null,
     desktopLogPath: (candidate.desktopLogPath ?? null) as string | null,
     ownership: candidate.ownership as BundledServerOwnership,
+    ...(candidate.managedHost === true ? { managedHost: true as const } : {}),
     canRunInBackground: candidate.canRunInBackground,
     failClosed: candidate.failClosed,
     message: candidate.message,
@@ -766,6 +762,19 @@ export class TauriNativePlatformAdapter implements NativePlatformAdapter {
     };
   }
 
+  activatePlugin(
+    plugin: ActivatablePlugin,
+    apiBase: string,
+    signal: AbortSignal,
+  ) {
+    return activateDesktopPlugin(
+      plugin,
+      apiBase,
+      signal,
+      this.capability('audio-input-activity'),
+    );
+  }
+
   private invalidateCapabilityReport(): void {
     this.capabilityReportReadFailed = true;
     this.reportedTarget = null;
@@ -780,7 +789,7 @@ export class TauriNativePlatformAdapter implements NativePlatformAdapter {
   > {
     try {
       const report = parseCapabilityReport(
-        await this.bridge.invoke<unknown>('native_capability_report'),
+        await this.bridge.invoke<unknown>(commands.capabilities.name),
       );
       if (!report) {
         this.invalidateCapabilityReport();
@@ -1191,7 +1200,9 @@ export class TauriNativePlatformAdapter implements NativePlatformAdapter {
 
   async openExternalLink(url: string): Promise<boolean> {
     try {
-      await this.bridge.invoke<unknown>('open_external_link', { url });
+      await this.bridge.invoke<unknown>(commands.externalLink.name, {
+        [commands.externalLink.keys[0]]: url,
+      });
       return true;
     } catch {
       return false;

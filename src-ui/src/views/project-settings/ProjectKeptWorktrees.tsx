@@ -10,9 +10,11 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
 import { Count } from '../../components/Count';
 import { WorktreeDiscardControl } from '../../components/chat-dock/WorktreeDiscardControl';
+import { useWarningVisibility } from '../../components/notifications/hidden-warnings';
 import { PageRow } from '../../components/PageRow';
 import { StatusChip } from '../../components/StatusChip';
 import { Empty, ErrorState, SkeletonList } from '../../components/state';
+import { WarningNote } from '../../components/state/WarningNote';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { useCoarseNow } from '../../hooks/useCoarseNow';
@@ -20,7 +22,14 @@ import { useCopyToClipboardToast } from '../../hooks/useCopyToClipboardToast';
 import { formatBytes } from '../../utils/formatBytes';
 import { projectWorktreesQueryKey } from '../../utils/projectWorktreesQueryKey';
 import { relativeTimeAgoFromIso } from '../../utils/relativeTime';
+import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 import './ProjectKeptWorktrees.css';
+
+const PRESERVATION_LABEL = {
+  submodules: 'Kept for submodules',
+  'unsafe-config': 'Kept because of Git settings',
+  'status-unavailable': 'Kept because changes could not be checked',
+};
 
 const FOLDER_STATE_LABEL = {
   present: null,
@@ -99,7 +108,13 @@ function WorktreeSize({
   );
 }
 
-export function ProjectKeptWorktrees({ slug }: { slug: string }) {
+export function ProjectKeptWorktrees({
+  slug,
+  projectName,
+}: {
+  slug: string;
+  projectName: string;
+}) {
   const scope = useHostRequestAuthorityScope();
   const { navigate } = useNavigation();
   const copy = useCopyToClipboardToast(true);
@@ -119,6 +134,22 @@ export function ProjectKeptWorktrees({ slug }: { slug: string }) {
     refetchOnWindowFocus: 'always',
   });
   const { data } = result;
+  const { hidden, onHide } = useWarningVisibility(
+    `kept-worktrees:${slug}`,
+    result.isRefetchError
+      ? {
+          label: `Worktree list for ${projectName} could not be refreshed`,
+          fingerprint: JSON.stringify([
+            result.dataUpdatedAt,
+            result.error instanceof StationHttpError
+              ? result.error.status
+              : undefined,
+          ]),
+        }
+      : result.isSuccess
+        ? null
+        : undefined,
+  );
   const sizeId = useId();
   const estimateId = useId();
   const previews = useFeaturePreviewsQuery(
@@ -254,15 +285,22 @@ export function ProjectKeptWorktrees({ slug }: { slug: string }) {
         </Button>
       )}
       {result.isPending && <SkeletonList count={2} label="Loading worktrees" />}
-      {result.isError && (
+      {result.isRefetchError && !hidden && (
+        <WarningNote
+          onHide={onHide}
+          retrying={result.isFetching}
+          onRetry={unsupported ? undefined : () => void result.refetch()}
+        >
+          Worktree list may be out of date
+        </WarningNote>
+      )}
+      {result.isError && !data && (
         <ErrorState
           variant="compact"
           title={
-            data
-              ? 'Worktree list may be out of date'
-              : unsupported
-                ? 'Worktree list unavailable on this Station'
-                : 'Could not list worktrees'
+            unsupported
+              ? 'Worktree list unavailable on this Station'
+              : 'Could not list worktrees'
           }
           description={
             unsupported
@@ -297,10 +335,10 @@ export function ProjectKeptWorktrees({ slug }: { slug: string }) {
             ? `${sizeId}-${row.conversationId}`
             : undefined;
         const size = descriptionId ? sizeFor(row) : undefined;
-        const preservation = row.folderState === 'present' &&
-          row.cleanupPreservedReason === 'submodules' && (
-            <StatusChip>Kept for submodules</StatusChip>
-          );
+        const preservation =
+          row.folderState === 'present' &&
+          row.cleanupPreservedReason &&
+          PRESERVATION_LABEL[row.cleanupPreservedReason];
         const describedBy =
           descriptionId &&
           [
@@ -339,7 +377,7 @@ export function ProjectKeptWorktrees({ slug }: { slug: string }) {
                 {descriptionId && (
                   <span className="project-kept-worktrees__measure">
                     <WorktreeSize id={descriptionId} size={size} />
-                    {preservation}
+                    {preservation && <StatusChip>{preservation}</StatusChip>}
                   </span>
                 )}
               </>
@@ -347,9 +385,18 @@ export function ProjectKeptWorktrees({ slug }: { slug: string }) {
             statusPlacement="label"
             status={
               <>
-                {running && <StatusChip running>Running</StatusChip>}
+                {running && (
+                  <StatusChip
+                    tone="active"
+                    workStatus={WORK_STATUS_WORDS.working}
+                  >
+                    {WORK_STATUS_WORDS.working}
+                  </StatusChip>
+                )}
                 {status && <StatusChip tone="caution">{status}</StatusChip>}
-                {!descriptionId && preservation}
+                {!descriptionId && preservation && (
+                  <StatusChip>{preservation}</StatusChip>
+                )}
               </>
             }
             control={

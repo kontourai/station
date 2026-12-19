@@ -402,7 +402,7 @@ test('controlled review transport loss never automatically starts another review
     exact: true,
   });
   await retry.tap();
-  await expect(f.panel.getByText('Running', { exact: true })).toBeVisible();
+  await expect(f.panel.getByText('Working', { exact: true })).toBeVisible();
   expect(submissions).toBe(2);
   view.requests[0] = {
     ...view.requests[0],

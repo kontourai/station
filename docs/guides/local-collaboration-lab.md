@@ -7,6 +7,11 @@ and shared-work navigation. Compute, plugin integration, physical two-person
 use, and native delivery still need their own acceptance evidence under
 [#1985](https://github.com/kontourai/station/issues/1985) and its feature owners.
 
+For the operator and invited Commenter journey, follow the
+[multiplayer validation plan](../plans/multiplayer-validation.md#run-the-local-checks).
+It separates browser feedback from account API coverage and records the
+steps that still need independent people.
+
 Use this lab to test the [connection broker's confidentiality boundary](../design/connection-broker.md)
 with local software. It needs the repository's pinned Node/dependency setup and
 OpenSSL 1.1.1 or newer with `req -addext` support. No cloud account, Tailscale
@@ -36,8 +41,10 @@ The security check covers:
 
 - Two synthetic people, with two independent devices explicitly bound to one
   of them; a separate unbound pairing remains unbound.
-- Real operator approval and one-time HTTP credential exchange, with replay
-  refused. Synthetic verified-identity provenance enters only through a private
+- Operator credential approval with the matching number and one-time HTTP
+  credential exchange, with replay refused. The [lab endpoint](../../scripts/lib/local-collaboration-endpoint.ts)
+  checks the caller's right to deny the pending request, as a mismatch can
+  deny it. Synthetic verified-identity provenance enters only through a private
   fixture call to the pairing store; no production identity header is fabricated.
 - Read-only grants, refusal of mutations/device administration, and refusal of
   one Station's credential at the other Station.
@@ -232,12 +239,15 @@ npm run connection:key -- rotate --home=/absolute/path/to/station-home \
   --acknowledge-device-reapproval
 ```
 
-Rotation compares the exact observed Station, enrollment, generation and public
-key under the store's mutation lock. Concurrent or stale requests cannot rotate a
-replacement key. It retains the Station/enrollment IDs, increments the generation
-and replaces only the connection signing key. Ordinary direct credentials remain
-independent. If output is lost after publication, inspect again; retrying the old
-rotation inputs fails instead of rotating twice.
+The CLI takes the mutation lock before reading the signing key. It checks
+the generation and key ID against that record. If another rotation won,
+the command exits 1 with `key_generation_conflict` and leaves the new key
+untouched. Inspect the key again before deciding whether to rotate it.
+
+Rotation keeps the Station and enrollment IDs, increments the generation
+and replaces only the connection signing key. Ordinary direct credentials
+remain independent. If output is lost after publication, inspect again.
+Retrying the old rotation inputs cannot rotate the key twice.
 
 This is the **operator side** of key admission. A public report obtained solely
 from an untrusted broker is not authenticated. Devices still need an independently
@@ -569,7 +579,9 @@ tenant execution isolation, compute/plugin authority, native client behavior,
 public TLS/TURN or NAT reachability, a hosted service, or real two-human use.
 Those exits remain separate, and `lab:collaboration --check=all` remains incomplete.
 
-The additional `--station-ui` mode drives the actual Station SPA through
+The additional `--station-ui` mode enables Developer tools and the Station
+routes preview in the isolated browser, opens **Advanced: broker setup** on
+the welcome screen and drives the actual Station SPA through
 operator key-report approval, invitation acceptance, TURN setup, Connect,
 fresh account login, operator Device approval, invitation redemption, and
 in-app Project navigation. It serves the UI on the lab-owned HTTPS client

@@ -9,6 +9,7 @@ import {
   useQueryClient,
 } from '@kontourai/station-sdk';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AfterFirstView } from './app-shell/AfterFirstView';
 import { AppViewContent } from './app-shell/AppViewContent';
 import { LayoutChatPlacementContext } from './app-shell/chat-placement';
 import {
@@ -21,6 +22,10 @@ import { PromptLinkHost } from './app-shell/PromptLinkHost';
 import { resolveLayoutChatPlacement } from './app-shell/project-layout-kind';
 import { MainRegionSurface, RegionShells } from './app-shell/RegionShells';
 import { resolveHomeSurface } from './app-shell/resolve-home-surface';
+import {
+  commitRouteChange,
+  renderedLocationPathname,
+} from './app-shell/route-view-transition';
 import {
   getLegacyPathRedirect,
   getParentView,
@@ -41,6 +46,7 @@ import { LazyBoundary } from './components/LazyBoundary';
 import { NativeContextMenuGuard } from './components/NativeContextMenuGuard';
 import { ConnectionBannerSource } from './components/notifications/ConnectionBannerSource';
 import { HomeRecoveryBannerSource } from './components/notifications/HomeRecoveryBannerSource';
+import { HiddenWarningsPreviewContext } from './components/notifications/hidden-warnings';
 import {
   SetupReturnNotice,
   StationDetailsHost,
@@ -59,6 +65,7 @@ import { useConfig } from './contexts/ConfigContext';
 import { KERNEL_RESERVED_SHORTCUTS } from './contexts/kernelReservedShortcuts';
 import { useModels } from './contexts/ModelsContext';
 import { useNavigation } from './contexts/NavigationContext';
+import { navigationStore } from './contexts/navigation-store';
 import {
   ProjectsProvider,
   useScopedProjectsQuery,
@@ -67,7 +74,7 @@ import { PushNotificationsProvider } from './contexts/PushNotificationsContext';
 import { useRegionModelOptional } from './contexts/RegionModelContext';
 import { useToast } from './contexts/ToastContext';
 import { useShowSurface } from './contexts/useShowSurface';
-import { useDeveloperFeatures } from './hooks/useDeveloperFeatures';
+import { PluginWorkLanesHost } from './core/PluginWorkLanesHost';
 import { useDockSlotPlacement } from './hooks/useIsMobile';
 import { useSurfaceVisibility } from './hooks/useSurfaceVisibilityFlags';
 import { isMainDesktopWindow } from './platform/native/mainWindow';
@@ -111,25 +118,8 @@ const loadDeferredAppOverlays = () =>
 const loadChatWorkspaceGeometry = () =>
   import('./app-shell/ChatWorkspaceGeometrySource');
 
-// Update availability is asynchronous chrome: it never contributes to the
-// first painted shell, and only presents a banner after its status request
-// resolves. Keep its feed validation and version comparison out of that
-// first-paint graph without changing the banner it eventually renders.
-const loadCoreUpdateLaunchCheck = () =>
-  import('./components/CoreUpdateLaunchCheck').then((module) => ({
-    default: module.CoreUpdateLaunchCheck,
-  }));
-
-// A connected server older than this app (#2675): same reasoning.
-const loadServerOlderLaunchCheck = () =>
-  import('./components/ServerOlderLaunchCheck').then((module) => ({
-    default: module.ServerOlderLaunchCheck,
-  }));
-
-const loadStationRouteLearning = () =>
-  import('./components/connections/useStationRoutes').then((module) => ({
-    default: module.StationRouteLearning,
-  }));
+const loadStationLaunchChecks = () =>
+  import('./components/StationLaunchChecks');
 
 const loadOutboundQueueFlushMount = () =>
   import('./hooks/OutboundQueueFlushMount').then((module) => ({
@@ -145,7 +135,7 @@ const loadServerEventsMount = () =>
 
 import { useActiveStationName } from './hooks/useActiveStationName';
 import { useFeatureSettings } from './hooks/useFeatureSettings';
-import { useFocusReporter } from './hooks/useFocusReporter';
+import { FocusReporter } from './hooks/useFocusReporter';
 import { useFoldSplit } from './hooks/useFoldSplit';
 import { useIsMobile } from './hooks/useIsMobile';
 import { useKeyboardShortcut } from './hooks/useKeyboardShortcut';
@@ -163,7 +153,12 @@ function resolveCurrentLocation(options: {
 }) {
   const currentPath = `${window.location.pathname}${window.location.search}`;
   const redirect = getLegacyPathRedirect(currentPath);
-  if (redirect) window.history.replaceState(window.history.state, '', redirect);
+  if (redirect)
+    window.history.replaceState(
+      window.history.state,
+      '',
+      redirect + window.location.hash,
+    );
   return resolveViewFromPath(redirect ?? currentPath, options);
 }
 
@@ -225,9 +220,6 @@ function App({
   useTurnNotificationReads();
   // Register the listener before the lazy transport can start.
   useServerEventsListener();
-  // #2585: tell Station whether this document is being looked at, so
-  // notification delivery can avoid interrupting a surface already in use.
-  useFocusReporter();
   // archive#1223: invalidate the persisted (cache-first) query whitelist the
   // moment the connection is confirmed reachable, so restored/stale data is
   // immediately followed by a fresh refetch.
@@ -248,8 +240,11 @@ function App({
   const workspaceRoot = useRef<HTMLDivElement>(null);
   const visibility = useSurfaceVisibility();
   const chatWorkspaceEnabled = visibility.flags.has('chat-workspace');
+  const showNavigationHistory = visibility.flags.has('navigation-history');
   const measureChatWorkspace = chatWorkspaceEnabled && !isMobileViewport;
   const [geometry, setGeometry] = useState<ChatWorkspacePreview>();
+  const mainRef = useRef<HTMLDivElement>(null);
+  const mainFold = useFoldSplit(mainRef);
   const chatWorkspace = (measureChatWorkspace && geometry) || {
     ...DEFAULT_CHAT_WORKSPACE_PREVIEW,
     enabled: chatWorkspaceEnabled,
@@ -279,7 +274,6 @@ function App({
   } = useScopedProjectsQuery();
   const appConfig = useConfig();
   const { settings: featureSettings } = useFeatureSettings();
-  const { stationRoutes } = useDeveloperFeatures();
   const pushNotifications = usePushNotifications({
     enabled: featureSettings.pushNotificationsEnabled,
     apiBase: API_BASE,
@@ -291,17 +285,21 @@ function App({
   });
 
   // Navigation functions (declared early so useEffect closures can reference them)
+  //
+  // A view with an address only commits through it: the store announces the
+  // committed URL and the location listener below derives the view from it.
+  // Setting the view first showed the destination before the unsaved-changes
+  // guard had answered, and left it under the old URL when the guard kept
+  // the person where they were.
   const navigateToView = useCallback(
     (view: NavigationView) => {
-      setCurrentView(view);
       if (view.type === 'layout') {
         setLayout(view.projectSlug, view.layoutSlug);
         return;
       }
       const path = getPathForView(view);
-      if (path) {
-        navigate(path);
-      }
+      if (path) navigate(path);
+      else setCurrentView(view);
     },
     [navigate, setLayout],
   );
@@ -322,11 +320,16 @@ function App({
   const showSurface = useShowSurface();
   const showHome = useCallback(() => showSurface('home'), [showSurface]);
 
-  // Listen for path changes (back/forward navigation)
+  // Listen for path changes (back/forward navigation). A page transition
+  // that is waiting to capture the outgoing page holds this read until it
+  // has (`commitRouteChange`); otherwise it applies at once, as it always did.
   useEffect(() => {
     const handlePathChange = () => {
-      setCurrentView(
-        resolveCurrentLocation({ lastProject, lastProjectLayout }),
+      if (navigationStore.traversalAwaitsGuard) return;
+      commitRouteChange(() =>
+        setCurrentView(
+          resolveCurrentLocation({ lastProject, lastProjectLayout }),
+        ),
       );
     };
 
@@ -497,9 +500,12 @@ function App({
   const homeSurfaceSettled = homeSurfaceSettledFor === homeSurfaceIdentity;
 
   const chatsPreviewPending =
-    currentView.type === 'chats' && visibility.previewsLoading;
+    currentView.type === 'chats' &&
+    !currentView.usage &&
+    visibility.previewsLoading;
   const chatsUnavailable =
     currentView.type === 'chats' &&
+    !currentView.usage &&
     !chatWorkspace.enabled &&
     !chatsPreviewPending;
   let dockProjectSlug = chatsUnavailable
@@ -515,13 +521,14 @@ function App({
         { replace: true },
       );
   }, [dockProjectSlug, navigate]);
+  const routePathname = renderedLocationPathname();
   const displayCurrentView: NavigationView =
-    window.location.pathname === '/'
+    routePathname === '/'
       ? { type: 'home' }
       : dockProjectSlug
         ? { type: 'project', slug: dockProjectSlug }
         : chatsUnavailable
-          ? { type: 'not-found', path: window.location.pathname }
+          ? { type: 'not-found', path: routePathname }
           : currentView;
   const isPanePopOut =
     isSecondaryWindow && displayCurrentView.type === 'workspace-pane';
@@ -700,11 +707,17 @@ function App({
     !isPanePopOut,
   );
 
+  const splitWorkspace =
+    chatWorkspaceEnabled &&
+    mainFold &&
+    (mainFold.axis === 'vertical'
+      ? mainFold.start >= 320 && mainFold.end >= 320
+      : mainFold.start >= 240 && mainFold.end >= 280);
   // SHELL-07: `.content-view` is the shell's one scroll container, so its
   // scroll memory belongs here rather than in any route. Keyed on pathname —
   // the same key an in-app navigation and a browser Back both land on.
   const contentViewRef = useRef<HTMLDivElement>(null);
-  useScrollRestoration(contentViewRef, window.location.pathname);
+  useScrollRestoration(contentViewRef, routePathname);
   // On a folded display the route outlet keeps its column off the crease
   // (`.fold-avoid-crease`); a split layout inside it snaps to the crease
   // itself instead.
@@ -761,7 +774,7 @@ function App({
       routedView
     );
 
-  return (
+  const shell = (
     <PushNotificationsProvider value={pushNotifications}>
       <ProjectsProvider>
         <TaskShapingHost />
@@ -778,16 +791,17 @@ function App({
             {/* archive#2773: a rejected chunk is cached by React forever, and these mount
           above the whole shell — an unguarded 404 after a deploy rebuilt
           dist-ui would blank the app rather than lose one piece of chrome. */}
-            <LazyBoundary
-              load={loadCoreUpdateLaunchCheck}
-              pending={null}
-              componentProps={{ apiBase: API_BASE }}
-            />
-            <LazyBoundary
-              load={loadServerOlderLaunchCheck}
-              pending={null}
-              componentProps={{}}
-            />
+            <AfterFirstView>
+              {/* #2585: tell Station whether this document is being looked
+                at, so notification delivery can avoid interrupting a surface
+                already in use. */}
+              <FocusReporter />
+              <LazyBoundary
+                load={loadStationLaunchChecks}
+                pending={null}
+                componentProps={{ apiBase: API_BASE }}
+              />
+            </AfterFirstView>
             <LazyBoundary
               load={loadOutboundQueueFlushMount}
               pending={null}
@@ -828,6 +842,10 @@ function App({
                 </button>
                 {!isPanePopOut && <ProjectSidebar />}
                 <div
+                  ref={mainRef}
+                  data-workspace-split={
+                    splitWorkspace ? mainFold.axis : undefined
+                  }
                   className={`app__main${isPanePopOut ? ' app__main--pane-pop-out' : ''}${
                     isMobileDockFullscreen
                       ? ' app__main--mobile-dock-fullscreen'
@@ -838,17 +856,11 @@ function App({
                     <Header
                       currentView={displayCurrentView}
                       onNavigate={navigateToView}
+                      showNavigationHistory={showNavigationHistory}
                     />
                   )}
                   <ConnectionBannerSource />
                   <HomeRecoveryBannerSource />
-                  {stationRoutes && (
-                    <LazyBoundary
-                      load={loadStationRouteLearning}
-                      componentProps={{}}
-                      pending={null}
-                    />
-                  )}
                   <StationDetailsHost />
 
                   {showShortcutsCheatsheet && (
@@ -897,7 +909,7 @@ function App({
                         <WorkspaceStationState />
                       )}
                       <SetupReturnNotice />
-                      {window.location.pathname === '/' ? (
+                      {routePathname === '/' ? (
                         // #928 C2a: `/` renders the `main` region's occupant.
                         // Home (the default, and what a null occupant means) is
                         // `renderHomeRoute` above; any other surface renders its
@@ -950,6 +962,7 @@ function App({
                 pending={null}
                 componentProps={{
                   root: workspaceRoot,
+                  book: mainFold?.axis === 'vertical' ? mainFold : null,
                   onGeometry: setGeometry,
                 }}
               />
@@ -958,6 +971,13 @@ function App({
         </LayoutChatPlacementContext.Provider>
       </ProjectsProvider>
     </PushNotificationsProvider>
+  );
+  return (
+    <HiddenWarningsPreviewContext.Provider
+      value={visibility.flags.has('hidden-warnings')}
+    >
+      {shell}
+    </HiddenWarningsPreviewContext.Provider>
   );
 }
 
@@ -1008,7 +1028,9 @@ function AppWithStationConnections(props: Parameters<typeof App>[0]) {
   return (
     <StationConnectionsProvider>
       <ChatSidebarSlotsProvider>
-        <App {...props} />
+        <PluginWorkLanesHost>
+          <App {...props} />
+        </PluginWorkLanesHost>
       </ChatSidebarSlotsProvider>
     </StationConnectionsProvider>
   );

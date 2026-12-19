@@ -1,0 +1,7 @@
+{
+  "revision": "8a212e4bd1ba33a2c09bebbb52aa8c0a4b6cfaa9",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked both viewport journeys against the shared fixture timeline. The Automations calendar, list and detail now read matching occurrences, and the phone screenshot shows the first field with the pinned actions.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/schedule.spec.ts"]}
+  ]
+}

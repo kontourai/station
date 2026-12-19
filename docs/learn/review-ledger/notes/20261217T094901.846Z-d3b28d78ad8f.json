@@ -1,0 +1,9 @@
+{
+  "revision": "76e9f5ab832c3c7defc914634c1501192607ea67",
+
+  "notes": [
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Checked the toolbar search entry claims: the chord's own border, padding and type moved to the shared Keycap rule; the class remains for the narrow and folded rules that hide it. Toolbar layout and behavior are unchanged.","inputs":["src-ui/src/components/header/Header.css"]},
+
+    {"path":"docs/reviews/workspace-map-20261015/README.md","note":"Checked the toolbar search entry claims: the chord's own border, padding and type moved to the shared Keycap rule; the class remains for the narrow and folded rules that hide it. Toolbar layout and behavior are unchanged.","inputs":["src-ui/src/components/header/Header.css"]}
+  ]
+}

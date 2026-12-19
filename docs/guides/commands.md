@@ -9,17 +9,16 @@ why a command is unavailable.
 
 | Source | Where it comes from | What handles it |
 | --- | --- | --- |
-| Built-in | Station's command registry, such as `/help`, `/stats`, and `/model` | A UI handler; some actions require a capability supported by the current engine |
+| Built-in | Station's command registry, such as `/help`, `/usage`, and `/model` | A UI handler; some actions require a capability supported by the current engine |
 | Authored Agent command | The Agent specification's `commands` field | Positional prompt expansion in the chat client |
 | Command skill | An enabled skill command, offered globally or attached through the Agent's `skills` list | Skill body lookup, variable validation, then prompt expansion |
 | MCP prompt | A prompt offered by an MCP server in the Station agent's tool view, typed as `/<server>:<prompt>` | The server reads the prompt (`prompts/get`) with the typed arguments; its text is sent as the turn |
 | Engine command | Commands advertised by an engine connected through ACP | Raw command text sent to that engine |
 
-For an ACP connection, the catalog and handler use the engine's commands;
-Station does not first expand authored commands or command skills. Other
-connections check authored commands, then offered command skills, then MCP
-prompts, then built-in handlers. Unrecognized commands pass through for Claude and Codex chat
-providers; other providers get an unknown-command notice. A command appearing
+Station handles `/usage` before checking any other command source. ACP connections send the remaining slash commands to
+the engine directly. Other connections check authored commands, then offered
+command skills, then MCP prompts, then built-in handlers. Claude and Codex
+receive unrecognized commands, and other providers show an unknown-command notice. A command appearing
 in a catalog is not proof that a remote engine will accept it. A command that
 runs takes its line out of the composer and out of the chat's saved draft,
 which keeps its quotes. One that does not run (unknown, refused, or a line the
@@ -31,8 +30,7 @@ with text after it stays in the composer as typed. There is no built-in
 `/clear`: it only emptied the message list on screen, while the agent's memory
 and the stored transcript stayed. Typing `/clear` answers "/clear isn’t a
 Station command. Use /new for a new chat." and is not passed through, even for
-Claude and Codex. An ACP connection still receives every slash command,
-`/clear` included, as described above.
+Claude and Codex. An ACP connection still receives `/clear`.
 
 This guide describes Station's chat-client path. Sending a slash-prefixed
 string directly through the Session API does not invoke these UI handlers.
@@ -80,14 +78,24 @@ existing valid specification; this is not a complete Agent file:
 Keep the map key and `name` identical and lowercase. The catalog displays
 `name`; dispatch looks up the lowercase typed word in the map. Parameters have
 names, descriptions, an optional `required` declaration, and string defaults;
-they do not have a typed-value conversion system. The Agent editor currently
-displays authored commands and links to the catalog; it is not a parameter
-editor.
+they do not have a typed-value conversion system. Authored commands stay saved
+with the Agent and appear in the eligible chat command catalog. For this
+release, edit an Agent's authored command definitions through its configuration.
 
 ## Usage
 
-Type `/` in the chat composer to inspect available commands. Quote text that
-must be one argument:
+Type `/usage` in a chat to open its Usage tab. The tab shows context size,
+account limits where permitted, and the usage this chat reported. Older links
+to Station’s `/stats` page redirect to `/usage`. The composer still sends an
+engine’s own `/stats` command to that engine. Reported costs and estimates
+have separate labels. Turn off **Show estimated costs** in Settings to see
+only reported costs.
+
+Type `/` at the start of a message to inspect available commands. The list
+puts the closest name or alias first, then commands whose description has a
+word starting with what you typed. Arrow keys move through it and Enter or Tab
+chooses. With text after the command word, choosing a command replaces the
+word and keeps the rest of the message. Quote text that must be one argument:
 
 ```text
 /summarize "This is a long piece of text"
@@ -97,8 +105,7 @@ must be one argument:
 
 The non-ACP client parser groups single- or double-quoted words. A backslash
 escapes the next character outside single quotes. An unterminated quote shows
-an error without dispatching. ACP passthrough occurs before that local refusal,
-so the selected engine interprets its own command text.
+an error without dispatching. ACP interprets its own commands. Station handles `/usage` and its alias locally.
 
 ## Parameter Expansion
 
@@ -193,11 +200,20 @@ owns file loading/watching. MCP prompts are listed and run by the
 [prompt service](../../src-server/services/plugins/mcp-prompts.ts). The
 [MCP prompt runner](../../src-ui/src/slashCommands/mcpPrompt.ts) loads when
 the dispatcher matches an offered prompt.
+The [command menu](../../src-ui/src/components/chat/SlashCommandSelector.tsx)
+ranks offered commands with the shared
+[composer search](../../src-ui/src/components/AutocompleteSelector.tsx); the
+[autocomplete state](../../src-ui/src/hooks/useAutocompleteState.ts) opens it
+only for a `/` that begins the message, using the
+[trigger detector](../../src-ui/src/lib/composerTrigger.ts).
 
 Existing [catalog tests](../../src-ui/src/__tests__/useSlashCommands.test.ts) and
 [skill-handler tests](../../src-ui/src/__tests__/useSlashCommandHandler.skills.test.tsx)
-exercise synthetic chat state and bodies. They do not establish that a live
-engine supports a particular slash command. The
+exercise synthetic chat state and bodies. The
+[ranking tests](../../src-ui/src/__tests__/SlashCommandSelector.ranking.test.tsx)
+and [composer tests](../../src-ui/src/__tests__/ChatInputArea.test.tsx) cover
+menu order, start-only opening and keyboard selection in jsdom. They do not
+establish that a live engine supports a particular slash command. The
 [MCP prompt route tests](../../src-server/routes/agents/__tests__/mcp-prompts.routes.test.ts)
 run a fixture MCP server's prompt through the real route and `MCPService`;
 the [prompt handler tests](../../src-ui/src/__tests__/useSlashCommandHandler.mcpPrompts.test.tsx)

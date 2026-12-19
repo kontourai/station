@@ -1,0 +1,7 @@
+{
+  "revision": "42d19fc49c5bd9688e41e47ac3f9aa80c4111abc",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"Added a source link to file-mention-index.ts for the mention ranking and freshness claims reviewed in the previous note (git ls-files listing, ignore-aware walk, 10s freshness, tiered ranking); no other claim changed.","inputs":["docs/reference/sdk.md","packages/sdk/src/query-domains/chatRuntimeCoding.ts","src-server/services/projects/file-tree-service.ts"]}
+  ]
+}

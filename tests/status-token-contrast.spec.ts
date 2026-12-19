@@ -1,6 +1,9 @@
 import { expect, test } from '@playwright/test';
 import { backgroundPaint, contrastRatio } from './helpers/color-contrast';
-import { mockShellRecoveryStatus } from './helpers/station-shell-fixtures';
+import {
+  fulfillStationShellRead,
+  mockShellRecoveryStatus,
+} from './helpers/station-shell-fixtures';
 
 /**
  * The semantic status token families — error/danger and success — measured the
@@ -68,6 +71,8 @@ async function mockReady(page: import('@playwright/test').Page) {
   );
   await page.route('**/api/**', async (route) => {
     const path = new URL(route.request().url()).pathname;
+    if (path === '/api/attention' && (await fulfillStationShellRead(route)))
+      return;
     const body =
       path === '/api/system/status'
         ? {
@@ -257,8 +262,8 @@ test.describe('error/danger token family contrast', () => {
   for (const surface of [
     { name: '.button--danger', className: 'button button--danger' },
     {
-      name: '.app-toolbar__notification-badge',
-      className: 'app-toolbar__notification-badge',
+      name: '.count-pill--danger',
+      className: 'count-pill count-pill--danger',
     },
   ]) {
     test(`${surface.name} is an opaque fill that carries white text in both themes`, async ({
@@ -922,13 +927,8 @@ const CONVERTED_SUITES: Array<{
         opaque: true,
       },
       {
-        // --accent-primary on an 18% tint of itself measured 4.01:1 in light
-        // at 11px, so the label is --text-primary. This assertion is what
-        // stops it drifting back.
-        name: '.workflow-plan-panel__step-badge--in_progress',
-        chain: [
-          'workflow-plan-panel__step-badge workflow-plan-panel__step-badge--in_progress',
-        ],
+        name: '.status-pill--active',
+        chain: ['status-pill status-pill--active status-pill--running'],
         recolours: true,
       },
       {

@@ -1,21 +1,9 @@
 import { PUBLISH_ACTIVE_LOCAL_ENV } from '@kontourai/station-shared/active-local-station';
+import { withoutStationCredentials } from '@kontourai/station-shared/child-workload';
 import { SERVICE_LAUNCHER_ENV } from '@kontourai/station-shared/service-launcher-protocol';
 import { SUPERVISOR_ENV } from '@kontourai/station-supervisor/protocol';
-import { INTERNAL_API_TOKEN_ENV } from './internal-api-token.js';
 
-/**
- * Per-boot secrets the launcher injects into the Station server process
- * (`packages/cli/src/commands/lifecycle.ts`). They prove home-possession
- * for unredacted log reads and must never ride a paired-device PTY or a
- * generic engine subprocess. The built-in station-control MCP child is
- * the one exception: `withStationControlRuntimeEnv` re-attaches
- * {@link INTERNAL_API_TOKEN_ENV} after this scrub, only for that exact
- * binary.
- */
-export const BOOT_INTERNAL_SECRET_ENV_KEYS = [
-  INTERNAL_API_TOKEN_ENV,
-  'STATION_UI_BOOTSTRAP_TOKEN',
-] as const;
+export { BOOT_INTERNAL_SECRET_ENV_KEYS } from '@kontourai/station-shared/child-workload';
 
 /**
  * Settings addressed to this process by its own supervisor, never to the
@@ -48,18 +36,15 @@ const SUPERVISOR_CHANNEL_ENV_KEYS = [
   PUBLISH_ACTIVE_LOCAL_ENV,
 ] as const;
 
-/** Removes the boot-internal secrets and, despite the name, the
+/** Removes Station credentials and, despite the name, the
  * supervisor-channel settings above: every caller that must not leak one
  * must not leak the other. */
 export function scrubBootInternalSecrets(
   env: NodeJS.ProcessEnv,
   platform: NodeJS.Platform = process.platform,
 ): NodeJS.ProcessEnv {
-  const next: NodeJS.ProcessEnv = { ...env };
-  const scrubbed = [
-    ...BOOT_INTERNAL_SECRET_ENV_KEYS,
-    ...SUPERVISOR_CHANNEL_ENV_KEYS,
-  ];
+  const next = withoutStationCredentials(env);
+  const scrubbed = SUPERVISOR_CHANNEL_ENV_KEYS;
   for (const key of scrubbed) {
     delete next[key];
   }
@@ -100,7 +85,7 @@ export function layerEnvironment(
 /**
  * Environment for a spawned child. Copies `process.env`, layers `extra`
  * (on Windows a name in `extra` replaces every case-variant, see
- * {@link layerEnvironment}), then deletes boot-internal secrets. Callers
+ * {@link layerEnvironment}), then removes Station credentials. Callers
  * that already built a full env object should use
  * {@link scrubBootInternalSecrets} instead of spreading `process.env` again.
  */

@@ -8,6 +8,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { SecurityAuditLog } from '../../../security/security-audit-log.js';
 import { unattendedGrantOperations } from '../../../telemetry/metrics.js';
 import {
   corruptFile,
@@ -25,6 +26,7 @@ import {
 } from '../unattended-grant-store.js';
 
 let onLockAcquire: ((lock: string) => void) | undefined;
+let afterLockRelease: ((lock: string) => Promise<void>) | undefined;
 vi.mock(
   '@kontourai/station-shared/lifecycle-events',
   async (importOriginal) => {
@@ -43,7 +45,10 @@ vi.mock(
           birthFingerprint: () => 'unattended-grant-store-test',
         });
         onLockAcquire?.(lock);
-        return release;
+        return async () => {
+          await release();
+          await afterLockRelease?.(lock);
+        };
       },
     };
   },
@@ -68,6 +73,7 @@ describe('UnattendedGrantStore', () => {
 
   afterEach(() => {
     onLockAcquire = undefined;
+    afterLockRelease = undefined;
     rmSync(homeDir, { recursive: true, force: true });
   });
 
@@ -349,6 +355,46 @@ describe('UnattendedGrantStore', () => {
       writeFileSync(filePath, content);
       expect(() => store.listGrants()).toThrow(
         UnattendedGrantStoreUnavailableError,
+      );
+    },
+  );
+
+  test.each(['grant', 'revoke'])(
+    'the next writer cannot overtake the %s completion in the verified audit log',
+    async (first) => {
+      const principal = principalKey({ kind: 'scheduled-job', jobId: 'daily' });
+      const tool = 'reports.send';
+      const audit = new SecurityAuditLog(homeDir);
+      const a = new UnattendedGrantStore(homeDir, undefined, audit);
+      const b = new UnattendedGrantStore(
+        homeDir,
+        undefined,
+        new SecurityAuditLog(homeDir),
+      );
+      if (first === 'revoke') await a.grantTool(principal, tool, 'casey');
+
+      // Give the other writer the entire interval after unlocking and before
+      // the first mutate() returns. Neither writer shares an in-process queue.
+      afterLockRelease = async (lock) => {
+        if (lock !== `${filePath}.mutation`) return;
+        afterLockRelease = undefined;
+        if (first === 'grant') await b.revokeGrant(principal, tool);
+        else await b.grantTool(principal, tool, 'sam');
+      };
+      if (first === 'grant') await a.grantTool(principal, tool, 'casey');
+      else await a.revokeGrant(principal, tool);
+
+      expect(store.isGranted(principal, tool)).toBe(first === 'revoke');
+      expect(audit.readRecentEvents().map((event) => event.action)).toEqual(
+        first === 'grant'
+          ? ['grant-intent', 'grant-committed', 'revoke']
+          : [
+              'grant-intent',
+              'grant-committed',
+              'revoke',
+              'grant-intent',
+              'grant-committed',
+            ],
       );
     },
   );

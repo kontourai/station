@@ -8,7 +8,8 @@
  */
 
 import { AUTHORITY_OBSERVATION_SCHEMA_VERSION } from '@kontourai/station-contracts/authority-observation';
-import { act, renderHook } from '@testing-library/react';
+import { QueryClient, useQuery } from '@tanstack/react-query';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   conversationCapabilitiesFromAuthority,
@@ -27,6 +28,7 @@ const sendExecutionMessageMock = vi.fn();
 const getTurnDeliveryMock = vi.fn();
 const interruptMock = vi.fn();
 const getQueryDataMock = vi.fn();
+const invalidateQueriesMock = vi.fn();
 vi.mock('@kontourai/station-sdk/client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@kontourai/station-sdk/client')>()),
   sendExecutionMessage: (...args: unknown[]) =>
@@ -69,6 +71,7 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => {
     useInvalidateQuery: () => vi.fn(),
     useQueryClient: () => ({
       getQueryData: (...args: unknown[]) => getQueryDataMock(...args),
+      invalidateQueries: (...args: unknown[]) => invalidateQueriesMock(...args),
     }),
     interruptOrchestrationTurn: (...args: unknown[]) => interruptMock(...args),
     isProvablyNotSent: actual.isProvablyNotSent,
@@ -77,6 +80,7 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => {
 
 import {
   ChatHttpError,
+  StationHttpError,
   StationRequestTimeoutError,
 } from '@kontourai/station-sdk/client';
 import { activeChatsStore } from '../contexts/active-chats-store';
@@ -185,6 +189,62 @@ describe('useSendMessage: durable before the request', () => {
     activeChatsStore.removeChat('peer-stop-tab');
   });
 
+  it.each(['refused', 'failed', 'indeterminate', undefined] as const)(
+    'a provider ambiguity diagnostic with phase %s reflects only verified refusal evidence',
+    async (failurePhase) => {
+      const error = new ChatHttpError(
+        new StationHttpError(400, 'Unrelated recorded diagnostic', {
+          code: 'model_provider_ambiguous',
+          kind: 'model_unavailable',
+          failurePhase,
+        }),
+        true,
+      );
+      sendExecutionMessageMock.mockRejectedValueOnce(error);
+      const { result } = renderHook(() => useSendMessage('http://api.test'));
+      const onAdmission = vi.fn();
+      const onStationRefusal = vi.fn();
+      await act(async () => {
+        const sent = result.current(
+          chat,
+          'codex',
+          undefined,
+          'A message with a coded outcome',
+          undefined,
+          undefined,
+          undefined,
+          { onAdmission, onStationRefusal },
+        );
+        if (failurePhase === 'refused') await sent;
+        else
+          await expect(sent).rejects.toMatchObject({
+            code: 'model_provider_ambiguous',
+          });
+      });
+      const state = activeChatsStore.getSnapshot()[chat]!;
+      const message = state.messages?.find((entry) => entry.role === 'user');
+      if (!message) throw new Error('Expected the submitted message');
+      if (failurePhase === 'refused') {
+        expect(onStationRefusal).toHaveBeenCalledWith(error);
+        expect(onAdmission).toHaveBeenCalledWith('not-invoked', error);
+        expect(message.deliveryNotice).toMatchObject({
+          state: 'not-sent',
+          code: 'model_provider_ambiguous',
+          description:
+            'Couldn’t start: more than one provider is turned on and Station can’t tell which one to use.',
+        });
+        expect(message.action).toBeUndefined();
+        expect(await outboundDispatch.snapshot()).toEqual([]);
+      } else {
+        expect(message.deliveryNotice).toBeUndefined();
+        expect(messageDeliveryStateFor(state, message)).toBe('unconfirmed');
+        expect(await outboundDispatch.snapshot()).toEqual([
+          expect.objectContaining({ status: 'may-have-started' }),
+        ]);
+      }
+    },
+  );
+
   it.each(['host', 'peer'] as const)(
     'keeps a %s turn settled when completion precedes the admission response',
     async (route) => {
@@ -243,6 +303,60 @@ describe('useSendMessage: durable before the request', () => {
       );
     },
   );
+
+  it('refreshes the open patch review for the accepted execution Session after a handoff', async () => {
+    const executionSessionId = 'post-handoff-session';
+    activeChatsStore.updateChat(chat, {
+      stationBinding: peerConnection.binding,
+      currentSessionId: executionSessionId,
+      executionOnCurrentStation: true,
+    });
+    const queryClient = new QueryClient();
+    invalidateQueriesMock.mockImplementationOnce((filters) =>
+      queryClient.invalidateQueries(filters),
+    );
+    const queryKey = [
+      'turn-checkpoint-diff',
+      peerConnection.targetApiBase,
+      peerConnection.requestScope.authorityKey,
+      executionSessionId,
+      'reviewed-turn',
+      true,
+    ];
+    const clientTurnId = 'turn-with-patch-comment';
+    let sentWith: string | undefined;
+    const readReview = vi.fn(async () => ({ sentWith }));
+    const review = renderHook(() =>
+      useQuery(
+        { queryKey, queryFn: readReview, staleTime: Infinity },
+        queryClient,
+      ),
+    );
+    await waitFor(() => expect(review.result.current.isSuccess).toBe(true));
+    expect(review.result.current.data?.sentWith).toBeUndefined();
+    sendExecutionMessageMock.mockImplementationOnce(async () => {
+      sentWith = clientTurnId;
+      return { ...receipt(), sessionId: executionSessionId };
+    });
+    const { result } = renderHook(() => useSendMessage('http://host.test'));
+    await act(async () => {
+      expect(
+        await result.current(
+          chat,
+          'codex',
+          chat,
+          'Review.\n\nPatch comment fixture',
+          undefined,
+          undefined,
+          clientTurnId,
+          { connection: peerConnection },
+        ),
+      ).toBe(true);
+    });
+    await waitFor(() =>
+      expect(review.result.current.data?.sentWith).toBe(clientTurnId),
+    );
+  });
 
   it('issues a peer send through its pinned principal and target catalog, with peer-owned durable evidence', async () => {
     activeChatsStore.updateChat(chat, {
@@ -769,6 +883,7 @@ describe('useSendMessage: durable before the request', () => {
                   turn.expectedDefinitionFingerprint,
                 expectedEngine: turn.expectedEngine,
                 expectedCredential: turn.expectedCredential,
+                initialChatMemoryMode: turn.initialChatMemoryMode,
                 requestedModel: turn.requestedModel,
                 requestedProviderOptions: turn.requestedProviderOptions,
                 model: turn.model,
@@ -794,6 +909,94 @@ describe('useSendMessage: durable before the request', () => {
       return outcomes;
     }
 
+    it('keeps a restricted first send until explicit Retry, repeats its key and releases the setting on receipt', async () => {
+      activeChatsStore.updateChat(chat, { initialChatMemoryMode: 'temporary' });
+      sendExecutionMessageMock.mockRejectedValueOnce(
+        new TypeError('Failed to fetch'),
+      );
+      const { result } = renderHook(() => useSendMessage('http://api.test'));
+      await act(async () => {
+        await result.current(
+          chat,
+          'codex',
+          undefined,
+          'Keep the first turn private',
+        );
+      });
+      const sent = sendExecutionMessageMock.mock.calls[0]?.[1];
+      expect(sent).toMatchObject({
+        initialChatMemoryMode: 'temporary',
+        automaticBackground: false,
+      });
+      expect(await outboundDispatch.snapshot()).toEqual([
+        expect.objectContaining({
+          initialChatMemoryMode: 'temporary',
+          status: 'invoking',
+        }),
+      ]);
+      await outboundDispatch.reconcile(
+        async (turn) => ({
+          outcome: 'not-received',
+          conversationId: turn.conversationId!,
+          clientTurnId: turn.clientTurnId,
+        }),
+        { station: hostStation },
+      );
+      expect(await replay(result.current)).toEqual([]);
+      expect(sendExecutionMessageMock).toHaveBeenCalledTimes(1);
+      expect(await outboundDispatch.snapshot()).toEqual([
+        expect.objectContaining({ status: 'failed' }),
+      ]);
+      await outboundDispatch.retry(sent.clientTurnId, hostStation, chat);
+      activeChatsStore.updateChat(chat, { initialChatMemoryMode: undefined });
+      sendExecutionMessageMock.mockResolvedValueOnce(receipt());
+      await act(async () => {
+        await replay(result.current);
+      });
+      expect(sendExecutionMessageMock.mock.calls[1]?.[1]).toMatchObject({
+        initialChatMemoryMode: 'temporary',
+        clientTurnId: sent.clientTurnId,
+        automaticBackground: false,
+      });
+      expect(
+        activeChatsStore.getSnapshot()[chat]?.initialChatMemoryMode,
+      ).toBeUndefined();
+    });
+    it('requires the restricted first turn to come from the person on this Station', async () => {
+      activeChatsStore.updateChat(chat, { initialChatMemoryMode: 'read-only' });
+      const { result } = renderHook(() => useSendMessage('http://api.test'));
+      await act(async () => {
+        await result.current(chat, 'codex', undefined, '/mcp:prompt');
+        await result.current(chat, 'codex', 'existing', 'another turn');
+        await result.current(
+          chat,
+          'codex',
+          chat,
+          'replay',
+          undefined,
+          undefined,
+          'turn-key',
+          {
+            dispatch: { indeterminate: async () => 'applied' as const },
+            executionSnapshot: { initialChatMemoryMode: 'read-only' },
+          },
+        );
+      });
+      expect(sendExecutionMessageMock).not.toHaveBeenCalled();
+      expect(activeChatsStore.getSnapshot()[chat]?.initialChatMemoryMode).toBe(
+        'read-only',
+      );
+      sendExecutionMessageMock.mockResolvedValueOnce(receipt());
+      await act(async () => {
+        await result.current(chat, 'codex', undefined, 'Go');
+      });
+      expect(sendExecutionMessageMock.mock.calls[0]?.[1]).toMatchObject({
+        initialChatMemoryMode: 'read-only',
+      });
+      expect(
+        activeChatsStore.getSnapshot()[chat]?.initialChatMemoryMode,
+      ).toBeUndefined();
+    });
     it('keeps what it was shown in its durable row', async () => {
       showCatalog('codex');
       activeChatsStore.updateChat(chat, {
@@ -1122,6 +1325,52 @@ describe('useSendMessage: durable before the request', () => {
       messageDeliveryStateFor(activeChatsStore.getSnapshot()[chat], bubble!),
     ).toBe('unconfirmed');
   });
+
+  it.each([
+    ['client_turn_in_flight', true],
+    ['client_turn_input_conflict', false],
+  ] as const)(
+    'a Station 409 for %s preserves only an existing delivery claim',
+    async (code, unconfirmed) => {
+      const clientTurnId = 'held-by-station';
+      sendExecutionMessageMock.mockRejectedValueOnce(
+        new ChatHttpError(
+          new StationHttpError(409, 'Station refused the current attempt', {
+            code,
+          }),
+          true,
+        ),
+      );
+      const { result } = renderHook(() => useSendMessage('http://api.test'));
+
+      await act(async () => {
+        const send = result.current(
+          chat,
+          'codex',
+          undefined,
+          'A message with an existing key',
+          undefined,
+          undefined,
+          clientTurnId,
+        );
+        if (unconfirmed) await expect(send).rejects.toMatchObject({ code });
+        else await send;
+      });
+
+      const state = activeChatsStore.getSnapshot()[chat]!;
+      const message = state.messages?.find((entry) => entry.role === 'user');
+      if (unconfirmed) {
+        expect(message).toBeDefined();
+        expect(messageDeliveryStateFor(state, message!)).toBe('unconfirmed');
+        expect(await outboundDispatch.snapshot()).toEqual([
+          expect.objectContaining({ clientTurnId, status: 'may-have-started' }),
+        ]);
+      } else {
+        expect(await outboundDispatch.snapshot()).toEqual([]);
+        expect(state.deliveryChecks?.[clientTurnId]).not.toBe('indeterminate');
+      }
+    },
+  );
 
   const indeterminateFor = (threadId: string) =>
     Object.assign(

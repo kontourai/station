@@ -1,0 +1,27 @@
+{
+  "path": ".agents/skills/troubleshoot-report-intake/SKILL.md",
+
+  "kind": "policy",
+
+  "state": "source-reviewed",
+
+  "summary": "Agent instructions for reviewing issues filed from Station's Troubleshoot flow and proposing maintainer actions without changing an issue before approval. The listing command's label, the nine form field ids, the template path, the proposed labels and the issue-reference rule were checked against the issue template, the label manifest, the troubleshoot contract and the root agent instructions.",
+
+  "limits": "This review does not establish that an agent follows the procedure or the approval boundary, and it did not run the gh listing command or inspect live issues. Label existence was read from the repository's label manifest, not from the hosted repository.",
+
+  "sources": [
+    ".github/ISSUE_TEMPLATE/troubleshoot-report.yml",
+
+    ".github/labels.json",
+
+    "packages/contracts/src/troubleshoot.ts",
+
+    "scripts/label-manifest.mjs",
+
+    "AGENTS.md",
+
+    "docs/design/troubleshoot-in-app.md"
+  ],
+
+  "checks": []
+}

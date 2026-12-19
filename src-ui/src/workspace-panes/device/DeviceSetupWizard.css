@@ -11,9 +11,11 @@
 
 .device-setup__steps {
   border-block-end: 1px solid var(--k-line);
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--k-space-1) var(--k-space-3);
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: var(--k-space-2);
+  align-items: end;
+  text-align: center;
   list-style: none;
   margin: 0;
   padding: 0;
@@ -40,6 +42,10 @@
 
 .device-setup__step > .button {
   align-self: flex-start;
+}
+
+.device-setup__step > .device-setup__step-title:not(:first-child) {
+  margin-block-start: var(--k-space-2);
 }
 
 .device-setup__step-title {
@@ -69,7 +75,7 @@
 }
 
 .device-setup__muted {
-  color: var(--text-secondary);
+  color: var(--k-text-muted);
   font-size: var(--k-text-md);
 }
 
@@ -99,16 +105,27 @@
 }
 
 .device-setup__platform {
-  border: 1px solid var(--border-primary);
-  border-radius: var(--radius-2, 8px);
+  border: 1px solid var(--k-line);
+  border-radius: var(--k-radius-sm);
   display: flex;
   flex-direction: column;
   gap: var(--k-space-1);
   padding: var(--k-space-2) var(--k-space-3);
 }
 
-.device-setup__platform--ready {
-  border-color: var(--success-border, var(--border-primary));
+.device-setup__ffmpeg {
+  display: grid;
+  gap: var(--k-space-2);
+  justify-items: start;
+}
+
+.device-setup__platform > .button {
+  align-self: flex-start;
+}
+
+.device-setup__platform,
+.device-setup__status {
+  overflow-wrap: anywhere;
 }
 
 .device-setup .button,
@@ -117,11 +134,15 @@
 }
 
 .device-setup__versions-panel {
-  border: 1px solid var(--border-primary);
-  border-radius: var(--radius-2, 8px);
+  border: 1px solid var(--k-line);
+  border-radius: var(--k-radius-sm);
   margin-top: var(--k-space-2);
   overflow-x: auto;
-  padding: var(--k-space-2);
+  padding: var(--k-space-2) var(--k-space-3);
+}
+
+.device-setup__versions-panel p {
+  margin: 0 0 var(--k-space-2);
 }
 
 .device-setup__versions-table {
@@ -133,5 +154,34 @@
 .device-setup__versions-table th,
 .device-setup__versions-table td {
   padding: var(--k-space-1);
-  text-align: left;
+  text-align: start;
+}
+
+.device-setup__share {
+  align-items: center;
+  flex-flow: row wrap;
+  gap: var(--k-space-2);
+}
+
+.device-setup__share .device-thumbnail {
+  flex: 1 1 11rem;
+}
+
+.device-setup__share .device-setup__status {
+  max-width: 100%;
+}
+
+.device-setup__share .device-setup__status:has(select) {
+  flex-basis: 100%;
+}
+
+.device-setup__share label {
+  flex-basis: 100%;
+}
+
+.device-setup__share select {
+  flex: 1;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 44px;
 }

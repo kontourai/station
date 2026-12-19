@@ -1,0 +1,7 @@
+{
+  "revision": "499e7e2d14711bf861418fc0431a0a0914d634d3",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Ranking rule link now points at utils/composerSearch; it covers commands, @ files and /model, not Browse Skills search","inputs":["docs/design/chat-composer.md","src-ui/src/components/ModelSelector.tsx"]}
+  ]
+}

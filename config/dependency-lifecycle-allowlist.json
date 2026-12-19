@@ -27,6 +27,38 @@
     {
       "scope": "root",
       "lock": "pnpm-lock.yaml",
+      "path": "node_modules/autoevals",
+      "name": "autoevals",
+      "version": "0.6.2",
+      "integrity": "sha512-XbHPYBfTpcq5OUlTAKCG0FUSdRtmqHAhfpeTkOzOHrcyPRD1EJ3seOI6PVv6TCOXVpGW81kWFj48uzz9RJH7zQ==",
+      "hooks": [
+        {
+          "name": "preinstall",
+          "command": "node -e \"const userAgent = process.env.npm_config_user_agent || ''; if (process.env.INIT_CWD === process.cwd() && !userAgent.includes('pnpm/')) { console.error('Use pnpm in this repo.'); process.exit(1); }\""
+        }
+      ],
+      "decision": "deny",
+      "owner": "station-security",
+      "reason": "The package manager check is for contributors to autoevals. VoltAgent can load its published scorers without running it.",
+      "platform": { "os": [], "cpu": [] },
+      "artifact": {
+        "path": "jsdist/index.js",
+        "capability": "@voltagent/scorers",
+        "proof": "no-build-fallback"
+      },
+      "purl": "pkg:npm/autoevals@0.6.2",
+      "reviewedAt": "2026-12-16",
+      "expiresAt": "2027-03-15",
+      "recheck": "dependency refresh, advisory, or platform build change",
+      "triggers": [
+        "dependency refresh",
+        "autoevals advisory",
+        "VoltAgent scorers change"
+      ]
+    },
+    {
+      "scope": "root",
+      "lock": "pnpm-lock.yaml",
       "path": "node_modules/bundle-require/node_modules/esbuild",
       "name": "esbuild",
       "version": "0.25.12",
@@ -130,8 +162,8 @@
       "lock": "pnpm-lock.yaml",
       "path": "node_modules/koffi",
       "name": "koffi",
-      "version": "3.3.8",
-      "integrity": "sha512-CTDlV3BDh8LFyCgv9vamD+5eu49HQ5wBetAJ9wxERAoAy6rfodahgo28tqhz010l2OGcZvrnBC6MOTyQUt4EIQ==",
+      "version": "3.5.0",
+      "integrity": "sha512-1csUJlk/M0evwpzrppEldrjExoNW+MHDOIfiunvNaWNL6bi9TlQxE/eUjKDSfKrW8Wy3QHjILd+1hYLh1dM5Lw==",
       "hooks": [
         {
           "name": "install",
@@ -147,8 +179,8 @@
         "capability": "koffi",
         "proof": "no-build-fallback"
       },
-      "purl": "pkg:npm/koffi@3.3.8",
-      "reviewedAt": "2026-12-01",
+      "purl": "pkg:npm/koffi@3.5.0",
+      "reviewedAt": "2026-12-17",
       "expiresAt": "2027-02-02",
       "recheck": "dependency refresh, advisory, or platform build change",
       "triggers": [
@@ -251,8 +283,8 @@
       "lock": "pnpm-lock.yaml",
       "path": "node_modules/protobufjs",
       "name": "protobufjs",
-      "version": "7.6.5",
-      "integrity": "sha512-/FPD0nUc9jH6rfFjji9IBqOz4pcSE3CsT1m7Ep6Mdb0LxSUMj8hgl6GomOvZzpNpAqqGaXA0P3VSrZLFzIhQrw==",
+      "version": "7.6.6",
+      "integrity": "sha512-dYDWdjSl5RNb7SgPxGQcRU+GtvP7s2fpkrY0r432PcOIaZ0/rBcxEZnQN67iJhFuQiVw754JDoPruPCNdGsbjg==",
       "hooks": [
         { "name": "postinstall", "command": "node scripts/postinstall" }
       ],
@@ -265,7 +297,7 @@
         "capability": "protobufjs",
         "proof": "no-build-fallback"
       },
-      "purl": "pkg:npm/protobufjs@7.6.5",
+      "purl": "pkg:npm/protobufjs@7.6.6",
       "reviewedAt": "2026-11-24",
       "expiresAt": "2027-02-22",
       "recheck": "dependency refresh, advisory, or platform build change",

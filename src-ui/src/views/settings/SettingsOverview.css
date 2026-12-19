@@ -1,0 +1,155 @@
+.settings-overview > p {
+  color: var(--k-text-muted);
+}
+
+.settings-overview__scopes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: var(--k-space-3);
+}
+
+.settings-overview__station-group > .page-group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+}
+
+.settings-overview__station-group .page-group__heading {
+  grid-column: 1;
+  grid-row: 1;
+  align-self: center;
+}
+
+.settings-overview__connect {
+  grid-column: 2;
+  grid-row: 1;
+  margin-block-end: var(--k-space-2);
+}
+
+.settings-overview__station-group
+  > .page-group
+  > :not(.page-group__heading, .settings-overview__connect) {
+  grid-column: 1 / -1;
+}
+
+.settings-overview__stations {
+  width: 100%;
+  border-collapse: collapse;
+  overflow-wrap: anywhere;
+}
+
+.settings-overview__stations :is(th, td) {
+  text-align: start;
+  vertical-align: top;
+  padding: var(--k-space-2);
+}
+
+.settings-overview__stations tbody tr {
+  border-block-start: var(--k-border-thin) solid var(--k-line);
+}
+
+.settings-overview__stations tbody th {
+  font-weight: 600;
+}
+
+.settings-overview__stations .button {
+  white-space: nowrap;
+}
+
+.settings-overview__stations summary {
+  cursor: pointer;
+  color: var(--k-action);
+}
+
+.settings-overview__stations
+  :is(thead, .settings-overview__cell-label, .settings-overview__endpoint) {
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+
+.settings-overview__endpoint {
+  font-weight: 400;
+}
+
+.settings-overview__cell-label {
+  display: none;
+}
+
+.settings-overview__group-action {
+  display: flex;
+  justify-content: flex-end;
+  margin-block-start: var(--k-space-2);
+}
+
+.settings-overview a.button {
+  text-decoration: none;
+}
+
+.settings-overview[data-mobile] .settings-overview__stations,
+.settings-overview[data-mobile] .settings-overview__stations tbody {
+  display: block;
+}
+
+.settings-overview[data-mobile] .settings-overview__stations thead {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.settings-overview[data-mobile] .settings-overview__stations tbody tr {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.settings-overview[data-mobile]
+  .settings-overview__stations
+  tbody
+  tr:first-child {
+  border-block-start: 0;
+}
+
+.settings-overview[data-mobile]
+  .settings-overview__stations
+  tbody
+  :is(th, [colspan], td:last-child) {
+  grid-column: 1 / -1;
+}
+
+.settings-overview[data-mobile] .settings-overview__cell-label {
+  display: block;
+}
+
+.settings-overview[data-mobile] .settings-overview__stations a,
+.settings-overview[data-mobile] .settings-overview__stations summary,
+.settings-overview[data-mobile] .settings-overview__group-action a {
+  min-block-size: 44px;
+  align-content: center;
+}
+
+.settings-overview[data-mobile] .settings-overview__stations a {
+  display: inline-grid;
+}
+
+fieldset.settings__scope-group,
+.settings-overview__station-fields {
+  margin-inline: 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+}
+
+.settings-overview__token-bars {
+  display: flex;
+  align-items: end;
+  block-size: var(--k-space-6);
+  gap: var(--k-space-1);
+  inline-size: min(100%, 7rem);
+}
+
+.settings-overview__token-bars > span {
+  flex: 1;
+  background: var(--st-accent);
+  border-radius: var(--k-radius-sm);
+}

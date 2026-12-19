@@ -112,6 +112,7 @@ import {
   assertLockedSettingsUnchanged,
   overlayManagedAppSettings,
 } from './managed-settings.js';
+import type { SharedComputePublication } from './shared-compute-publication.js';
 import { validator } from './validator.js';
 
 const logger = createLogger({ name: 'config-loader' });
@@ -221,6 +222,7 @@ function relativePath(parent: string, child: string): string | null {
 }
 
 export interface ConfigLoaderOptions {
+  sharedComputePublication?: SharedComputePublication;
   projectHomeDir?: string;
   watchFiles?: boolean;
   /**
@@ -309,6 +311,7 @@ export class ConfigLoader {
     () => Pick<ToolDef, 'command' | 'args' | 'env'>
   >();
   private readonly integrationSources: IntegrationDefinitionSource[];
+  private readonly sharedComputePublication?: SharedComputePublication;
   private readonly pluginAgentAdmission?: ConfigLoaderOptions['pluginAgentAdmission'];
 
   constructor(options: ConfigLoaderOptions = {}) {
@@ -317,6 +320,7 @@ export class ConfigLoader {
     this.enforceHomeSchema = options.enforceHomeSchema === true;
     this.integrationSources = [...(options.integrationSources ?? [])];
     this.pluginAgentAdmission = options.pluginAgentAdmission;
+    this.sharedComputePublication = options.sharedComputePublication;
     this.homeSchemaReady = this.enforceHomeSchema
       ? ensureStationHomeSchema(this.projectHomeDir)
       : Promise.resolve();
@@ -362,6 +366,33 @@ export class ConfigLoader {
   async loadStoredAppConfig(): Promise<AppConfig> {
     await this.ensureHomeSchema();
     return loadAppConfigFile(this.projectHomeDir);
+  }
+
+  private appConfigSyncSnapshot:
+    | { signature: string | null; config: AppConfig }
+    | undefined;
+
+  /**
+   * The effective app config, read synchronously, for a consumer that
+   * decides inside a synchronous branch (an engine start's TMPDIR). It reads
+   * the stored file as {@link loadAppConfig} would, with the managed policy
+   * overlaid, but runs no migration and never creates the file: a home with
+   * no `app.json` reads as `{}`. The parsed file is reused until its
+   * signature changes. Throws when the file cannot be read or parsed.
+   */
+  readAppConfigSync(): AppConfig {
+    const path = join(this.projectHomeDir, 'config', 'app.json');
+    const signature = this.appConfigFileSignature(path);
+    if (this.appConfigSyncSnapshot?.signature !== signature) {
+      const config =
+        signature === null
+          ? ({} as AppConfig)
+          : (JSON.parse(
+              readTextFileBounded(path, APP_CONFIG_MAX_BYTES, 'app config'),
+            ) as AppConfig);
+      this.appConfigSyncSnapshot = { signature, config };
+    }
+    return overlayManagedAppSettings(this.appConfigSyncSnapshot.config);
   }
 
   /**
@@ -603,6 +634,7 @@ export class ConfigLoader {
           this.projectHomeDir,
           spec,
           signal,
+          this.sharedComputePublication,
         );
         return {
           result: created,
@@ -620,6 +652,7 @@ export class ConfigLoader {
   async updateAgent(
     slug: string,
     updates: Parameters<typeof updateAgentConfig>[2],
+    options?: Parameters<typeof updateAgentConfig>[3],
   ) {
     await this.ensureHomeSchema();
     return this.withInternalAgentWrite(
@@ -629,6 +662,8 @@ export class ConfigLoader {
           this.projectHomeDir,
           slug,
           updates,
+          options,
+          this.sharedComputePublication,
         );
         return {
           result: updated,
@@ -664,6 +699,7 @@ export class ConfigLoader {
           slug,
           updater,
           signal,
+          this.sharedComputePublication,
         );
         return {
           result: updated,
@@ -684,7 +720,11 @@ export class ConfigLoader {
     await this.withInternalAgentWrite(
       join(this.projectHomeDir, 'agents', slug, 'agent.json'),
       async () => {
-        await deleteAgentConfig(this.projectHomeDir, slug);
+        await deleteAgentConfig(
+          this.projectHomeDir,
+          slug,
+          this.sharedComputePublication,
+        );
         return { result: undefined, expectedContentSignature: null };
       },
     );
@@ -701,7 +741,12 @@ export class ConfigLoader {
     await this.withInternalAgentWrite(
       join(this.projectHomeDir, 'agents', slug, 'agent.json'),
       async () => {
-        await saveAgentConfig(this.projectHomeDir, slug, spec);
+        await saveAgentConfig(
+          this.projectHomeDir,
+          slug,
+          spec,
+          this.sharedComputePublication,
+        );
         return {
           result: undefined,
           expectedContentSignature: this.agentConfigContentSignature(spec),
@@ -1102,15 +1147,21 @@ export class ConfigLoader {
         | 'permissions'
         | 'trustReadOnlyHints'
       )[];
+      createOnly?: boolean;
+      expectedReview?: string;
       externalDefaults?: boolean;
       stationCuratedTrust?: 'trusted' | 'untrusted';
       requireContributed?: boolean;
+      /** Refresh only the shipped definition, preserving the person's trust policy. */
+      refreshBuiltin?: boolean;
     } = {},
   ): Promise<void> {
     // #6087: refused before the byte-identical skip below, so a stored
     // integration under the reserved id is not silently "saved" either.
     assertIntegrationIdNotReserved(id);
     if (options.requireContributed || this.isLiveContributedIntegration(id)) {
+      if (options.createOnly)
+        throw new Error('A tool server with this name already exists.');
       if (!options.personChange && !options.changedBy)
         throw new Error(
           `Integration '${id}' is supplied by an installed package and its definition is read-only; uninstall or update the owning package instead`,
@@ -1172,31 +1223,35 @@ export class ConfigLoader {
       return;
     }
     this.assertIntegrationDefinitionWritable(id);
-    // #3483: the storage writer owns untrusted-content receipts under its
-    // lock. Applying them here too, against an unlocked read, only lets the
-    // byte comparison below see what that writer would produce.
-    let stored: ToolDef | undefined;
-    try {
-      stored = await loadIntegrationConfig(this.projectHomeDir, id);
-    } catch {
-      /* First write. */
-    }
-    if (options.externalDefaults)
-      def = withStationIntegrationTrustDefaults(
-        def,
+    // The built-in file excludes the separate trust overlay. Comparing
+    // with that overlay would rewrite an unchanged file on every boot.
+    if (!options.refreshBuiltin) {
+      // #3483: the storage writer owns untrusted-content receipts under its
+      // lock. Applying them here too, against an unlocked read, only lets the
+      // byte comparison below see what that writer would produce.
+      let stored: ToolDef | undefined;
+      try {
+        stored = await loadIntegrationConfig(this.projectHomeDir, id);
+      } catch {
+        /* First write. */
+      }
+      if (options.externalDefaults)
+        def = withStationIntegrationTrustDefaults(
+          def,
+          stored,
+          options.stationCuratedTrust,
+        );
+      def = withUntrustedContentChange(
         stored,
-        options.stationCuratedTrust,
+        def,
+        options.changedBy,
+        new Date(),
+        {
+          personChange: options.personChange,
+          explicitFields: options.explicitFields,
+        },
       );
-    def = withUntrustedContentChange(
-      stored,
-      def,
-      options.changedBy,
-      new Date(),
-      {
-        personChange: options.personChange,
-        explicitFields: options.explicitFields,
-      },
-    );
+    }
     // archive#3063: a registered built-in's spawn identity never reaches
     // disk — projected out BEFORE the byte comparison so the compare runs
     // against the bytes that would actually be written. Credential writes
@@ -1216,12 +1271,19 @@ export class ConfigLoader {
     // the exact fragility this skip removes. An externally reformatted file
     // costs one canonicalizing write, then stays byte-stable.
     if (
+      !options.createOnly &&
+      !options.expectedReview &&
       this.watchedConfigFileContentSignature(path) ===
-      this.agentConfigContentSignature(persisted)
+        this.agentConfigContentSignature(persisted)
     ) {
       return;
     }
-    await saveIntegrationConfig(this.projectHomeDir, id, persisted, options);
+    await saveIntegrationConfig(this.projectHomeDir, id, persisted, {
+      ...options,
+      expectedReview: this.isBuiltinIntegration(id)
+        ? undefined
+        : options.expectedReview,
+    });
   }
 
   /**
@@ -1313,15 +1375,6 @@ export class ConfigLoader {
    * Set up file watcher for configuration changes
    */
   private setupFileWatcher(): void {
-    // Watch the containing directories, not glob patterns: chokidar dropped
-    // glob support in v4, and a glob silently resolves to watching nothing at
-    // all (`getWatched()` returns `{}`) rather than erroring — config
-    // hot-reload would just stop firing. `isWatchedConfigPath` reproduces the
-    // pattern set as an explicit predicate instead.
-    const roots = WATCHED_ROOT_NAMES.map((name) =>
-      join(this.projectHomeDir, name),
-    );
-
     const appConfigPath = join(this.projectHomeDir, 'config', 'app.json');
     try {
       this.launchabilityFingerprints.set(
@@ -1347,10 +1400,18 @@ export class ConfigLoader {
       this.knownConfigPaths.add(path);
     }
 
-    this.watcher = watch(roots, {
+    // A missing root makes chokidar 6 wait on its parent. Once the root
+    // appears, each unrelated write in the home can then subscribe to that
+    // directory again. Watch the home once and prune unrelated subtrees
+    // before descent, including when a config directory is recreated.
+    this.watcher = watch(this.projectHomeDir, {
       persistent: true,
       ignoreInitial: true,
-      depth: 1,
+      depth: 2,
+      ignored: (path) => {
+        const [root] = relative(this.projectHomeDir, path).split(sep);
+        return root !== '' && !WATCHED_ROOT_NAMES.some((name) => name === root);
+      },
     });
 
     const forward =
@@ -1407,7 +1468,7 @@ export class ConfigLoader {
   /**
    * Every watched config file that exists on disk right now.
    *
-   * Mirrors the watcher's own reach exactly — the three roots at `depth: 1`,
+   * Mirrors the watcher's reach one level below the three config directories,
    * filtered through `isWatchedConfigPath` — so a difference against
    * `knownConfigPaths` means a notification was missed, not that the two are
    * measuring different things.

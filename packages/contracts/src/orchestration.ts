@@ -5,8 +5,10 @@ import type { SessionChildWork } from './child-work.js';
 import type { ClientOrigin, ClientOriginSender } from './client-origin.js';
 import type { ConnectionRecoveryProjection } from './connection-recovery.js';
 import type { ConversationPullRequestLinkObservation } from './conversation-pull-request-links.js';
+import { displayText } from './display-text.js';
 import type { HarnessQuestionAnswers } from './harness-questions.js';
 import type {
+  AllowedApprovalDecision,
   InputRequestContent,
   SessionGrantScope,
 } from './input-request.js';
@@ -21,6 +23,10 @@ import type {
   ProviderSessionStartInput,
   SessionControlMode,
 } from './provider.js';
+import type {
+  ProviderFailureCode,
+  SessionFailureClassification,
+} from './provider-failure.js';
 import type { RunFailureKind, RunStatus } from './runs.js';
 import type { CanonicalRuntimeEvent } from './runtime-events.js';
 import type {
@@ -130,7 +136,57 @@ export interface AttachedSourceActivity {
 /** How recent a transcript write keeps an open turn `active`. */
 export const ATTACHED_SOURCE_ACTIVE_WINDOW_MS = 5 * 60_000;
 
+/**
+ * The retired Feature Preview ID for third-party history. It is now the
+ * {@link ExternalSessionHistorySettings} setting. Personal hosts still list
+ * this ID in `GET /api/feature-previews` with `graduated: true` and
+ * `enabled` set to the setting's master switch, for clients that gate on it.
+ * Refusals keep `code: 'feature_preview_disabled'` with this `previewId`.
+ */
 export const EXTERNAL_SESSION_HISTORY_PREVIEW = 'external-session-history';
+
+/** Local conversation stores third-party history can read, one consent each. */
+export const EXTERNAL_SESSION_HISTORY_PROVIDERS = [
+  'claude',
+  'codex',
+  'opencode',
+  'grok',
+  'acp',
+] as const;
+
+export type ExternalSessionHistoryProvider =
+  (typeof EXTERNAL_SESSION_HISTORY_PROVIDERS)[number];
+
+/**
+ * The third-party history setting (`GET|PUT
+ * /api/orchestration/external-history/settings`). Station reads a
+ * provider's local history only while `enabled` and that provider are both
+ * on. Everything is off by default.
+ */
+export interface ExternalSessionHistorySettings {
+  enabled: boolean;
+  providers: Record<ExternalSessionHistoryProvider, boolean>;
+  /**
+   * Whether this Station was started with `STATION_EXTERNAL_ACP_SESSIONS=1`.
+   * ACP sessions are listed only with it, whatever their consent says.
+   */
+  acpListing: boolean;
+}
+
+/** A partial change. Omitted fields keep their saved values. */
+export interface ExternalSessionHistorySettingsUpdate {
+  enabled?: boolean;
+  providers?: Partial<Record<ExternalSessionHistoryProvider, boolean>>;
+}
+
+/**
+ * Why a third-party history request was refused, beside
+ * `code: 'feature_preview_disabled'`: the setting is off, or the request
+ * named (or would read) a provider without consent.
+ */
+export type ExternalSessionHistoryRefusalReason =
+  | 'history_off'
+  | 'provider_not_consented';
 
 /** The Feature Preview that offers side chats (`relation: 'side-chat'` forks). */
 export const SIDE_CHATS_PREVIEW = 'side-chats';
@@ -513,22 +569,19 @@ export const FULL_ACCESS_REFUSAL_DEVICE_NAME_MAX = 64;
 
 /**
  * Untrusted text (a device name, a conversation title) made safe to show as
- * one line: control, format and separator characters are removed (no
- * terminal escapes, no bidirectional overrides or isolates, no zero-width
- * characters), whitespace is collapsed, and the result is bounded to `max`
- * code points. Markup is left as text; a client renders it as plain text.
- * Returns '' when nothing visible remains.
+ * one line, the same as every other approval and label surface shows it
+ * (#3417): `displayText` (bidi controls and invisible characters removed, so
+ * no reordering and no hidden text; controls, terminal escapes included,
+ * turned into spaces so words never merge; ZWJ kept, so an emoji sequence
+ * stays whole; whitespace collapsed), bounded to `max` code points. Markup is
+ * left as text; a client renders it as plain text. Returns '' when nothing
+ * visible remains.
  */
 export function sanitizeUntrustedDisplayText(
   value: string,
   max: number,
 ): string {
-  const cleaned = value
-    .replace(/[\t\n\v\f\r\p{Zl}\p{Zp}]/gu, ' ')
-    .replace(/[\p{Cc}\p{Cf}]/gu, '')
-    .replace(/\s+/gu, ' ')
-    .trim();
-  return Array.from(cleaned).slice(0, max).join('').trim();
+  return Array.from(displayText(value)).slice(0, max).join('').trim();
 }
 
 /**
@@ -900,6 +953,13 @@ export interface OrchestrationDelegationContext {
 /** See `OrchestrationDelegationContext.peerPendingRequest`. */
 export interface OrchestrationPeerPendingRequest {
   id: string;
+  /** Opening identity minted by the local delegation recorder. */
+  instanceId?: string;
+  /**
+   * Last exact event observed for identity, even when a later read is sparse.
+   * Null means no exact event has been observed. Older records omit this field.
+   */
+  instanceEventId?: string | null;
   /** The paired Station's `requestType`, when it reported a known one. */
   type?: CanonicalRequestType;
   /** The paired Station's request title, bounded. */
@@ -920,6 +980,8 @@ export interface OrchestrationPeerPendingRequest {
    * older Station).
    */
   callerCanRespond?: boolean;
+  approvalOnceUnavailable?: true;
+  allowedDecisions?: AllowedApprovalDecision[];
   /** When this Station observed it on the paired Station's status read. */
   observedAt: string;
 }
@@ -1317,6 +1379,8 @@ export interface TurnSupervisionFacts {
  * not reconstruct a cause from lifecycle state, transport status, or logs.
  */
 export interface TerminalAttribution {
+  code?: ProviderFailureCode;
+  turnId?: string;
   kind:
     | 'requested_stop'
     | 'stall_stop'
@@ -1537,6 +1601,13 @@ export interface OrchestrationSessionSummary extends ProviderSession {
   transitionSource?: SessionTransitionSource;
   pendingReview?: boolean;
   blockedReason?: string;
+  failureCode?: string;
+  /**
+   * The engine's classification of the `runtime.error` that supplied
+   * `blockedReason`, when it carried one. Absent for unclassified errors,
+   * exits and older records.
+   */
+  terminalFailure?: SessionFailureClassification;
   /**
    * Compact attribution for the current failed/stopped outcome. This is
    * absent for clean completion and for terminal sessions with no known cause.
@@ -2026,6 +2097,11 @@ export const CONVERSATION_FORK_REFUSAL_CODES = Object.freeze({
   sideChatLimit: 'conversation_fork_side_chat_limit',
   /** A side chat names a Project other than its source's (409). */
   sideChatOtherProject: 'conversation_fork_side_chat_other_project',
+  /**
+   * #5869: the source is a chat an automation rule started whose content
+   * stays in it (403).
+   */
+  automationHeld: 'conversation_fork_automation_held',
 } as const);
 export type ConversationForkRefusalCode =
   (typeof CONVERSATION_FORK_REFUSAL_CODES)[keyof typeof CONVERSATION_FORK_REFUSAL_CODES];

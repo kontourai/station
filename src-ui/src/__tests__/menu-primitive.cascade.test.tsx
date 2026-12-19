@@ -263,7 +263,7 @@ import { HelpMenu } from '../components/header/HelpMenu';
 import { OverflowMenu } from '../components/header/OverflowMenu';
 import { ProfileMenu } from '../components/header/ProfileMenu';
 import { RegionToolbarControls } from '../components/header/RegionToolbarControls';
-import { ProjectSidebarBoards } from '../components/project-sidebar/ProjectSidebarBoards';
+import { ProjectSidebarApps } from '../components/project-sidebar/ProjectSidebarApps';
 import type { DockShellChrome } from '../hooks/useDockShellChrome';
 import { RegionChromeBar } from '../workspace-panes/RegionChromeBar';
 
@@ -332,7 +332,7 @@ const MENUS: readonly {
    * adding one here reds just as loudly as losing one elsewhere.
    */
   rowsReserveGlyphSlot?: boolean;
-  open: () => void;
+  open: () => void | Promise<void>;
 }[] = [
   {
     // #2143's empty-region OFFER menu, retired by #2155 — the toolbar's
@@ -392,7 +392,7 @@ const MENUS: readonly {
         <ProfileMenu
           isOpen
           anchor={anchor}
-          isProfileActive={false}
+          isProfileActive={true}
           isSettingsActive={false}
           settingsShortcut="⌘,"
           userInitials="ST"
@@ -586,18 +586,18 @@ function boardMenuEntries(): {
   selector: string;
   rowCount: number;
   rowsReserveGlyphSlot?: boolean;
-  open: () => void;
+  open: () => void | Promise<void>;
 }[] {
   const board = harness.board.name;
   // Each surface renders its own copy of the section, because reaching the
   // picker means leaving the actions menu. The combined page therefore holds
   // three Boards fragments, told apart by the `aria-label` each menu already
   // announces to a screen reader.
-  const openBoardMenu = (...commands: string[]) => {
+  const openBoardMenu = async (...commands: string[]) => {
     harness.bottomOnly = false;
     harness.isMobile = false;
     render(
-      <ProjectSidebarBoards
+      <ProjectSidebarApps
         collapsed={false}
         isMobile={false}
         navigate={() => {}}
@@ -606,7 +606,7 @@ function boardMenuEntries(): {
     );
     // The row's `⋯`. Its accessible name is the same string the actions menu
     // wears, which is why the selectors below are class-scoped.
-    fireEvent.click(screen.getByLabelText(`${board} actions`));
+    fireEvent.click(await screen.findByLabelText(`${board} actions`));
     for (const command of commands) {
       fireEvent.click(screen.getByRole('menuitem', { name: command }));
     }
@@ -640,16 +640,24 @@ function boardMenuEntries(): {
 }
 
 /** One combined page carrying every menu, so one cascade resolves them all. */
-function fixtureHtml(): string {
+async function fixtureHtml(): Promise<string> {
   const fragments: string[] = [];
   for (const menu of MENUS) {
     document.body.innerHTML = '';
-    menu.open();
+    await menu.open();
     fragments.push(document.body.innerHTML);
     cleanup();
   }
   document.body.innerHTML = '';
-  const css = `${resolveCssImports(INDEX_CSS_PATH)}\n${resolveCssImports(CONTROL_CSS_PATH)}\n${resolveCssImports(CHAT_CSS_PATH)}\n${resolveCssImports(BOARDS_CSS_PATH)}`;
+  const css = [
+    INDEX_CSS_PATH,
+    resolve(HERE, '../components/AnchoredMenu.css'),
+    CONTROL_CSS_PATH,
+    CHAT_CSS_PATH,
+    BOARDS_CSS_PATH,
+  ]
+    .map((path) => resolveCssImports(path))
+    .join('\n');
   assertNoImportsSurvive(css);
   return `<!doctype html>
 <html>
@@ -660,6 +668,8 @@ function fixtureHtml(): string {
 
 type MeasuredRow = {
   text: string;
+  selected: boolean;
+  edgeWidth: number;
   minHeight: number;
   rowLeft: number;
   height: number;
@@ -748,6 +758,12 @@ async function measure(
                 if (label) range.selectNodeContents(label);
                 return {
                   text: (row.textContent ?? '').trim().slice(0, 40),
+                  selected: row.matches(
+                    '[aria-checked="true"], [aria-pressed="true"], [aria-current="page"], .menu-row--active',
+                  ),
+                  edgeWidth: px(
+                    getComputedStyle(row, '::after').borderInlineStartWidth,
+                  ),
                   minHeight: px(style.minHeight),
                   rowLeft: Math.round(rowRect.left),
                   height: Math.round(rowRect.height),
@@ -794,7 +810,7 @@ describe.skipIf(!chromiumAvailable)(
       browser = await chromium.launch();
       // Built ONCE and handed to both contexts: the markup is the control, the
       // pointer is the variable.
-      const html = fixtureHtml();
+      const html = await fixtureHtml();
       fine = await measure(browser, html, false);
       coarse = await measure(browser, html, true);
     });
@@ -832,6 +848,22 @@ describe.skipIf(!chromiumAvailable)(
           padding: 4,
           rowGap: 4,
         });
+      }
+    });
+
+    test('the account and layout menus mark their selected row with an inset edge', () => {
+      for (const name of [
+        'the sidebar account menu',
+        'the breadcrumb’s layout switcher',
+      ]) {
+        const menu = fine.menus.find((entry) => entry.name === name);
+        const selected = menu?.rows.filter((row) => row.selected) ?? [];
+        expect(selected, name).toHaveLength(1);
+        expect(selected[0]?.edgeWidth, name).toBe(2);
+        expect(
+          menu?.rows.filter((row) => !row.selected).map((row) => row.edgeWidth),
+          name,
+        ).toEqual(menu?.rows.filter((row) => !row.selected).map(() => 0));
       }
     });
 

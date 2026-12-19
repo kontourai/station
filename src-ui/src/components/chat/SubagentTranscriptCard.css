@@ -1,11 +1,23 @@
-/* A subagent spawned by a tool call, drawn where that call sits in the
-   transcript. One raised panel; the header is the disclosure button. */
 .subagent-card {
   margin: var(--k-space-2) 0;
   border: var(--k-border-thin, 1px) solid var(--k-line);
   border-radius: var(--k-radius-md);
   background: var(--k-panel-raised);
   color: var(--k-text);
+}
+
+.subagent-card__header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+}
+
+.subagent-card__controls {
+  display: flex;
+  flex-direction: column;
+  align-items: end;
+  gap: var(--k-space-1);
+  padding: var(--k-space-1) var(--k-space-2) var(--k-space-1) 0;
 }
 
 /* #4266: one header row (identity | title and status | time and chevron),
@@ -106,33 +118,17 @@
   color: var(--k-caution);
 }
 
-.subagent-card__spinner,
+/* A missing result or unconfirmed stop has a dashed outline. */
 .subagent-card__hollow {
   display: inline-block;
   width: 0.75em;
   height: 0.75em;
-  border: 1.5px solid currentColor;
+  border: 1.5px dashed currentColor;
   border-radius: 50%;
 }
 
-.subagent-card__stopped {
-  display: inline-block;
-  width: 0.6em;
-  height: 0.6em;
-  border-radius: 1px;
-  background: currentColor;
-}
-
-/* Observations of an absence (no outcome, an unconfirmed stop): dashed. */
-.subagent-card__hollow {
-  border-style: dashed;
-}
-
-.subagent-card__spinner {
-  border-right-color: transparent;
-  /* The shared spin keyframes and token; the global reduced-motion rule in
-     tokens.css stops it. */
-  animation: spin var(--motion-status-spin) var(--ease-linear) infinite;
+.subagent-card__status--running .live-status-glyph {
+  color: var(--k-active);
 }
 
 .subagent-card__meta,
@@ -197,21 +193,6 @@
   margin: 0;
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
-}
-
-.subagent-card__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--k-space-2);
-}
-
-.subagent-card__actions {
-  align-items: center;
-  justify-content: space-between;
-}
-
-.subagent-card__actions > .subagent-card__note {
-  flex: 1;
 }
 
 .subagent-group {

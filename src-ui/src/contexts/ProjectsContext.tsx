@@ -333,6 +333,7 @@ export interface ProjectMetadata {
    */
   runsAt?: ProjectRunsAt;
   actions?: readonly ProjectMemberAction[];
+  agents?: AgentId[];
 }
 
 export interface ProjectConfig extends ProjectMetadata {
@@ -356,7 +357,6 @@ export interface ProjectConfig extends ProjectMetadata {
   defaultEmbeddingModel?: string;
   similarityThreshold?: number;
   topK?: number;
-  agents?: AgentId[];
   /** See `ProjectConfig` in `@kontourai/station-contracts/project`. */
   overviewAutoResolveDays?: number;
   pullRequestWatch?: ProjectPullRequestWatchSettings;
@@ -370,6 +370,10 @@ export interface ProjectConfig extends ProjectMetadata {
 export function ProjectsProvider({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
+
+// One empty list while the read is pending or failed, so memos keyed on
+// `projects` hold across renders instead of seeing a new `[]` each time.
+const NO_PROJECTS: ProjectMetadata[] = [];
 
 export function useProjects(): {
   projects: ProjectMetadata[];
@@ -391,7 +395,7 @@ export function useProjects(): {
   const { data, isLoading, isSuccess, isError, isPlaceholderData } =
     useScopedProjectsQuery();
   return {
-    projects: data ?? [],
+    projects: data ?? NO_PROJECTS,
     isLoading,
     // `!isPlaceholderData`: placeholderData forces status to "success" while
     // the real fetch is still pending, so without this a future

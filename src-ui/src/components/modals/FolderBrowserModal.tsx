@@ -1,4 +1,5 @@
 import { useFileSystemBrowseQuery } from '@kontourai/station-sdk';
+import type { ApiRequestScope } from '@kontourai/station-sdk/client';
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { nextTabIndex } from '../../utils/tab-navigation';
@@ -52,6 +53,7 @@ const DEFAULT_CLASS_NAMES: Required<FolderBrowserClassNames> = {
 };
 
 interface FolderBrowserModalProps {
+  requestScope?: ApiRequestScope;
   /** Directory to start browsing from; empty resolves to the server default. */
   initialPath?: string;
   onSelect: (path: string) => void;
@@ -109,6 +111,7 @@ function joinEntryPath(resolvedPath: string, name: string): string {
 
 export function FolderBrowserModal({
   initialPath = '',
+  requestScope,
   onSelect,
   onClose,
   title = 'Select Folder',
@@ -123,7 +126,10 @@ export function FolderBrowserModal({
     data,
     isLoading: loading,
     error,
-  } = useFileSystemBrowseQuery(currentPath);
+  } = useFileSystemBrowseQuery(
+    currentPath,
+    requestScope ? { requestScope } : undefined,
+  );
 
   const entries = (data?.entries || []).filter((entry) => entry.isDirectory);
   const resolvedPath = data?.path || currentPath;

@@ -18,6 +18,7 @@ import {
   readdirSync,
   readFileSync,
   realpathSync,
+  renameSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
@@ -589,7 +590,7 @@ describe('Task dispatch honours the Project worktree isolation (#4507)', () => {
     const taskRecord = join(home, 'task-worktrees.json');
     const priorTaskRecord = recordedPath ? readFileSync(taskRecord) : undefined;
     const second = await post();
-    expect(second.status).toBe(400);
+    expect(second.status).toBe(409);
     expect(await second.json()).toMatchObject({
       code: 'task-worktree-create-unfinished',
       details: { worktreePath: interruptedPath },
@@ -604,6 +605,31 @@ describe('Task dispatch honours the Project worktree isolation (#4507)', () => {
     expect(recordBytes()).toEqual(gitRecord);
     if (priorTaskRecord)
       expect(readFileSync(taskRecord)).toEqual(priorTaskRecord);
+  });
+
+  test('a dirty Project refuses Task dispatch and reports three changed paths', async () => {
+    installCurrentStation(workspace, 'worktree');
+    const { app, claude } = compose();
+    const taskId = await createTask(app, 'Task with a dirty Project');
+    for (const path of ['a.txt', 'b.txt', 'c.txt', 'd.txt', 'e.txt'])
+      writeFileSync(join(workspace, path), 'uncommitted fixture');
+    const response = await app.request(`/${taskId}/dispatch`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        agentId: 'task-lead',
+        sourceSurface: 'project-page',
+      }),
+    });
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({
+      code: 'task-worktree-project-dirty',
+      details: {
+        changedPaths: ['a.txt', 'b.txt', 'c.txt'],
+        remainingChangedPathCount: 2,
+      },
+    });
+    expect(claude.startSession).not.toHaveBeenCalled();
   });
 
   test('a Task dispatch reports the old worktree path when Git holds submodule data', async () => {
@@ -658,7 +684,7 @@ describe('Task dispatch honours the Project worktree isolation (#4507)', () => {
         sourceSurface: 'project-page',
       }),
     });
-    expect(response.status).toBe(400);
+    expect(response.status).toBe(409);
     expect(await response.json()).toMatchObject({
       code: 'task-worktree-has-submodules',
       error: expect.stringContaining('Git still holds submodule data'),
@@ -666,6 +692,42 @@ describe('Task dispatch honours the Project worktree isolation (#4507)', () => {
     });
     expect(claude.startSession).not.toHaveBeenCalled();
     expect(existsSync(subGitDir)).toBe(true);
+  });
+
+  test('Task dispatch names the unavailable parent and gives distinct advice for an offline drive', async () => {
+    installCurrentStation(workspace, 'worktree');
+    const { app, claude } = compose();
+    const taskId = await createTask(app, 'Task on a disconnected drive');
+    const drive = realpathSync(makeTempDir('task-worktree-drive-'));
+    const parent = join(drive, 'worktrees');
+    const { metadata } =
+      await new WorktreeProvisioningService().provisionForTask({
+        repoPath: workspace,
+        taskId,
+        providerKind: 'claude',
+        isolation: { mode: 'worktree', policy: { worktreeBaseDir: parent } },
+      });
+    renameSync(parent, join(drive, 'disconnected'));
+
+    const response = await app.request(`/${taskId}/dispatch`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        agentId: 'task-lead',
+        sourceSurface: 'project-page',
+      }),
+    });
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({
+      code: 'task-worktree-parent-unavailable',
+      error:
+        'If this folder is on a drive or network share, reconnect it. Create it again only if you deleted it, since Station will then forget the previous Task worktree.',
+      details: { worktreeParentPath: parent, worktreePath: metadata.path },
+    });
+    expect(git(workspace, 'worktree', 'list', '--porcelain')).toContain(
+      metadata.path,
+    );
+    expect(claude.startSession).not.toHaveBeenCalled();
   });
 
   test('Task dispatch reports a locked previous checkout and never starts the agent', async () => {
@@ -702,7 +764,7 @@ describe('Task dispatch honours the Project worktree isolation (#4507)', () => {
         sourceSurface: 'project-page',
       }),
     });
-    expect(response.status).toBe(400);
+    expect(response.status).toBe(409);
     expect(await response.json()).toMatchObject({
       code: 'task-worktree-locked',
       error: expect.stringContaining('Reconnect its drive'),
@@ -800,7 +862,7 @@ describe('Task dispatch honours the Project worktree isolation (#4507)', () => {
         }),
       });
       if (locked) {
-        expect(response.status).toBe(400);
+        expect(response.status).toBe(409);
         expect(await response.json()).toMatchObject({
           code: 'task-worktree-locked',
           details: { worktreePath: path },

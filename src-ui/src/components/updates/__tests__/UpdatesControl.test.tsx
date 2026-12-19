@@ -193,6 +193,7 @@ beforeEach(() => {
   profile.isDevBuild = false;
   profile.channel = 'nightly';
   context.kind = 'installed-local-service';
+  context.managedHost = false;
   serverState.progress = { state: 'idle' };
   status.stagedUpdates = true;
   serviceProgress.data = undefined;
@@ -331,6 +332,157 @@ test('the preview shows the local service while another Station is selected and 
   expect(
     within(panel).queryByRole('heading', { name: 'Other Stations' }),
   ).toBeNull();
+});
+
+async function openManagedUpdates(
+  initial: 'available' | 'disabled' | 'ready' = 'available',
+) {
+  context.kind = 'embedded-sidecar';
+  context.managedHost = true;
+  const held = {
+    sequence: 12,
+    canUpdateAll: true,
+    policy: 'ask',
+    supported: true,
+    current: '0.8.0',
+    version: '0.9.0',
+    state: 'app-first',
+    error: null,
+    turns: null,
+  };
+  const subscribers = new Set<(event: { payload: unknown }) => void>();
+  const fake = installFakeNativeUpdater(
+    native,
+    desktopUpdateFixture(initial),
+    {
+      managed_host_update: async () => held,
+    },
+    {
+      subscribe(handler) {
+        subscribers.add(handler);
+        return () => {
+          subscribers.delete(handler);
+        };
+      },
+    },
+  );
+  const publish = (payload: unknown) =>
+    act(() => {
+      expect(subscribers.size).toBe(1);
+      for (const handler of subscribers) handler({ payload });
+    });
+  const store = new ConnectionStore({
+    storage: { get: () => null, set: () => {}, remove: () => {} },
+  });
+  render(
+    <ConnectionsProvider store={store}>
+      <UpdatesControl onNavigate={vi.fn()} />
+    </ConnectionsProvider>,
+  );
+  act(() => openUpdates());
+  expect(await screen.findByText(/Update the Station app first/)).toBeTruthy();
+  expect(fake.listenerCount()).toBe(1);
+  expect(
+    native.invoke.mock.calls.filter(
+      ([command]) => command === 'desktop_update_state',
+    ),
+  ).toHaveLength(1);
+  expect(native.invoke).toHaveBeenCalledWith('managed_host_update', {
+    action: 'status',
+  });
+  expect(screen.queryByRole('button', { name: 'Update all' })).toBeNull();
+  act(() => {
+    deviceSettingsStore.set('developerToolsEnabled', true);
+    deviceSettingsStore.set('experimentalStationUpdatesEnabled', true);
+  });
+  expect(await screen.findByText('Station app')).toBeTruthy();
+  return { fake, held, publish };
+}
+
+test('Update all needs both a native app offer and support for combined updates', async () => {
+  const { fake, held, publish } = await openManagedUpdates('disabled');
+  expect(screen.queryByRole('button', { name: 'Update all' })).toBeNull();
+  publish({ ...held, sequence: 13, canUpdateAll: undefined });
+  act(() => fake.emit(desktopUpdateFixture('ready')));
+  expect(
+    screen.getByRole('button', { name: /Restart to update/ }),
+  ).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Update all' })).toBeNull();
+});
+
+test('dismissing the confirmation or changing the server snapshot cancels Update all', async () => {
+  const { fake, held, publish } = await openManagedUpdates('ready');
+  fireEvent.click(await screen.findByRole('button', { name: 'Update all' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Later' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Update all' }));
+  expect(
+    await screen.findByRole('button', { name: 'Restart now' }),
+  ).toBeTruthy();
+  publish({ ...held, sequence: 13, version: '1.0.0' });
+  expect(screen.queryByRole('button', { name: 'Restart now' })).toBeNull();
+  expect(fake.commands()).not.toContain('desktop_update_install');
+});
+
+test('a failed download drops the combined choice even if the app later becomes ready', async () => {
+  const { fake } = await openManagedUpdates();
+  fireEvent.click(await screen.findByRole('button', { name: 'Update all' }));
+  act(() => fake.emit(desktopUpdateFixture('downloadFailed')));
+  expect(
+    await screen.findByRole('button', { name: 'Retry download' }),
+  ).toBeTruthy();
+  act(() => fake.emit(desktopUpdateFixture('ready')));
+  expect(screen.queryByRole('button', { name: 'Restart now' })).toBeNull();
+  expect(fake.commands()).not.toContain('desktop_update_install');
+});
+
+test('Update all waits for app confirmation and resumes only from the new native server report', async () => {
+  const { fake, held, publish } = await openManagedUpdates();
+  fireEvent.click(await screen.findByRole('button', { name: 'Update all' }));
+  await waitFor(() =>
+    expect(native.invoke).toHaveBeenCalledWith(
+      'desktop_update_download',
+      undefined,
+    ),
+  );
+  act(() => fake.emit(desktopUpdateFixture('downloading')));
+  expect(await screen.findByText(/Downloading the app first/)).toBeTruthy();
+  expect(
+    native.invoke.mock.calls.some(([cmd]) => cmd === 'desktop_update_install'),
+  ).toBe(false);
+  act(() => fake.emit(desktopUpdateFixture('ready')));
+  const restart = await screen.findByRole('button', { name: 'Restart now' });
+  expect(screen.getByText(/verify the same server update/)).toBeTruthy();
+  fireEvent.click(restart);
+  await waitFor(() =>
+    expect(native.invoke).toHaveBeenCalledWith('desktop_update_install', {
+      updateAll: [
+        desktopUpdateFixture('available').sequence + 2,
+        held.sequence,
+      ],
+    }),
+  );
+  expect(serverAction).not.toHaveBeenCalled();
+  act(() =>
+    fake.emit({
+      ...desktopUpdateFixture('upToDate'),
+      currentVersion: '0.1.12',
+    }),
+  );
+  publish({ ...held, state: 'checking', sequence: 13, continuing: true });
+  expect(await screen.findByText(/App updated/)).toBeTruthy();
+  publish({ ...held, state: 'waiting', turns: 1, sequence: 14 });
+  expect(
+    screen.getByText('Waiting for 1 running turn to finish.'),
+  ).toBeTruthy();
+  publish({
+    ...held,
+    state: 'updated',
+    current: held.version,
+    version: null,
+    sequence: 15,
+  });
+  expect(screen.getByText('Updated')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Update all' })).toBeNull();
 });
 
 test('one panel offers independently labelled app and server downloads, and opening it starts neither', async () => {
@@ -693,6 +845,42 @@ test.each(
     await closeUpdates(historyBeforeOpen);
   },
 );
+
+test.each([
+  ['downloadFailed', 'App download failed'],
+  ['downloading', 'App downloading 42%'],
+  ['installing', 'Installing app update…'],
+] as const)(
+  'the sidebar describes native %s while the panel is closed',
+  async (fixture, label) => {
+    installFakeNativeUpdater(native, desktopUpdateFixture(fixture));
+    render(<UpdatesControl collapsed onNavigate={vi.fn()} />);
+    const button = await screen.findByRole('button', {
+      name: `Updates: ${label}`,
+    });
+    expect(button.title).toBe(`Updates: ${label}`);
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+  },
+);
+
+test('leaving desktop during subscription releases the listener without pulling a snapshot', async () => {
+  let finish!: () => void;
+  const stop = vi.fn();
+  native.listen.mockImplementationOnce(
+    () =>
+      new Promise<() => void>((resolve) => {
+        finish = () => resolve(stop);
+      }),
+  );
+  const view = render(<UpdatesControl onNavigate={vi.fn()} />);
+  await waitFor(() => expect(finish).toBeTypeOf('function'));
+  view.unmount();
+  await act(async () => finish());
+  expect(stop).toHaveBeenCalledOnce();
+  expect(native.invoke.mock.calls.map(([command]) => command)).not.toContain(
+    'desktop_update_state',
+  );
+});
 
 test('native events that arrive before the pulled snapshot keep their newer progress', async () => {
   let releasePull!: () => void;

@@ -38,9 +38,21 @@ of telling the user what happened.
    that name in `title`.
    - Bad: `<button title="Save">Save</button>`
    - Good: `<button>Save</button>`
-5. **Sentence case** for buttons, headings, toast eyebrows and labels ("Chat
-   settings", not "Chat Settings"). Use `…`, not `...`. Write settings paths
-   with `›` ("Settings › Privacy").
+   - Use a short verb when the surrounding UI names the object. Keep scope
+     and consequences visible near the action. In a dialog or editor, group
+     actions at the trailing edge with Cancel first and the primary action
+     last. Check wrapping and tap targets on a phone in both themes.
+5. **Sentence case** throughout Station, including buttons, headings, toast
+   eyebrows and labels. Write "Chat settings" and preserve the spelling of
+   proper names such as GitHub and Claude Code. Keep the capitalization of
+   keyboard names and the proper nouns from the glossary’s casing row and roles
+   clause. These are Task, Project, Station, Viewer, Contributor, Admin and Owner,
+   including their plurals. Preserve the product names Basis and Do Not Track.
+   The only uppercase copy treatment is one label rule for live lists. Its
+   `.st-list-label` rule is reserved in `src-ui/src/index.css` and must use
+   `font-size: var(--st-label)` with sentence-case source text. Use `…` for
+   ellipses and `›` for settings paths ("Settings › Privacy").
+   [Glossary](../glossary.md#user-facing-labels)
 6. **No filler or hype:** "Let's", "just", "simply", "please", exclamation
    marks, taglines as headings, "not X, it's Y", "not just" and em-dash
    punchlines. Prefer a full stop to an em-dash aside.
@@ -68,6 +80,16 @@ muted line. The rule lives in `state-family.css`; a list does not write its own
 `.error-state` or `.empty` overrides. On a phone the family's Retry and the held
 note's Refresh are 44px targets.
 
+### Work status
+
+Use the shared work words and marks on chats, runs and Task status displays.
+Working uses an orbit, Needs you uses an exclamation mark, Idle uses a muted
+dot, Archived uses an archive box, Canceled uses a square, Failed uses a cross,
+and Cut off uses a warning triangle. Keep approval and question details in the
+existing actions and details views. Use the resting mark for dense rows and
+chips. Automation schedules, Task lane headings and engine health use their
+own labels. [Shared glyphs](../../src-ui/src/components/status/LiveStatusGlyph.tsx)
+
 ### Keep load-bearing copy
 
 Trim it; never delete its meaning. That covers billing warnings, privacy and
@@ -88,7 +110,7 @@ and the pre-push static gates.
 | Gate | Fails when a file gains |
 | --- | --- |
 | `npm run ui-copy-length:ratchet` ([script](../../scripts/ui-copy-length.mjs)) | copy over 140 characters or over two sentences |
-| `npm run ui-copy-style:ratchet` ([script](../../scripts/ui-copy-style.mjs)) | internal vocabulary (`jargon:<word>`), an issue reference, filler or `!`, "not just", `...`, emoji, an em-dash aside, a `title` that repeats the element's own visible text (`title-dup`), a failed read worded other than "Couldn't load" (`load-variant`), "Try again in a moment" (`retry-filler`), a string that opens with "Error:" or "Warning:" (`status-prefix`: the icon and tone carry severity), "HTTP 503" in rendered text (`http-status`), or visible text that is a kebab-case id on its own (`built-in`) or an id of three or more parts inside a sentence (`Failure for built-in-coding`) (`slug`: show the name) |
+| `npm run ui-copy-style:ratchet` ([script](../../scripts/ui-copy-style.mjs)) | title-case copy (`title-case`), internal vocabulary (`jargon:<word>`), an issue reference, filler or `!`, "not just", `...`, emoji, an em-dash aside, a `title` that repeats the element's own visible text (`title-dup`), a failed read worded other than "Couldn't load" (`load-variant`), "Try again in a moment" (`retry-filler`), a string that opens with "Error:" or "Warning:" (`status-prefix`: the icon and tone carry severity), "HTTP 503" in rendered text (`http-status`), or visible text that is a kebab-case id on its own (`built-in`) or an id of three or more parts inside a sentence (`Failure for built-in-coding`) (`slug`: show the name), or a retired label in a work-status display (`retired-work-status`) |
 | `npm run state-primitives:ratchet` ([script](../../scripts/state-primitives-ratchet.mjs)) | a bespoke empty, loading or error treatment, and a CSS rule that frames an empty state with a dashed border (the baseline's `dashedEmptyFrameExceptions` names the one allowed rule): an empty state is a row in a list and centred text in a pane |
 | `npm run ui-css-slop:ratchet` ([script](../../scripts/ui-css-slop.mjs)) | a gradient, backdrop blur, infinite animation, literal `z-index` other than -1, 0 or 1, or a hex color outside a custom-property definition or a legacy-token `var()` fallback, which `lint:component-style` already counts (masks are exempt from the gradient and hex kinds); also a `font-weight` of 650 or more or bold, a literal `border-radius` (even beside a token) and a literal `box-shadow`, each also when it is the fallback of a `var()`, which move to the `--st-*` roles (counts start at today's and only fall). Type is stricter and has no baseline: a `px`, `rem` or viewport `font-size`, a size keyword (`x-large`, `larger`), viewport-only math (`calc(2vw + 1vh)`) and a `font-family` that is not a family token fail outright, in CSS, in a `font` shorthand, and in `.ts`/`.tsx` style objects, CSS strings, `el.style.*` assignments and `setProperty`, and `--update` cannot record them; `em` and `%` sizes are baselined and only fall ([theming](theming.md#station-roles)) |
 | `npm run lint:component-style` ([script](../../scripts/component-style-hygiene.mjs)) | a reference to a pre-`--k-*` token (`legacy-token`, now including `--health-*` and `--status-error`), the kit's `Badge`/`StatusBadge` in the shell (`state-badge`: use `StatusChip`, `Tag` or `Count`), a retired Button variant or size (`retired-button`), a native `<select>` (`raw-select`: use `Select`, or a `.choice-trigger` for a menu) and a solid fill that reads the kit action token instead of `--st-accent` (`kit-accent-fill`: a custom accent never reached it) and a callout whose action is a primary button or holds a second control (`callout-action`: one link), among its other kinds |
@@ -103,7 +125,14 @@ reader speaks them. Comments, identifiers, class names, `code`/`pre`/`kbd`
 text, log calls and test files are not copy. Known gap: a single-word string
 outside those slots, such as `const label = 'Legacy'`, is not read, because
 there it is usually an identifier.
-`ui-css-slop` skips the token sheet, font faces and generated theme CSS.
+The title-case check also covers Basis, Board, Connect and SDK UI source.
+`ui-css-slop` skips the token sheet, font faces and generated theme CSS. In
+stylesheets and literal inline styles it counts uppercase and capitalize
+transforms, small-caps variants, and enabled OpenType `smcp` and `c2sc`
+features. It also counts direct `toUpperCase()` and `toLocaleUpperCase()`
+calls in JSX text and copy props. First-character capitalization and avatar
+initials retain their casing. The scan does not trace text through helper
+functions or variables.
 
 The noun gate's `RETIRED_USER_TERMS` lists "AI app", "device hub", "Station
 owner", "built-in assistant", "default assistant" and "credential entry",
@@ -123,8 +152,12 @@ Layout, Basis, Settle) are not listed, because they keep legitimate uses the
 gate cannot tell apart. The shell is the exception for three of them: the
 destination registry, the Customize frame and every file of the sidebar and the
 Customize page may not name a destination, row, tab or button Connections,
-Registry or Plugins (a capitalised label, title, name, `aria-label` or text
-node; ids and routes are not read).
+Registry or Plugins. The check reads the syntax tree and compares a whole,
+whitespace-normalised, capitalised value: a `label`, `title`,
+`accessibleLabel` or `aria-label` property, getter or attribute, or a variable
+named like `label` or `pageTitle`, written as a literal, a conditional or a
+label factory, and JSX text or a literal JSX child. Paragraph prose outside a
+control, a data object's `name`, ids, routes and comments are not read.
 
 The gate reads only `.tsx` files under `src-ui/src` and
 `packages/sdk/src/components`, plus the two settings registries in
@@ -140,3 +173,16 @@ findings, and don't move copy into a constant or a different attribute to hide
 it: other attributes and multi-word constants are read too. Regenerate a baseline (`node scripts/<gate>.mjs
 --update`) only to record shrinkage, or for an exception a reviewer accepted
 with a reason in the pull request, such as a loading spinner that must loop.
+
+The copy-style ratchet caps title-case findings in source copy. The CSS
+ratchet caps casing changes outside the live-list label rule, nonzero
+literal padding and gaps, letter spacing, and `em` text sizes below 11px at the default Compact
+body size and CSS math that can shrink type roles. The math check follows
+custom properties in the stylesheet and token sheet. Subtraction, variable
+multipliers and `min()` need a provable 11px floor. Use `StatusChip`, `Tag`
+or `Count` for new chip treatments. Avatar initials use the shared 11px
+floor even at smaller Text size settings.
+For a failed read or task error, use `ReadFailure` or `ErrorState` with one
+recovery action. The component-style ratchet counts literal alert roles
+outside the shared state owner, including conditional values, local constants,
+JSX spreads, `createElement` props and DOM role writes.

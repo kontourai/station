@@ -1,0 +1,9 @@
+{
+  "revision": "6c26b448de2dcd994a1acc2f998ba35a4c26c2fe",
+
+  "notes": [
+    {"path":"docs/design/terminal.md","note":"The API reference's held list widened; this page's pointer to it still holds.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The API reference's held list widened; this page's pointer to it still holds.","inputs":["docs/reference/api.md"]}
+  ]
+}

@@ -31,6 +31,8 @@ function linkedSnapshotFromStatus(
     pullRequestState: pullRequest.state,
     url: pullRequest.url,
     head: pullRequest.headSha,
+    sourceBranch: pullRequest.sourceBranch,
+    targetBranch: pullRequest.targetBranch,
     observedAt,
     isDraft: pullRequest.draft,
     mergeability: pullRequest.mergeability,
@@ -84,13 +86,22 @@ export class LinkedPullRequestSnapshots {
       }
       this.entries.set(key, { identity, requestedAt: now });
     }
+    return this.peek(identity, this.feedback(identity));
+  }
+
+  /** Project-wide reads must not enroll every PR in the refresh scheduler. */
+  peek(
+    identity: PullRequestLinkIdentity,
+    feedback: LinkedPullRequestSnapshot | undefined,
+  ) {
+    const now = Date.now();
+    const entry = this.entries.get(pullRequestFeedbackKey(identity));
     const observedTime = (snapshot?: LinkedPullRequestSnapshot) =>
       Date.parse(snapshot?.observedAt ?? '');
     const isFresh = (snapshot?: LinkedPullRequestSnapshot) => {
       const age = now - observedTime(snapshot);
       return age >= 0 && age < FRESH_MILLISECONDS;
     };
-    const feedback = this.feedback(identity);
     const cached = entry?.snapshot;
     if (
       isFresh(feedback) &&

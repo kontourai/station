@@ -8,8 +8,10 @@ vi.mock('../client/http', async (importOriginal) => ({
   ...transport,
 }));
 
+import { StationHttpError } from '../client/api-error-message';
 import {
   getConversationPullRequestLinks,
+  getPullRequestReferences,
   linkConversationPullRequest,
   unlinkConversationPullRequest,
 } from '../client/conversation-pull-request-links';
@@ -85,4 +87,53 @@ test('rejects a response for another Conversation', async () => {
       options,
     ),
   ).rejects.toThrow('wrong identity');
+});
+
+test('reads pull request references for a Project and Session with one query', async () => {
+  transport.getJson.mockResolvedValue(
+    response({ available: false, reason: 'No remote', cause: 'no-remote' }),
+  );
+  await expect(
+    getPullRequestReferences(
+      'http://station.test',
+      { project: 'my project', thread: 's/1', search: 'a&b' },
+      options,
+    ),
+  ).resolves.toEqual({
+    available: false,
+    reason: 'No remote',
+    cause: 'no-remote',
+  });
+  expect(transport.getJson).toHaveBeenCalledWith(
+    'http://station.test/api/pull-requests/references?project=my+project&thread=s%2F1&q=a%26b',
+    options,
+  );
+  transport.getJson.mockResolvedValue(response({ available: true }));
+  await expect(
+    getPullRequestReferences('http://station.test', { project: 'p' }, options),
+  ).rejects.toThrow('Pull request references response is malformed');
+});
+
+test('keeps the preview refusal code for the composer to explain', async () => {
+  transport.getJson.mockResolvedValue(
+    new Response(
+      JSON.stringify({
+        success: false,
+        error: 'Enable Pull request references in Settings.',
+        code: 'feature_preview_disabled',
+        previewId: 'pull-request-references',
+      }),
+      { status: 404, headers: { 'content-type': 'application/json' } },
+    ),
+  );
+  const refusal = await getPullRequestReferences(
+    'http://station.test',
+    { project: 'p', ref: '12' },
+    options,
+  ).catch((error: unknown) => error);
+  expect(refusal).toBeInstanceOf(StationHttpError);
+  expect(refusal).toMatchObject({
+    status: 404,
+    code: 'feature_preview_disabled',
+  });
 });

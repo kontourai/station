@@ -6,6 +6,10 @@ import {
   getPathForView,
   resolveViewFromPath,
 } from '../app-shell/routing';
+import {
+  skillDetailPath,
+  skillNameForSelection,
+} from '../app-shell/skill-routes';
 import type { NavigationView } from '../types';
 
 const LEGACY_PATH_CASES = [
@@ -13,12 +17,12 @@ const LEGACY_PATH_CASES = [
   // land on the surface's canonical deep link. `extra`/`anything` are dropped
   // rather than pasted onto `/`: only the meaningful session, focus,
   // notification-read and dock/chat state survives the legacy redirect.
-  ['/sessions', '/notifications'],
-  ['/sessions/', '/notifications'],
+  ['/sessions', '/inbox'],
+  ['/sessions/', '/inbox'],
   ['/sessions/?session=x&extra=y', '/?surface=chat&session=x'],
   ['/sessions?session=x&anything=y', '/?surface=chat&session=x'],
-  ['/activity', '/notifications'],
-  ['/activity/', '/notifications'],
+  ['/activity', '/inbox'],
+  ['/activity/', '/inbox'],
   // #2182: the `station-config` section this named was dissolved into six
   // others, and a redirect cannot pick one of them. It lands on Settings'
   // overview, which shows all of them.
@@ -28,16 +32,19 @@ const LEGACY_PATH_CASES = [
   ['/developer/storage', '/customize/knowledge'],
   ['/developer/mcp', '/customize/tools'],
   ['/developer/mcp/example', '/customize/tools/example'],
-  ['/agents/planner/tools', '/agents/planner'],
   ['/agents/planner/workflows', '/agents/planner'],
   // Playbooks are Skills: the retired paths land on the surface that absorbed
   // them, not on a tab that no longer exists.
-  ['/prompts', '/guidance?tab=skills'],
-  ['/prompts/release-review', '/guidance/release-review?tab=skills'],
-  ['/playbooks', '/guidance?tab=skills'],
-  ['/playbooks/release-review', '/guidance/release-review?tab=skills'],
-  ['/skills', '/guidance?tab=skills'],
-  ['/skills/code-review', '/guidance/code-review?tab=skills'],
+  ['/prompts', '/skills'],
+  ['/prompts/release-review', '/skills/release-review'],
+  ['/playbooks', '/skills'],
+  ['/playbooks/release-review', '/skills/release-review'],
+  ['/guidance', '/skills'],
+  ['/guidance?tab=skills', '/skills'],
+  ['/guidance?tab=commands', '/skills?filter=command'],
+  ['/commands', '/skills?filter=command'],
+  ['/registry/skills', '/skills?tab=browse'],
+  ['/registry/integrations', '/customize/tools/new?from=list'],
   ['/integrations', '/customize/tools'],
   ['/integrations/example', '/customize/tools/example'],
   ['/monitoring', '/developer/telemetry'],
@@ -57,10 +64,10 @@ const LEGACY_PATH_CASES = [
   // #2065: Review is a layout kind a Project places, so the bare spellings —
   // and the retired queue's own two — land on the attention inbox, the one
   // surface that still lists review work across Projects.
-  ['/review', '/notifications'],
-  ['/review/', '/notifications'],
-  ['/review-queue', '/notifications'],
-  ['/review-queue/', '/notifications'],
+  ['/review', '/inbox'],
+  ['/review/', '/inbox'],
+  ['/review-queue', '/inbox'],
+  ['/review-queue/', '/inbox'],
   // A stored link that names its Project keeps its item selector and resolves
   // into that Project's Review layout.
   ['/review-queue?project=alpha', '/projects/alpha/layouts/review'],
@@ -79,11 +86,11 @@ const LEGACY_PATH_CASES = [
   // No Project, no guess: the pre-#2065 inbox minted these with no project,
   // and opening a different Project's item would be worse than landing one
   // step away.
-  ['/review-queue?change=change-1', '/notifications'],
+  ['/review-queue?change=change-1', '/inbox'],
   ['/manage/agents', '/agents'],
   ['/manage/agents/planner', '/agents/planner'],
-  ['/manage/prompts', '/guidance?tab=skills'],
-  ['/manage/prompts/release-review', '/guidance/release-review?tab=skills'],
+  ['/manage/prompts', '/skills'],
+  ['/manage/prompts/release-review', '/skills/release-review'],
   ['/manage/plugins', '/apps/library'],
   ['/manage/plugins/example', '/apps/library/example'],
   // Plugins is Apps › Library and the Registry's Plugins catalogue is Apps ›
@@ -165,9 +172,10 @@ const CANONICAL_VIEWS = [
   { type: 'station', section: 'saved' },
   { type: 'apps', tab: 'discover' },
   { type: 'apps', tab: 'library' },
-  { type: 'registry', tab: 'skills' },
+  { type: 'registry', tab: 'layouts' },
   { type: 'developer', tab: 'telemetry' },
   { type: 'standing-agents' },
+  { type: 'standing-agents', orbitId: 'team/one' },
   { type: 'schedule' },
   { type: 'automation', name: 'daily digest/one' },
   { type: 'settings' },
@@ -295,14 +303,10 @@ describe('app-shell routing', () => {
       '/developer/config?view=caller-choice&foo=bar&view=duplicate',
       '/settings?foo=bar',
     ],
-    [
-      '/agents/planner/tools?source=notification',
-      '/agents/planner?source=notification',
-    ],
     ['/agents/planner/workflows?tab=history', '/agents/planner?tab=history'],
     [
       '/prompts/release-review?source=notification',
-      '/guidance/release-review?tab=skills&source=notification',
+      '/skills/release-review?source=notification',
     ],
     [
       '/connections/agents/claude?source=notification',
@@ -315,18 +319,21 @@ describe('app-shell routing', () => {
     },
   );
 
-  test('redirects retired agent subviews before resolving the editor route', () => {
-    for (const legacy of [
-      '/agents/planner/tools',
-      '/agents/planner/workflows',
-    ]) {
-      const redirect = getLegacyPathRedirect(legacy);
-      expect(redirect).toBe('/agents/planner');
-      expect(resolveViewFromPath(redirect!)).toEqual({
-        type: 'agent-edit',
-        slug: 'planner',
-      });
-    }
+  test('resolves Tools at its Agent deep link and redirects the retired Workflows page', () => {
+    const tools = '/agents/planner/tools?source=notification';
+    expect(getLegacyPathRedirect(tools)).toBeNull();
+    expect(resolveViewFromPath(tools)).toEqual({
+      type: 'agent-edit',
+      slug: 'planner',
+      tab: 'tools',
+    });
+
+    const workflows = getLegacyPathRedirect('/agents/planner/workflows');
+    expect(workflows).toBe('/agents/planner');
+    expect(resolveViewFromPath(workflows!)).toEqual({
+      type: 'agent-edit',
+      slug: 'planner',
+    });
   });
   test('getParentView returns semantic Station parents instead of browser history', () => {
     expect(getParentView({ type: 'home' })).toBeNull();
@@ -351,7 +358,6 @@ describe('app-shell routing', () => {
   test.each([
     ['agents'],
     ['customize'],
-    ['guidance'],
     ['apps'],
     ['developer'],
     ['schedule'],
@@ -384,13 +390,7 @@ describe('app-shell routing', () => {
       },
     );
     // Each catalogue page goes up to the place it is opened from.
-    expect(getParentView({ type: 'registry', tab: 'skills' })).toEqual({
-      type: 'guidance',
-      tab: 'skills',
-    });
-    expect(getParentView({ type: 'registry', tab: 'integrations' })).toEqual({
-      type: 'connections-tools',
-    });
+    expect(getParentView({ type: 'guidance' })).toEqual({ type: 'customize' });
     expect(getParentView({ type: 'registry', tab: 'layouts' })).toEqual({
       type: 'apps',
       tab: 'discover',
@@ -530,10 +530,6 @@ describe('app-shell routing', () => {
       type: 'apps',
       tab: 'discover',
     });
-    expect(resolveViewFromPath('/registry/integrations')).toEqual({
-      type: 'registry',
-      tab: 'integrations',
-    });
     expect(resolveViewFromPath('/registry/agents')).toEqual({ type: 'agents' });
     expect(resolveViewFromPath('/registry/not-a-real-tab')).toEqual({
       type: 'apps',
@@ -543,14 +539,12 @@ describe('app-shell routing', () => {
 
   // Skills, tool servers, layouts and kits keep their catalogue pages until
   // their own screens take them over.
-  test.each([
-    '/registry/skills',
-    '/registry/integrations',
-    '/registry/layouts',
-    '/registry/kits',
-  ])('keeps the catalogue page %s where it is', (path) => {
-    expect(getLegacyPathRedirect(path)).toBeNull();
-  });
+  test.each(['/registry/layouts', '/registry/kits'])(
+    'keeps the catalogue page %s where it is',
+    (path) => {
+      expect(getLegacyPathRedirect(path)).toBeNull();
+    },
+  );
 
   test('resolveViewFromPath maps the Apps tabs and a Library selection', () => {
     expect(resolveViewFromPath('/apps')).toEqual({
@@ -593,40 +587,31 @@ describe('app-shell routing', () => {
         lastProjectLayout: 'coding',
       }),
     ).toEqual({ type: 'home' });
-    expect(resolveViewFromPath('/guidance?tab=skills')).toEqual({
+    expect(resolveViewFromPath('/skills')).toEqual({
       type: 'guidance',
       tab: 'skills',
     });
-    expect(resolveViewFromPath('/guidance?tab=commands')).toEqual({
+    expect(resolveViewFromPath('/skills?tab=browse')).toEqual({
       type: 'guidance',
-      tab: 'commands',
+      tab: 'browse',
     });
-    expect(resolveViewFromPath('/guidance/skill%20one?tab=skills')).toEqual({
+    expect(resolveViewFromPath('/skills/skill%20one')).toEqual({
       type: 'guidance',
       tab: 'skills',
       selectedId: 'skill one',
     });
-    // A tab the UI no longer has is not a tab: it is dropped rather than
-    // carried into a view that cannot render it.
-    expect(resolveViewFromPath('/guidance?tab=playbooks')).toEqual({
+    expect(resolveViewFromPath('/skills?filter=command')).toEqual({
       type: 'guidance',
+      tab: 'skills',
+      filter: 'command',
     });
-    // `?filter=commands` narrows the Skills list, so it has to survive a URL
-    // round trip.
-    expect(resolveViewFromPath('/guidance?tab=skills&filter=commands')).toEqual(
-      {
-        type: 'guidance',
-        tab: 'skills',
-        filter: 'commands',
-      },
+    expect(getPathForView({ type: 'guidance', filter: 'command' })).toBe(
+      '/skills?filter=command',
     );
-    expect(
-      getPathForView({ type: 'guidance', tab: 'skills', filter: 'commands' }),
-    ).toBe('/guidance?tab=skills&filter=commands');
-    // A filter nothing defines is dropped rather than carried into the view.
-    expect(resolveViewFromPath('/guidance?tab=skills&filter=nonsense')).toEqual(
-      { type: 'guidance', tab: 'skills' },
-    );
+    expect(resolveViewFromPath('/skills?filter=nonsense')).toEqual({
+      type: 'guidance',
+      tab: 'skills',
+    });
   });
 
   test('resolveViewFromPath returns not-found for unmatched non-root paths', () => {
@@ -935,10 +920,10 @@ describe('app-shell routing', () => {
  */
 describe('retired Activity route (#928)', () => {
   test.each([
-    ['/activity', '/notifications'],
-    ['/activity/', '/notifications'],
-    ['/sessions', '/notifications'],
-    ['/sessions/', '/notifications'],
+    ['/activity', '/inbox'],
+    ['/activity/', '/inbox'],
+    ['/sessions', '/inbox'],
+    ['/sessions/', '/inbox'],
     ['/activity?session=thread-1', '/?surface=chat&session=thread-1'],
     ['/sessions?session=thread-1', '/?surface=chat&session=thread-1'],
     [
@@ -963,21 +948,21 @@ describe('retired Activity route (#928)', () => {
     ],
     [
       '/activity?openedNotification=n%201&dock=open&chat=c%201&focus=bogus&extra=y',
-      '/notifications?openedNotification=n%201&dock=open&chat=c%201',
+      '/inbox?openedNotification=n%201&dock=open&chat=c%201',
     ],
     ['/activity?session=a%20b', '/?surface=chat&session=a%20b'],
     [
       '/?surface=activity&session=t1&messageSession=t1&messageDirection=sent&messageRequest=r1&extra=y',
       '/?surface=chat&session=t1&messageSession=t1&messageDirection=sent&messageRequest=r1',
     ],
-    ['/activity?session=%20%20&messageRequest=r1', '/notifications'],
+    ['/activity?session=%20%20&messageRequest=r1', '/inbox'],
     ['/activity?session=x%26y%3Dz', '/?surface=chat&session=x%26y%3Dz'],
     [
       '/sessions?session=thread%2Falpha&focus=evidence',
       '/?surface=chat&session=thread%2Falpha&focus=evidence',
     ],
     // `focus` without a session names nothing, on both sides of the redirect.
-    ['/activity?focus=evidence', '/notifications'],
+    ['/activity?focus=evidence', '/inbox'],
     // Any other value of `focus` is ignored rather than carried, exactly as
     // the retired route's own parser ignored it.
     [
@@ -1049,3 +1034,15 @@ describe('retired Activity route (#928)', () => {
     });
   });
 });
+
+test.each(['new', 'release review', 'new%2Foverview'])(
+  'a saved skill named %s round-trips without opening the create form',
+  (name) => {
+    const path = skillDetailPath(name);
+    expect(path).not.toBe('/skills/new');
+    const view = resolveViewFromPath(path);
+    if (view.type !== 'guidance') throw new Error('Expected Skills');
+    expect(skillNameForSelection(view.selectedId ?? null)).toBe(name);
+    expect(getPathForView(view)).toBe(path);
+  },
+);

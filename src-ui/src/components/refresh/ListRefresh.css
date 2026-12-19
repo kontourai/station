@@ -21,6 +21,15 @@
   animation: list-refresh-pill-in var(--motion-base) var(--ease-out) both;
 }
 
+/* A status is one line. Where the header is short of room it is cut with an
+   ellipsis; the words stay in the live region for a screen reader. */
+.list-refresh__pill > span:last-child {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .list-refresh__pill .live-status-glyph {
   color: var(--k-focus);
 }

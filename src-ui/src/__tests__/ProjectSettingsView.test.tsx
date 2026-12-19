@@ -37,8 +37,11 @@ import {
   within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { HiddenWarningsPreviewContext } from '../components/notifications/hidden-warnings';
+import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
 import { stationQueryDefaults } from '../lib/queryDefaults';
 import { projectWorktreesQueryKey } from '../utils/projectWorktreesQueryKey';
+import { HiddenWarnings } from '../views/settings/HiddenWarnings';
 
 const sdkMocks = vi.hoisted(() => ({
   project: undefined as ProjectConfig | undefined,
@@ -101,6 +104,11 @@ const sdkMocks = vi.hoisted(() => ({
 const navigationMocks = vi.hoisted(() => ({
   navigate: vi.fn(),
   showSurface: vi.fn(),
+}));
+
+vi.mock('@kontourai/station-sdk/project-task-connections', () => ({
+  useTaskConnectionOwner: () => ({ isError: true, error: { status: 403 } }),
+  usePrepareTaskProject: () => ({}),
 }));
 
 vi.mock('../contexts/ApiBaseContext', async (importOriginal) => ({
@@ -288,6 +296,7 @@ vi.mock('@kontourai/station-sdk', () => ({
     isSuccess: !sdkMocks.peersError && !sdkMocks.peersLoading,
     isError: sdkMocks.peersError,
   }),
+  useProjectIdentityQuery: () => ({}),
   useProjectQuery: vi.fn(() => ({
     data: sdkMocks.project,
     isLoading: sdkMocks.isLoading,
@@ -493,7 +502,7 @@ function renderProjectSettings(section?: string, readWorktrees = false) {
     window.history.replaceState(
       {},
       '',
-      `/projects/demo/settings?section=${section}`,
+      `/projects/demo/edit?section=${section}`,
     );
   const client = new QueryClient({
     defaultOptions: { queries: { ...stationQueryDefaults(), retry: false } },
@@ -550,7 +559,7 @@ beforeEach(() => {
 
 describe('ProjectSettingsView (#250 shell port)', () => {
   beforeEach(() => {
-    window.history.replaceState({}, '', '/projects/demo/settings');
+    window.history.replaceState({}, '', '/projects/demo/edit');
     sdkMocks.project = projectFixture;
     sdkMocks.repository = true;
     sdkMocks.isLoading = false;
@@ -865,11 +874,7 @@ describe('ProjectSettingsView (#250 shell port)', () => {
   // model it persisted resolved to nothing.
   describe('AI model section', () => {
     beforeEach(() =>
-      window.history.replaceState(
-        {},
-        '',
-        '/projects/demo/settings?section=model',
-      ),
+      window.history.replaceState({}, '', '/projects/demo/edit?section=model'),
     );
     test('disables the model field until a provider is chosen', () => {
       renderProjectSettings();
@@ -1071,6 +1076,43 @@ describe('ProjectSettingsView (#250 shell port)', () => {
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
   });
 
+  test('the task connection deep link follows the Fleet preview and keeps owner decisions out of the project form', () => {
+    const off = renderProjectSettings('task-connections');
+    expect(screen.queryByRole('link', { name: 'Task connections' })).toBeNull();
+    expect(
+      screen.getByText(/Open this Project on a Station with the fleet preview/),
+    ).toBeTruthy();
+    expect(screen.queryByText('Owner access required')).toBeNull();
+    off.unmount();
+    sdkMocks.previews = [{ id: 'station-fleet-dashboard', enabled: true }];
+    renderProjectSettings('task-connections');
+    expect(
+      screen
+        .getByRole('link', { name: 'Task connections' })
+        .getAttribute('aria-current'),
+    ).toBe('location');
+    expect(screen.getByText('Owner access required')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+  });
+
+  test('switching between Task connections and Factory keeps owner controls in their own section', () => {
+    sdkMocks.previews = [
+      { id: 'station-fleet-dashboard', enabled: true },
+      { id: 'open-factory-inspection', enabled: true },
+    ];
+    renderProjectSettings('task-connections');
+    const section = screen.getByLabelText('Project settings section');
+    const inspect = () =>
+      screen.queryByRole('button', { name: 'Inspect factory.yaml' });
+    expect(inspect()).toBeNull();
+    fireEvent.change(section, { target: { value: 'open-factory' } });
+    expect(inspect()).toBeTruthy();
+    expect(screen.queryByText('Owner access required')).toBeNull();
+    fireEvent.change(section, { target: { value: 'task-connections' } });
+    expect(screen.getByText('Owner access required')).toBeTruthy();
+    expect(inspect()).toBeNull();
+  });
+
   test('the Schedules item shows only while the project-schedules preview is on', () => {
     const off = renderProjectSettings('basic-info');
     expect(screen.queryByRole('link', { name: 'Schedules' })).toBeNull();
@@ -1085,6 +1127,76 @@ describe('ProjectSettingsView (#250 shell port)', () => {
     sdkMocks.previews = [{ id: 'project-schedules', enabled: true }];
     renderProjectSettings('basic-info');
     expect(screen.getByRole('link', { name: 'Schedules' })).toBeTruthy();
+  });
+
+  test('the Factory item shows only while its preview is on, and reads nothing until asked', () => {
+    const fetch = vi.fn();
+    vi.stubGlobal('fetch', fetch);
+    try {
+      const off = renderProjectSettings('open-factory');
+      expect(
+        off.container.querySelector('#section-workspace')?.closest('[hidden]'),
+      ).toBeNull();
+      expect(screen.getByRole('heading', { name: 'Workspace' })).toBeTruthy();
+      expect(screen.queryByRole('link', { name: 'Factory' })).toBeNull();
+      expect(
+        Array.from(
+          screen
+            .getByLabelText('Project settings section')
+            .querySelectorAll('option'),
+        ).map((option) => option.textContent),
+      ).not.toContain('Factory');
+      off.unmount();
+      sdkMocks.previews = [{ id: 'open-factory-inspection', enabled: true }];
+      renderProjectSettings('open-factory');
+      expect(screen.getByRole('link', { name: 'Factory' })).toBeTruthy();
+      expect(
+        screen.getByRole('button', { name: 'Inspect factory.yaml' }),
+      ).toBeTruthy();
+      expect(
+        fetch.mock.calls.some(([url]) => String(url).includes('/open-factory')),
+      ).toBe(false);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  test('the Factory runs item shows only while its preview is on, and reads nothing while off', async () => {
+    const fetch = vi.fn(
+      async (_url: RequestInfo | URL) =>
+        new Response('Not Found', { status: 404 }),
+    );
+    vi.stubGlobal('fetch', fetch);
+    const runReads = () =>
+      fetch.mock.calls.filter(([url]) =>
+        String(url).includes('/api/open-factory-runs'),
+      ).length;
+    try {
+      const off = renderProjectSettings('open-factory-runs');
+      expect(screen.getByRole('heading', { name: 'Workspace' })).toBeTruthy();
+      expect(screen.queryByRole('link', { name: 'Factory runs' })).toBeNull();
+      expect(
+        Array.from(
+          screen
+            .getByLabelText('Project settings section')
+            .querySelectorAll('option'),
+        ).map((option) => option.textContent),
+      ).not.toContain('Factory runs');
+      expect(screen.queryByText('Rehearsal only. No model runs.')).toBeNull();
+      expect(runReads()).toBe(0);
+      off.unmount();
+      sdkMocks.previews = [{ id: 'open-factory-runs', enabled: true }];
+      renderProjectSettings('open-factory-runs');
+      expect(screen.getByRole('link', { name: 'Factory runs' })).toBeTruthy();
+      expect(
+        await screen.findByText('Rehearsal only. No model runs.'),
+      ).toBeTruthy();
+      // On, opening the section asks for this Project's runs (this harness
+      // has no Station credential, so the read fails and offers a retry).
+      await screen.findByText('Couldn’t read factory runs');
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   test('section picker shows one topic and keeps hidden project drafts mounted', () => {
@@ -1288,7 +1400,7 @@ describe('ProjectSettingsView (#250 shell port)', () => {
       window.history.replaceState(
         {},
         '',
-        '/projects/demo/settings?section=new-chat',
+        '/projects/demo/edit?section=new-chat',
       ),
     );
     const history: ProjectChatDefaultsView = {
@@ -1616,6 +1728,7 @@ describe('ProjectSettingsView (#250 shell port)', () => {
       thresholds: { commits: 50, days: 3 },
       branch: 'main',
       upstream: 'origin/main',
+      upstreamCommit: 'a'.repeat(40),
       behind: 183,
       ahead: 0,
       updateCommand: 'git -C /Users/me/dev/demo pull --ff-only',
@@ -1649,6 +1762,86 @@ describe('ProjectSettingsView (#250 shell port)', () => {
       );
       expect(notice.textContent).not.toContain('will refuse');
     });
+
+    test.each([
+      {
+        name: 'stale checkout',
+        initial: stale,
+        repeat: { ...stale, upstreamFetchedAt: '2026-10-28T13:00:00.000Z' },
+        changed: { ...stale, upstreamCommit: 'b'.repeat(40) },
+        testId: 'project-checkout-stale',
+        label: 'Stale checkout for Demo Project',
+      },
+      {
+        name: 'unchecked checkout',
+        initial: {
+          version: stale.version,
+          checkedAt: stale.checkedAt,
+          status: 'unknown',
+          reason: 'config-refused',
+        },
+        repeat: {
+          version: stale.version,
+          checkedAt: '2026-10-28T13:00:00.000Z',
+          status: 'unknown',
+          reason: 'config-refused',
+        },
+        changed: {
+          version: stale.version,
+          checkedAt: stale.checkedAt,
+          status: 'unknown',
+          reason: 'unreadable',
+        },
+        testId: 'project-checkout-unchecked',
+        label: 'Checkout freshness unavailable for Demo Project',
+      },
+    ] satisfies Array<{
+      name: string;
+      initial: ProjectCheckoutFreshness;
+      repeat: ProjectCheckoutFreshness;
+      changed: ProjectCheckoutFreshness;
+      testId: string;
+      label: string;
+    }>)(
+      'hides the $name until its facts change',
+      ({ initial, repeat, changed, testId, label }) => {
+        enablePreview();
+        sdkMocks.previews.push({ id: 'hidden-warnings', enabled: true });
+        sdkMocks.checkoutFreshness = initial;
+        const client = new QueryClient();
+        const ui = () => (
+          <QueryClientProvider client={client}>
+            <HiddenWarningsPreviewContext.Provider value={true}>
+              <AuthorityPersistenceContext.Provider
+                value={{
+                  status: 'verified',
+                  namespace: 'checkout-warning-test',
+                  observation: null,
+                }}
+              >
+                <ProjectSettingsView slug="demo" />
+                <HiddenWarnings />
+              </AuthorityPersistenceContext.Provider>
+            </HiddenWarningsPreviewContext.Provider>
+          </QueryClientProvider>
+        );
+        const { rerender } = render(ui());
+        fireEvent.click(
+          screen.getByRole('button', { name: 'Hide until it changes' }),
+        );
+        const showAgain = { name: `Show again: ${label}` };
+        expect(screen.queryByTestId(testId)).toBeNull();
+        expect(screen.getByRole('button', showAgain)).toBeTruthy();
+        sdkMocks.checkoutFreshness = repeat;
+        rerender(ui());
+        expect(screen.queryByTestId(testId)).toBeNull();
+        sdkMocks.checkoutFreshness = changed;
+        rerender(ui());
+        expect(screen.getByTestId(testId)).toBeTruthy();
+        expect(screen.queryByRole('button', showAgain)).toBeNull();
+        client.clear();
+      },
+    );
 
     test('warns that the pull will refuse when the checkout has its own commits', () => {
       enablePreview();
@@ -1785,7 +1978,7 @@ describe('ProjectSettingsView: changing the icon after creation', () => {
     window.history.replaceState(
       {},
       '',
-      '/projects/demo/settings?section=basic-info',
+      '/projects/demo/edit?section=basic-info',
     );
     sdkMocks.project = projectFixture;
     sdkMocks.isLoading = false;
@@ -2149,9 +2342,12 @@ describe('Kept worktrees in Chat workspace', () => {
           lastActivityAt: '2026-12-01T00:00:00.000Z',
           turnRunning: false,
           folderState: title === 'Unchecked' ? 'unread' : 'present',
-          ...(title === 'Measured' || title === 'Unchecked'
-            ? { cleanupPreservedReason: 'submodules' }
-            : {}),
+          cleanupPreservedReason:
+            title === 'Partial'
+              ? 'unsafe-config'
+              : title === 'Unknown'
+                ? 'status-unavailable'
+                : 'submodules',
           canDiscard: false,
           discardPending: false,
         }),
@@ -2191,6 +2387,10 @@ describe('Kept worktrees in Chat workspace', () => {
           .closest('.page-row')
           ?.contains(screen.getByText('Kept for submodules')),
       ).toBe(true);
+      expect(screen.getByText('Kept because of Git settings')).toBeTruthy();
+      expect(
+        screen.getByText('Kept because changes could not be checked'),
+      ).toBeTruthy();
       if (!enabled) {
         expect(sizeRequests).toBe(0);
         expect(screen.queryByText('Measuring…')).toBeNull();
@@ -2616,7 +2816,7 @@ describe('Kept worktrees in Chat workspace', () => {
       await screen.findByRole('heading', { name: 'Kept worktrees 1' }),
     ).toBeTruthy();
     expect(screen.getByText('chat/release-plan')).toBeTruthy();
-    expect(screen.getByText('Running')).toBeTruthy();
+    expect(screen.getByText('Working')).toBeTruthy();
     expect(screen.getByText('Kept for submodules')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Plan the release' }));
     expect(navigationMocks.navigate).toHaveBeenCalledWith(expect.any(String), {
@@ -2724,6 +2924,75 @@ describe('Kept worktrees in Chat workspace', () => {
       ).toBeNull();
     },
   );
+
+  test('lists a hidden worktree refresh warning and restores it for a different failure', async () => {
+    sdkMocks.previews.push({ id: 'hidden-warnings', enabled: true });
+    window.history.replaceState(
+      {},
+      '',
+      '/projects/demo/settings?section=thread-execution',
+    );
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    let failureStatus = 503;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string) => {
+        const request = new URL(input);
+        if (request.pathname !== '/api/projects/demo/worktrees')
+          throw new Error(`Unexpected read ${request.pathname}`);
+        return Response.json(
+          { success: false, error: 'Unavailable' },
+          { status: failureStatus },
+        );
+      }),
+    );
+    const key = projectWorktreesQueryKey(
+      'http://localhost:3141',
+      'project-settings-test-authority',
+      'demo',
+    );
+    client.setQueryData(key, {
+      kept: [],
+      unrecorded: [],
+      repositories: [],
+      inventoryLimited: false,
+    });
+    render(
+      <QueryClientProvider client={client}>
+        <HiddenWarningsPreviewContext.Provider value={true}>
+          <AuthorityPersistenceContext.Provider
+            value={{
+              status: 'verified',
+              namespace: 'worktree-warning-test',
+              observation: null,
+            }}
+          >
+            <ProjectSettingsView slug="demo" />
+            <HiddenWarnings />
+          </AuthorityPersistenceContext.Provider>
+        </HiddenWarningsPreviewContext.Provider>
+      </QueryClientProvider>,
+    );
+    const refetch = () =>
+      act(async () => {
+        await client.refetchQueries({ queryKey: key, exact: true });
+      });
+    await refetch();
+    const hide = { name: 'Hide until it changes' };
+    fireEvent.click(await screen.findByRole('button', hide));
+    expect(screen.queryByText('Worktree list may be out of date')).toBeNull();
+    const listed = {
+      name: 'Show again: Worktree list for Demo Project could not be refreshed',
+    };
+    expect(screen.getByRole('button', listed)).toBeTruthy();
+    failureStatus = 500;
+    await refetch();
+    expect(await screen.findByRole('button', hide)).toBeTruthy();
+    expect(screen.queryByRole('button', listed)).toBeNull();
+    client.clear();
+  });
 
   test('names each action and keeps discard decisions and request keys with their chat', async () => {
     const heads = { alpha: 'a'.repeat(40), beta: 'b'.repeat(40) };

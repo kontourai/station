@@ -4,12 +4,15 @@ import type {
 } from '@kontourai/station-sdk';
 import { useMemo } from 'react';
 import { useOpenChatInbox } from '../../contexts/open-chats-store';
+import { useProjectNames } from '../../hooks/useProjectNames';
 import type { AgentSummary } from '../../types';
+import { useHomeTaskStatus } from './home-task-status-loader';
 import {
   buildHomeWorkItems,
   type HomeWorkItem,
   type RemoteHomeEnvironmentSessions,
   type ResolveModelLabel,
+  withProjectNames,
 } from './home-view-model';
 
 /**
@@ -40,22 +43,30 @@ export function useInboxWorkItems(
 ): HomeWorkItem[] {
   const { items: openChatItems, currentSessionIdByConversation } =
     useOpenChatInbox(agents, sessions, resolveModelLabel);
+  const projectNames = useProjectNames();
+  const { status: taskStatus } = useHomeTaskStatus(tasks);
   return useMemo(
     () =>
-      buildHomeWorkItems({
-        chats: {},
-        sessions,
-        tasks,
-        remoteEnvironments,
-        retainTaskChildren: true,
-        agents,
-        chatItems: openChatItems,
-        currentSessionIdByConversation,
-        ...(resolveModelLabel ? { resolveModelLabel } : {}),
-      }),
+      withProjectNames(
+        buildHomeWorkItems({
+          chats: {},
+          sessions,
+          tasks,
+          taskStatus,
+          remoteEnvironments,
+          retainTaskChildren: true,
+          agents,
+          chatItems: openChatItems,
+          currentSessionIdByConversation,
+          ...(resolveModelLabel ? { resolveModelLabel } : {}),
+        }),
+        projectNames,
+      ),
     [
       agents,
+      projectNames,
       tasks,
+      taskStatus,
       remoteEnvironments,
       currentSessionIdByConversation,
       openChatItems,

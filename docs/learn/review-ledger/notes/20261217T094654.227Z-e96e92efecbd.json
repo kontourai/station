@@ -1,0 +1,11 @@
+{
+  "revision": "76e9f5ab832c3c7defc914634c1501192607ea67",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the cited HomeView test scope: added a hidden-warnings case for a temporary remote inventory failure and a refusal, and exposed envelopeReasons from the SDK client mock for the failure translator. Existing cited assertions are unchanged.","inputs":["src-ui/src/__tests__/HomeView.test.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Checked the cited HomeView test scope: added a hidden-warnings case for a temporary remote inventory failure and a refusal, and exposed envelopeReasons from the SDK client mock for the failure translator. Existing cited assertions are unchanged.","inputs":["src-ui/src/__tests__/HomeView.test.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked the cited HomeView test scope: added a hidden-warnings case for a temporary remote inventory failure and a refusal, and exposed envelopeReasons from the SDK client mock for the failure translator. Existing cited assertions are unchanged.","inputs":["src-ui/src/__tests__/HomeView.test.tsx"]}
+  ]
+}

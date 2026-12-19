@@ -41,6 +41,7 @@
 import { spawnSync } from 'node:child_process';
 import { changedPathsSince, describeMatches } from './lib/change-scope.mjs';
 import { resolveRef } from './lib/git-ref.mjs';
+import { holdHeavyCheckSlotForProcess } from './lib/heavy-check-slots.mjs';
 import { invokedDirectly } from './lib/module-entry.mjs';
 import { PREPUSH_FINDING_EXIT } from './lib/prepush-verdict.mjs';
 import { isVocabularyTextFile } from './station-vocabulary-gate.mjs';
@@ -149,6 +150,7 @@ const STATIC_GATE_INPUT_FILES = Object.freeze([
   'package.json',
   'pnpm-lock.yaml',
   'docs/architecture/module-map.md',
+  'docs/glossary.md',
   'biome.json',
   'src-desktop/tauri.conf.json',
 ]);
@@ -258,11 +260,11 @@ export function failureNote(failed) {
   ].join('\n');
 }
 
-function main() {
+async function main() {
   const baseSha = resolveRef(BASE_REF);
   const decision = decideStaticGateScope({
     baseSha,
-    changedPaths: baseSha ? changedPathsSince(BASE_REF) : [],
+    changedPaths: baseSha ? changedPathsSince(baseSha) : [],
   });
 
   if (!decision.run) {
@@ -271,6 +273,10 @@ function main() {
   }
 
   console.log(`Static gates: checking — ${decision.reason}.`);
+  if (!(await holdHeavyCheckSlotForProcess('pre-push:static-gates'))) {
+    process.exitCode = 1;
+    return;
+  }
   const failed = decision.gates.filter((name) => runRatchet(name) !== 0);
   if (failed.length > 0) {
     console.error(failureNote(failed));
@@ -278,4 +284,4 @@ function main() {
   }
 }
 
-if (invokedDirectly(import.meta.url)) main();
+if (invokedDirectly(import.meta.url)) await main();

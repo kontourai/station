@@ -1,0 +1,33 @@
+{
+  "revision": "70b81496ef2924864a894f945ecccee0910480ac",
+
+  "notes": [
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Codex model-specific quota notifications now leave the account snapshot intact. Reviewed the existing profile routing, notification, model launch, transcript, and Tool policy claims. The change is limited to the account allowance cache.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Codex model-specific quota notifications now leave the account snapshot intact. Reviewed the existing profile routing, notification, model launch, transcript, and Tool policy claims. The change is limited to the account allowance cache.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/design/session-tape-replay.md","note":"Codex model-specific quota notifications now leave the account snapshot intact. Reviewed the existing profile routing, notification, model launch, transcript, and Tool policy claims. The change is limited to the account allowance cache.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Codex model-specific quota notifications now leave the account snapshot intact. Reviewed the existing profile routing, notification, model launch, transcript, and Tool policy claims. The change is limited to the account allowance cache.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Codex model-specific quota notifications now leave the account snapshot intact. Reviewed the existing profile routing, notification, model launch, transcript, and Tool policy claims. The change is limited to the account allowance cache.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/guides/development.md","note":"Codex model-specific quota notifications now leave the account snapshot intact. Reviewed the existing profile routing, notification, model launch, transcript, and Tool policy claims. The change is limited to the account allowance cache.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Codex model-specific quota notifications now leave the account snapshot intact. Reviewed the existing profile routing, notification, model launch, transcript, and Tool policy claims. The change is limited to the account allowance cache.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Codex model-specific quota notifications now leave the account snapshot intact. Reviewed the existing profile routing, notification, model launch, transcript, and Tool policy claims. The change is limited to the account allowance cache.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Codex model-specific quota notifications now leave the account snapshot intact. Reviewed the existing profile routing, notification, model launch, transcript, and Tool policy claims. The change is limited to the account allowance cache.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Codex model-specific quota notifications now leave the account snapshot intact. Reviewed the existing profile routing, notification, model launch, transcript, and Tool policy claims. The change is limited to the account allowance cache.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Added the account weekly baseline versus a model notification case and checked the non-account projection. The existing profile isolation, rolling baseline, and restart tests remain in place.","inputs":["src-server/providers/__tests__/codex-adapter.test.ts"]},
+
+    {"path":"docs/guides/development.md","note":"Added the account weekly baseline versus a model notification case and checked the non-account projection. The existing profile isolation, rolling baseline, and restart tests remain in place.","inputs":["src-server/providers/__tests__/codex-adapter.test.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"The exact subscription observation now asserts account scope on both windows. The session-less UsageReadResult carries both windows on one selected credential profile and has no model or feature selector.","inputs":["src-server/providers/__tests__/muse-serve-adapter.test.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"The normalized Claude provider payload now asserts account scope for five-hour and seven-day and its absence for the model-scoped row.","inputs":["src-server/services/connections/__tests__/credential-usage.test.ts"]}
+  ]
+}

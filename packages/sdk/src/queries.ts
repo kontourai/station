@@ -1,4 +1,8 @@
 export {
+  checkFleetPlacement,
+  useRunnerCapacity,
+} from './query-domains/fleetPlacement';
+export {
   fetchIntegrationStatus,
   type IntegrationStatus,
   IntegrationStatusUnsupportedError,
@@ -10,6 +14,7 @@ export {
   useCancelPeerEnrollmentMutation,
   useCompletePeerEnrollmentMutation,
   usePeerEnrollmentQuery,
+  useRemovePeerCredentialMutation,
   useStartPeerEnrollmentMutation,
 } from './query-domains/peerEnrollments';
 export {
@@ -21,8 +26,10 @@ export {
   useProjectS3ProfilesQuery,
   useProjectS3SourcesQuery,
 } from './query-domains/projectS3Sources';
+export { useTaskRemoteDelegationsQuery } from './query-domains/taskRemoteDelegations';
 export {
   fetchTaskWriteBack,
+  reviewTrackerWrite,
   type TaskWriteBackEntry,
   type TaskWriteBackLog,
   useTaskWriteBackQuery,
@@ -49,8 +56,6 @@ export {
   createACPConnection,
   deleteACPConnection,
   EngineStillStartingError,
-  type FileSystemBrowseEntry,
-  type FileSystemBrowseResult,
   fetchACPConnectionProbeStatuses,
   fetchACPConnectionRegistry,
   fetchACPConnections,
@@ -70,7 +75,6 @@ export {
   useCheckACPConnectionMutation,
   useCreateACPConnectionMutation,
   useDeleteACPConnectionMutation,
-  useFileSystemBrowseQuery,
   useInstallACPConnectionRegistryEntryMutation,
   useReconnectACPConnectionMutation,
   useTemplatesQuery,
@@ -83,6 +87,7 @@ export {
   type AgentTemplate,
   type AwsProfilesResult,
   agentMcpPromptsQueryKey,
+  confirmLanListenerNetwork,
   createAgent,
   createAgentDetailed,
   deleteAgent,
@@ -104,6 +109,7 @@ export {
   useAwsProfilesQuery,
   useConfigProvenanceQuery,
   useConfigQuery,
+  useConfirmLanListenerNetworkMutation,
   useConnectAndMaterializeEngineMutation,
   useCreateAgentDetailedMutation,
   useCreateAgentMutation,
@@ -166,6 +172,7 @@ export {
   useAutomationEpisodes,
   useAutomationRules,
   useAutomationSources,
+  useResetAutomationPollStream,
   useRetryAutomationEpisode,
 } from './query-domains/automations';
 export {
@@ -181,6 +188,8 @@ export {
   type LayoutRegistryActionInput,
   materializeKitProjectLayout,
   type RegistryCatalogTab,
+  useAddReviewedRegistryToolServerMutation,
+  useAddReviewedToolServerMutation,
   useApplyIntegrationToolsMutation,
   useDecideIntegrationTrustReviewMutation,
   useDeleteIntegrationMutation,
@@ -202,9 +211,12 @@ export {
   useRegistryLayoutActionMutation,
   useRegistrySkillActionMutation,
   useRegistrySkillContentQuery,
+  useRegistrySkillReviewQuery,
   useRegistrySourceActionMutation,
   useRegistrySourcesQuery,
+  useReviewedRegistryToolServerQuery,
   useSaveIntegrationMutation,
+  useSaveToolServerEnvironmentMutation,
   useSetIntegrationEnabledMutation,
   useSetIntegrationRenderPermissionMutation,
   useStartIntegrationOAuthMutation,
@@ -394,6 +406,11 @@ export {
   useResolveDiffCommentMutation,
 } from './query-domains/diffComments';
 export {
+  type FileSystemBrowseEntry,
+  type FileSystemBrowseResult,
+  useFileSystemBrowseQuery,
+} from './query-domains/fileSystemBrowse';
+export {
   type AcceptFlowExceptionInput,
   acceptFlowException,
   type EvaluateFlowGateInput,
@@ -451,6 +468,7 @@ export {
   actOnNotification,
   clearNotificationActivity,
   clearNotifications,
+  completeInboxUpdate,
   dismissNotification,
   fetchNotifications,
   LIVE_NOTIFICATION_STATUSES,
@@ -941,6 +959,7 @@ export {
   fetchTaskReviewItem,
   fetchTaskReviewThread,
   fetchTaskWalkthroughPage,
+  sharedAnswerReviewQueryKey,
   TASK_REVIEW_OPENING_PREVIEW_CHARS,
   type TaskCapture,
   type TaskCaptureBrowserSession,
@@ -1025,6 +1044,7 @@ export {
   type StartTaskFromWorkItemResult,
   startTaskFromWorkItem,
   type TaskWorkItemObservationResponse,
+  useFlowFleetAssignments,
   useStartTaskFromWorkItemMutation,
   useTaskWorkItemQuery,
   useWorkItemClaimQuery,

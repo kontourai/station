@@ -56,7 +56,7 @@ IDs below let results survive thread/context changes without copying live status
 ### Routes, panes and settings
 
 The [destination registry](../../src-ui/src/app-shell/destination-registry.ts) owns
-root destinations and advertisement. Include Home, Agents, Skills (`/guidance`),
+root destinations and advertisement. Include Home, Agents, Skills (`/skills`),
 Connections, Registry, Plugins, Notifications, Automations, Developer, Appearance,
 Settings and Profile. Activity is a region surface with a canonical deep link.
 The [domain parser](../../src-ui/src/app-shell/routing.ts) also owns Agent and
@@ -64,9 +64,9 @@ connection children, project creation/editing/layouts/panes, Task and Board URLs
 Include legacy redirects and browser Back/Forward; palette aliases are entry
 paths, not additional features.
 
-The catalogue's categories are Agents, Skills, Integrations, Plugins (Apps ›
-Discover), Layouts and Kits, each a page of its own; marketplace sources and installed-state queries are separate
-failure/retry owners. A catalog response is not proof of installation or use.
+Include Apps › Discover, the Skills Browse tab, the From the list tab in Add tool
+server, Layouts and Kits. Check marketplace-source and installed-state query
+failures and retries separately. A catalog response only establishes discovery.
 
 The [built-in renderer registry](../../src-ui/src/workspace-panes/builtinWorkspacePaneRegistry.tsx)
 and resolved pane catalog route Chat, Task editor/conversation, Coding/files/diff/
@@ -102,12 +102,14 @@ and retained cancellation/audit where applicable. Catalog membership is not acce
 | Browser/Device | Browser experience/artifacts, Device developer loop and Codex-bound Browser/Device tools |
 | Extensions | Plugin recovery inventory, visual skills and chat apps; CLI/API recovery inventory differs from activation recovery UI |
 | Knowledge | Local speech, walkthroughs, reviewed learning lifecycle and host-image consumers; host-image binding was enabled by default in the inventory revision |
-| Automation | GitHub observations/actions, isolated repairs, workload budget settings and Project supervision; general management UI remains designed where no caller exists |
+| Automation | GitHub observations/actions, isolated repairs and Project supervision; general management UI remains designed where no caller exists |
 | Attention/Connections | Attention snooze, reviewed usage tariffs and fleet consumer probes |
 | Workspace/Preferences | Global find across the header, command shortcut and Project Search; Device developer tools plus independent flow, readiness, trust, sheet gesture and Station route switches |
 
-Knowledge coordinates source/asset trust consumers; Extensions owns
-`integration-content-trust` and `visual-skills`. Experimental read-only S3
+For workload budgets, verify the [owner's editor](../user/settings.md#workload-memory-budgets)
+with Developer tools on and the cleanup notice with it off. Knowledge coordinates
+source and asset trust. Extensions owns `integration-content-trust` and visual
+skills. Visual skills graduated in #6300. Experimental read-only S3
 sources require their explicit environment opt-in and separate AWS acceptance;
 no provisioning is authorized by this campaign. Library and Meeting Notes are
 installable examples, not unconditional built-in pages. Meeting Notes compile

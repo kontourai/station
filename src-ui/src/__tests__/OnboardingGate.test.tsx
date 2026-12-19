@@ -34,6 +34,8 @@ import { SHARING_LABELS } from '../components/UsageSharingChoices';
 import { BANNER_IDS, bannerStore } from '../contexts/banner-store';
 import type { ToastOptions } from '../contexts/ToastContext';
 import type { BundledServerStatus } from '../platform/native';
+import type { LocalServiceOffer } from '../platform/native/localServiceOffer';
+import { invokeTauri } from '../platform/native/tauriInvoke';
 
 function StationDetailsSurface() {
   useEffect(() => openStationDetails());
@@ -209,6 +211,23 @@ vi.mock('../platform/native/tauriInvoke', () => ({
   invokeTauri: vi.fn(),
 }));
 
+// The shell's offer of a Station already running on this computer. Its IPC
+// adapter has its own suite; here the gate's routing is under test.
+let localServiceOffer: LocalServiceOffer | null = null;
+const connectLocalServiceMock = vi.fn(
+  (): Promise<string> => Promise.resolve('this-computer'),
+);
+vi.mock('../platform/native/localServiceOffer', () => ({
+  useLocalServiceOffer: () => [
+    localServiceOffer,
+    async () => localServiceOffer,
+  ],
+  connectLocalService: () => connectLocalServiceMock(),
+}));
+const setActiveConnectionMock = vi.fn(
+  (_id: string): Promise<void> => Promise.resolve(),
+);
+
 vi.mock('../platform/useBundledServerStatus', () => ({
   useBundledServerStatus: () => bundledStatus,
   restartBundledServer: () => restartBundledServerMock(),
@@ -256,7 +275,7 @@ vi.mock('@kontourai/station-connect', async (importOriginal) => {
       credentialAuthorityGeneration: () => 0,
       captureCredentialEvidence: () => null,
       isCredentialEvidenceCurrent: () => false,
-      setActiveConnection: async () => {},
+      setActiveConnection: (id: string) => setActiveConnectionMock(id),
     }),
     attemptLocalSelfProvisionOnce: (
       ...args: Parameters<typeof attemptLocalSelfProvisionOnceMock>
@@ -292,6 +311,11 @@ vi.mock('@kontourai/station-connect', async (importOriginal) => {
             {pairingClientChannel ?? ''}
           </output>
           {pairingLinkError && <div role="alert">{pairingLinkError}</div>}
+          {props.onConnectStation && (
+            <button type="button" onClick={props.onConnectStation}>
+              Connect a Station
+            </button>
+          )}
           {listFooterContent}
           {onRestartInjectedConnection && (
             <button
@@ -373,6 +397,26 @@ vi.mock('../lib/compatibilityLoader', async (importOriginal) => {
         : actual.checkHostCompatibility(...args),
   };
 });
+vi.mock('../views/connections-hub/ConnectStationDialog', () => ({
+  ConnectStationDialog: ({
+    isOpen,
+    onApprovalPending,
+    deviceRequestOutcome,
+  }: import('../views/connections-hub/ConnectStationDialog').ConnectStationDialogProps) =>
+    isOpen ? (
+      <>
+        <button
+          type="button"
+          onClick={() => onApprovalPending(approvalHandoff.pending!)}
+        >
+          Submit Station request
+        </button>
+        <output data-testid="station-setup-completed">
+          {JSON.stringify(deviceRequestOutcome)}
+        </output>
+      </>
+    ) : null,
+}));
 vi.mock('../components/PendingPairingReconciler', async () => {
   const { createElement, useEffect } = await import('react');
   const FixtureReconciler = ({
@@ -535,6 +579,11 @@ function createStatus(overrides: Partial<SystemStatus> = {}): SystemStatus {
 
 describe('OnboardingGate', () => {
   beforeEach(() => {
+    vi.mocked(invokeTauri).mockReset();
+    localServiceOffer = null;
+    connectLocalServiceMock.mockReset();
+    connectLocalServiceMock.mockResolvedValue('this-computer');
+    setActiveConnectionMock.mockClear();
     renderRealConnectionManager = false;
     realTelemetryDisclosure = false;
     resetUsageTelemetryDisclosureDismissal();
@@ -901,6 +950,223 @@ describe('OnboardingGate', () => {
     expect(navigate).not.toHaveBeenCalled();
   });
 
+  test('desktop setup can be skipped, retried and restarted later without blocking remote pairing', async () => {
+    platformProfile = {
+      ...platformProfile,
+      isTauri: true,
+      target: 'macos',
+      isDesktop: true,
+    };
+    const setup = vi.mocked(invokeTauri);
+    setup
+      .mockResolvedValueOnce('welcome')
+      .mockResolvedValueOnce('skipped')
+      .mockRejectedValueOnce('Connect to the internet and try again.')
+      .mockResolvedValueOnce('ready');
+    render(
+      <OnboardingGate>
+        <div>App</div>
+      </OnboardingGate>,
+    );
+    expect(
+      await screen.findByRole('button', { name: 'Set up on this computer' }),
+    ).toBeTruthy();
+    expect(setup).toHaveBeenCalledExactlyOnceWith('desktop_setup', {
+      action: 'status',
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Skip for now' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(setup).toHaveBeenLastCalledWith('desktop_setup', { action: 'skip' });
+    act(() => openConnectionsModal({ mode: 'list' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Connect a Station' }));
+    const install = await screen.findByRole('button', {
+      name: 'Set up on this computer',
+    });
+    fireEvent.click(install);
+    expect(
+      await screen.findByText('Connect to the internet and try again.'),
+    ).toBeTruthy();
+    expect(setup).toHaveBeenLastCalledWith('desktop_setup', {
+      action: 'install',
+    });
+    fireEvent.click(install);
+    expect(
+      await screen.findByRole('button', { name: 'Restart Station' }),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Later' }));
+    act(() => openConnectionsModal({ mode: 'list' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Connect a Station' }));
+    expect(
+      await screen.findByRole('button', { name: 'Submit Station request' }),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole('button', { name: 'Restart Station' }),
+    ).toBeNull();
+    expect(setup).toHaveBeenCalledTimes(4);
+  });
+
+  test('an app without local setup offers the Station already running and selects it after one click', async () => {
+    platformProfile = {
+      ...platformProfile,
+      isTauri: true,
+      target: 'macos',
+      isDesktop: true,
+    };
+    vi.mocked(invokeTauri).mockResolvedValue('unavailable');
+    localServiceOffer = { state: 'available' };
+    render(
+      <OnboardingGate>
+        <div>App</div>
+      </OnboardingGate>,
+    );
+    const use = await screen.findByRole('button', {
+      name: 'Use the Station already running on this computer',
+    });
+    // A second local host would contend for the same home.
+    expect(
+      screen.queryByRole('button', { name: 'Set up on this computer' }),
+    ).toBeNull();
+    expect(screen.queryByRole('switch')).toBeNull();
+    fireEvent.click(use);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(connectLocalServiceMock).toHaveBeenCalledOnce();
+    expect(nativeProfileRefreshMock).toHaveBeenCalled();
+    expect(setActiveConnectionMock).toHaveBeenCalledExactlyOnceWith(
+      'station-profile:this-computer',
+    );
+    // Closing records no setup choice: this app has none to record.
+    expect(invokeTauri).not.toHaveBeenCalledWith('desktop_setup', {
+      action: 'skip',
+    });
+  });
+
+  test('skip, then Add Station, reaches the same running-Station choice and shows a refusal as a state', async () => {
+    platformProfile = {
+      ...platformProfile,
+      isTauri: true,
+      target: 'macos',
+      isDesktop: true,
+    };
+    vi.mocked(invokeTauri).mockImplementation(async (_command, args) =>
+      (args as { action?: string } | undefined)?.action === 'skip'
+        ? 'skipped'
+        : 'welcome',
+    );
+    localServiceOffer = { state: 'available' };
+    connectLocalServiceMock.mockRejectedValueOnce(
+      'Station couldn’t confirm the Station on this computer. Run “station service stop”, then “station service start”.',
+    );
+    render(
+      <OnboardingGate>
+        <div>App</div>
+      </OnboardingGate>,
+    );
+    await screen.findByRole('button', {
+      name: 'Use the Station already running on this computer',
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Skip for now' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(connectLocalServiceMock).not.toHaveBeenCalled();
+
+    act(() => openConnectionsModal({ mode: 'list' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Connect a Station' }));
+    const use = await screen.findByRole('button', {
+      name: 'Use the Station already running on this computer',
+    });
+    expect(screen.getByRole('dialog', { name: 'Add a Station' })).toBeTruthy();
+    fireEvent.click(use);
+    expect(
+      await screen.findByText(
+        'Station couldn’t confirm the Station on this computer. Run “station service stop”, then “station service start”.',
+      ),
+    ).toBeTruthy();
+    expect(setActiveConnectionMock).not.toHaveBeenCalled();
+    fireEvent.click(use);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(setActiveConnectionMock).toHaveBeenCalledExactlyOnceWith(
+      'station-profile:this-computer',
+    );
+  });
+
+  test('a pending approval keeps its status while Connect a Station opens remote setup', async () => {
+    platformProfile = {
+      ...platformProfile,
+      isTauri: true,
+      target: 'macos',
+      isDesktop: true,
+    };
+    vi.mocked(invokeTauri).mockResolvedValueOnce('welcome');
+    approvalHandoff.pending = {
+      endpoint: 'https://notes.test',
+      requestId: 'pending-device',
+      requestKind: 'direct',
+      offerId: 'offer',
+      proof: 'one-time',
+      expiresAt: Date.now() + 60_000,
+      browserSession: false,
+      targetConnectionId: 'notes',
+      targetConnectionLabel: 'Notes',
+    };
+    render(
+      <OnboardingGate>
+        <div>App</div>
+      </OnboardingGate>,
+    );
+    await screen.findByRole('button', { name: 'Set up on this computer' });
+    act(() => openConnectionsModal({ mode: 'list' }));
+    fireEvent.click(screen.getByTestId('cm-approval-pending'));
+    const pending = expect.objectContaining({
+      message: expect.stringContaining('Waiting for approval on Notes'),
+    });
+    expect(bannerStore.getSnapshot()).toContainEqual(pending);
+    fireEvent.click(screen.getByRole('button', { name: 'Connect a Station' }));
+    expect(
+      await screen.findByRole('button', { name: 'Submit Station request' }),
+    ).toBeTruthy();
+    expect(bannerStore.getSnapshot()).toContainEqual(pending);
+    expect(invokeTauri).toHaveBeenCalledExactlyOnceWith('desktop_setup', {
+      action: 'status',
+    });
+  });
+
+  test('a saved desktop Station bypasses first run and remains intact when adding a local Station', async () => {
+    platformProfile = {
+      ...platformProfile,
+      isTauri: true,
+      target: 'windows',
+      isDesktop: true,
+    };
+    const remote = Object.freeze({
+      id: 'studio',
+      name: 'Studio',
+      environmentId: 'saved',
+      credentialState: 'saved',
+    });
+    connections = [remote];
+    vi.mocked(invokeTauri)
+      .mockResolvedValueOnce('welcome')
+      .mockResolvedValueOnce('ready');
+    render(
+      <OnboardingGate>
+        <div>App</div>
+      </OnboardingGate>,
+    );
+    await act(async () => {});
+    expect(screen.queryByRole('dialog')).toBeNull();
+    act(() => openConnectionsModal({ mode: 'desktop-setup' }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Set up on this computer' }),
+    );
+    expect(
+      await screen.findByRole('button', { name: 'Restart Station' }),
+    ).toBeTruthy();
+    expect(connections).toEqual([remote]);
+    expect(invokeTauri).toHaveBeenCalledTimes(2);
+    expect(invokeTauri).toHaveBeenLastCalledWith('desktop_setup', {
+      action: 'install',
+    });
+  });
+
   test('keeps one connection modal owner above the app shell', () => {
     currentStatus = chatReadyStatus();
     render(
@@ -914,7 +1180,7 @@ describe('OnboardingGate', () => {
     expect(screen.getByText('Connection manager: list')).toBeTruthy();
   });
 
-  test('extension management belongs only to the current saved Station row', () => {
+  test('extension management belongs only to the current saved Station row', async () => {
     currentStatus = chatReadyStatus();
     platformProfile = {
       ...platformProfile,
@@ -948,8 +1214,13 @@ describe('OnboardingGate', () => {
       throw new Error('Station details callback missing');
     expect(renderHostConnectionDetails(other)).toBeNull();
     render(renderHostConnectionDetails(current));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Review and enable' }),
+    );
     expect(
-      screen.getByRole('button', { name: 'Review and enable' }),
+      screen.getByRole('dialog', {
+        name: 'Allow extensions from Tailnet Station?',
+      }),
     ).toBeTruthy();
   });
 
@@ -1033,6 +1304,57 @@ describe('OnboardingGate', () => {
 
     expect(screen.getByText('Connection manager: pair-device')).toBeTruthy();
   });
+
+  test.each([true, false])(
+    'reports only a completed Device request to the open Station dialog (approved %s)',
+    async (approved) => {
+      currentStatus = chatReadyStatus();
+      pairingReconcilerSucceeded = approved;
+      if (!approved)
+        pairingReconcilerOutcome = {
+          title: 'Request declined',
+          message: 'The Station declined the request.',
+        };
+      const endpoint = 'https://destination.test';
+      const requestId = 'second-device-request';
+      approvalHandoff.pending = {
+        endpoint,
+        requestId,
+        requestKind: 'direct',
+        offerId: 'offer',
+        proof: 'one-time',
+        expiresAt: Date.now() + 60_000,
+        browserSession: false,
+        targetConnectionId: 'notes',
+        targetConnectionLabel: 'Notes',
+      };
+      openConnectionsModal({ mode: 'connect-station' });
+      render(
+        <OnboardingGate>
+          <div>App</div>
+        </OnboardingGate>,
+      );
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Submit Station request' }),
+      );
+      await waitFor(() =>
+        expect(
+          JSON.parse(
+            screen.getByTestId('station-setup-completed').textContent || 'null',
+          ),
+        ).toEqual(
+          approved
+            ? { endpoint, requestId, status: 'saved' }
+            : {
+                endpoint,
+                requestId,
+                status: 'failed',
+                message: 'The Station declined the request.',
+              },
+        ),
+      );
+    },
+  );
 
   test('opens only the account request named by the Connections event', async () => {
     currentStatus = chatReadyStatus();

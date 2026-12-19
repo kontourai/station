@@ -1,9 +1,15 @@
-import { type SemanticTone, toneForValue } from '@kontourai/ui/react';
+import { type SemanticTone, Spinner, toneForValue } from '@kontourai/ui/react';
 import type { ReactNode } from 'react';
 import { StatusChipFrame } from './StatusChipFrame';
+import { LiveStatusGlyph, workStatusGlyph } from './status/LiveStatusGlyph';
 
 /** The tones are the kit's, which the app's status data already speaks. */
 type StatusChipTone = SemanticTone;
+
+// Keep the setup and connection spinner in the same chunk as the status chip.
+export function StatusSpinner({ label }: { label: string }) {
+  return <Spinner size={16} label={label} />;
+}
 
 /**
  * The one chip for a state a screen says in a sentence-case word or two
@@ -24,19 +30,33 @@ type StatusChipTone = SemanticTone;
 export function StatusChip({
   tone,
   running = false,
+  workStatus,
+  role,
   className,
   children,
 }: {
   /** Left out, the tone is read from the words, as the kit's `Badge` did. */
   tone?: StatusChipTone;
   running?: boolean;
+  /** The lifecycle word for a chat, run, or Task. */
+  workStatus?: string;
+  /** `status` for a chip that appears after an action, so it is announced. */
+  role?: 'status';
   className?: string;
   children: ReactNode;
 }) {
   const resolved =
     tone ?? (typeof children === 'string' ? toneForValue(children) : 'neutral');
+  const kind =
+    workStatus === undefined ? undefined : workStatusGlyph(workStatus);
   return (
-    <StatusChipFrame tone={resolved} running={running} className={className}>
+    <StatusChipFrame
+      tone={resolved}
+      running={running}
+      glyph={kind && <LiveStatusGlyph kind={kind} animate={false} />}
+      role={role}
+      className={className}
+    >
       {children}
     </StatusChipFrame>
   );

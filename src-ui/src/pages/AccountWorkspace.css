@@ -1,0 +1,364 @@
+.account-workspace {
+  max-width: 64rem;
+  margin-inline: auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+  --account-ink: color-mix(in srgb, var(--st-accent) 72%, var(--k-text));
+  --account-wash: color-mix(in srgb, var(--st-accent) 8%, var(--k-panel));
+  gap: var(--k-space-3);
+  padding-block: 0;
+}
+.account-workspace :is(h1, h2, p) {
+  margin: 0;
+}
+.account-workspace h2 {
+  font-size: var(--k-text-lg);
+}
+.account-workspace .profile-card {
+  padding: clamp(var(--k-space-2), 2vw, var(--k-space-5));
+  display: grid;
+  gap: var(--k-space-3);
+  grid-template-columns: minmax(0, 1fr);
+}
+.account-workspace details:not([open]) {
+  display: block;
+}
+.account-workspace summary {
+  cursor: pointer;
+}
+.account-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--k-space-2);
+}
+.account-workspace input:not([type="checkbox"], .control) {
+  background: var(--k-panel);
+  color: var(--k-text);
+  border: 1px solid var(--k-line);
+  border-radius: var(--k-radius-md);
+  padding: var(--k-space-2);
+  max-width: 100%;
+  min-height: 44px;
+}
+.account-records {
+  padding: 0;
+  margin: 0;
+  max-height: 32rem;
+  overflow: auto;
+}
+.account-records li {
+  display: grid;
+  grid-template-columns: auto 1fr minmax(4rem, auto);
+  align-items: center;
+  gap: var(--k-space-3);
+  padding-block: var(--k-space-3);
+  border-bottom: 1px solid var(--k-line);
+  font-variant-numeric: tabular-nums;
+}
+.account-records[data-compact="true"] li {
+  padding-block: var(--k-space-1);
+}
+.account-records meter {
+  width: 100%;
+  min-width: 0;
+}
+.account-preferences {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-space-3);
+  max-width: 40rem;
+  padding: 0 var(--k-space-4) var(--k-space-4);
+  margin-block-start: var(--k-space-3);
+}
+.account-preferences label[for="account-name"] {
+  flex: 2 1 20rem;
+}
+.account-preferences label[for="account-avatar"] {
+  flex: 1 1 11rem;
+}
+.account-preferences label {
+  flex-basis: 100%;
+  display: grid;
+  gap: var(--k-space-1);
+  min-width: 0;
+}
+.account-banner {
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-4);
+  padding: var(--k-space-4);
+  border-radius: var(--k-radius-md);
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: var(--account-wash);
+  border: 1px solid color-mix(in srgb, var(--st-accent) 20%, var(--k-line));
+}
+.account-banner small,
+.account-workspace > small,
+.account-dates,
+.account-links p {
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+.account-banner h2 {
+  text-wrap: balance;
+  font-size: var(--k-text-xl);
+  line-height: 1.3;
+}
+.account-banner .account-avatar,
+.account-scope-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  background: var(--st-accent);
+  color: var(--st-on-accent);
+  width: 48px;
+  height: 48px;
+  border-radius: var(--k-radius-md);
+  font-size: var(--st-hero);
+  box-shadow: var(--st-elev-1);
+}
+.account-banner .account-avatar {
+  border: 1px solid var(--k-line);
+  border-radius: 50%;
+  width: 64px;
+  height: 64px;
+  font-weight: 600;
+}
+.account-views {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.4rem), 1fr));
+  gap: var(--k-space-1);
+  padding: var(--k-space-1);
+  background: var(--k-panel);
+  border-radius: var(--k-radius-md);
+  border: 1px solid var(--k-line);
+}
+.account-views:has(> :nth-child(4):last-child) {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 4.9rem), 1fr));
+}
+.account-views button[aria-pressed] {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--k-space-1);
+  white-space: normal;
+  min-width: 0;
+  padding: var(--k-space-2) var(--k-space-1);
+  min-height: 62px;
+  font-size: var(--k-text-sm);
+  text-align: center;
+  line-height: 1.15;
+}
+.account-views button svg {
+  width: 19px;
+  height: 19px;
+}
+.account-views button[aria-pressed="false"] svg,
+.account-links svg,
+.account-customize summary svg {
+  color: var(--account-ink);
+}
+.account-workspace .account-links button {
+  padding-inline: 0;
+  display: flex;
+  justify-content: flex-start;
+  gap: var(--k-space-3);
+  border-top: 1px solid var(--k-line);
+  border-radius: 0;
+}
+.account-links p svg {
+  flex: none;
+}
+.account-links button span {
+  flex: 1;
+  text-align: start;
+}
+.account-links svg,
+.account-customize svg {
+  width: 18px;
+  height: 18px;
+}
+.account-workspace .account-links,
+.account-workspace .account-identity,
+.account-workspace .account-summary {
+  padding: var(--k-space-4);
+}
+.account-links p,
+.account-dates,
+.account-customize summary {
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-2);
+}
+.account-links p {
+  gap: var(--k-space-3);
+}
+.account-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: var(--k-space-3);
+}
+.account-filters label {
+  display: grid;
+  gap: var(--k-space-1);
+  font-size: var(--k-text-sm);
+  color: var(--k-text-muted);
+  min-width: 0;
+}
+.account-filters label > * {
+  min-width: 0;
+  width: 100%;
+}
+.account-workspace .account-customize {
+  padding: 0 var(--k-space-3);
+  background: var(--account-wash);
+  border-color: transparent;
+}
+.account-customize summary {
+  font-weight: 500;
+  font-size: var(--k-text-sm);
+  min-height: 44px;
+}
+.account-customize summary::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg);
+  margin-inline-start: auto;
+}
+.account-customize[open] summary::after {
+  transform: rotate(225deg);
+}
+.account-customize .account-line label:first-child {
+  margin-inline-end: auto;
+}
+.account-customize[open] {
+  padding-block-end: var(--k-space-3);
+}
+.account-strip {
+  margin: 0;
+  display: grid;
+  gap: var(--k-space-2);
+}
+.account-strip figcaption {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--k-space-2);
+  font-size: var(--k-text-sm);
+  flex-wrap: wrap;
+}
+.account-strip figcaption span {
+  color: var(--k-text-muted);
+}
+.account-strip div {
+  display: flex;
+  gap: var(--k-space-1);
+}
+.account-strip div span {
+  flex: 1;
+  height: 24px;
+  border-radius: var(--st-radius-control);
+  background: var(--k-line);
+}
+.account-strip div span[data-measured="true"] {
+  background: var(--st-accent);
+}
+
+.account-workspace .account-summary > .usage-stats-cards {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 6rem), 1fr));
+  gap: var(--k-space-1);
+}
+.account-workspace .account-summary > .usage-stats-cards .usage-stat-card {
+  background: var(--account-wash);
+  border: 0;
+  border-radius: var(--k-radius-sm);
+  padding: var(--k-space-3) var(--k-space-1);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.account-summary > .usage-stats-cards .usage-stat-value {
+  font-size: var(--k-text-lg);
+}
+.account-banner::before,
+.account-banner::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  width: 9rem;
+  aspect-ratio: 1;
+  border: 14px double color-mix(in srgb, var(--st-accent) 13%, transparent);
+  border-radius: 50%;
+  inset-inline-end: 0;
+  bottom: 0;
+  transform: translate(45%, 58%);
+}
+.account-banner::after {
+  width: 5rem;
+}
+.account-workspace .account-identity {
+  padding: 0;
+  gap: 0;
+}
+.account-identity .account-banner {
+  border-radius: 0;
+  border: 0;
+}
+.account-identity summary {
+  min-height: 44px;
+  padding: var(--k-space-3) var(--k-space-4);
+}
+.account-identity details > p {
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+  padding-inline: var(--k-space-4);
+}
+.account-preferences :is(.control, .select) {
+  width: 100%;
+  min-width: 0;
+}
+
+.account-role {
+  margin-inline-start: auto;
+  padding: var(--k-space-1) var(--k-space-3);
+  border-radius: var(--k-radius-md);
+  background: var(--k-panel);
+  font-size: var(--k-text-sm);
+  font-weight: 600;
+}
+.account-stations {
+  padding: var(--k-space-3);
+  border: 1px solid var(--k-line);
+  border-radius: var(--k-radius-md);
+}
+.account-stations summary {
+  font-weight: 600;
+}
+.account-stations ul {
+  margin: 0;
+  padding: 0;
+}
+.account-stations li {
+  border-top: 1px solid var(--k-line);
+  padding-block: var(--k-space-2);
+}
+.account-stations li div {
+  flex: 1;
+  min-width: 0;
+}
+.account-stations small,
+.account-stations p {
+  display: block;
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+.account-stations p {
+  padding-block: var(--k-space-2);
+}

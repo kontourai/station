@@ -60,6 +60,7 @@ const mocks = vi.hoisted(() => ({
   // that never answered.
   pluginsError: undefined as unknown,
   pluginsData: [] as unknown[],
+  projectViews: [] as unknown[],
   refetchPlugins: vi.fn(),
   selectedId: null as string | null,
   selectPlugin: vi.fn(),
@@ -82,12 +83,14 @@ const mocks = vi.hoisted(() => ({
   toast: null as null | { showToast: ReturnType<typeof vi.fn> },
 }));
 
-vi.mock('@tanstack/react-query', () => ({
+vi.mock('@tanstack/react-query', async (original) => ({
+  ...(await original<typeof import('@tanstack/react-query')>()),
   useQueryClient: () => mocks.queryClient,
 }));
 
 vi.mock('../contexts/ApiBaseContext', () => ({
   useApiBase: () => ({ apiBase: 'http://api.test' }),
+  useHostRequestAuthorityScope: () => undefined,
 }));
 
 vi.mock('../contexts/NavigationContext', () => ({
@@ -139,7 +142,8 @@ vi.mock('@kontourai/station-sdk', () => ({
   usePluginChangelogQuery: () => ({ data: null }),
   usePluginInstallMutation: () => ({
     isPending: false,
-    mutate: mocks.installMutate,
+    mutateAsync: async (...args: unknown[]) =>
+      mocks.installMutate(...args) ?? {},
   }),
   usePluginPreviewMutation: () => ({
     isPending: false,
@@ -147,7 +151,10 @@ vi.mock('@kontourai/station-sdk', () => ({
   }),
   usePluginProvidersQuery: () => ({ data: undefined, isLoading: false }),
   usePluginProviderToggleMutation: () => ({ mutate: vi.fn() }),
-  usePluginRemoveMutation: () => ({ mutate: mocks.removeMutate }),
+  usePluginRemoveMutation: () => ({
+    mutateAsync: async (...args: unknown[]) =>
+      mocks.removeMutate(...args) ?? {},
+  }),
   useRemovePluginPaneAppsMutation: () => ({ mutate: mocks.removeAppsMutate }),
   usePluginLifecycleProposalQuery: (id: string | null | undefined) => {
     mocks.proposalQueryIds.push(id);
@@ -156,6 +163,10 @@ vi.mock('@kontourai/station-sdk', () => ({
       : { data: undefined, error: null };
   },
   usePluginSettingsMutation: () => ({ mutate: vi.fn() }),
+  useProjectLayoutsQuery: (slug: string) => ({
+    data: slug === 'demo' ? mocks.projectViews : [],
+  }),
+  usePersonalLayoutsQuery: () => ({ data: [] }),
   usePluginSettingsQuery: () => ({ data: undefined }),
   usePluginsQuery: () => ({
     data: mocks.pluginsData,
@@ -163,7 +174,10 @@ vi.mock('@kontourai/station-sdk', () => ({
     isLoading: false,
     refetch: mocks.refetchPlugins,
   }),
-  usePluginUpdateMutation: () => ({ mutate: mocks.updateMutate }),
+  usePluginUpdateMutation: () => ({
+    mutateAsync: async (...args: unknown[]) =>
+      mocks.updateMutate(...args) ?? {},
+  }),
   usePluginUpdateCheckQuery: () => ({
     data: { status: 'complete', updates: [] },
   }),
@@ -208,6 +222,7 @@ describe('usePluginManagementViewModel', () => {
     mocks.installOnSuccess = null;
     mocks.pluginsError = undefined;
     mocks.pluginsData = [];
+    mocks.projectViews = [];
     mocks.selectedId = null;
     mocks.selectPlugin.mockReset();
     mocks.deselectPlugin.mockReset();
@@ -244,6 +259,21 @@ describe('usePluginManagementViewModel', () => {
       displayName: 'Getting Started Starter',
       layout: { slug: 'getting-started' },
     };
+
+    test('opens the actual existing view in the only project without creating another copy', () => {
+      mocks.projects = [{ slug: 'demo', name: 'Demo' }];
+      mocks.pluginsData = [starter];
+      mocks.selectedId = starter.name;
+      mocks.projectViews = [
+        { plugin: 'different-plugin', name: 'Other', slug: 'other' },
+        { plugin: starter.name, name: 'Planning', slug: 'renamed-2' },
+      ];
+      const { result } = renderHook(() => usePluginManagementViewModel());
+      expect(result.current.projectViews).toHaveLength(1);
+      result.current.projectViews[0].open();
+      expect(mocks.setLayout).toHaveBeenCalledWith('demo', 'renamed-2');
+      expect(mocks.addLayoutFromPlugin).not.toHaveBeenCalled();
+    });
 
     test('adds straight to the only project and opens it, without asking', async () => {
       mocks.projects = [{ slug: 'demo', name: 'Demo' }];

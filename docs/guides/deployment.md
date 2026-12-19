@@ -372,6 +372,14 @@ server {
 }
 ```
 
+If you offer [OpenID Connect sign-in](deployment-authentication.md#optional-oidc-choices-with-local-accounts),
+forward `/api/account-auth/callback/<provider-id>` to Station’s UI listener
+with the original path, query and cookies. Exclude callback queries from
+access logs. A successful sign-in redirects the browser to `/account`, where
+an invited person can accept the invitation. If they see the Device pairing
+page at the callback address, check for a proxy rule that serves `index.html`
+for all browser navigations.
+
 Upgrade headers alone do not route a request to another listener. In the current
 voice path, the client asks the backend for its voice port and connects to that
 port on the selected API host. A secure public page therefore needs a supported
@@ -824,6 +832,8 @@ An absent setting falls back to `STATION_TRUSTED_CONSENT_ORIGIN`; an explicitly
 saved empty setting selects automatic discovery instead of that fallback.
 An origin discovered as an app mapping is refused for the approval role.
 Disabling the preview restores the legacy startup environment/HTTP behavior.
+The operator can still clear a saved origin while the preview is off, for
+example with **Reset Station settings**, so it does not return with the preview.
 Publication status reports discovery/configuration, not proof of reachability.
 
 Create or repair Serve mappings on the Station host: the browser neither

@@ -41,13 +41,17 @@ export function AutomationPage({ name }: { name: string }) {
     refetch: refetchJobs,
     isFetching,
   } = useSchedulerJobs();
-  const job = jobs?.find((candidate) => candidate.name === name);
+  const url = new URLSearchParams(window.location.search);
+  const jobId = url.get('jobId');
+  const job = jobs?.find(
+    (candidate) =>
+      candidate.name === name &&
+      (jobId === null || candidate.unattendedPrincipal?.jobId === jobId),
+  );
   const backToList = useCallback(() => navigate('/automations'), [navigate]);
   // Taken as the page arrives, before the automation or its runs have been
   // read, so a person using the page meanwhile is known to the run's focus.
-  const linkArrival = useLinkArrival(
-    new URLSearchParams(window.location.search).get('run'),
-  );
+  const linkArrival = useLinkArrival(url.get('run'));
 
   if (isLoading) return <SkeletonBlock count={4} label="Loading automation" />;
   // A read that fails while the automation is already held keeps showing it:

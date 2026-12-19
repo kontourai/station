@@ -107,10 +107,12 @@ function FallbackLayout() {
 
 function renderSingleTab(
   component: LayoutDefinition['tabs'][number]['component'],
+  plugin?: string,
 ) {
   const layout: LayoutDefinition = {
     name: 'Dispatch Test Layout',
     slug: 'dispatch-test',
+    plugin,
     tabs: [
       {
         id: 'main',
@@ -189,7 +191,10 @@ describe('LayoutRenderer component dispatch', () => {
     ).toBeNull();
   });
 
-  test('names the remote-isolation refusal for a plugin view instead of claiming it is uninstalled', () => {
+  test.each([
+    'knowledge-sources',
+    { kind: 'plugin-component' as const, name: 'knowledge-sources' },
+  ])('offers extension review in a blocked app tab (%j)', (component) => {
     // The plugin IS installed server-side; its bundle was refused by policy.
     // The slot names that refusal and reviews access in place.
     registryLoadStatus = {
@@ -199,7 +204,7 @@ describe('LayoutRenderer component dispatch', () => {
     };
     getLayoutMock.mockReturnValue(undefined);
 
-    renderSingleTab('knowledge-sources');
+    renderSingleTab(component);
 
     expect(screen.getByText('Extensions are off on this device')).toBeTruthy();
     expect(
@@ -243,7 +248,36 @@ describe('LayoutRenderer component dispatch', () => {
     expect(reloadMock).toHaveBeenCalledTimes(1);
   });
 
-  test('keeps the uninstalled wording when only some plugin bundles failed', () => {
+  test.each([
+    {
+      component: { kind: 'plugin-component' as const, name: 'demo-workspace' },
+      plugin: undefined,
+    },
+    { component: 'capture', plugin: 'demo' },
+  ])(
+    'retries a failed app and renders its recovered tab ($component)',
+    ({ component, plugin }) => {
+      reloadMock.mockReset();
+      registryLoadStatus = {
+        state: 'degraded',
+        failedPluginNames: ['demo'],
+        failure: 'bundle-load-failure',
+      };
+      renderSingleTab(component, plugin);
+      expect(screen.queryByText('Unsupported layout tab')).toBeNull();
+      expect(screen.getByText(/check for a Station update/)).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+      expect(reloadMock).toHaveBeenCalledTimes(1);
+      act(() => {
+        registryLoadStatus = { state: 'ready', failedPluginNames: [] };
+        getLayoutMock.mockReturnValue(PluginLayout);
+        notifyRegistryListeners();
+      });
+      expect(screen.getByText('Plugin layout rendered')).toBeTruthy();
+    },
+  );
+
+  test('keeps the uninstalled wording when a different plugin failed', () => {
     registryLoadStatus = {
       state: 'degraded',
       failedPluginNames: ['other-plugin'],
@@ -251,7 +285,7 @@ describe('LayoutRenderer component dispatch', () => {
     };
     getLayoutMock.mockReturnValue(undefined);
 
-    renderSingleTab('knowledge-sources');
+    renderSingleTab('knowledge-sources', 'knowledge');
 
     expect(
       screen.getByText(

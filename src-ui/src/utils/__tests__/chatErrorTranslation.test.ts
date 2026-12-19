@@ -1,3 +1,4 @@
+import { translateProjectedRuntimeError } from '../historyChatError';
 // @vitest-environment jsdom
 
 import {
@@ -9,12 +10,11 @@ import {
   MUSE_TURN_IDLE_TIMEOUT_CODE,
   MUSE_TURN_TOTAL_TIMEOUT_CODE,
 } from '@kontourai/station-contracts/provider';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, test } from 'vitest';
 import {
   formatChatErrorDisplay,
   SESSION_START_INDETERMINATE_CODE,
   translateChatError,
-  translateProjectedRuntimeError,
 } from '../chatErrorTranslation';
 import { describeProviderDefaultFailure } from '../providerDefaultFailure';
 
@@ -875,10 +875,8 @@ const AMBIGUITY_CASES = [
 
 describe('describeProviderDefaultFailure (slice 0.17)', () => {
   const expected = {
-    summary:
-      'Couldn’t start: more than one provider is turned on and Station can’t tell which one to use.',
-    actionLabel: 'Open providers',
-    actionHref: '/customize/providers',
+    body: 'Couldn’t start: more than one provider is turned on and Station can’t tell which one to use.',
+    recovery: 'providers',
   };
 
   it.each(AMBIGUITY_CASES)(
@@ -901,4 +899,32 @@ describe('describeProviderDefaultFailure (slice 0.17)', () => {
     ).toBeNull();
     expect(describeProviderDefaultFailure('ECONNREFUSED host:8443')).toBeNull();
   });
+});
+
+test('model_provider_ambiguous gives the plain refusal with Open providers and is not retryable', () => {
+  const raw = 'A diagnostic body unrelated to provider configuration';
+  expect(
+    translateChatError({ message: raw, code: 'model_provider_ambiguous' }),
+  ).toMatchObject({
+    title: 'Station can’t choose a provider',
+    body: 'Couldn’t start: more than one provider is turned on and Station can’t tell which one to use.',
+    retryable: false,
+  });
+  expect(
+    describeProviderDefaultFailure(raw, 'model_provider_ambiguous'),
+  ).toMatchObject({
+    recovery: 'providers',
+  });
+});
+
+test('a known history sentence translates only when no other code was recorded', () => {
+  expect(
+    describeProviderDefaultFailure(AMBIGUOUS_DEFAULT_MODEL_CONNECTION_MESSAGE),
+  ).not.toBeNull();
+  expect(
+    describeProviderDefaultFailure(
+      AMBIGUOUS_DEFAULT_MODEL_CONNECTION_MESSAGE,
+      'engine_crashed',
+    ),
+  ).toBeNull();
 });

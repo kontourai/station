@@ -36,9 +36,11 @@ import { realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type {
   KitRecord,
+  KnowledgeStoreAdapter,
   KnowledgeStoreProvider,
   KnowledgeStoreRoot,
 } from '@kontourai/station-contracts/knowledge-store';
+import { MARKDOWN_FOLDER_ADAPTER_ID } from '@kontourai/station-contracts/knowledge-store';
 import type { TaskRecord } from '@kontourai/station-contracts/task-graph';
 import {
   TASK_LEARNING_LIMITS,
@@ -51,6 +53,7 @@ import {
   type TaskLearningView,
   type TaskMemoryRecord,
 } from '@kontourai/station-contracts/task-memory';
+import { FileStorageConflictError } from '../../domain/project-file-transactions.js';
 import { CONVERSATION_STORE_ADAPTER_ID } from '../../knowledge-store/adapters/conversation-store.js';
 import type {
   TaskLearningDismissalRecord,
@@ -90,6 +93,7 @@ export type TaskLearningRefusal =
   /** A promotion of this version stands; it cannot be dismissed. */
   | { readonly kind: 'was-promoted' }
   | { readonly kind: 'no-store' }
+  | { readonly kind: 'store-changed' }
   /** A record not written by Task Learning already uses this version's id. */
   | { readonly kind: 'id-taken'; readonly recordId: string }
   /** The version's promotion is recorded for a store the Project no longer has. */
@@ -140,13 +144,16 @@ function taskLearningKnowledgeRecordId(
 /** The Project's stores a person can promote into: writable, Project-scoped. */
 async function projectStores(
   store: KnowledgeStoreProvider,
-  projectSlug: string,
+  access: TaskLearningAccess,
 ): Promise<KnowledgeStoreRoot[]> {
   return (await store.listRoots()).filter(
     (root) =>
       root.scope.kind === 'project' &&
-      root.scope.projectSlug === projectSlug &&
+      root.scope.projectSlug === access.projectSlug &&
+      !!access.projectId &&
+      root.projectId === access.projectId &&
       root.readPolicy === undefined &&
+      root.adapterId !== MARKDOWN_FOLDER_ADAPTER_ID &&
       root.adapterId !== CONVERSATION_STORE_ADAPTER_ID,
   );
 }
@@ -241,6 +248,21 @@ async function promotionState(
     : { kind: 'store-gone', rootId: promotion.rootId };
 }
 
+async function withStore<T>(
+  store: KnowledgeStoreProvider,
+  root: KnowledgeStoreRoot,
+  operation: (adapter: KnowledgeStoreAdapter) => Promise<T>,
+) {
+  if (store.withRootRevision) return store.withRootRevision(root, operation);
+  const adapter = await store.adapterFor(root.id);
+  if (root.registrationId) {
+    const current = (await store.listRoots()).find((r) => r.id === root.id);
+    if (current?.registrationId !== root.registrationId)
+      throw new FileStorageConflictError('The knowledge store changed.');
+  }
+  return operation(adapter);
+}
+
 /** The store holding this id, if any: a promotion is read back, not recorded. */
 async function findPromoted(
   store: KnowledgeStoreProvider,
@@ -249,7 +271,7 @@ async function findPromoted(
   taskId: string,
 ): Promise<{ rootId: string; record: KitRecord } | undefined> {
   for (const root of roots) {
-    const record = await (await store.adapterFor(root.id)).get(id);
+    const record = await withStore(store, root, (adapter) => adapter.get(id));
     // `get` also resolves aliases and id prefixes; only the exact id counts.
     if (record?.id === id && isTaskLearningRecord(record, taskId))
       return { rootId: root.id, record };
@@ -275,7 +297,7 @@ export async function readTaskLearning(
   store: KnowledgeStoreProvider,
   access: TaskLearningAccess,
 ): Promise<TaskLearningView> {
-  const roots = await projectStores(store, access.projectSlug);
+  const roots = await projectStores(store, access);
   const offered = access.task.status === 'done';
   const incarnation = incarnationOf(access.task);
   const candidates: TaskLearningCandidate[] = [];
@@ -327,6 +349,7 @@ export async function readTaskLearning(
   const stores: TaskLearningStore[] = roots.map((root) => ({
     rootId: root.id,
     displayName: root.displayName,
+    ...(root.registrationId ? { registrationId: root.registrationId } : {}),
   }));
   return {
     version: TASK_LEARNING_VERSION,
@@ -398,8 +421,11 @@ export async function promoteTaskLearning(
         d.version === record.version,
     );
   if (dismissed) return { kind: 'was-dismissed' };
-  const roots = await projectStores(store, access.projectSlug);
+  const roots = await projectStores(store, access);
   const root = roots.find((r) => r.id === promotion.rootId);
+  const expected = promotion.expectedRegistrationId;
+  if (expected !== undefined && root?.registrationId !== expected)
+    return { kind: 'store-changed' };
   if (!root) return { kind: 'no-store' };
   const id = taskLearningKnowledgeRecordId(incarnation, record);
   try {
@@ -450,40 +476,58 @@ export async function promoteTaskLearning(
       };
     if (state.kind !== 'pending') return { kind: 'promotion-store-gone' };
     const target = state.target;
-    if (!access.isCurrent()) return { kind: 'stale' };
-    const adapter = await store.adapterFor(target.id);
-    try {
-      await adapter.create({
-        id,
-        type: 'raw',
-        title,
-        body,
-        category: CATEGORY[record.kind],
-        tags: ['task-learning', KIND_SLUG[record.kind]],
-        provenance: {
-          agent: TASK_LEARNING_PROVENANCE_AGENT,
-          ...(record.author.kind === 'session'
-            ? { session_id: record.author.sessionId }
-            : {}),
-          note: provenanceNote(access, record),
-        },
-      });
-    } catch (error) {
-      // A concurrent promotion of the same version won the create: the store
-      // refuses an existing id, so read back the record it wrote.
-      const raced = await findPromoted(store, [target], id, access.task.id);
-      if (raced) return { kind: 'already-promoted', ...raced };
-      // Another writer's record holds the id: the store will refuse every
-      // retry, so say so instead of 'try again' (review round 8).
-      const holder = await adapter.get(id);
-      if (holder?.id === id) return { kind: 'id-taken', recordId: id };
-      throw error;
-    }
-    const written = await adapter.get(id);
-    if (!written)
-      throw new Error('The promoted record could not be read back.');
-    return { kind: 'promoted', rootId: target.id, record: written };
+    // Another reviewer may have claimed this version for a different
+    // destination before the write. Never send this editor's draft there.
+    if (
+      expected !== undefined &&
+      (target.id !== root.id || target.registrationId !== expected)
+    )
+      return { kind: 'store-changed' };
+    return await withStore(
+      store,
+      target,
+      async (adapter): Promise<TaskLearningPromoteResult> => {
+        if (!access.isCurrent()) return { kind: 'stale' };
+        try {
+          await adapter.create({
+            id,
+            type: 'raw',
+            title,
+            body,
+            category: CATEGORY[record.kind],
+            tags: ['task-learning', KIND_SLUG[record.kind]],
+            provenance: {
+              agent: TASK_LEARNING_PROVENANCE_AGENT,
+              ...(record.author.kind === 'session'
+                ? { session_id: record.author.sessionId }
+                : {}),
+              note: provenanceNote(access, record),
+            },
+          });
+        } catch (error) {
+          // A concurrent promotion of the same version won the create: the store
+          // refuses an existing id, so read back the record it wrote.
+          const holder = await adapter.get(id);
+          if (holder?.id === id && isTaskLearningRecord(holder, access.task.id))
+            return {
+              kind: 'already-promoted',
+              rootId: target.id,
+              record: holder,
+            };
+          // Another writer's record holds the id: the store will refuse every
+          // retry, so say so instead of 'try again' (review round 8).
+          if (holder?.id === id) return { kind: 'id-taken', recordId: id };
+          throw error;
+        }
+        const written = await adapter.get(id);
+        if (!written)
+          throw new Error('The promoted record could not be read back.');
+        return { kind: 'promoted', rootId: target.id, record: written };
+      },
+    );
   } catch (error) {
+    if (error instanceof FileStorageConflictError)
+      return { kind: 'store-changed' };
     return { kind: 'store-failed', error };
   }
 }

@@ -1,8 +1,12 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page, type Request, test } from '@playwright/test';
 import { contrastRatio } from './helpers/color-contrast';
 import { agentConnectionFixture } from './helpers/connection-fixtures';
 import { foregroundMessageReceiptEnvelope } from './helpers/execution-receipt';
-import { MODEL_PICKER_NAME } from './helpers/model-picker';
+import {
+  captureProviderEvidence,
+  expectProviderTouchArea,
+} from './helpers/lane-q-capture';
+import { modelPicker } from './helpers/model-picker';
 import { closeRunSetup, runSetupControl } from './helpers/run-setup';
 import { enableChatWorkspacePreview } from './helpers/station-shell-fixtures';
 import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
@@ -412,9 +416,9 @@ test('provider-managed project ignores a stale unsupported project model even wh
   const again = await openAgentList(page);
   await again
     .locator('.new-chat-modal__agent-row', { hasText: 'Station' })
-    .getByRole('button', { name: /^(?:Model:|Engine & model:) / })
+    .getByRole('button', { name: /^Model: / })
     .click();
-  const picker = page.getByRole('dialog', { name: MODEL_PICKER_NAME });
+  const picker = modelPicker(page);
   await expect(
     picker.getByRole('button', { name: /^Llama 3.2/ }),
   ).toBeVisible();
@@ -720,7 +724,6 @@ for (const preview of [false, true]) {
     const dock = page.locator('#chat-dock');
     const more = dock.getByRole('button', { name: 'More', exact: true });
     if (preview) await expect(more).toBeVisible();
-    else await openNewChatForViewport(page);
     const dockToggle = page.getByRole('button', {
       name: 'Bottom region',
       exact: true,
@@ -1109,6 +1112,9 @@ test('OpenCode chooses its model where the chat starts, and says it is fixed aft
   await page.goto('/?dock=open');
   await openNewChatForViewport(page);
   await selectNoWorkspace(page);
+  await startComposer(page)
+    .getByRole('textbox', { name: 'What would you like done?' })
+    .fill('Plan the change');
   const agents = await openAgentList(page);
   await agents.getByPlaceholder('Search agents…').fill('OpenCode');
   await expect(agents).not.toContainText('Live catalog');
@@ -1121,55 +1127,71 @@ test('OpenCode chooses its model where the chat starts, and says it is fixed aft
     hasText: 'OpenCode',
   });
   const rowModel = row.getByRole('button', {
-    name: /^(?:Model:|Engine & model:) /,
+    name: /^Model: /,
   });
   await expect(rowModel).toContainText('Big Pickle');
   // Glossary vocabulary only (docs/design/chat-composer.md §3.3).
   await expect(rowModel).not.toContainText('runtime');
   await rowModel.click();
-  const picker = page.getByRole('dialog', { name: MODEL_PICKER_NAME });
-  const savedModelPreference = page.waitForResponse(
-    (response) =>
-      response.request().method() === 'PATCH' &&
-      new URL(response.url()).pathname === '/api/me/preferences',
+  const picker = modelPicker(page);
+  const isModelPreferenceWrite = (request: Request) =>
+    request.method() === 'PATCH' &&
+    new URL(request.url()).pathname === '/api/me/preferences' &&
+    Object.hasOwn(request.postDataJSON(), 'modelPickerPreferences');
+  let releaseModelPreference!: () => void;
+  const preferenceGate = new Promise<void>((resolve) => {
+    releaseModelPreference = resolve;
+  });
+  let savingModelPreference = false;
+  await page.route('**/api/me/preferences', async (route) => {
+    if (isModelPreferenceWrite(route.request())) {
+      savingModelPreference = true;
+      await preferenceGate;
+    }
+    await route.fallback();
+  });
+  const savedModelPreference = page.waitForResponse((response) =>
+    isModelPreferenceWrite(response.request()),
   );
-  await picker.getByRole('button', { name: /^GPT-5.5/ }).click();
+  try {
+    await picker.getByRole('button', { name: /^GPT-5.5/ }).click();
+    // Choosing the Model closes the picker; nothing is left to dismiss.
+    await expect(picker).toBeHidden();
+    const chip = await runSetupControl(startComposer(page), (panel) =>
+      panel.getByRole('button', { name: /^Agent: / }),
+    );
+    await expect(chip).toHaveAccessibleName('Agent: OpenCode · GPT-5.5');
+
+    // Start carries the chosen model to the engine.
+    const sent: Record<string, unknown>[] = [];
+    await page.route('**/api/orchestration/chat{,/background}', (route) => {
+      sent.push(route.request().postDataJSON() as Record<string, unknown>);
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(
+          foregroundMessageReceiptEnvelope({
+            conversationId: 'opencode-conversation',
+            agent: 'agent:opencode',
+          }),
+        ),
+      });
+    });
+    await closeRunSetup(page);
+    await expect.poll(() => savingModelPreference).toBe(true);
+    await startComposer(page)
+      .getByRole('button', { name: 'Start', exact: true })
+      .click();
+    await expect.poll(() => sent.length).toBe(1);
+    expect(sent[0]).toMatchObject({
+      target: { model: { override: 'opencode/gpt-5.5' } },
+    });
+  } finally {
+    releaseModelPreference();
+  }
   const savedPreferences = await savedModelPreference;
   expect(savedPreferences.ok()).toBe(true);
   expect(await savedPreferences.json()).toMatchObject({ success: true });
-  // Choosing the Model closes the picker; nothing is left to dismiss.
-  await expect(picker).toBeHidden();
-  const chip = await runSetupControl(startComposer(page), (panel) =>
-    panel.getByRole('button', { name: /^Agent: / }),
-  );
-  await expect(chip).toHaveAccessibleName('Agent: OpenCode · GPT-5.5');
-
-  // Start carries the chosen model to the engine.
-  const sent: Record<string, unknown>[] = [];
-  await page.route('**/api/orchestration/chat{,/background}', (route) => {
-    sent.push(route.request().postDataJSON() as Record<string, unknown>);
-    return route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify(
-        foregroundMessageReceiptEnvelope({
-          conversationId: 'opencode-conversation',
-          agent: 'agent:opencode',
-        }),
-      ),
-    });
-  });
-  await closeRunSetup(page);
-  await startComposer(page)
-    .getByRole('textbox', { name: 'What would you like done?' })
-    .fill('Plan the change');
-  await startComposer(page)
-    .getByRole('button', { name: 'Start', exact: true })
-    .click();
-  await expect.poll(() => sent.length).toBe(1);
-  expect(sent[0]).toMatchObject({
-    target: { model: { override: 'opencode/gpt-5.5' } },
-  });
 
   // In the started chat the model is named and honestly not changeable:
   // the engine cannot switch it inside a conversation.
@@ -1277,11 +1299,9 @@ test('new chat keeps engine diagnostics out of the mobile Agent chooser', async 
   ).toBeVisible();
   const again = await openAgentList(page);
   await again
-    .getByRole('button', { name: /^(?:Model:|Engine & model:) GPT-5 Codex/ })
+    .getByRole('button', { name: 'Model: GPT-5 Codex', exact: true })
     .click();
-  await expect(
-    page.getByRole('dialog', { name: MODEL_PICKER_NAME }),
-  ).toBeVisible();
+  await expect(modelPicker(page)).toBeVisible();
 });
 
 test('new chat shows degraded engine compatibility messaging from its catalog status', async ({
@@ -1355,3 +1375,109 @@ test('new chat shows Station when the Station Agent matches the capability set',
     dialog.getByRole('button', { name: 'Station', exact: true }),
   ).toBeVisible();
 });
+
+for (const width of [390, 1280]) {
+  test(`ambiguous provider readiness fits New Chat at ${width}px`, async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width, height: 844 });
+    await seedRoutes(page);
+    await page.route('**/api/agents', (route) =>
+      route.fulfill({
+        json: {
+          success: true,
+          data: [
+            {
+              ...AGENTS[0],
+              available: false,
+              unavailableReason: 'Private catalog provider diagnostic',
+              unavailableFix: {
+                kind: 'model-connection',
+                code: 'model_provider_ambiguous',
+              },
+            },
+          ],
+        },
+      }),
+    );
+    await page.goto(
+      width === 390 ? '/?dock=open' : '/?dock=open&maximize=true',
+    );
+    await openNewChatForViewport(page);
+    const modal = page.getByRole('region', { name: 'New chat', exact: true });
+    const reason = modal.getByText(
+      'Needs: one provider turned on, or a default chosen',
+      { exact: true },
+    );
+    await expect(reason).toBeVisible();
+    const recovery = modal.getByRole('link', { name: 'Open providers' });
+    await expect(recovery).toHaveAttribute('href', '/customize/providers');
+    await recovery.click({ trial: true });
+    if (width === 390) await expectProviderTouchArea(recovery);
+    await expect(
+      modal.getByText('Private catalog provider diagnostic'),
+    ).toHaveCount(0);
+    for (const item of [reason, recovery]) {
+      const box = await item.boundingBox();
+      if (!box) throw new Error('Expected a laid out readiness row');
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(width);
+    }
+    await captureProviderEvidence(
+      modal.getByRole('region', { name: 'Set up an engine' }),
+      testInfo,
+      `new-chat-readiness-${width}`,
+    );
+  });
+}
+
+for (const width of [390, 1280]) {
+  test(`a mixed New Chat picker explains coded ambiguity accessibly at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await seedRoutes(page);
+    const raw =
+      'Multiple enabled LLM provider connections require an explicit default.';
+    await page.route('**/api/agents', (route) =>
+      route.fulfill({
+        json: {
+          success: true,
+          data: [
+            AGENTS[0],
+            {
+              ...AGENTS[0],
+              slug: 'release-helper',
+              name: 'Release Helper',
+              description: 'Writes release summaries',
+              engineDefault: false,
+              available: false,
+              unavailableReason: raw,
+              unavailableFix: {
+                kind: 'model-connection',
+                code: 'model_provider_ambiguous',
+              },
+            },
+          ],
+        },
+      }),
+    );
+    await page.goto('/?dock=open');
+    await openNewChatForViewport(page);
+    const picker = await openAgentList(page);
+    const ready = picker.locator('[data-agent-slug="station"]');
+    const refused = picker.locator('[data-agent-slug="release-helper"]');
+    const plain =
+      'More than one provider is turned on and Station can’t tell which one to use.';
+    await expect(ready).toBeEnabled();
+    await expect(refused).toHaveAccessibleDescription(plain);
+    await expect(refused.locator('..')).toHaveAttribute('title', plain);
+    const search = picker.getByPlaceholder('Search agents…');
+    await search.fill('Release Helper');
+    await search.press('Enter');
+    await expect(
+      page.getByRole('alert').filter({ hasText: plain }),
+    ).toBeVisible();
+    await expect(page.getByText(raw)).toHaveCount(0);
+  });
+}

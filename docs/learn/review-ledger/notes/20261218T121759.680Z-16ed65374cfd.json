@@ -1,0 +1,7 @@
+{
+  "revision": "c60ca5d832769e6ec7d097b9661badf9ee49e1f6",
+
+  "notes": [
+    {"path":"docs/guides/plugins.md","note":"Kontour AI catalog link now pins station-plugins 437fbdb, whose kontour-default manifest matches examples/registry/kontour.json entry for entry (meeting-notes 1.2.0 tag 9d03baf). Watch for meetings, separate recording and notification choices, and the optional Chrome/Edge companion match the shipped desktop preview and plugin; register-manifest-registry test passes.","inputs":["docs/guides/plugins.md","examples/registry/kontour.json","src-server/providers/registries/__tests__/register-manifest-registry.test.ts"]}
+  ]
+}
