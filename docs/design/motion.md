@@ -159,9 +159,16 @@ dock mounts at the height it was given and corrects to the level it rests on
 loading (`.chat-pane-loading` inside the dock panel), `index.css` turns the
 dock's height transition off, so that correction applies in one frame
 instead of growing the dock in front of the reader. Later resizes animate as
-before. The phone reopen case in
+before. With the Chat workspace preview on (App marks the shell
+`data-chat-workspace`), the dock bar's title cluster also holds the 44px
+minimum of the Chat workspace header that arrives with the chunk, so the bar
+does not grow when Chat loads (#5771). Without the preview that header does
+not render and the title is not held.
+[ChatDockLoadingHeight.test.tsx](../../src-ui/src/app-shell/__tests__/ChatDockLoadingHeight.test.tsx)
+compares the collapsed dock's loading and settled heights under the preview.
+The phone reopen case in
 [boot-stability.spec.ts](../../tests/boot-stability.spec.ts) bounds the
-dock's layout shift.
+layout shift of the dock, its chat workspace, the transcript and the composer.
 
 The global `prefers-reduced-motion: reduce` rule makes state changes effectively
 instant, disables repeated animation, and preserves the final visible status.
