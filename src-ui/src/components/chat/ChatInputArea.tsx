@@ -12,7 +12,13 @@ import {
 } from '@kontourai/station-contracts/tool';
 import type { STTState as VoiceState } from '@kontourai/station-sdk';
 import { CHAT_INPUT_MAX_CHARS } from '@shared/chat-input-limits';
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview';
 import { useAccountPreferences } from '../../contexts/AccountPreferencesContext';
 import { useDeviceSettings } from '../../contexts/DeviceSettingsContext';
@@ -41,7 +47,7 @@ import type {
   FileAttachment,
 } from '../../types';
 import type { AdvertisedAcpMode } from '../../utils/acpSessionMode';
-import type { DraftQuote } from '../../utils/answer-quotes';
+import { type DraftQuote, isCitation } from '../../utils/answer-quotes';
 import {
   type ApprovalMode,
   approvalModeKnobSupported,
@@ -50,6 +56,7 @@ import {
 } from '../../utils/approvalMode';
 import { filesFromDataTransfer } from '../../utils/attachment-file-transfer';
 import type { RefusedAttachment } from '../../utils/chatAttachments';
+import type { SavedCitation } from '../../utils/citations';
 import {
   type EffectiveModelSource,
   modelResetSourceLabel,
@@ -94,8 +101,10 @@ import {
   insertComposerMention,
   insertComposerPullRequestReference,
   insertComposerSessionReference,
+  isCitationAnchorToken,
   parseComposerTokens,
   reconcileComposerDisplay,
+  removeComposerToken,
   sessionReferenceBlockReason,
 } from './composer-mentions';
 import {
@@ -168,6 +177,11 @@ const ModelSelectorAutocomplete = React.lazy(() =>
     default: module.ModelSelectorAutocomplete,
   })),
 );
+const CitationEditor = React.lazy(() =>
+  import('./CitationEditor').then((module) => ({
+    default: module.CitationEditor,
+  })),
+);
 const ComposerMentionChips = React.lazy(() =>
   import('./ComposerMentionChips').then((module) => ({
     default: module.ComposerMentionChips,
@@ -214,6 +228,17 @@ interface ChatInputAreaProps {
   queueEditSaving?: boolean;
   queueEditTargetRef?: (node: HTMLDivElement | null) => void;
   quoteContext?: readonly DraftQuote[];
+  /**
+   * The citation editor: which citation's editor is open (by anchor id),
+   * whether comments are offered (Citations preview), and its actions.
+   */
+  citationEditor?: {
+    openId: string | null;
+    comments: boolean;
+    onOpen: (citationId: string) => void;
+    onClose: () => void;
+    onSave: (citation: SavedCitation) => void;
+  };
   input: string;
   workingDirectory?: string | null;
   /**
@@ -956,6 +981,7 @@ function ChatInputAreaContent({
   queueEditSaving = false,
   queueEditTargetRef,
   quoteContext,
+  citationEditor,
   attachments = [],
   textareaRef,
   onEnabledChange,
@@ -1500,6 +1526,24 @@ function ChatInputAreaContent({
     modelQuery !== null &&
     (Boolean(pendingModel) || !input.startsWith('/model '));
   const composerTokens = childReply ? [] : parseComposerTokens(input);
+  const draftCitations = useMemo(
+    () =>
+      new Map(
+        (quoteContext ?? [])
+          .filter(isCitation)
+          .map((citation) => [citation.id, citation] as const),
+      ),
+    [quoteContext],
+  );
+  const openCitation = citationEditor?.openId
+    ? draftCitations.get(citationEditor.openId)
+    : undefined;
+  const openCitationAnchor = openCitation
+    ? composerTokens.find(
+        (token) =>
+          isCitationAnchorToken(token) && token.citationId === openCitation.id,
+      )
+    : undefined;
   const displayInput = childReply
     ? input
     : composerDisplayValue(input, composerTokens);
@@ -2591,9 +2635,31 @@ function ChatInputAreaContent({
                 }}
                 onFocusInput={() => textareaRef.current?.focus()}
                 tokens={composerTokens}
+                citations={draftCitations}
+                onOpenCitation={citationEditor?.onOpen}
               />
             </React.Suspense>
           )}
+          {!startPending &&
+            citationEditor &&
+            openCitation &&
+            openCitationAnchor && (
+              <React.Suspense fallback={null}>
+                <CitationEditor
+                  key={openCitation.id}
+                  citation={openCitation}
+                  commentsEnabled={citationEditor.comments}
+                  onSave={citationEditor.onSave}
+                  onClose={citationEditor.onClose}
+                  onRemove={() => {
+                    citationEditor.onClose();
+                    const next = removeComposerToken(input, openCitationAnchor);
+                    onInputChange(next);
+                    updateFromInput?.(next, commandQueryAt(next));
+                  }}
+                />
+              </React.Suspense>
+            )}
           {!startPending && mentionQuery && mentionAutocompleteAvailable && (
             <React.Suspense fallback={null}>
               <MentionAutocomplete

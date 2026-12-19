@@ -1,9 +1,14 @@
 import type { FileAttachment } from '../types';
 import {
+  boundDraftQuotes,
+  citationAnchorIds,
   type DraftQuote,
+  isCitation,
   MAX_DRAFT_QUOTES,
+  migrateLegacyDraftQuotes,
   parseDraftQuote,
 } from '../utils/answer-quotes';
+import type { SavedCitation } from '../utils/citations';
 import { isRecord } from '../utils/isRecord';
 
 const CHAT_DRAFTS_STORAGE_KEY = 'station:chat-drafts:v1';
@@ -37,12 +42,24 @@ interface StoredState {
   portable: PortableDraft[];
 }
 
+/** Quotes that still belong to the draft: attachments, and citations its text anchors. */
+function liveQuoteCount(
+  draft: StoredDraft | undefined,
+  text = draft?.text ?? '',
+): number {
+  if (!draft?.quotes?.length) return 0;
+  const anchored = new Set(citationAnchorIds(text));
+  return draft.quotes.filter(
+    (quote) => !isCitation(quote) || anchored.has(quote.id),
+  ).length;
+}
+
 function draftsWithText(
   drafts: StoredDrafts,
   key: string,
   text: string,
 ): StoredDrafts {
-  if (!text && !drafts[key]?.quotes?.length) {
+  if (!text && !liveQuoteCount(drafts[key], text)) {
     if (!(key in drafts)) return drafts;
     const { [key]: _removed, ...rest } = drafts;
     return rest;
@@ -86,15 +103,19 @@ function readSessionDrafts(value: unknown): StoredDrafts {
       typeof candidateValue.updatedAt !== 'number'
     )
       continue;
+    // Anchors for migrated quotes go after the capped text, never cut off.
+    const restored = migrateLegacyDraftQuotes(
+      candidateValue.text.slice(0, CHAT_DRAFT_MAX_CHARS),
+      Array.isArray(candidateValue.quotes)
+        ? candidateValue.quotes
+            .map(parseDraftQuote)
+            .filter((quote): quote is DraftQuote => quote !== null)
+        : [],
+    );
     result[sessionId] = {
-      text: candidateValue.text.slice(0, CHAT_DRAFT_MAX_CHARS),
+      text: restored.text,
       ...(Array.isArray(candidateValue.quotes)
-        ? {
-            quotes: candidateValue.quotes
-              .map(parseDraftQuote)
-              .filter((quote): quote is DraftQuote => quote !== null)
-              .slice(0, MAX_DRAFT_QUOTES),
-          }
+        ? { quotes: boundDraftQuotes(restored.quotes) }
         : {}),
       updatedAt: candidateValue.updatedAt,
     };
@@ -104,6 +125,21 @@ function readSessionDrafts(value: unknown): StoredDrafts {
       .sort((a, b) => b[1].updatedAt - a[1].updatedAt)
       .slice(0, MAX_DRAFTS),
   );
+}
+
+/** A portable draft's text and quotes, with v1 answer quotes as citations. */
+function migratedPortableText(draft: PortableDraft): {
+  text: string;
+  quotes?: DraftQuote[];
+} {
+  if (!Array.isArray(draft.quotes)) return { text: draft.text };
+  const restored = migrateLegacyDraftQuotes(
+    draft.text.slice(0, CHAT_DRAFT_MAX_CHARS),
+    draft.quotes
+      .map(parseDraftQuote)
+      .filter((quote): quote is DraftQuote => quote !== null),
+  );
+  return { text: restored.text, quotes: boundDraftQuotes(restored.quotes) };
 }
 
 function readState(): StoredState {
@@ -139,6 +175,7 @@ function readState(): StoredState {
       portable: portable
         .map((draft) => ({
           ...draft,
+          ...migratedPortableText(draft),
           // Elements too, not just the array: a restored attachment is read
           // as `type.startsWith(...)` and handed to the composer, so one entry
           // in an older or corrupt shape would throw inside render.
@@ -149,14 +186,6 @@ function readState(): StoredState {
           unreadableImageNames: draft.unreadableImageNames.filter(
             (name): name is string => typeof name === 'string',
           ),
-          ...(Array.isArray(draft.quotes)
-            ? {
-                quotes: draft.quotes
-                  .map(parseDraftQuote)
-                  .filter((quote): quote is DraftQuote => quote !== null)
-                  .slice(0, MAX_DRAFT_QUOTES),
-              }
-            : {}),
         }))
         .sort((a, b) => b.createdAt - a.createdAt)
         .slice(0, MAX_DRAFTS),
@@ -204,9 +233,12 @@ export const chatDraftsStore = {
     const current = state.sessions[sessionId];
     const quotes = current?.quotes ?? [];
     if (!parseDraftQuote(quote)) throw new Error('Invalid quote');
-    if (quotes.length >= MAX_DRAFT_QUOTES)
+    if (
+      !isCitation(quote) &&
+      quotes.filter((saved) => !isCitation(saved)).length >= MAX_DRAFT_QUOTES
+    )
       throw new Error(
-        'Remove a quote before adding another. A draft can hold three quotes.',
+        'Remove terminal output or a comment before adding another. A draft can hold three.',
       );
     state = {
       ...state,
@@ -215,7 +247,17 @@ export const chatDraftsStore = {
         [sessionId]: {
           text: current?.text ?? '',
           updatedAt: Date.now(),
-          quotes: [...quotes, quote],
+          quotes: boundDraftQuotes([
+            ...quotes.filter(
+              (saved) =>
+                !(
+                  isCitation(saved) &&
+                  isCitation(quote) &&
+                  saved.id === quote.id
+                ),
+            ),
+            quote,
+          ]),
         },
       },
     };
@@ -248,6 +290,32 @@ export const chatDraftsStore = {
     writeState(state);
     notify();
   },
+  /** Replaces the saved citation with the same id (a comment change). */
+  updateCitation(sessionId: string, citation: SavedCitation): void {
+    const current = state.sessions[sessionId];
+    if (
+      !current?.quotes?.some(
+        (quote) => isCitation(quote) && quote.id === citation.id,
+      )
+    )
+      return;
+    if (!parseDraftQuote(citation)) throw new Error('Invalid citation');
+    state = {
+      ...state,
+      sessions: {
+        ...state.sessions,
+        [sessionId]: {
+          ...current,
+          updatedAt: Date.now(),
+          quotes: current.quotes.map((quote) =>
+            isCitation(quote) && quote.id === citation.id ? citation : quote,
+          ),
+        },
+      },
+    };
+    writeState(state);
+    notify();
+  },
   removeQuote(sessionId: string, index: number): void {
     const current = state.sessions[sessionId];
     if (!current) return;
@@ -267,7 +335,7 @@ export const chatDraftsStore = {
   hasDraft(sessionId: string): boolean {
     return Boolean(
       state.sessions[sessionId]?.text.trim() ||
-        state.sessions[sessionId]?.quotes?.length,
+        liveQuoteCount(state.sessions[sessionId]),
     );
   },
   set(sessionId: string, text: string): void {
@@ -323,10 +391,11 @@ export const chatDraftsStore = {
       attachments: [...files],
       ...(quotes.length
         ? {
-            quotes: quotes
-              .map(parseDraftQuote)
-              .filter((quote): quote is DraftQuote => quote !== null)
-              .slice(0, MAX_DRAFT_QUOTES),
+            quotes: boundDraftQuotes(
+              quotes
+                .map(parseDraftQuote)
+                .filter((quote): quote is DraftQuote => quote !== null),
+            ),
           }
         : {}),
       droppedImageNames: images

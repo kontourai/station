@@ -44,7 +44,6 @@ import { useAgents } from '../../contexts/AgentsContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { isTurnInFlight } from '../../contexts/active-chats-state';
 import { activeChatsStore } from '../../contexts/active-chats-store';
-import { chatDraftsStore } from '../../contexts/chat-drafts-store';
 import { conversationOpenPhase } from '../../contexts/conversation-open-policy';
 import { useMessageContextContext } from '../../contexts/MessageContextContext';
 import { useNavigationActions } from '../../contexts/NavigationContext';
@@ -77,7 +76,7 @@ import { requestTroubleshoot } from '../../lib/troubleshootEvents';
 import { isWorkspaceRefusedTurn } from '../../lib/workspaceRefusal';
 import type { ChatMessage, ChatSession, FileAttachment } from '../../types';
 import { advertisedAcpSessionModesFromConnection } from '../../utils/acpSessionMode';
-import type { SavedAnswerQuote } from '../../utils/answer-quotes';
+import { isAttachedQuote } from '../../utils/answer-quotes';
 import {
   acpApprovalFor,
   sessionApprovalOverride,
@@ -90,6 +89,7 @@ import {
   SESSION_START_INDETERMINATE_CODE,
   translateChatError,
 } from '../../utils/chatErrorTranslation';
+import type { CitationSource, SavedCitation } from '../../utils/citations';
 import {
   elidedHistoryNoticeText,
   summarizeElidedReasons,
@@ -130,6 +130,11 @@ import {
   HtmlReplyChoiceDraftContext,
   useReplyDraftTarget,
 } from '../chat/ChatInteractionContexts';
+import type { CiteVia } from '../chat/CitationSelectionToolbar';
+import {
+  citationEditorStore,
+  useOpenCitationEditor,
+} from '../chat/citation-editor-store';
 import { durableMentionAuthority } from '../chat/composer-mention-authority';
 import { EphemeralMessage } from '../chat/EphemeralMessage';
 import type {
@@ -275,6 +280,14 @@ const loadConversationTimeline = () =>
   import('../chat/ConversationTimeline').then(({ ConversationTimeline }) => ({
     default: ConversationTimeline,
   }));
+
+const CITATIONS_PREVIEW = 'citations';
+const ANSWER_CITATION_SOURCES: readonly CitationSource[] = ['answer'];
+const ALL_CITATION_SOURCES: readonly CitationSource[] = [
+  'answer',
+  'message',
+  'tool',
+];
 
 const loadSourceQuoteDrafts = () =>
   import('../chat/SourceQuoteDrafts').then((module) => ({
@@ -1636,11 +1649,44 @@ function LiveConversationBody({
     [activeSession.id, addEphemeralMessage],
   );
 
-  const quoteMessage = useCallback(
-    (quote: SavedAnswerQuote) => {
-      chatDraftsStore.addQuote(activeSession.id, quote);
+  const citationsPreview = visibilityFlags.has(CITATIONS_PREVIEW);
+  const citationSources = citationsPreview
+    ? ALL_CITATION_SOURCES
+    : ANSWER_CITATION_SOURCES;
+  const [citationPillSlot, setCitationPillSlot] =
+    useState<HTMLDivElement | null>(null);
+  const insertCitation = chatInput.insertCitation;
+  const openCitationId = useOpenCitationEditor(activeSession.id);
+  const updateCitation = chatInput.updateCitation;
+  const citationEditor = useMemo(
+    () => ({
+      openId: openCitationId,
+      comments: citationsPreview,
+      onOpen: (citationId: string) =>
+        citationEditorStore.open(activeSession.id, citationId),
+      onClose: () => citationEditorStore.close(),
+      onSave: updateCitation,
+    }),
+    [activeSession.id, citationsPreview, openCitationId, updateCitation],
+  );
+  const citeMessage = useCallback(
+    (citation: SavedCitation, via: CiteVia) => {
+      try {
+        // A mouse cite keeps typing in the composer; on touch the keyboard
+        // stays down until the person taps the composer.
+        insertCitation(citation, { focus: via === 'pointer' });
+        if (citationsPreview && via === 'pointer')
+          citationEditorStore.open(activeSession.id, citation.id);
+      } catch (error) {
+        surfaceRecoveryFailure(error);
+      }
     },
-    [activeSession.id],
+    [
+      activeSession.id,
+      citationsPreview,
+      insertCitation,
+      surfaceRecoveryFailure,
+    ],
   );
   const newChatFromMessage = useCallback(
     (text: string) => {
@@ -2497,7 +2543,9 @@ function LiveConversationBody({
                   observationUnavailable),
               accountableHuman,
               owner,
-              onQuote: quoteMessage,
+              onCite: citeMessage,
+              citationSources,
+              citationPillSlot,
               onForkFromTurn: forkFromTurn,
               onNewChatFromMessage: onNewChat ? newChatFromMessage : undefined,
               onResendFromMessage: resendFromMessage,
@@ -3441,7 +3489,12 @@ function LiveConversationBody({
               unavailable={() => null}
             />
           ) : null}
-          {chatInput.quotes.length > 0 && (
+          <div
+            ref={setCitationPillSlot}
+            className="citation-pill-slot"
+            data-citation-skip=""
+          />
+          {chatInput.quotes.some(isAttachedQuote) && (
             <LazyBoundary
               load={loadSourceQuoteDrafts}
               componentProps={{
@@ -3512,6 +3565,7 @@ function LiveConversationBody({
             queueEditTargetRef={setQueueEditTarget}
             draftText={queueEdit?.text ?? chatInput.quotedDraftText}
             quoteContext={chatInput.quotes}
+            citationEditor={citationEditor}
             sessionId={activeSession.id}
             sendFailureNotice={sendFailureNotice}
             composerNotice={

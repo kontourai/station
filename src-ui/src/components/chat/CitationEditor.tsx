@@ -1,0 +1,121 @@
+import { useId, useRef, useState } from 'react';
+import {
+  type CitationSource,
+  MAX_CITATION_COMMENT_CHARS,
+  type SavedCitation,
+  withCitationComment,
+} from '../../utils/citations';
+import { Button } from '../Button';
+import { Dialog } from '../Dialog';
+import { CitationExcerpt } from './CitationExcerpt';
+import { useOpenCitationSource } from './citation-navigation';
+
+const SOURCE_LABEL: Record<CitationSource, string> = {
+  answer: 'From an answer',
+  message: 'From a message',
+  tool: 'From tool output',
+};
+
+/**
+ * One citation in the draft: the cited words in context, an optional
+ * comment for the agent, and a way back to where they came from. A bottom
+ * sheet on a phone, a dialog elsewhere. Closing keeps a changed comment;
+ * only Cancel discards it.
+ */
+export function CitationEditor({
+  citation,
+  commentsEnabled,
+  onSave,
+  onRemove,
+  onClose,
+}: {
+  citation: SavedCitation;
+  commentsEnabled: boolean;
+  onSave: (citation: SavedCitation) => void;
+  onRemove: () => void;
+  onClose: () => void;
+}) {
+  const [draft, setDraft] = useState(citation.comment ?? '');
+  const commentId = useId();
+  const textarea = useRef<HTMLTextAreaElement>(null);
+  const openSource = useOpenCitationSource();
+  const tooLong = draft.trim().length > MAX_CITATION_COMMENT_CHARS;
+  const changed = draft.trim() !== (citation.comment ?? '');
+  const save = () => {
+    if (tooLong) return false;
+    if (changed) onSave(withCitationComment(citation, draft));
+    return true;
+  };
+  const close = () => {
+    if (!commentsEnabled || save()) onClose();
+  };
+  return (
+    <Dialog
+      open
+      title="Quote"
+      subtitle={SOURCE_LABEL[citation.source]}
+      closeLabel="Close quote"
+      size="sm"
+      onClose={close}
+      initialFocusRef={commentsEnabled ? textarea : undefined}
+      footer={
+        <>
+          <Button variant="ghost" onClick={onRemove}>
+            Remove
+          </Button>
+          <Button
+            variant="ghost"
+            onClick={() => {
+              if (commentsEnabled && !save()) return;
+              onClose();
+              openSource({
+                source: citation.source,
+                sessionId: citation.sessionId,
+                messageId: citation.messageId,
+                ...(citation.turnId ? { turnId: citation.turnId } : {}),
+                ...(citation.toolCallId
+                  ? { toolCallId: citation.toolCallId }
+                  : {}),
+                selector: citation,
+              });
+            }}
+          >
+            Go to source
+          </Button>
+          <Button onClick={close} disabled={tooLong}>
+            {commentsEnabled && changed ? 'Save' : 'Done'}
+          </Button>
+        </>
+      }
+    >
+      <CitationExcerpt citation={citation} />
+      {commentsEnabled && (
+        <div className="citation-editor__comment">
+          <label htmlFor={commentId}>Comment (optional)</label>
+          <textarea
+            ref={textarea}
+            id={commentId}
+            value={draft}
+            rows={3}
+            placeholder="What should the agent do with this?"
+            aria-invalid={tooLong || undefined}
+            aria-describedby={`${commentId}-hint`}
+            onChange={(event) => setDraft(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.nativeEvent.isComposing) return;
+              if (event.key === 'Enter' && !event.shiftKey && !event.altKey) {
+                event.preventDefault();
+                close();
+              }
+            }}
+          />
+          <p id={`${commentId}-hint`} className="citation-editor__hint">
+            {tooLong
+              ? `Shorten the comment to ${MAX_CITATION_COMMENT_CHARS.toLocaleString()} characters.`
+              : 'Enter saves. Shift+Enter adds a line.'}
+          </p>
+        </div>
+      )}
+    </Dialog>
+  );
+}

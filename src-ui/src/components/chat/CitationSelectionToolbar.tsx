@@ -1,0 +1,387 @@
+import { getAssistantQuoteSource } from '@kontourai/station-sdk/quote-source';
+import {
+  type RefObject,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
+import { createPortal } from 'react-dom';
+import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
+import { useCoarsePointer } from '../../hooks/useCoarsePointer';
+import {
+  hasNativeCiteMenu,
+  setNativeCiteAvailable,
+  subscribeNativeCite,
+} from '../../platform/native/cite-menu';
+import {
+  type CitationSource,
+  MAX_CITATION_TEXT_CHARS,
+  newCitationId,
+  type SavedCitation,
+  type TextQuoteSelector,
+} from '../../utils/citations';
+import { StationUiError } from '../../utils/StationUiError';
+import { describeStationFailure } from '../../utils/stationFailure';
+import { Button } from '../Button';
+import {
+  type CitableRegion,
+  captureCitableSelection,
+} from './citation-selection';
+
+interface Candidate {
+  region: Omit<CitableRegion, 'element'>;
+  selector: TextQuoteSelector;
+  rect: DOMRect;
+}
+
+/** How the person asked to cite: the floating button, the touch pill or the OS menu. */
+export type CiteVia = 'pointer' | 'touch' | 'native';
+
+const GAP = 8;
+const MARGIN = 8;
+/** On touch, wait until the handles stop moving before offering Cite. */
+const TOUCH_SETTLE_MS = 350;
+
+function viewportBox() {
+  const viewport = window.visualViewport;
+  return viewport
+    ? {
+        top: viewport.offsetTop,
+        left: viewport.offsetLeft,
+        width: viewport.width,
+        height: viewport.height,
+      }
+    : { top: 0, left: 0, width: window.innerWidth, height: window.innerHeight };
+}
+
+/**
+ * Offers to cite text selected in the transcript.
+ *
+ * - With a mouse or trackpad, a small toolbar floats above the selection
+ *   (below it when there is no room). Tab moves focus to it; Escape
+ *   dismisses it.
+ * - In a native app whose OS selection menu has a "Cite" item, nothing is
+ *   drawn: the menu item is enabled while the selection is citable.
+ * - In a phone browser, the OS owns the menu beside the selection, so the
+ *   offer is a pill above the composer (`pillSlot`), once the selection has
+ *   settled.
+ *
+ * Answers are checked against the Station's copy before they are cited, so
+ * the citation records which revision was quoted.
+ */
+export function CitationSelectionToolbar({
+  container,
+  pillSlot,
+  sources,
+  onCite,
+}: {
+  container: RefObject<HTMLDivElement | null>;
+  /** Where the touch pill renders (above the composer). */
+  pillSlot?: HTMLElement | null;
+  /** Which kinds of text can be cited; answers only unless the preview is on. */
+  sources: readonly CitationSource[];
+  onCite: (citation: SavedCitation, via: CiteVia) => void;
+}) {
+  const coarse = useCoarsePointer();
+  const native = hasNativeCiteMenu();
+  const mode: CiteVia = native
+    ? 'native'
+    : coarse && pillSlot
+      ? 'touch'
+      : 'pointer';
+  const [candidate, setCandidate] = useState<Candidate | null>(null);
+  const sourcesRef = useRef(sources);
+  sourcesRef.current = sources;
+  const touching = useRef(false);
+  // The candidate a press on Cite started from. Tapping the pill collapses
+  // the selection before the click arrives; the press keeps what was shown.
+  const held = useRef<Candidate | null>(null);
+
+  const read = useCallback((): Candidate | null => {
+    const captured = captureCitableSelection(
+      window.getSelection(),
+      container.current,
+    );
+    if (!captured.ok || !sourcesRef.current.includes(captured.region.source))
+      return null;
+    const rect = captured.range.getBoundingClientRect();
+    const viewport = container.current?.getBoundingClientRect();
+    if (viewport && (rect.bottom < viewport.top || rect.top > viewport.bottom))
+      return null;
+    const { element: _element, ...region } = captured.region;
+    return { region, selector: captured.selector, rect };
+  }, [container]);
+
+  useEffect(() => {
+    let settle: number | undefined;
+    const update = () => {
+      window.clearTimeout(settle);
+      if (held.current) return;
+      if (mode === 'pointer') {
+        setCandidate(read());
+        return;
+      }
+      // Touch and native: hide while the handles move, offer once settled.
+      setCandidate(null);
+      if (mode === 'native') setNativeCiteAvailable(false);
+      settle = window.setTimeout(() => {
+        if (touching.current) return;
+        const next = read();
+        setCandidate(next);
+        if (mode === 'native') setNativeCiteAvailable(next !== null);
+      }, TOUCH_SETTLE_MS);
+    };
+    const touchStart = () => {
+      touching.current = true;
+    };
+    const touchEnd = () => {
+      touching.current = false;
+      update();
+    };
+    const root = container.current;
+    document.addEventListener('selectionchange', update);
+    root?.addEventListener('scroll', update, { passive: true });
+    document.addEventListener('touchstart', touchStart, { passive: true });
+    document.addEventListener('touchend', touchEnd, { passive: true });
+    document.addEventListener('touchcancel', touchEnd, { passive: true });
+    window.visualViewport?.addEventListener('resize', update);
+    return () => {
+      window.clearTimeout(settle);
+      document.removeEventListener('selectionchange', update);
+      root?.removeEventListener('scroll', update);
+      document.removeEventListener('touchstart', touchStart);
+      document.removeEventListener('touchend', touchEnd);
+      document.removeEventListener('touchcancel', touchEnd);
+      window.visualViewport?.removeEventListener('resize', update);
+      if (mode === 'native') setNativeCiteAvailable(false);
+    };
+  }, [container, mode, read]);
+
+  const done = useCallback(() => {
+    held.current = null;
+    setCandidate(null);
+    window.getSelection()?.removeAllRanges();
+  }, []);
+
+  const cite = useCitationCapture(onCite, done);
+
+  // The OS menu's Cite reads the live selection at the moment it is tapped.
+  useEffect(() => {
+    if (mode !== 'native') return;
+    return subscribeNativeCite(() => {
+      const current = read();
+      if (current) void cite.run(current, 'native');
+    });
+  }, [mode, read, cite.run]);
+
+  if (mode === 'native')
+    return cite.error ? <CiteError message={cite.error} /> : null;
+  if (!candidate) return null;
+  const control = (
+    <Button
+      variant={mode === 'touch' ? 'secondary' : undefined}
+      disabled={!cite.available}
+      pending={cite.pending}
+      pendingLabel="Citing…"
+      onPointerDown={(event) => {
+        event.preventDefault();
+        held.current = candidate;
+      }}
+      onPointerCancel={() => {
+        held.current = null;
+      }}
+      onClick={() => {
+        const target = held.current ?? candidate;
+        void cite.run(target, mode).finally(() => {
+          held.current = null;
+        });
+      }}
+    >
+      {mode === 'touch' ? 'Cite selection' : 'Cite'}
+    </Button>
+  );
+  if (mode === 'touch')
+    return pillSlot
+      ? createPortal(
+          <div
+            className="citation-pill"
+            role="toolbar"
+            aria-label="Selected text"
+          >
+            {control}
+            {cite.error && <p role="alert">{cite.error}</p>}
+          </div>,
+          pillSlot,
+        )
+      : null;
+  return createPortal(
+    <FloatingCiteToolbar rect={candidate.rect} onDismiss={done}>
+      {control}
+      {cite.error && <p role="alert">{cite.error}</p>}
+    </FloatingCiteToolbar>,
+    document.body,
+  );
+}
+
+function CiteError({ message }: { message: string }) {
+  return createPortal(
+    <div className="citation-pill citation-pill--floating" role="alert">
+      {message}
+    </div>,
+    document.body,
+  );
+}
+
+function FloatingCiteToolbar({
+  rect,
+  onDismiss,
+  children,
+}: {
+  rect: DOMRect;
+  onDismiss: () => void;
+  children: React.ReactNode;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [position, setPosition] = useState<{
+    left: number;
+    top: number;
+  } | null>(null);
+  const tabCaptured = useRef(false);
+  useLayoutEffect(() => {
+    const element = ref.current;
+    if (!element) return;
+    const box = viewportBox();
+    const { width, height } = element.getBoundingClientRect();
+    const above = rect.top - GAP - height;
+    const below = rect.bottom + GAP;
+    const top =
+      above >= box.top + MARGIN
+        ? above
+        : below + height <= box.top + box.height - MARGIN
+          ? below
+          : box.top + MARGIN;
+    const left = Math.max(
+      box.left + MARGIN,
+      Math.min(rect.left, box.left + box.width - width - MARGIN),
+    );
+    setPosition({ left, top });
+  }, [rect]);
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        onDismiss();
+        return;
+      }
+      if (
+        !tabCaptured.current &&
+        event.key === 'Tab' &&
+        !event.shiftKey &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !event.altKey &&
+        !ref.current?.contains(document.activeElement)
+      ) {
+        event.preventDefault();
+        tabCaptured.current = true;
+        ref.current
+          ?.querySelector<HTMLButtonElement>('button:not(:disabled)')
+          ?.focus();
+      }
+    };
+    document.addEventListener('keydown', onKey, true);
+    return () => document.removeEventListener('keydown', onKey, true);
+  }, [onDismiss]);
+  return (
+    <div
+      ref={ref}
+      className="source-quote-selection"
+      role="toolbar"
+      aria-label="Selected text"
+      style={
+        position
+          ? { left: position.left, top: position.top }
+          : { left: -9999, top: -9999, visibility: 'hidden' }
+      }
+    >
+      {children}
+    </div>
+  );
+}
+
+/**
+ * Turns a candidate into a saved citation. An answer is read back from the
+ * Station first: the citation records the revision it quoted, and a reply
+ * cannot cite an answer this Station no longer lets the person read.
+ */
+function useCitationCapture(
+  onCite: (citation: SavedCitation, via: CiteVia) => void,
+  onDone: () => void,
+) {
+  const scope = useHostRequestAuthorityScope();
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const flight = useRef<AbortController | null>(null);
+  useEffect(() => () => flight.current?.abort(), []);
+  const run = useCallback(
+    async (candidate: Candidate, via: CiteVia) => {
+      if (!scope?.isCurrent() || flight.current) return;
+      const controller = new AbortController();
+      flight.current = controller;
+      setPending(true);
+      setError(null);
+      try {
+        let revision: string | undefined;
+        const { region, selector } = candidate;
+        if (region.source === 'answer') {
+          if (!region.turnId)
+            throw new StationUiError('This answer can’t be cited yet.');
+          const source = await getAssistantQuoteSource(
+            scope.apiBase,
+            region.sessionId,
+            region.turnId,
+            { signal: controller.signal, requestScope: scope },
+          );
+          if (controller.signal.aborted || !scope.isCurrent()) return;
+          if (source.messageId !== region.messageId)
+            throw new StationUiError(
+              'The answer changed. Select text from the current answer and try again.',
+            );
+          revision = source.revision;
+        }
+        if (selector.text.length > MAX_CITATION_TEXT_CHARS)
+          throw new StationUiError('Select less text to cite.');
+        onCite(
+          {
+            version: 2,
+            kind: 'citation',
+            id: newCitationId(),
+            origin: scope.apiBase,
+            source: region.source,
+            sessionId: region.sessionId,
+            ...(region.turnId ? { turnId: region.turnId } : {}),
+            messageId: region.messageId,
+            ...(region.toolCallId ? { toolCallId: region.toolCallId } : {}),
+            ...(revision ? { revision } : {}),
+            ...selector,
+          },
+          via,
+        );
+        onDone();
+      } catch (cause) {
+        if (!controller.signal.aborted)
+          setError(describeStationFailure(cause).body);
+      } finally {
+        if (flight.current === controller) {
+          flight.current = null;
+          setPending(false);
+        }
+      }
+    },
+    [scope, onCite, onDone],
+  );
+  return { run, pending, error, available: Boolean(scope?.isCurrent()) };
+}

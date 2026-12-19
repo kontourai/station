@@ -14,6 +14,13 @@ import {
   useSyncExternalStore,
 } from 'react';
 import {
+  citationAnchorDisplayEnd,
+  composerDisplayValue,
+  insertComposerCitationAnchor,
+  MAX_COMPOSER_CITATIONS,
+  parseComposerCitationAnchors,
+} from '../components/chat/composer-mentions';
+import {
   buildLastChosenModelBindingKey,
   isProviderManagedAgent,
 } from '../components/modals/new-chat-modal-utils';
@@ -38,6 +45,7 @@ import type { FileAttachment } from '../types';
 import { composeQuotedReply, type DraftQuote } from '../utils/answer-quotes';
 import type { ApprovalMode } from '../utils/approvalMode';
 import { approvalModeLabel, approvalPickUpdate } from '../utils/approvalMode';
+import { citationLabel, type SavedCitation } from '../utils/citations';
 import { conversationAwaitsFirstTurn } from '../utils/conversationFirstTurn';
 import {
   type BindingStatus,
@@ -365,10 +373,14 @@ export function useChatInput({
   const quotes = useSyncExternalStore(chatDraftsStore.subscribe, () =>
     chatDraftsStore.getQuotes(sessionId ?? ''),
   );
-  const quotedDraftText = useMemo(
-    () => composeQuotedReply(input, quotes),
-    [input, quotes],
-  );
+  const quotedDraftText = useMemo(() => {
+    try {
+      return composeQuotedReply(input, quotes);
+    } catch {
+      // A damaged anchor: the send refuses it with the reason.
+      return input;
+    }
+  }, [input, quotes]);
   const removeQuote = useCallback(
     (index: number) => {
       if (sessionId) chatDraftsStore.removeQuote(sessionId, index);
@@ -503,6 +515,54 @@ export function useChatInput({
     [sessionId, updateChat, flushDraft],
   );
 
+  /**
+   * Cites a passage into the reply: its anchor goes at the composer's caret
+   * (the end when the composer has none) and the citation is saved with the
+   * draft. `focus` puts the caret after it, for typing on.
+   */
+  const insertCitation = useCallback(
+    (citation: SavedCitation, options: { focus?: boolean } = {}) => {
+      if (!sessionId) return;
+      const current = activeChatsStore.getSnapshot()[sessionId]?.input ?? '';
+      const anchors = parseComposerCitationAnchors(current);
+      if (anchors.length >= MAX_COMPOSER_CITATIONS)
+        throw new StationUiError(
+          `A reply can cite at most ${MAX_COMPOSER_CITATIONS} passages. Remove one to add another.`,
+        );
+      const label = citationLabel(
+        citation.text,
+        new Set(anchors.map((anchor) => anchor.label)),
+      );
+      const display = composerDisplayValue(current);
+      const textarea = textareaRef.current;
+      const caret =
+        textarea && textarea.value === display
+          ? textarea.selectionEnd
+          : display.length;
+      const next = insertComposerCitationAnchor(current, caret, {
+        label,
+        citationId: citation.id,
+      });
+      chatDraftsStore.addQuote(sessionId, citation);
+      handleInputChange(next);
+      flushDraft();
+      if (options.focus && textarea) {
+        const end = citationAnchorDisplayEnd(next, citation.id);
+        requestAnimationFrame(() => {
+          textarea.focus({ preventScroll: true });
+          if (end !== null) textarea.setSelectionRange(end, end);
+        });
+      }
+    },
+    [sessionId, handleInputChange, flushDraft],
+  );
+  const updateCitation = useCallback(
+    (citation: SavedCitation) => {
+      if (sessionId) chatDraftsStore.updateCitation(sessionId, citation);
+    },
+    [sessionId],
+  );
+
   // Assigned below, once the attachment scheduler exists.
   const stageFilesRef = useRef<
     (files: readonly FileAttachment[], signal?: AbortSignal) => Promise<boolean>
@@ -558,9 +618,16 @@ export function useChatInput({
         );
       }
       if (expanded.error) return { refused: expanded.error };
-      const text = sanitizeChatInput(
-        composeQuotedReply(expanded.text ?? canonicalDraft, submittedQuotes),
-      );
+      let composed: string;
+      try {
+        composed = composeQuotedReply(
+          expanded.text ?? canonicalDraft,
+          submittedQuotes,
+        );
+      } catch (cause) {
+        return { refused: describeStationFailure(cause).body };
+      }
+      const text = sanitizeChatInput(composed);
       if (text.length > CHAT_INPUT_MAX_CHARS)
         return {
           refused:
@@ -1428,6 +1495,8 @@ export function useChatInput({
       quotes,
       quotedDraftText,
       removeQuote,
+      insertCitation,
+      updateCitation,
       input,
       attachments,
       attachmentError,
@@ -1487,6 +1556,8 @@ export function useChatInput({
       quotes,
       quotedDraftText,
       removeQuote,
+      insertCitation,
+      updateCitation,
       attachments,
       attachmentError,
       refusedAttachments,

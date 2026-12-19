@@ -1,4 +1,4 @@
-import type { DraftQuote } from '../../utils/answer-quotes';
+import { type DraftQuote, isCitation } from '../../utils/answer-quotes';
 import { Button } from '../Button';
 import { QuoteSourceLink } from './QuoteSourceLink';
 
@@ -15,6 +15,8 @@ export function SourceQuoteDrafts({
   return (
     <section className="source-quote-drafts" aria-label="Quoted context">
       {quotes.map((quote, index) => {
+        // Citations show as chips in the composer, not here.
+        if (isCitation(quote)) return null;
         const elsewhere = quote.origin !== origin;
         if ('kind' in quote && quote.kind === 'patch-comment') {
           return (

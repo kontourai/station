@@ -41,10 +41,25 @@ interface ComposerPullRequestReference {
   displayEnd: number;
 }
 
+/**
+ * Where a citation sits in the draft. The label is the cited words; the
+ * citation itself (text, context, comment, source) is saved with the
+ * draft's quotes under `citationId`.
+ */
+export interface ComposerCitationAnchor {
+  label: string;
+  citationId: string;
+  canonicalStart: number;
+  canonicalEnd: number;
+  displayStart: number;
+  displayEnd: number;
+}
+
 export type ComposerToken =
   | ComposerMention
   | ComposerSessionReference
-  | ComposerPullRequestReference;
+  | ComposerPullRequestReference
+  | ComposerCitationAnchor;
 
 type PullRequestReferenceIdentity = Omit<
   ComposerPullRequestReference,
@@ -55,14 +70,16 @@ type MentionIdentity = Omit<
   ComposerMention,
   'canonicalStart' | 'canonicalEnd' | 'displayStart' | 'displayEnd'
 >;
-const COMPOSER_TOKEN = /@\[(m|r|p):([^\]]{1,49152})\]/gu;
+const COMPOSER_TOKEN = /@\[(m|r|p|q):([^\]]{1,49152})\]/gu;
 const MAX_MENTIONS = 64;
 const MAX_SESSION_REFERENCES = 8;
 export const MAX_PULL_REQUEST_REFERENCES = 16;
 const MAX_PULL_REQUEST_TITLE_CHARS = 300;
 const MAX_URL_CHARS = 2048;
 /** Every encoded token begins with one of these. */
-const COMPOSER_TOKEN_PREFIXES = ['@[m:', '@[r:', '@[p:'] as const;
+const COMPOSER_TOKEN_PREFIXES = ['@[m:', '@[r:', '@[p:', '@[q:'] as const;
+const MAX_CITATION_ANCHORS = 16;
+const MAX_CITATION_LABEL_CHARS = 64;
 
 export function hasComposerTokens(value: string): boolean {
   return COMPOSER_TOKEN_PREFIXES.some((prefix) => value.includes(prefix));
@@ -72,6 +89,30 @@ export function isPullRequestReferenceToken(
   token: ComposerToken,
 ): token is ComposerPullRequestReference {
   return 'repository' in token;
+}
+
+export function isCitationAnchorToken(
+  token: ComposerToken,
+): token is ComposerCitationAnchor {
+  return 'citationId' in token;
+}
+
+/** The glyph a citation shows in the draft and its chip. */
+export const CITATION_GLYPH = '❝';
+
+/** The anchor for a citation saved with the draft under `citationId`. */
+export function citationAnchorToken(input: {
+  label: string;
+  citationId: string;
+}): string {
+  if (
+    !input.label ||
+    input.label.length > MAX_CITATION_LABEL_CHARS ||
+    /[\]|\\]/u.test(input.label) ||
+    !/^[a-z0-9]{6,32}$/u.test(input.citationId)
+  )
+    throw new Error('Citation anchor requires a bounded label and id');
+  return `@[q:${input.label}|${input.citationId}]`;
 }
 
 /** The glyph a chat reference shows in the draft and its chip (#6606). */
@@ -84,6 +125,7 @@ export const CHAT_REFERENCE_GLYPH = '↗';
  */
 function composerTokenGlyph(token: ComposerToken): string {
   if (isPullRequestReferenceToken(token)) return '#';
+  if (isCitationAnchorToken(token)) return CITATION_GLYPH;
   return 'path' in token ? '@' : CHAT_REFERENCE_GLYPH;
 }
 
@@ -236,6 +278,7 @@ export function parseComposerTokens(value: string): ComposerToken[] {
   let mentionCount = 0;
   let referenceCount = 0;
   let pullRequestCount = 0;
+  let citationCount = 0;
   let hiddenBefore = 0;
   for (const match of value.matchAll(COMPOSER_TOKEN)) {
     if (match.index === undefined) continue;
@@ -247,8 +290,20 @@ export function parseComposerTokens(value: string): ComposerToken[] {
           'canonicalStart' | 'canonicalEnd' | 'displayStart' | 'displayEnd'
         >
       | PullRequestReferenceIdentity
+      | Pick<ComposerCitationAnchor, 'label' | 'citationId'>
       | null = null;
-    if (match[1] === 'm' && mentionCount < MAX_MENTIONS) {
+    if (match[1] === 'q' && citationCount < MAX_CITATION_ANCHORS) {
+      // Not percent-encoded: the label is already free of `]`, `|` and `\`.
+      if (
+        fields.length === 2 &&
+        fields[0] &&
+        fields[0].length <= MAX_CITATION_LABEL_CHARS &&
+        /^[a-z0-9]{6,32}$/u.test(fields[1])
+      ) {
+        identity = { label: fields[0], citationId: fields[1] };
+        citationCount += 1;
+      }
+    } else if (match[1] === 'm' && mentionCount < MAX_MENTIONS) {
       identity = decodeMentionFields(fields);
       if (identity) mentionCount += 1;
     } else if (
@@ -297,6 +352,66 @@ export function parseComposerMentions(value: string): ComposerMention[] {
   return parseComposerTokens(value).filter(
     (token): token is ComposerMention => 'path' in token,
   );
+}
+
+export function parseComposerCitationAnchors(
+  value: string,
+): ComposerCitationAnchor[] {
+  return parseComposerTokens(value).filter(isCitationAnchorToken);
+}
+
+/**
+ * Places a citation anchor at a display offset (the caret), with a space on
+ * each side unless one is already there. Unchanged at the anchor limit.
+ */
+export function insertComposerCitationAnchor(
+  value: string,
+  displayOffset: number,
+  anchor: Parameters<typeof citationAnchorToken>[0],
+): string {
+  const tokens = parseComposerTokens(value);
+  if (tokens.filter(isCitationAnchorToken).length >= MAX_CITATION_ANCHORS)
+    return value;
+  const at = displayToCanonical(displayOffset, true, tokens);
+  const before = value.slice(0, at);
+  const after = value.slice(at);
+  const lead = before.length === 0 || /\s$/u.test(before) ? '' : ' ';
+  const trail = /^\s/u.test(after) ? '' : ' ';
+  return `${before}${lead}${citationAnchorToken(anchor)}${trail}${after}`;
+}
+
+/** The draft's display offset just after the anchor for `citationId`. */
+export function citationAnchorDisplayEnd(
+  value: string,
+  citationId: string,
+): number | null {
+  const anchor = parseComposerCitationAnchors(value).find(
+    (token) => token.citationId === citationId,
+  );
+  return anchor
+    ? anchor.displayEnd + (value[anchor.canonicalEnd] === ' ' ? 1 : 0)
+    : null;
+}
+
+export const MAX_COMPOSER_CITATIONS = MAX_CITATION_ANCHORS;
+
+/**
+ * The draft without one token. A citation also takes the space its insert
+ * added after it, so removing it leaves the words as they were.
+ */
+export function removeComposerToken(
+  value: string,
+  token: ComposerToken,
+): string {
+  let end = token.canonicalEnd;
+  const before = value[token.canonicalStart - 1];
+  if (
+    isCitationAnchorToken(token) &&
+    value[end] === ' ' &&
+    (before === undefined || /\s/u.test(before))
+  )
+    end += 1;
+  return `${value.slice(0, token.canonicalStart)}${value.slice(end)}`;
 }
 
 export function parseComposerPullRequestReferences(

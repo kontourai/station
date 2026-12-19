@@ -1,0 +1,335 @@
+/** @vitest-environment jsdom */
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import type { SavedCitation } from '../../../utils/citations';
+
+const native = vi.hoisted(() => ({
+  has: false,
+  available: [] as boolean[],
+  listener: null as null | (() => void),
+}));
+const pointer = vi.hoisted(() => ({ coarse: false }));
+const quoteSource = vi.hoisted(() => ({
+  read: vi.fn(async (_base: string, sessionId: string, turnId: string) => ({
+    version: 1,
+    sessionId,
+    turnId,
+    messageId: 'answer-1',
+    text: 'source',
+    revision: 'b'.repeat(64),
+  })),
+}));
+
+vi.mock('../../../platform/native/cite-menu', () => ({
+  hasNativeCiteMenu: () => native.has,
+  setNativeCiteAvailable: (available: boolean) =>
+    native.available.push(available),
+  subscribeNativeCite: (listener: () => void) => {
+    native.listener = listener;
+    return () => {
+      native.listener = null;
+    };
+  },
+}));
+vi.mock('../../../hooks/useCoarsePointer', () => ({
+  useCoarsePointer: () => pointer.coarse,
+}));
+vi.mock('@kontourai/station-sdk/quote-source', () => ({
+  getAssistantQuoteSource: quoteSource.read,
+}));
+vi.mock('../../../contexts/ApiBaseContext', () => ({
+  useHostRequestAuthorityScope: () => ({
+    apiBase: 'http://station.test',
+    authorityKey: 'k',
+    isCurrent: () => true,
+  }),
+}));
+
+import { CitationSelectionToolbar } from '../CitationSelectionToolbar';
+import {
+  captureCitableSelection,
+  resolveCitationRange,
+} from '../citation-selection';
+
+function transcript() {
+  document.body.innerHTML = `
+    <div id="list">
+      <div class="message" data-citation-scope="answer-1" data-citation-scope-session="chat-1" data-citation-scope-turn="turn-1">
+        <div id="answer" data-citation-source="answer" data-citation-message="answer-1" data-citation-session="chat-1" data-citation-turn="turn-1">
+          <p>First, <strong>retry</strong> the request.</p>
+          <pre><button type="button">Copy</button><code>npm test</code></pre>
+          <pre id="tool" data-citation-source="tool" data-citation-tool-call="call-9">exit 1: boom</pre>
+          <p>Then report back.</p>
+        </div>
+      </div>
+      <div class="message" data-citation-scope="user-2" data-citation-scope-session="chat-1">
+        <div id="question" data-citation-source="message" data-citation-message="user-2" data-citation-session="chat-1"><p>Why did it fail?</p></div>
+      </div>
+    </div>`;
+  return document.getElementById('list') as HTMLDivElement;
+}
+
+function select(
+  startNode: Node,
+  startOffset: number,
+  endNode: Node,
+  endOffset: number,
+) {
+  const range = document.createRange();
+  range.setStart(startNode, startOffset);
+  range.setEnd(endNode, endOffset);
+  const selection = window.getSelection();
+  selection?.removeAllRanges();
+  selection?.addRange(range);
+  document.dispatchEvent(new Event('selectionchange'));
+  return range;
+}
+
+const textOf = (selector: string) =>
+  document.querySelector(selector)?.firstChild as Text;
+
+beforeEach(() => {
+  native.has = false;
+  native.available = [];
+  native.listener = null;
+  pointer.coarse = false;
+  quoteSource.read.mockClear();
+  Range.prototype.getBoundingClientRect = () =>
+    ({
+      top: 200,
+      bottom: 220,
+      left: 40,
+      right: 140,
+      width: 100,
+      height: 20,
+      x: 40,
+      y: 200,
+    }) as DOMRect;
+  Element.prototype.getBoundingClientRect = () =>
+    ({
+      top: 0,
+      bottom: 800,
+      left: 0,
+      right: 400,
+      width: 400,
+      height: 800,
+      x: 0,
+      y: 0,
+    }) as DOMRect;
+});
+
+afterEach(() => {
+  window.getSelection()?.removeAllRanges();
+  document.body.innerHTML = '';
+});
+
+describe('capturing a selection', () => {
+  test('reads only visible text, across inline markup, and records context', () => {
+    const list = transcript();
+    const first = document.querySelector('#answer p') as HTMLElement;
+    select(
+      first.firstChild as Text,
+      0,
+      first.lastChild as Text,
+      ' the request'.length,
+    );
+    const captured = captureCitableSelection(window.getSelection(), list);
+    expect(captured.ok && captured.selector.text).toBe(
+      'First, retry the request',
+    );
+    expect(captured.ok && captured.region).toMatchObject({
+      source: 'answer',
+      messageId: 'answer-1',
+      sessionId: 'chat-1',
+      turnId: 'turn-1',
+    });
+  });
+
+  test('a selection that brushes a copy button still cites the highlighted words', () => {
+    const list = transcript();
+    const code = document.querySelector('#answer pre code') as HTMLElement;
+    const button = document.querySelector('#answer pre button') as HTMLElement;
+    select(
+      button.firstChild as Text,
+      0,
+      code.firstChild as Text,
+      'npm test'.length,
+    );
+    const captured = captureCitableSelection(window.getSelection(), list);
+    expect(captured.ok && captured.selector.text).toBe('npm test');
+  });
+
+  test('tool output is its own source, naming its call and enclosing message', () => {
+    const list = transcript();
+    select(textOf('#tool'), 0, textOf('#tool'), 'exit 1'.length);
+    const captured = captureCitableSelection(window.getSelection(), list);
+    expect(captured.ok && captured.region).toMatchObject({
+      source: 'tool',
+      toolCallId: 'call-9',
+      messageId: 'answer-1',
+      turnId: 'turn-1',
+    });
+  });
+
+  test('a selection spanning two messages is refused', () => {
+    const list = transcript();
+    const last = document.querySelectorAll('#answer p')[1] as HTMLElement;
+    select(last.firstChild as Text, 0, textOf('#question p'), 3);
+    expect(captureCitableSelection(window.getSelection(), list)).toEqual({
+      ok: false,
+      reason: 'across',
+    });
+  });
+
+  test('the answer text skips its nested tool output, and a citation resolves back to a live range', () => {
+    const list = transcript();
+    const answer = document.getElementById('answer') as HTMLElement;
+    const range = resolveCitationRange(answer, {
+      text: 'report back',
+      prefix: 'npm test Then ',
+      suffix: '.',
+      start: 0,
+    });
+    expect(range?.toString()).toBe('report back');
+    expect(
+      resolveCitationRange(answer, {
+        text: 'boom',
+        prefix: '',
+        suffix: '',
+        start: 0,
+      }),
+    ).toBeNull();
+    expect(list).toBeTruthy();
+  });
+});
+
+describe('CitationSelectionToolbar', () => {
+  test('with a mouse, Cite reads the answer back and saves its revision', async () => {
+    const list = transcript();
+    const onCite = vi.fn();
+    render(
+      <CitationSelectionToolbar
+        container={{ current: list }}
+        sources={['answer']}
+        onCite={onCite}
+      />,
+      { container: document.body.appendChild(document.createElement('div')) },
+    );
+    const first = document.querySelector('#answer p') as HTMLElement;
+    act(() => {
+      select(
+        first.firstChild as Text,
+        0,
+        first.firstChild as Text,
+        'First'.length,
+      );
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Cite' }));
+    await waitFor(() => expect(onCite).toHaveBeenCalled());
+    const [citation, via] = onCite.mock.calls[0] as [SavedCitation, string];
+    expect(via).toBe('pointer');
+    expect(quoteSource.read).toHaveBeenCalledWith(
+      'http://station.test',
+      'chat-1',
+      'turn-1',
+      expect.anything(),
+    );
+    expect(citation).toMatchObject({
+      kind: 'citation',
+      source: 'answer',
+      text: 'First',
+      revision: 'b'.repeat(64),
+      origin: 'http://station.test',
+    });
+  });
+
+  test('without the preview, a user message offers nothing', () => {
+    const list = transcript();
+    render(
+      <CitationSelectionToolbar
+        container={{ current: list }}
+        sources={['answer']}
+        onCite={vi.fn()}
+      />,
+      { container: document.body.appendChild(document.createElement('div')) },
+    );
+    act(() => {
+      select(textOf('#question p'), 0, textOf('#question p'), 3);
+    });
+    expect(screen.queryByRole('button', { name: 'Cite' })).toBeNull();
+  });
+
+  test('in a phone browser, the offer is a pill above the composer once the selection settles', async () => {
+    pointer.coarse = true;
+    const list = transcript();
+    const slot = document.body.appendChild(document.createElement('div'));
+    const onCite = vi.fn();
+    render(
+      <CitationSelectionToolbar
+        container={{ current: list }}
+        pillSlot={slot}
+        sources={['answer', 'message', 'tool']}
+        onCite={onCite}
+      />,
+      { container: document.body.appendChild(document.createElement('div')) },
+    );
+    act(() => {
+      select(textOf('#question p'), 0, textOf('#question p'), 'Why'.length);
+    });
+    // Not while the handles may still be moving.
+    expect(slot.querySelector('button')).toBeNull();
+    await waitFor(() =>
+      expect(slot.querySelector('button')?.textContent).toBe('Cite selection'),
+    );
+    const pill = slot.querySelector('button');
+    fireEvent.click(pill as HTMLButtonElement);
+    await waitFor(() => expect(onCite).toHaveBeenCalled());
+    expect(onCite.mock.calls[0][1]).toBe('touch');
+    // A message that is not an answer needs no read-back.
+    expect(quoteSource.read).not.toHaveBeenCalled();
+    expect(onCite.mock.calls[0][0]).toMatchObject({
+      source: 'message',
+      text: 'Why',
+    });
+  });
+
+  test('in a native app, the OS menu item is enabled for a citable selection and its tap cites', async () => {
+    native.has = true;
+    const list = transcript();
+    const onCite = vi.fn();
+    render(
+      <CitationSelectionToolbar
+        container={{ current: list }}
+        sources={['answer', 'message', 'tool']}
+        onCite={onCite}
+      />,
+      { container: document.body.appendChild(document.createElement('div')) },
+    );
+    act(() => {
+      select(textOf('#tool'), 0, textOf('#tool'), 'exit 1'.length);
+    });
+    await waitFor(() => expect(native.available.at(-1)).toBe(true));
+    expect(screen.queryByRole('button', { name: /Cite/u })).toBeNull();
+    act(() => native.listener?.());
+    await waitFor(() => expect(onCite).toHaveBeenCalled());
+    expect(onCite.mock.calls[0]).toEqual([
+      expect.objectContaining({
+        source: 'tool',
+        toolCallId: 'call-9',
+        text: 'exit 1',
+      }),
+      'native',
+    ]);
+    act(() => {
+      window.getSelection()?.removeAllRanges();
+      document.dispatchEvent(new Event('selectionchange'));
+    });
+    expect(native.available.at(-1)).toBe(false);
+  });
+});
