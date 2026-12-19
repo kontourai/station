@@ -2376,7 +2376,14 @@ Complete provider authorization, then retry the repository list.
 
 The Project overview and Sources open the repository tiles directly.
 Repository names link to their Git host. The overview marks which repository
-new chats start in with **Default**.
+new chats start in with **Default**. A Project created before portable
+identity has no repository record yet: its identity read answers 404 with code
+`project_identity_not_prepared`, a verified state rather than a failure. The
+overview and Sources show **Repositories not recorded yet** ("This Project
+works from its folder. Repositories are recorded once the Project is
+prepared.") instead of **Couldn't load repositories**, and the read is not
+retried. Any other identity failure still shows the error with **Retry
+repositories**.
 
 **Find existing checkouts** lists up to 20 retained acquisitions matching the
 entered repository identity, requested ref and subdirectory. These are historical

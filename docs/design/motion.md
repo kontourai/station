@@ -152,6 +152,16 @@ Do not animate layout properties per frame (`width`, `height`, positional
 insets, margin, padding) during direct manipulation. Never use
 `transition: all`.
 
+A shell's first layout correction is where it starts, not a resize. The chat
+dock mounts at the height it was given and corrects to the level it rests on
+(a phone's Half, measured against the viewport). While Chat's chunk is still
+loading (`.chat-pane-loading` inside the dock panel), `index.css` turns the
+dock's height transition off, so that correction applies in one frame
+instead of growing the dock in front of the reader. Later resizes animate as
+before. The phone reopen case in
+[boot-stability.spec.ts](../../tests/boot-stability.spec.ts) bounds the
+dock's layout shift.
+
 The global `prefers-reduced-motion: reduce` rule makes state changes effectively
 instant, disables repeated animation, and preserves the final visible status.
 A component exception must explain why motion is essential and include a local
