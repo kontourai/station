@@ -246,7 +246,8 @@ They must never become a blanket exemption for `/api`, `/mcp/*` or `/oauth/*`.
 
 `/mcp` already belongs to VoltAgent's classified route family in
 [pairing-route-scopes.ts](../../src-server/security/pairing-route-scopes.ts)
-(the `/mcp` domain prefix, line 438 at the inspected base). Add a method plus
+(the `/mcp` domain prefix, line 438 at the inspected base). (#6654 later
+removed VoltAgent's routes, including `/mcp/servers/*`, and that prefix.) Add a method plus
 **exact pathname** capability rule for the outside `/mcp` leaf before prefix
 classification; keep `/mcp/servers/*`, `/mcp/:serverId/mcp`, the outbound proxy
 and `/mcp/station-control` under their existing authenticators. `/mcp/`, encoded

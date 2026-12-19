@@ -204,6 +204,9 @@ interface RuntimeInitializationContext {
     usageAggregator?: UsageAggregator;
   }) => void | Promise<void>;
   onVoltAgentCreated: (voltAgent: import('@voltagent/core').VoltAgent) => void;
+  onHttpServerCreated?: (
+    server: import('./station-http-server.js').StationHttpServer,
+  ) => void;
 }
 
 export function createRuntimeInitializationDeps(
@@ -291,5 +294,6 @@ export function createRuntimeInitializationDeps(
     onOrchestrationServiceCreated: context.onOrchestrationServiceCreated,
     onRouteServicesReady: context.onRouteServicesReady,
     onVoltAgentCreated: context.onVoltAgentCreated,
+    onHttpServerCreated: context.onHttpServerCreated,
   };
 }

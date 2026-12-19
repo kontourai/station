@@ -135,7 +135,6 @@ Regenerate with `npm run docs:metrics:generate`; verify exact output with `npm r
 | "station.flow.session.gate\_checks" | createCounter | "flowSessionGateChecks (exported declaration)" | "Flow completion gate checks on orchestration sessions by verdict (pass/route-back/block/wait)" | not declared |
 | "station.flow.tool\_evidence.attached" | createCounter | "flowToolEvidenceAttached (exported declaration)" | "Spooled tool-call command evidence auto-attached to flow gates, by gate, claim\_type, and status (pass/fail)" | not declared |
 | "station.flow.tool\_evidence.spooled" | createCounter | "flowToolEvidenceSpooled (exported declaration)" | "Tool-call command outputs spooled for flow command-evidence auto-attach, by tool" | not declared |
-| "station.framework\_routes.hits" | createCounter | "frameworkRouteHits (exported declaration)" | "Requests answered by a VoltAgent framework route group, by group, method and registered route pattern" | not declared |
 | "station.graph.link.created.total" | createCounter | "graphLinkCreatedTotal (exported declaration)" | "Relation graph link creation outcomes by relation type and source" | not declared |
 | "station.graph.query.total" | createCounter | "graphQueryTotal (exported declaration)" | "Relation graph query operations by query type and result bucket" | not declared |
 | "station.insight.operations" | createCounter | "insightOps (exported declaration)" | "Insight query events" | not declared |

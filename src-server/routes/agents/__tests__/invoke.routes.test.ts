@@ -6,7 +6,12 @@ import {
 } from '@kontourai/station-contracts/tenancy';
 import { Agent } from '@voltagent/core';
 import { MockLanguageModelV3 } from 'ai/test';
-import { describe, expect, test, vi } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
+import type {
+  NativeInvocationIndeterminateError as NativeInvocationIndeterminateErrorClass,
+  sendMessage as SendMessage,
+} from '../../../../packages/sdk/src/api-agent-runtime.js';
+import type { _setApiBase as SetApiBase } from '../../../../packages/sdk/src/api-core.js';
 import { readJson as json } from '../../../__test-utils__/read-json.js';
 import { createAgentHooks } from '../../../runtime/agents/agent-hooks.js';
 import { VoltAgentFramework } from '../../../runtime/frameworks/voltagent-adapter.js';
@@ -1745,5 +1750,77 @@ describe('invoke routes under the managed engine allow list (#4515)', () => {
     } finally {
       install(null);
     }
+  });
+});
+
+describe('the public SDK sendMessage through the production invoke route', () => {
+  const API_BASE = 'https://station.example.test';
+
+  async function sdkAgainst(app: ReturnType<typeof createInvokeRoutes>) {
+    // The public root at runtime, so the request is the one plugins send.
+    // Typed from the SDK modules: the root's React types need the SDK's JSX
+    // typecheck, not this server program's.
+    const sdk = await vi.importActual<{
+      _setApiBase: typeof SetApiBase;
+      sendMessage: typeof SendMessage;
+      NativeInvocationIndeterminateError: typeof NativeInvocationIndeterminateErrorClass;
+    }>('@kontourai/station-sdk');
+    const routed = vi.fn<typeof fetch>((input, init) =>
+      Promise.resolve(app.fetch(new Request(input, init))),
+    );
+    vi.stubGlobal('fetch', routed);
+    sdk._setApiBase(API_BASE);
+    return { sdk, routed };
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  test('the route reads the input and model the SDK sends, and the SDK returns its reply', async () => {
+    const ctx = createMockCtx();
+    const { sdk, routed } = await sdkAgainst(createInvokeRoutes(ctx as any));
+
+    await expect(
+      sdk.sendMessage('station', 'Hello', { model: 'fixture-model' }),
+    ).resolves.toEqual({ text: 'Hello from agent', runId: 'invoke:test-1' });
+
+    expect(String(routed.mock.calls[0]?.[0])).toBe(
+      `${API_BASE}/agents/station/invoke`,
+    );
+    expect(ctx.framework.createModel).toHaveBeenCalledWith(
+      expect.objectContaining({ model: 'fixture-model' }),
+      expect.anything(),
+    );
+    expect(ctx.activeAgents.get('default')!.generateText).toHaveBeenCalledWith(
+      'Hello',
+      expect.objectContaining({ model: 'selected-model' }),
+    );
+  });
+
+  test('the route’s 404 for an unknown Agent is an ordinary SDK error', async () => {
+    const { sdk } = await sdkAgainst(
+      createInvokeRoutes(createMockCtx() as any),
+    );
+
+    const error: unknown = await sdk
+      .sendMessage('nonexistent', 'Hello')
+      .catch((caught: unknown) => caught);
+    expect(error).not.toBeInstanceOf(sdk.NativeInvocationIndeterminateError);
+    expect((error as Error).message).toBe('Agent not found');
+  });
+
+  test('the route’s indeterminate receipt reaches the caller with its run id', async () => {
+    const ctx = createMockCtx();
+    ctx.activeAgents
+      .get('default')!
+      .generateText.mockRejectedValueOnce(new Error('provider failure'));
+    const { sdk } = await sdkAgainst(createInvokeRoutes(ctx as any));
+
+    await expect(sdk.sendMessage('station', 'Hello')).rejects.toMatchObject({
+      name: 'NativeInvocationIndeterminateError',
+      runId: 'invoke:test-1',
+      retryable: false,
+    });
   });
 });
