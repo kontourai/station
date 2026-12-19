@@ -1,0 +1,7 @@
+{
+  "revision": "b6e214e148a6b9a0db44bce5ed44e9e8eef1b3f7",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Log requests in chat: added that hosted Stations don't show it, checked against PermissionsSettings.tsx and its tests for hosted and older hosts.","inputs":["docs/user/settings.md"]}
+  ]
+}
