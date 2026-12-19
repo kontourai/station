@@ -19,6 +19,7 @@ interface ProposalFact {
  * stack, each label over its value.
  */
 export function ProposalCard({
+  kind,
   title,
   badge,
   label,
@@ -27,6 +28,11 @@ export function ProposalCard({
   children,
   actions,
 }: {
+  /**
+   * A line above the title naming what is proposed and where it stands
+   * ("Task proposal · Accepted"), for a card that has always led with one.
+   */
+  kind?: ReactNode;
   title: ReactNode;
   badge?: { label: string; tone: SemanticTone } | null;
   /** The card's region name, when it is not the title. */
@@ -45,6 +51,7 @@ export function ProposalCard({
       data-compact={compact || undefined}
       {...(label ? { 'aria-label': label } : { 'aria-labelledby': heading })}
     >
+      {kind ? <span className="proposal-card__kind">{kind}</span> : null}
       <StatusSummary headingId={heading} title={title} badge={badge} />
       {facts && facts.length > 0 && (
         <dl className="proposal-card__facts">

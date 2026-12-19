@@ -3,6 +3,7 @@
   margin: 0;
   padding-inline-start: var(--k-space-5);
 }
+.task-proposal__eyebrow,
 .task-proposal__note {
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);

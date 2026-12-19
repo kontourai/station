@@ -23,7 +23,6 @@ import { LazyTaskMarkdown } from '../LazyTaskMarkdown';
 import { ErrorState } from '../state';
 import { ProposalCard } from './ProposalCard';
 import './TaskShaping.css';
-import type { SemanticTone } from '@kontourai/ui/react';
 
 export function TaskProposalCard({
   proposal,
@@ -163,11 +162,7 @@ export function TaskProposalCard({
     <TaskProposalFrame
       proposal={proposal}
       Text={LazyTaskMarkdown}
-      badge={
-        taskId
-          ? { label: 'Accepted', tone: 'positive' }
-          : { label: 'Review before creating', tone: 'caution' }
-      }
+      state={taskId ? 'Accepted' : 'Review before creating'}
       actions={
         <ActionRow
           overflowLabel="More Task proposal actions"
@@ -255,21 +250,23 @@ export function TaskProposalCard({
 }
 
 /**
- * A Task proposal in the proposal frame: its title, its status, and its Goal,
- * Done when and Suggested first step as facts, in that order. The card that
- * can create the Task adds its choices and its action; a read-only or loading
- * card shows the proposal alone.
+ * A Task proposal in the proposal frame, with the labels it has always had,
+ * in their order: "Task proposal · <state>" above its title, then its Goal,
+ * Done when and Suggested first step as facts. The card that can create the
+ * Task adds its choices and its action; a read-only card shows the proposal
+ * with its note.
  */
 function TaskProposalFrame({
   proposal,
   Text = 'p',
-  badge,
+  state,
   children,
   actions,
 }: {
   proposal: TaskProposal;
   Text?: 'p' | ComponentType<{ children: string }>;
-  badge?: { label: string; tone: SemanticTone };
+  /** Where the proposal stands, after "Task proposal ·" above the title. */
+  state: string;
   children?: ReactNode;
   actions?: ReactNode;
 }) {
@@ -277,8 +274,8 @@ function TaskProposalFrame({
     <ProposalCard
       className="task-proposal"
       label="Task proposal"
+      kind={`Task proposal · ${state}`}
       title={proposal.title}
-      badge={badge}
       facts={[
         { label: 'Goal', value: <Text>{proposal.goal}</Text> },
         {
@@ -318,10 +315,7 @@ export function ReadOnlyTaskProposal({
   note: ReactNode;
 }) {
   return (
-    <TaskProposalFrame
-      proposal={proposal}
-      badge={{ label: 'Read only', tone: 'neutral' }}
-    >
+    <TaskProposalFrame proposal={proposal} state="Read only">
       <p className="task-proposal__note">{note}</p>
     </TaskProposalFrame>
   );

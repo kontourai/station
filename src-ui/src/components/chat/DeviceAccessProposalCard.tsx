@@ -4,6 +4,10 @@ import { SkeletonBlock } from '../state';
 
 const loadActions = () => import('./DeviceAccessProposalActions');
 
+const undecidableNote = (
+  <p>Open the chat on this Station to decide the device access request.</p>
+);
+
 export function DeviceAccessProposalCard({ id }: { id: string }) {
   const connection = useOptionalConversationConnection();
   const scope = connection?.requestScope;
@@ -20,8 +24,14 @@ export function DeviceAccessProposalCard({ id }: { id: string }) {
       key={decidable?.authorityKey ?? 'undecidable'}
       load={loadActions}
       pending={
-        <SkeletonBlock label="Loading device access request" count={1} />
+        decidable ? (
+          <SkeletonBlock label="Loading device access request" count={1} />
+        ) : (
+          undecidableNote
+        )
       }
+      // The sentence stays readable if the card's chunk cannot load.
+      unavailable={decidable ? undefined : () => undecidableNote}
       componentProps={{ scope: decidable, id }}
     />
   );

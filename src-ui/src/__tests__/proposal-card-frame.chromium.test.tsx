@@ -214,6 +214,7 @@ interface CardMeasure {
   title: string;
   titleFirst: boolean;
   badge: string;
+  kind: string;
   badgeInside: boolean;
   facts: { beside: boolean; under: boolean }[];
   actionsAfterFacts: boolean;
@@ -299,10 +300,22 @@ describe.skipIf(!chromiumAvailable)('the proposal frame, measured', () => {
                         style.rowGap,
                       ].join(' | '),
                       title: title?.textContent ?? '',
-                      titleFirst: card.firstElementChild === header,
+                      // The title leads, after a kind line where the card
+                      // has always had one (the Task card's).
+                      titleFirst:
+                        card.firstElementChild === header ||
+                        (card.firstElementChild?.classList.contains(
+                          'proposal-card__kind',
+                        ) === true &&
+                          card.firstElementChild.nextElementSibling === header),
+                      kind:
+                        card.querySelector('.proposal-card__kind')
+                          ?.textContent ?? '',
                       badge: badge?.textContent ?? '',
+                      // A status badge, where the card has one, stays
+                      // inside the frame.
                       badgeInside:
-                        !!badge &&
+                        !badge ||
                         badge.getBoundingClientRect().right <= box.right,
                       facts: pairs,
                       actionsAfterFacts:
@@ -336,7 +349,8 @@ describe.skipIf(!chromiumAvailable)('the proposal frame, measured', () => {
           expect(m.task!.title).toBe('Show installer progress');
           expect(m.device!.title).toBe('Device access request');
           expect(m.automation!.badge).toBe('Proposed');
-          expect(m.task!.badge).toBe('Review before creating');
+          expect(m.task!.kind).toBe('Task proposal · Review before creating');
+          expect(m.task!.badge).toBe('');
           expect(m.device!.badge).toBe('Proposed');
           for (const [name, card] of Object.entries(m)) {
             expect({ name, titleFirst: card.titleFirst }).toEqual({

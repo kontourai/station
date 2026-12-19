@@ -584,6 +584,7 @@ function MessageBubbleComponent({
   // The read-only brief before its frame loads, or if it cannot.
   const readOnlyTaskBrief = taskProposal ? (
     <>
+      <span className="task-proposal__eyebrow">Task proposal · Read only</span>
       <TaskProposalDetails proposal={taskProposal} />
       <p className="task-proposal__note">{readOnlyTaskNote}</p>
     </>

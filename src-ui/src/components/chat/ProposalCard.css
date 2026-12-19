@@ -18,6 +18,12 @@
   margin-block: 0;
 }
 
+/* What is proposed and where it stands, above the title. */
+.proposal-card__kind {
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+
 .proposal-card__facts {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
