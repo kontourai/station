@@ -28,7 +28,9 @@ describe('StatusGlyph', () => {
         expect(workGlyph).toBeNull();
       } else {
         expect(workGlyph?.getAttribute('data-kind')).toBe(glyphText);
-        expect(workGlyph?.getAttribute('data-animate')).toBe('false');
+        expect(workGlyph?.getAttribute('data-animate')).toBe(
+          String(glyphText === 'working'),
+        );
       }
       expect(glyph.classList.contains(`status-glyph--${color}`)).toBe(true);
       expect(glyph.getAttribute('data-lifecycle-state')).toBe(state);

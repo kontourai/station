@@ -21,6 +21,11 @@ type HealthRoute =
   | {
       kind: 'native-direct';
       identityTransport: typeof fetch;
+      /**
+       * The public handshake's transport when the webview cannot reach the
+       * Station itself (the pinned local listener, #6019).
+       */
+      handshakeTransport?: typeof fetch;
       isCurrent(): boolean;
     }
   | {
@@ -94,6 +99,7 @@ async function healthFetch(
     return Promise.reject(new Error('Station route is not ready'));
   if (route?.kind === 'native-direct') {
     if (!route.isCurrent()) throw new Error('Station route is retired');
+    if (route.handshakeTransport) return route.handshakeTransport(url, init);
   }
   if (route?.kind === 'native-relay') {
     if (!route.isCurrent()) throw new Error('Station route is retired');

@@ -90,6 +90,11 @@ export const SHELL_E2E_LANES = [
     manual: true,
   },
   {
+    name: 'native-local-service',
+    spec: 'tests/tauri-shell/native-local-service.e2e.ts',
+    manual: true,
+  },
+  {
     name: 'native-nearby-discovery',
     spec: 'tests/tauri-shell/native-nearby-discovery.e2e.ts',
     manual: true,
