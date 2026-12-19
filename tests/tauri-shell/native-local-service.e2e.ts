@@ -69,6 +69,7 @@ const fixture = await startTauriShellFixture({
           PORT: String(servicePort),
         },
         stdio: ['ignore', 'pipe', 'pipe'],
+        windowsHide: true,
       },
     );
     service.stdout?.pipe(log, { end: false });
