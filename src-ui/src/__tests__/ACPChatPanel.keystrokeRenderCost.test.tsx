@@ -316,7 +316,7 @@ describe('coding-tab composer keys leave the transcript alone', () => {
     transcriptCase.current = 'failed';
     renderPanel();
     expect(
-      await screen.findAllByText('Session history is unavailable.'),
+      await screen.findAllByText("Couldn't refresh messages"),
     ).not.toHaveLength(0);
     const settledRenders = await settledTranscriptRenders();
 

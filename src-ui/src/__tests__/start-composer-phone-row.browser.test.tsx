@@ -405,7 +405,9 @@ for (const theme of ['dark', 'light'] as const)
           'OpenCode · zai-coding-plan/GLM-5.4; Full access',
         );
         // The label is whole or gone, never cut below its least width.
-        if (bar.model.width > 0)
+        // A whole short name may itself be narrower than seven digits:
+        // on Linux CI, "GLM-5.4" is about 54px where 7ch is about 58px.
+        if (bar.model.width > 0 && bar.model.cut)
           expect(bar.model.width, at).toBeGreaterThanOrEqual(
             bar.model.least - 0.5,
           );
