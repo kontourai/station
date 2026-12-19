@@ -40,7 +40,10 @@ can remove phone touch floors when the base loads. The six shared responsive
 conditions remain counted against the existing aggregate ceiling.
 [chat.css](../../src-ui/src/components/chat/chat.css) retains transcript content,
 message Details, tool and source-quote styling; do not import it into the eager
-Header just to style shared controls.
+Header just to style shared controls. Rules only a transcript draws (Scroll to
+bottom, the streaming row, the transcript's notices and its tool activity rows)
+live at the top of chat.css rather than in the entry CSS, so they load with the
+conversation.
 Conversation consumers import both sheets explicitly. Browser fixtures that
 mount these consumers must compose the same owners, while cold non-chat
 fixtures must work before conversation styles load. The
@@ -182,12 +185,13 @@ matching direct-child controls a 44px minimum, under the phone-width query
 only. A wide touch tablet does not match that query; a control that needs the
 floor there declares it itself under `(hover: none)`. Use the existing block in
 `index.css` for a control styled by the entry sheet (today the send-blocked
-line's Remove attachments, the queued-retry Discard the composer repeats in a
-short dock, and the transcript notice actions such as Retry and Discard). Use
-the feature's own sheet for a control styled by a lazily loaded chunk, which
-lands later in the cascade (today the Diff tools in the Coding side panel's
-head). Nested controls and overflowing content still need their own caller
-test.
+line's Remove attachments and the queued-retry Discard the composer repeats in
+a short dock). The transcript notice actions such as Retry and Discard take
+their 44px width from the same block: their look loads later with chat.css and
+sets no width. Use the feature's own sheet for a control styled by a lazily
+loaded chunk, which lands later in the cascade (today the Diff tools in the
+Coding side panel's head). Nested controls and overflowing content still need
+their own caller test.
 
 On a phone, a request that needs the person — a harness question, an MCP
 elicitation form or a tool approval (#3390) — keeps a compact card in the transcript and is answered in
