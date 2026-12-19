@@ -448,7 +448,9 @@
 
     "src-ui/src/components/chat-dock/InboxTaskRow.tsx",
 
-    "src-ui/src/components/chat-dock/InboxDetailsActions.tsx"
+    "src-ui/src/components/chat-dock/InboxDetailsActions.tsx",
+
+    "src-ui/src/components/conversation/ConversationComposer.tsx"
   ],
 
   "checks": [

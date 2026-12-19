@@ -14,6 +14,7 @@ import { Button } from '../../components/Button';
 import { SkeletonBlock } from '../../components/state';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
 import { errorText } from '../../utils/errorText';
+import { projectIdentityReadRetry } from './ProjectRepositorySources';
 
 type Draft = {
   repoId: string;
@@ -33,6 +34,7 @@ export function ProjectWorkspaceSelection({
   const identity = useProjectIdentityQuery(slug, {
     requestScope: authority,
     expectedProjectId: projectId,
+    retry: projectIdentityReadRetry,
   });
   const resolution = useProjectResolutionQuery(slug, {
     requestScope: authority,
