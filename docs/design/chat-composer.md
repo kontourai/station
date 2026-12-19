@@ -146,8 +146,9 @@ after that word, choosing a command replaces the word and keeps the text.
 preview is on (otherwise it stays text). Moving the
 caret out of the word closes its list, and a word longer than 256 characters
 is treated as pasted text. One
-[ranking rule](../../src-ui/src/components/AutocompleteSelector.tsx) orders commands and
-the `/model` list: whole name, name prefix, a word
+[ranking rule](../../src-ui/src/components/AutocompleteSelector.tsx) orders commands,
+the `/model` list and the `@` menu's chats (title as the name, project as an
+alias): whole name, name prefix, a word
 in the name, anywhere in the name, letters in order from a word start, then
 description words. Aliases count as names; ties keep a fixed order. `@` files
 keep the order the Station's workspace index ranks them in. The lists
