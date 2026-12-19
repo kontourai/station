@@ -44,10 +44,7 @@ import {
 } from '../../hooks/startContext';
 import { useChatPaneFileDrop } from '../../hooks/useChatPaneFileDrop';
 import { useDevicePresentation } from '../../hooks/useDevicePresentation';
-import {
-  effectiveExecutionStationId,
-  useExecutionStations,
-} from '../../hooks/useExecutionStationCatalog';
+import { effectiveExecutionStationId } from '../../hooks/useExecutionStationCatalog';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { useKeyboardShortcut } from '../../hooks/useKeyboardShortcut';
 import { useNewChatSelectionModel } from '../../hooks/useNewChatSelectionModel';
@@ -120,7 +117,10 @@ import {
   type StartProjectChip,
 } from '../chat-start/StartComposer';
 import type { StartPickerMenu } from '../chat-start/StartPickerMenus';
-import { StartStationControl } from '../chat-start/StartStationControl';
+import {
+  StationChoiceTrigger,
+  useStartStationChoice,
+} from '../chat-start/StartStationControl';
 import {
   MAX_START_MODELS,
   readStartChatSelection,
@@ -638,9 +638,6 @@ export function NewChatModal({
     scopedAgents = [],
     compatibilityMessage,
   } = viewModel;
-  const stationChoices = useExecutionStations({
-    projectSelected: Boolean(selectedProject),
-  });
   // The composer's chips: the same selection Home's composer derives.
   const start = useStartSelection(selectionModel, selectedContext);
   const draftAgent = start.agent;
@@ -651,6 +648,12 @@ export function NewChatModal({
   const startEnvironmentId = draftAgent
     ? start.modelChoiceFor(draftAgent)?.environmentId
     : undefined;
+  const stationChoices = useStartStationChoice({
+    environmentId: startEnvironmentId,
+    defaultEnvironment: selectedProject?.defaultEnvironment,
+    canChoose: Boolean(draftAgent),
+    projectSelected: Boolean(selectedProject),
+  });
   const targetStart = useConversationStartTarget(
     startEnvironmentId,
     previewFlags.has('paired-station-chats') &&
@@ -2726,13 +2729,8 @@ export function NewChatModal({
             }
             startLabel={startSeveral ? `Start ${modelCount} chats` : undefined}
             stationControl={
-              <StartStationControl
-                environmentId={startEnvironmentId}
-                defaultEnvironment={
-                  viewModel.selectedProject?.defaultEnvironment
-                }
-                canChoose={Boolean(draftAgent)}
-                projectSelected={Boolean(viewModel.selectedProject)}
+              <StationChoiceTrigger
+                {...stationChoices}
                 disabled={
                   submitting ||
                   Boolean(experience) ||

@@ -16,7 +16,23 @@ import { STATION_READINESS_WATCH_MS } from '../../../hooks/useExecutionStationCa
 import { deviceSettingsStore } from '../../../lib/device-settings-store';
 import { StartStationMenu } from '../StartMenus';
 import { StartPickerMenus } from '../StartPickerMenus';
-import { StartStationControl } from '../StartStationControl';
+import {
+  StationChoiceTrigger,
+  useStartStationChoice,
+} from '../StartStationControl';
+
+function StartStationControl(
+  props: Parameters<typeof useStartStationChoice>[0] & {
+    onOpen: (trigger: HTMLElement) => void;
+  },
+) {
+  return (
+    <StationChoiceTrigger
+      {...useStartStationChoice(props)}
+      onOpen={props.onOpen}
+    />
+  );
+}
 
 /**
  * What the server answered this caller, in the SDK query shapes the hook

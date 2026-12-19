@@ -16,6 +16,7 @@ import {
   useScopedProjectRunLocationsQuery,
   useScopedProjectsQuery,
 } from '../../contexts/ProjectsContext';
+import { toastStore } from '../../contexts/ToastContext';
 import {
   resolveStartContextFromProjectSlug,
   useStartWorkspaceChoice,
@@ -664,17 +665,38 @@ export function HomeStartComposer({
     !composerHidden && Boolean(worktreeBaseNote),
     selection.refetchProjectChatDefaults,
   );
-  // The header can leave Home too. Let ordinary navigation handle an empty
-  // composer and send an active draft through the same flow as Runs on.
+  const starting = pending || Boolean(firstRun?.pendingStart);
+  const stationChoiceDisabled =
+    starting ||
+    contextPending ||
+    fixedProjectMissing ||
+    !selectedContextResolved;
+  // Keep a hidden Home draft under its original authority without replacing
+  // the open chat. The held-draft store can only keep verified text.
   const takeDraftToFleet = useEffectEvent((event: Event) => {
+    if (event.defaultPrevented || !(prompt || startFiles.length)) return;
     if (
-      event.defaultPrevented ||
-      composerHidden ||
-      !(prompt || startFiles.length)
-    )
+      composerHidden &&
+      !starting &&
+      !startFiles.length &&
+      status === 'verified' &&
+      namespace?.trim()
+    ) {
+      draftStore.hold(prompt);
       return;
+    }
     event.preventDefault();
-    if (!pending) handOff({ kind: 'fleet' });
+    if (composerHidden || stationChoiceDisabled) {
+      toastStore.upsert({
+        message: starting
+          ? 'Wait for this chat to start, then open Fleet.'
+          : composerHidden
+            ? 'Close the chat dock to bring your Home draft to Fleet.'
+            : 'Check the Project for this draft before opening Fleet.',
+      });
+      return;
+    }
+    handOff({ kind: 'fleet' });
   });
   useEffect(() => {
     window.addEventListener(MANAGE_FLEET_EVENT, takeDraftToFleet);
@@ -958,12 +980,7 @@ export function HomeStartComposer({
         stationControl={
           <StationChoiceTrigger
             {...stationChoice}
-            disabled={
-              pending ||
-              contextPending ||
-              fixedProjectMissing ||
-              !selectedContextResolved
-            }
+            disabled={stationChoiceDisabled}
             onOpen={(trigger) =>
               setMenu({ kind: 'station', trigger, agentSlug: agent?.slug })
             }
@@ -997,7 +1014,7 @@ export function HomeStartComposer({
           ...promptLinkActions,
         ]}
         canStart={canStart}
-        pending={pending || Boolean(pendingStart)}
+        pending={starting}
         files={{
           list: startFiles,
           onAdd: (files) => setStartFiles((current) => [...current, ...files]),

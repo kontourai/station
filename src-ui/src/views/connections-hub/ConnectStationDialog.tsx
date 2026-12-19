@@ -609,9 +609,11 @@ export function ConnectStationDialog({
               : 'Choose a destination, then approve each kind of access separately.'
       }
       footer={
-        <Button onClick={close}>
-          {intent.setupRequestId ? 'Return to task' : 'Done'}
-        </Button>
+        (intent.setupRequestId || destination) && (
+          <Button onClick={close}>
+            {intent.setupRequestId ? 'Return to task' : 'Done'}
+          </Button>
+        )
       }
     >
       <div className="connect-station-setup">
@@ -738,7 +740,7 @@ export function ConnectStationDialog({
               </>
             ) : (
               <label className="editor-field">
-                Station address
+                <span className="sr-only">Station address</span>
                 <input
                   className="editor-input"
                   value={address}

@@ -601,13 +601,58 @@ test('Home yields its start surface to an open dock showing a chat and restores 
   ).toBe('Keep my Home draft');
 });
 
-// #5493: an open dock with no chat in it has no composer of its own, so Home
-// keeps its start surface rather than leaving the page with none.
+const openFleet = () =>
+  fireEvent(window, new Event('station:manage-fleet', { cancelable: true }));
+
+test('visiting Fleet keeps a hidden Home draft without replacing an active chat', () => {
+  state.activeChat = 'chat-1';
+  const home = render(
+    <AuthorityPersistenceContext.Provider
+      value={{ status: 'verified', namespace: 'ns-1', observation: null }}
+    >
+      <HomeWithDockToggle />
+    </AuthorityPersistenceContext.Provider>,
+  );
+  fireEvent.change(
+    screen.getByRole('textbox', { name: 'What would you like done?' }),
+    {
+      target: { value: 'Keep this private draft' },
+    },
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Toggle dock' }));
+  expect(screen.queryByRole('form', { name: 'Start work' })).toBeNull();
+  expect(openFleet()).toBe(true);
+  home.unmount();
+  state.dockOpen = false;
+  const other = renderHomeUnder('ns-2');
+  expect(screen.queryByDisplayValue('Keep this private draft')).toBeNull();
+  other.unmount();
+  renderHomeUnder('ns-1');
+  expect(screen.getByDisplayValue('Keep this private draft')).toBeTruthy();
+});
+
+test.each(['projectsLoading', 'projectsError'] as const)(
+  'Fleet keeps a draft in its remembered Project during %s',
+  (read) => {
+    rememberProject('station');
+    state[read] = true;
+    const ui = renderBoth(undefined, { only: 'home' });
+    fireEvent.change(
+      ui.home().getByRole('textbox', { name: 'What would you like done?' }),
+      {
+        target: { value: 'Run in my Project' },
+      },
+    );
+    expect(openFleet()).toBe(false);
+    expect(ui.starts).toHaveLength(0);
+    expect(ui.home().getByDisplayValue('Run in my Project')).toBeTruthy();
+    ui.cleanupListener();
+  },
+);
+
 test('the Station menu takes an unsent Home draft to Fleet without submitting it', () => {
   state.featurePreviews = [{ id: 'station-fleet-dashboard', enabled: true }];
   const ui = renderBoth();
-  const openFleet = () =>
-    fireEvent(window, new Event('station:manage-fleet', { cancelable: true }));
   expect(openFleet()).toBe(true);
   fireEvent.change(
     ui.home().getByRole('textbox', { name: 'What would you like done?' }),

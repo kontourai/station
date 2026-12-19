@@ -590,7 +590,12 @@ describe('Connect Station grant composition', () => {
         'Ask the receiving Station’s operator to approve task access.',
       ),
     ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Done' })).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Station address', pressed: true }),
+    ).toBeTruthy();
     await identify();
+    expect(screen.getByRole('button', { name: 'Done' })).toBeTruthy();
     expect(
       screen.getByRole('checkbox', {
         name: /Let Kontour send work/,

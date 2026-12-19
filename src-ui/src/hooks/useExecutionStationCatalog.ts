@@ -1,7 +1,6 @@
 import {
   PAIRING_SCOPE_ORCHESTRATION_OPERATE,
   type PeerStationReadiness,
-  stationReadinessReason,
 } from '@kontourai/station-contracts/environment-security';
 import type { EnvironmentRef } from '@kontourai/station-contracts/execution-target';
 import {
@@ -26,12 +25,6 @@ export type ExecutionStation = {
   name: string;
   kind: 'current' | 'ssh' | 'paired';
   readiness?: PeerStationReadiness;
-  /**
-   * Set when the Station is listed but cannot take work right now (a paired
-   * Station that is not `online`). The picker shows it greyed with this
-   * reason instead of hiding it.
-   */
-  unavailableReason?: string;
   sshDisconnected?: boolean;
 };
 
@@ -55,8 +48,8 @@ export type ExecutionStation = {
  * before it is known.
  *
  * A Station that is offered but not ready to take work right now (a paired
- * Station whose handshake is not `online`) stays listed with
- * `unavailableReason`, so the picker can grey it out and say why. An SSH
+ * Station whose handshake is not `online`) stays listed with its readiness,
+ * so the picker can grey it out and say why. An SSH
  * Station whose last connection failed stays choosable with a notice,
  * because choosing it reconnects.
  *
@@ -149,10 +142,6 @@ export function useExecutionStations({
       name: peerStationLabel(entry),
       kind: 'paired' as const,
       readiness: entry.readiness,
-      // An older host reports no readiness: unknown is not unavailable.
-      unavailableReason: entry.readiness
-        ? stationReadinessReason(entry.readiness)
-        : undefined,
       offered: canStartTasks && peerPlacementRefusals(entry).length === 0,
     })),
   ];

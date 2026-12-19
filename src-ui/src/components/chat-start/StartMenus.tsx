@@ -21,6 +21,7 @@ import type {
 } from '../../utils/modelCapabilities';
 import {
   peerHealth,
+  peerRefusal,
   stationHealthBadges,
 } from '../../views/station/station-health';
 import { STATION_FLEET_PREVIEW } from '../../views/station/station-sections';
@@ -433,9 +434,10 @@ export function StartStationMenu({
             checkingPeers,
           );
           // The chip already names the state. Keep just the explanation below it.
+          const refusal = peerRefusal(station.readiness);
           const note = station.sshDisconnected
             ? 'Disconnected · reconnects when used'
-            : station.unavailableReason?.split(' · ').at(-1);
+            : refusal?.split(' · ').at(-1);
           const reasonId =
             note && note !== badge?.label
               ? `start-station-${station.id}-unavailable`
@@ -447,7 +449,7 @@ export function StartStationMenu({
               className="new-chat-modal__dropdown-item station-choice"
               aria-current={selected ? 'true' : undefined}
               aria-describedby={reasonId}
-              disabled={Boolean(station.unavailableReason) && !selected}
+              disabled={Boolean(refusal) && !selected}
               onClick={() => onChoose(station)}
             >
               <span className="start-menu__mark">

@@ -61,24 +61,12 @@ export function useStartStationChoice({
       stationsUnavailable ||
       stations.length > 1 ||
       selectedId !== 'current');
-  return { choosable, label };
+  return { choosable, label, stations };
 }
 
 interface StationTriggerProps {
   disabled?: boolean;
   onOpen: (trigger: HTMLElement) => void;
-}
-
-export function StartStationControl(
-  input: StationChoiceInput & StationTriggerProps,
-) {
-  return (
-    <StationChoiceTrigger
-      {...useStartStationChoice(input)}
-      disabled={input.disabled}
-      onOpen={input.onOpen}
-    />
-  );
 }
 
 export function StationChoiceTrigger({

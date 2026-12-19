@@ -1,3 +1,4 @@
+import { stationReadinessReason } from '@kontourai/station-contracts/environment-security';
 import type { PeerCredentialSummary } from '@kontourai/station-sdk';
 import { STATION_READINESS_WATCH_MS } from '../../hooks/useExecutionStationCatalog';
 
@@ -37,4 +38,9 @@ export function peerHealth(
     default:
       return 'unknown';
   }
+}
+
+/** Older peers without handshake support are still selectable. */
+export function peerRefusal(readiness: PeerCredentialSummary['readiness']) {
+  return readiness && stationReadinessReason(readiness);
 }
