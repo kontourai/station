@@ -1,0 +1,7 @@
+{
+  "revision": "139c6c8652f2529b2b05876f304e49481865125e",
+
+  "notes": [
+    {"path":"docs/design/first-release-automations-inbox.md","note":"Edited: the automations-inbox-03 phone note now says a run is one link row with a trailing chevron (#5776) and a file-output run table stacks Duration, Missed and Type under Started at with Output pinned (#5777); automations-inbox-06 item 1 says ProposalCard is the shared frame the Appearance, Task and Device access cards use (#6035). Checked against AutomationRunsSection, JobDetail and ProposalCard.","inputs":["docs/design/first-release-automations-inbox.md"]}
+  ]
+}
