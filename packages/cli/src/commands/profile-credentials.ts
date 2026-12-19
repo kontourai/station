@@ -47,7 +47,7 @@ let credentialStore: ProfileCredentialStore = unavailableStore;
  * at all; the CLI may still delete one.
  */
 const HOST_ENROLLED_PREFIX = 'host-enrolled:';
-export const CLI_HOST_ENROLLED_PREFIX = 'host-enrolled:cli:';
+const CLI_HOST_ENROLLED_PREFIX = 'host-enrolled:cli:';
 const CLI_HOST_ENROLLED_ID =
   /^host-enrolled:cli:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
