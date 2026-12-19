@@ -1,0 +1,7 @@
+{
+  "revision": "7391576955d9502e99aa8168375d77875cbbc92b",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Edited: terminals, voice and uploads now work over the running-Station connection, with voice speech-only as for the app's own local Station, matching the bridge and pinned voice.","inputs":["docs/user/getting-started.md"]}
+  ]
+}

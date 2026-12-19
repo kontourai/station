@@ -1,5 +1,12 @@
+import type { IncomingMessage } from 'node:http';
+import type { Duplex } from 'node:stream';
 import { Hono } from 'hono';
-import type { RawData, WebSocket, WebSocketServer } from 'ws';
+import {
+  WebSocketServer as NoServerWebSocketServer,
+  type RawData,
+  type WebSocket,
+  type WebSocketServer,
+} from 'ws';
 import { parseDeviceSessionCookie } from '../../runtime/bootstrap/runtime-http.js';
 import { startWebSocketListener } from '../../runtime/bootstrap/websocket-listener.js';
 import {
@@ -300,6 +307,35 @@ function authenticateRemoteVoiceSession(
     acceptVoiceSession(ws, url, voiceService, principalId);
   };
   ws.on('message', onAuthMessage);
+}
+
+/**
+ * Voice over the pinned local listener (#6019): the Station app's native
+ * shell opens this socket over TLS pinned to the Station's identity key and
+ * relays it to the webview. The session is credential-free, with speech and
+ * no Station tools, as a desktop app's loopback voice session is on the
+ * dedicated port. The listener has already refused forwarding headers and
+ * runs this inside its request scope.
+ */
+export function pinnedVoiceUpgrade(
+  voiceService: VoiceSessionService,
+  maxPayloadBytes = DEFAULT_MAX_PAYLOAD_BYTES,
+): (request: IncomingMessage, socket: Duplex, head: Buffer) => void {
+  const wss = new NoServerWebSocketServer({
+    noServer: true,
+    maxPayload: Math.max(1, maxPayloadBytes),
+    perMessageDeflate: false,
+  });
+  return (request, socket, head) => {
+    const url = new URL(request.url ?? '/', 'https://127.0.0.1');
+    if (hasWebSocketCredentialQuery(url)) {
+      socket.end('HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n');
+      return;
+    }
+    wss.handleUpgrade(request, socket, head, (ws) =>
+      acceptVoiceSession(ws, url, voiceService),
+    );
+  };
 }
 
 export function attachVoiceWebSocket(
