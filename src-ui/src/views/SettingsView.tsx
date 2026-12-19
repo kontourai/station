@@ -25,7 +25,10 @@ import { AccountPreferencesSection } from './settings/AccountPreferencesSection'
 import { DeveloperFeatures } from './settings/DeveloperFeatures';
 import { SettingsScopeBadge } from './settings/SettingsScopeBadge';
 import './SettingsView.css';
-import { APPROVAL_FULL_ACCESS_NOT_GRANTED_CODE } from '@kontourai/station-contracts/orchestration';
+import {
+  APPROVAL_FULL_ACCESS_NOT_GRANTED_CODE,
+  EXTERNAL_SESSION_HISTORY_PREVIEW,
+} from '@kontourai/station-contracts/orchestration';
 import {
   PROJECT_OVERRIDABLE_APP_SETTING_KEYS,
   type ProjectOverridableAppSettingKey,
@@ -104,6 +107,7 @@ import {
   downloadDiagnosticsBundle,
 } from './settings/diagnostics-download';
 import { EnvironmentStatus } from './settings/EnvironmentStatus';
+import { ExternalSessionHistorySettings } from './settings/ExternalSessionHistorySettings';
 import { FeaturePreviewsSection } from './settings/FeaturePreviewsSection';
 import { KeyboardShortcutsSection } from './settings/KeyboardShortcutsSection';
 import { KnowledgeStoreSection } from './settings/KnowledgeStoreSection';
@@ -319,6 +323,14 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
   const budgetEditorAvailable =
     previews.data?.every(
       ({ id, enabled }) => id !== 'workload-budget-settings' || enabled,
+    ) === true;
+  // Third-party history graduated to a setting. Only a host that serves it
+  // lists the retired preview as graduated; an older one keeps its switch in
+  // Feature previews instead.
+  const externalHistorySettingServed =
+    previews.data?.some(
+      ({ id, graduated }) =>
+        id === EXTERNAL_SESSION_HISTORY_PREVIEW && graduated === true,
     ) === true;
   const stationAccess = settingsStationAccess(observation);
   const stationReadOnly = stationAccess !== 'Owner';
@@ -1498,6 +1510,9 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                   budgetEditorAvailable
                 }
               />
+              {externalHistorySettingServed && !stationReadOnly && (
+                <ExternalSessionHistorySettings />
+              )}
             </EnvironmentStatus>
           )}
 

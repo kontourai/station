@@ -67,7 +67,7 @@ interface RuntimeInitializationContext {
   codexToolFamiliesAdmitted?: InitializeRuntimeDeps['codexToolFamiliesAdmitted'];
   stationControlCallerRecords?: InitializeRuntimeDeps['stationControlCallerRecords'];
   attachedSessionSources?: AttachedSessionSource[];
-  externalSessionHistoryPreview?: FeaturePreviewSelector;
+  externalSessionHistorySettings?: InitializeRuntimeDeps['externalSessionHistorySettings'];
   port: number;
   host?: string;
   logger: Logger;
@@ -122,8 +122,8 @@ interface RuntimeInitializationContext {
   ) => Promise<BuiltinAgentEngineBinding | null>;
   onACPConnectionsReady?: () => void | Promise<void>;
   orchestrationEventStore: EventStore;
-  /** The `chat-host-images` Feature Preview selector (station-runtime binds it). */
-  hostImagesPreview?: FeaturePreviewSelector;
+  /** Chat images from the host, the setting station-runtime composes. */
+  hostImagesEnabled?: () => boolean;
   coordinatorSessionPreview?: FeaturePreviewSelector;
   /** #6067: default orchestration tools (`station-default-tools`). */
   stationDefaultToolsPreview?: FeaturePreviewSelector;
@@ -214,7 +214,7 @@ export function createRuntimeInitializationDeps(
 ): InitializeRuntimeDeps {
   return {
     attachedSessionSources: context.attachedSessionSources ?? [],
-    externalSessionHistoryPreview: context.externalSessionHistoryPreview,
+    externalSessionHistorySettings: context.externalSessionHistorySettings,
     port: context.port,
     host: context.host,
     logger: context.logger,
@@ -238,7 +238,7 @@ export function createRuntimeInitializationDeps(
     resolveBuiltinEngineBinding: context.resolveBuiltinEngineBinding,
     onACPConnectionsReady: context.onACPConnectionsReady,
     orchestrationEventStore: context.orchestrationEventStore,
-    hostImagesPreview: context.hostImagesPreview,
+    hostImagesEnabled: context.hostImagesEnabled,
     coordinatorSessionPreview: context.coordinatorSessionPreview,
     stationDefaultToolsPreview: context.stationDefaultToolsPreview,
     stationAgentPromptPolicy: context.stationAgentPromptPolicy,

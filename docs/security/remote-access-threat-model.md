@@ -2728,11 +2728,13 @@ machine", and the difference is the residue, stated without softening:
   principals **without** terminal/agent authority (a phone using Developer →
   Logs or a scoped grant that cannot spawn a shell). Agent `read_logs` calls
   require a verified bound session and operator authorization. The operator
-  can grant access through the existing API. When the personal Station preview
-  is on, the owner can approve one query or grant subsequent reads in the same
-  session from the active chat. Chat-approved reads always use redacted output.
-  Station clears the in-memory grant when the session ends or resets, and
-  turning the preview off clears every such grant and cancels open cards.
+  can grant access through the existing API; that standing grant does not
+  read the chat setting. When **Log requests in chat** (`chatServerLogApproval`)
+  is on, on a personal Station, the owner can approve one query or grant
+  subsequent reads in the same session from the active chat. Only the owner
+  in person can change the setting. Chat-approved reads always use redacted
+  output. Station clears the in-memory grant when the session ends or resets,
+  and turning the setting off clears every such grant and cancels open cards.
   Caller-less and weaker-assurance channels cannot use either path.
   Scrubbing the token from PTY/engine env closes the cheaper path that used
   to turn `printenv` into an ephemeral `home-possession` principal.

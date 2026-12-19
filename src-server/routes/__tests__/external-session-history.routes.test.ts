@@ -1,21 +1,19 @@
 import { mkdir, utimes, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import {
-  EXTERNAL_SESSION_HISTORY_PREVIEW,
-  type ExternalSessionHistoryImport,
-  type ExternalSessionHistoryPage,
-  type ExternalSessionTranscriptPage,
+import type {
+  ExternalSessionHistoryImport,
+  ExternalSessionHistoryPage,
+  ExternalSessionTranscriptPage,
 } from '@kontourai/station-contracts/orchestration';
 import { Hono } from 'hono';
 import { expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
 import { ClaudeTranscriptSessionSource } from '../../providers/sessions/claude-transcript-session-source.js';
 import { bindRuntimeLocalOperator } from '../../security/runtime-request-security.js';
-import { FeaturePreviewRegistry } from '../../services/feature-previews/feature-preview-registry.js';
 import { AttachedSessionFollowService } from '../../services/orchestration/attached-session-follow-service.js';
 import { EventBus } from '../../services/orchestration/event-bus.js';
 import { EventStore } from '../../services/orchestration/event-store.js';
-import { createLogger } from '../../utils/logger.js';
+import { ExternalSessionHistorySettingsStore } from '../../services/orchestration/external-session-history-settings.js';
 import { createExternalSessionHistoryRoutes } from '../external-session-history.js';
 
 const temp = trackTempDirs();
@@ -78,14 +76,9 @@ test('owner can browse a provider transcript without saving it, then cancel or i
     eventBus: new EventBus(),
     listProjects: () => [],
   });
-  const registry = new FeaturePreviewRegistry(
-    home,
-    createLogger({ name: 'external-history-test', level: 'error' }),
-  );
-  const preview = registry.bind({
-    id: EXTERNAL_SESSION_HISTORY_PREVIEW,
-    label: 'Third-party history',
-    description: 'Browse older third-party conversations.',
+  const settings = new ExternalSessionHistorySettingsStore({
+    homeDir: home,
+    acpListing: () => false,
   });
   const app = new Hono();
   let owner = true;
@@ -102,7 +95,7 @@ test('owner can browse a provider transcript without saving it, then cancel or i
     '/external-history',
     createExternalSessionHistoryRoutes({
       follow,
-      preview,
+      settings,
       isOwnerCurrent: () => owner,
     }),
   );
@@ -113,7 +106,7 @@ test('owner can browse a provider transcript without saving it, then cancel or i
     await expect(disabled.json()).resolves.toMatchObject({
       code: 'feature_preview_disabled',
     });
-    await registry.setEnabled(EXTERNAL_SESSION_HISTORY_PREVIEW, true);
+    await settings.update({ enabled: true, providers: { claude: true } });
     owner = false;
     expect((await app.request('/external-history')).status).toBe(403);
     expect(discover).not.toHaveBeenCalled();

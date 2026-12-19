@@ -750,7 +750,7 @@ export interface ContentTextDeltaEvent extends CanonicalRuntimeEventBase {
 
 /**
  * Images the turn's reply named by host path, copied into the attachment
- * store once the turn settled (`chat-host-images` Feature Preview; see
+ * store once the turn settled (the Chat images from the host setting; see
  * `chat-host-images.ts`). Station writes this event itself after the turn's
  * `turn.completed`; one from an engine is discarded.
  *

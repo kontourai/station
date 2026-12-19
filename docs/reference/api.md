@@ -4692,7 +4692,7 @@ out, is the
 A verified Station Owner acting in person can use `PUT /config/app` to
 change `defaultApprovalMode`, `approvalGuardian`,
 `defaultWorkspaceIsolation`, `noProjectChatFolder`, `confinedNetwork`,
-`registryTrust` or `mcpUiHost`. A Member's request to change one of these
+`registryTrust`, `mcpUiHost` or `chatHostImages`. A Member's request to change one of these
 fields returns 403 `command-not-granted` with `persisted: false`. A patch
 that repeats the currently stored value can save other fields it is
 authorized to change.
@@ -8750,9 +8750,15 @@ Retrying with the same `clientTurnId` requires the original snapshot.
 Observation-bearing sends use live foreground dispatch, so a busy reply may
 need to be resent after the current turn finishes.
 
-The default-off coordinator-picture preview, which also needs
-`coordinator-session`, adds
-`GET /api/orchestration/coordinator/picture` for the person's readable notes.
+With the `coordinator-session` preview on,
+`GET /api/orchestration/coordinator/picture` returns the person's readable
+notes, or none while they have no readable designation (a removed
+coordinator's notes are kept and return with the next designation). While
+the preview is off, these reads and writes refuse with
+`feature_preview_disabled` naming `coordinator-session`. The former
+`coordinator-picture` switch graduated on 2026-12-18; for older clients,
+personal hosts list it in `GET /api/feature-previews` as enabled with
+`graduated: true`, and it has no writable switch.
 A bound designated coordinator reads and writes its own picture through
 `GET` and `POST /api/orchestration/station-control/coordinator-picture`.
 The POST accepts `conversationId`, `status` (`in-flight`, `waiting`, `finished`

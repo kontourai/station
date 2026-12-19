@@ -34,6 +34,20 @@ To change **Local setup preview on this device**, open setup from Settings
 or the tray. You can also choose **Manage Station → Stations you can open**
 from the Station menu and select **Set up on this computer**.
 
+If Station already runs on this computer as a background service, for
+example one you installed with the CLI, the app can use it instead. This
+needs the **Private connection for the Station app** preview turned on in
+that Station (see [Feature Previews](settings.md)). The first screen then
+offers **Use the Station already running on this computer** in place of
+**Set up on this computer**. Choosing it connects without an address or code,
+and the app appears under that Station's devices, where you can remove it.
+**Manage Stations → Connect a Station** offers the same choice later. The
+app offers a running Station only when it can confirm that the Station's
+process is the one that registered and that it holds this Station's identity
+key. Otherwise it shows why, such as a Station that stopped or is too old,
+and connects to nothing. While this preview runs, terminals, voice and file
+uploads do not work over this connection.
+
 ### 2. Connect an agent
 
 On Home, Station lists the coding engines it found on this computer. Choose
@@ -2228,9 +2242,13 @@ ones inside a Project, but no account can open them there.
 
 ### Browse older third-party conversations
 
-Enable **Third-party history** in **Settings → Advanced → Feature previews**.
+Turn on **Browse other tools’ history** in **Settings → Advanced → Host
+options → Third-party history**, then turn on each engine Station may read
+([details](settings.md#third-party-history)).
 Open global **History** and choose **Third-party history**. Choose an engine to
-browse older pages, or search the recent results by engine or folder. Open a conversation to read its text from the provider's local
+browse older pages, or search the recent results by engine or folder. Every
+engine is listed; one you have not turned on says where to turn it on, and
+**All engines** reads only the engines that are on. Open a conversation to read its text from the provider's local
 store. Browsing leaves its transcript with the provider. ACP entries from the
 optional external session list show metadata only.
 

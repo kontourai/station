@@ -91,8 +91,8 @@ const UNSHOWN_FILE = /\.(?!(?:html?|png|svg|avif|bmp|ico)$)[a-z0-9]+$/i;
  * chat shell — no previewer mounted — it stays a plain image.
  *
  * In an assistant row, a host path (`/abs/path.png` or a `file:` URL) goes to
- * {@link HostPathImage}, which shows Station's stored copy while the
- * chat-host-images preview is on.
+ * {@link HostPathImage}, which shows Station's stored copy while that
+ * Station's Chat images from the host setting is on.
  */
 export function MarkdownImage(props: ImageProps) {
   const hostImages = useHostImages();
@@ -105,7 +105,7 @@ export function MarkdownImage(props: ImageProps) {
   return <LegacyMarkdownImage {...props} />;
 }
 
-/** The behaviour before chat-host-images, unchanged while the preview is off. */
+/** The behaviour before chat-host-images, unchanged while the setting is off. */
 function LegacyMarkdownImage({ src, alt, node: _node, ...props }: ImageProps) {
   const preview = useOptionalPreview();
   const link = useMarkdownLinkContext();
@@ -188,10 +188,14 @@ function PreviewButton({
 }
 
 /**
- * Whether the chat's own Station has the preview on. Its stored copies are
- * fetched from that Station (`useAttachmentObjectUrlState` follows the same
- * conversation connection), so its catalog decides, not this client's host:
- * a chat on another Station reads that Station's catalog, off until it loads.
+ * Whether the chat's own Station has Chat images from the host on. Its stored
+ * copies are fetched from that Station (`useAttachmentObjectUrlState` follows
+ * the same conversation connection), so its catalog decides, not this
+ * client's host: a chat on another Station reads that Station's catalog, off
+ * until it loads. A Station since the graduation lists `chat-host-images` as
+ * a `graduated` entry whose `enabled` is its setting; an older Station lists
+ * its preview. Both read the same here, so no capability or new route is
+ * needed, and the entry stays while clients read it.
  */
 function useChatHostImagesEnabled(): boolean {
   const hostFlags = useSurfaceVisibilityFlags();

@@ -22,12 +22,23 @@ import {
 
 export const GRAPH_SCHEMA = 'station.repository-knowledge-graph/v1';
 export const GRAPH_AGENT = 'station.repository-knowledge-graph';
+// The exporter holds the whole graph in memory, and the importer reads whole
+// record lists and the graph in single responses capped at outputBytes. These
+// bounds keep both finite. They leave room to grow: at f85ddd2c this repository
+// exported 4,372 records, 8,427 edges and 8.8 MB of formatted JSON.
 export const GRAPH_LIMITS = Object.freeze({
-  records: 2500,
-  edges: 15000,
+  records: 20_000,
+  edges: 60_000,
   inputBytes: 4 * 1024 * 1024,
-  outputBytes: 12 * 1024 * 1024,
+  outputBytes: 64 * 1024 * 1024,
 });
+
+/** A refusal that names the limit, where it is set and what to change. */
+export function graphLimitError(subject, limit) {
+  return new Error(
+    `${subject} exceeds this example's limit of ${limit} (GRAPH_LIMITS in examples/repository-knowledge-graph/graph.mjs). The limit bounds exporter memory and the size of each import response. To export a larger repository, raise records, edges and outputBytes together in that file; ingest.mjs enforces the same values.`,
+  );
+}
 const ATLAS = 'docs/learn/atlas.json';
 const INPUTS = [ATLAS, MODULE_MAP_INDEX, REVIEW_LEDGER_INDEX];
 const hash = (value) => createHash('sha256').update(value).digest('hex');
@@ -92,7 +103,10 @@ export function exportRepositoryKnowledge({ root = process.cwd() } = {}) {
     const stat = lstatSync(resolve(root, path));
     if (!stat.isFile()) return undefined;
     if (stat.size > GRAPH_LIMITS.inputBytes)
-      throw new Error(`Input exceeds byte limit: ${path}`);
+      throw graphLimitError(
+        `Input ${path}`,
+        `${GRAPH_LIMITS.inputBytes} bytes`,
+      );
     const bytes = reader.read(path);
     observations.set(path, {
       path,
@@ -139,7 +153,10 @@ export function exportRepositoryKnowledge({ root = process.cwd() } = {}) {
   const add = (key, node) => {
     if (!nodes.has(key)) nodes.set(key, { key, ...node });
     if (nodes.size > GRAPH_LIMITS.records)
-      throw new Error('Graph record limit exceeded.');
+      throw graphLimitError(
+        'The record count',
+        `${GRAPH_LIMITS.records} records`,
+      );
     return key;
   };
   const edge = (source, target, kind, label = kind) => {
@@ -150,7 +167,7 @@ export function exportRepositoryKnowledge({ root = process.cwd() } = {}) {
       label,
     });
     if (edges.size > GRAPH_LIMITS.edges)
-      throw new Error('Graph edge limit exceeded.');
+      throw graphLimitError('The edge count', `${GRAPH_LIMITS.edges} edges`);
   };
   const fileNode = (path) => {
     if (!tracked.has(path) || !allowed(path)) {
@@ -404,7 +421,10 @@ export function exportRepositoryKnowledge({ root = process.cwd() } = {}) {
     records,
   };
   if (Buffer.byteLength(JSON.stringify(snapshot)) > GRAPH_LIMITS.outputBytes)
-    throw new Error('Graph output byte limit exceeded.');
+    throw graphLimitError(
+      'The snapshot size',
+      `${GRAPH_LIMITS.outputBytes} bytes`,
+    );
   return snapshot;
 }
 
@@ -414,10 +434,14 @@ export function validateKnowledgeSnapshot(value) {
     !/^[a-f0-9]{64}$/.test(value.inputDigest) ||
     !/^[a-f0-9]{40}$/.test(value.revision) ||
     !Array.isArray(value.records) ||
-    value.records.length === 0 ||
-    value.records.length > GRAPH_LIMITS.records
+    value.records.length === 0
   )
     throw new Error('Invalid repository knowledge snapshot.');
+  if (value.records.length > GRAPH_LIMITS.records)
+    throw graphLimitError(
+      `The snapshot record count (${value.records.length})`,
+      `${GRAPH_LIMITS.records} records`,
+    );
   if (
     !Array.isArray(value.inputs) ||
     value.inputDigest !==
@@ -473,11 +497,16 @@ export function validateKnowledgeSnapshot(value) {
     ids.add(record.id);
     edges += record.links.length;
   }
-  if (
-    edges > GRAPH_LIMITS.edges ||
-    Buffer.byteLength(JSON.stringify(value)) > GRAPH_LIMITS.outputBytes
-  )
-    throw new Error('Snapshot limit exceeded.');
+  if (edges > GRAPH_LIMITS.edges)
+    throw graphLimitError(
+      `The snapshot edge count (${edges})`,
+      `${GRAPH_LIMITS.edges} edges`,
+    );
+  if (Buffer.byteLength(JSON.stringify(value)) > GRAPH_LIMITS.outputBytes)
+    throw graphLimitError(
+      'The snapshot size',
+      `${GRAPH_LIMITS.outputBytes} bytes`,
+    );
   if (
     value.counts?.records !== value.records.length ||
     value.counts?.edges !== edges ||

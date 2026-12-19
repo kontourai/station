@@ -1,0 +1,7 @@
+{
+  "revision": "b30930ae88cad166f6a0c10f68cd0b9eb3bc6668",
+
+  "notes": [
+    {"path":"docs/design/instance-registry.md","note":"A reused-birth case now expects pidAlive false as well, because the injected lookup now feeds both fields. Other tests unchanged.","inputs":["src-server/tools/__tests__/instance-registry-bridge.test.ts"]}
+  ]
+}

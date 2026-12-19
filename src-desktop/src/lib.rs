@@ -80,6 +80,8 @@ mod panic_log;
 #[cfg(not(mobile))]
 mod pinned_host;
 #[cfg(not(mobile))]
+mod pinned_local_service;
+#[cfg(not(mobile))]
 mod plugin_bundle_protocol;
 #[cfg(all(
     not(mobile),
@@ -733,6 +735,9 @@ struct PendingPairingCredential {
     /// never re-read from renderer state at commit time.
     device_id: String,
     device_kind: String,
+    /// Set only by host enrollment (#6019): the credential then goes only
+    /// to a listener proving this identity key.
+    host_binding: Option<native_device_custody::HostBinding>,
     expires_at: SystemTime,
     phase: NativePairingPhase,
 }
@@ -3291,9 +3296,22 @@ pub(crate) fn native_credential_for_origin(
         .ok_or_else(|| "Station native authority is unavailable".to_string())?;
     let reference = authorized_profile_for_origin(app, &authority, origin)
         .map_err(|error| error.to_string())?;
+    // Every caller sends this over an unpinned connection.
+    refuse_unpinned_credential(&reference)?;
     credential_entry(&reference)?
         .get_password()
         .map_err(|error| format!("read OS credential store: {error}"))
+}
+
+/// Refuses a host-enrolled credential (#6019) on a path that does not pin
+/// the local listener. Mobile apps never hold one.
+pub(crate) fn refuse_unpinned_credential(
+    reference: &NativeCredentialReference,
+) -> Result<(), String> {
+    #[cfg(not(mobile))]
+    pinned_local_service::refuse_unpinned(reference)?;
+    let _ = reference;
+    Ok(())
 }
 
 /// Rust-internal current Device identity resolution for the host-authorized
@@ -4542,6 +4560,106 @@ struct NativeHttpPoolKey {
     reference: NativeCredentialReference,
     profile_revision: u64,
     credential_digest: [u8; 32],
+    /// The identity pin and port of a pinned local listener. A changed port
+    /// or key never reuses a connection opened for the earlier one.
+    pinned: Option<(String, u16)>,
+}
+
+/// Where a host-enrolled credential goes (#6019): only to a listener that
+/// proves the identity key recorded beside it in the keychain. No other
+/// credential has one, and none can be made on mobile.
+#[derive(Clone)]
+struct NativePinnedTarget {
+    #[cfg(not(mobile))]
+    host: pinned_host::PinnedHost,
+    #[cfg(mobile)]
+    never: std::convert::Infallible,
+}
+
+impl NativePinnedTarget {
+    fn pool_key(&self) -> (String, u16) {
+        #[cfg(not(mobile))]
+        {
+            (self.host.pin.clone(), self.host.tls_port)
+        }
+        #[cfg(mobile)]
+        {
+            match self.never {}
+        }
+    }
+
+    /// The renderer's URL, sent to the pinned listener's current origin.
+    fn rebase(&self, url: &str) -> Option<String> {
+        #[cfg(not(mobile))]
+        {
+            pinned_host::rebase(url, &self.host)
+        }
+        #[cfg(mobile)]
+        {
+            let _ = url;
+            match self.never {}
+        }
+    }
+
+    fn agent(&self) -> ureq::Agent {
+        self.agent_from(native_http_agent_config())
+    }
+
+    /// An agent from `builder`, narrowed to the pinned listener.
+    fn agent_from(
+        &self,
+        builder: ureq::config::ConfigBuilder<ureq::typestate::AgentScope>,
+    ) -> ureq::Agent {
+        #[cfg(not(mobile))]
+        {
+            native_http_agent_with(pinned_host::pin_anchor(&self.host, builder).build())
+        }
+        #[cfg(mobile)]
+        {
+            let _ = builder;
+            match self.never {}
+        }
+    }
+}
+
+/// The pinned target of a host-enrolled credential, or `None` for every
+/// other credential. A host-enrolled credential whose binding cannot be read
+/// or whose listener cannot be found is refused, never sent unpinned.
+fn native_http_pinned_target(
+    app: &AppHandle,
+    reference: &NativeCredentialReference,
+    credential: &str,
+) -> Result<Option<NativePinnedTarget>, &'static str> {
+    #[cfg(not(mobile))]
+    if pinned_local_service::is_host_enrolled(reference) {
+        let owner = native_device_custody::NativeDeviceCustodyOwner::for_app(app)
+            .map_err(|_| "request_binding_stale")?;
+        return native_http_pinned_target_with(
+            &owner,
+            reference,
+            credential,
+            &native_device_custody::DesktopCustodyMetadataStore,
+        );
+    }
+    let _ = (app, reference, credential);
+    Ok(None)
+}
+
+#[cfg(not(mobile))]
+fn native_http_pinned_target_with(
+    owner: &native_device_custody::NativeDeviceCustodyOwner,
+    reference: &NativeCredentialReference,
+    credential: &str,
+    metadata: &dyn native_device_custody::CustodyMetadataStore,
+) -> Result<Option<NativePinnedTarget>, &'static str> {
+    if !pinned_local_service::is_host_enrolled(reference) {
+        return Ok(None);
+    }
+    let binding = native_device_custody::host_binding_for(owner, reference, credential, metadata)
+        .map_err(|_| "request_binding_stale")?;
+    let host = pinned_local_service::pinned_host_for(&binding)
+        .map_err(pinned_local_service::broker_refusal)?;
+    Ok(Some(NativePinnedTarget { host }))
 }
 
 #[derive(Default)]
@@ -4551,7 +4669,16 @@ struct NativeHttpAgentPool {
 }
 
 impl NativeHttpAgentPool {
+    #[cfg(test)]
     fn agent(&mut self, key: NativeHttpPoolKey) -> ureq::Agent {
+        self.agent_for(key, None)
+    }
+
+    fn agent_for(
+        &mut self,
+        key: NativeHttpPoolKey,
+        pinned: Option<&NativePinnedTarget>,
+    ) -> ureq::Agent {
         let epoch = native_http_transport::network_epoch();
         if self.network_epoch != epoch {
             self.current = None;
@@ -4562,7 +4689,10 @@ impl NativeHttpAgentPool {
                 return agent.clone();
             }
         }
-        let agent = native_http_agent();
+        let agent = match pinned {
+            Some(target) => target.agent(),
+            None => native_http_agent(),
+        };
         self.current = Some((key, agent.clone()));
         agent
     }
@@ -4575,22 +4705,25 @@ fn native_http_agent_for_profile(
     origin: &str,
     reference: &NativeCredentialReference,
     credential: &str,
+    pinned: Option<&NativePinnedTarget>,
 ) -> Result<ureq::Agent, NativeCommandError> {
     let store = native_http_profile_snapshot(app).map_err(NativeCommandError::from)?;
     let mut state = authority
         .0
         .lock()
         .map_err(|_| native_request_binding_stale())?;
-    native_http_agent_in_store(
+    native_http_agent_in_store_for(
         &mut state,
         &store,
         expected_binding_id,
         origin,
         reference,
         credential,
+        pinned,
     )
 }
 
+#[cfg(test)]
 fn native_http_agent_in_store(
     state: &mut NativeProfileAuthorityState,
     store: &CredentialProfileStore,
@@ -4598,6 +4731,26 @@ fn native_http_agent_in_store(
     origin: &str,
     reference: &NativeCredentialReference,
     credential: &str,
+) -> Result<ureq::Agent, NativeCommandError> {
+    native_http_agent_in_store_for(
+        state,
+        store,
+        expected_binding_id,
+        origin,
+        reference,
+        credential,
+        None,
+    )
+}
+
+fn native_http_agent_in_store_for(
+    state: &mut NativeProfileAuthorityState,
+    store: &CredentialProfileStore,
+    expected_binding_id: Option<&str>,
+    origin: &str,
+    reference: &NativeCredentialReference,
+    credential: &str,
+    pinned: Option<&NativePinnedTarget>,
 ) -> Result<ureq::Agent, NativeCommandError> {
     let current = match expected_binding_id {
         Some(binding_id) => scoped_profile_for_origin_in_store(state, store, binding_id, origin)?,
@@ -4615,13 +4768,17 @@ fn native_http_agent_in_store(
     let digest = ring::digest::digest(&ring::digest::SHA256, credential.as_bytes());
     let mut credential_digest = [0; 32];
     credential_digest.copy_from_slice(digest.as_ref());
-    Ok(state.http_pool.agent(NativeHttpPoolKey {
-        origin: origin.to_owned(),
-        binding_id,
-        reference: reference.clone(),
-        profile_revision: store.revision,
-        credential_digest,
-    }))
+    Ok(state.http_pool.agent_for(
+        NativeHttpPoolKey {
+            origin: origin.to_owned(),
+            binding_id,
+            reference: reference.clone(),
+            profile_revision: store.revision,
+            credential_digest,
+            pinned: pinned.map(NativePinnedTarget::pool_key),
+        },
+        pinned,
+    ))
 }
 
 fn native_request_transport_detail(error: &ureq::Error) -> NativeHttpTransportDetail {
@@ -4942,9 +5099,17 @@ fn station_native_http_request_to_sink_blocking(
             } else {
                 None
             };
+        let pinned = native_http_pinned_target(&app, &reference, &credential)
+            .map_err(NativeHttpBrokerFailure::coded)?;
+        let target_url = match &pinned {
+            Some(target) => target
+                .rebase(&request.url)
+                .ok_or_else(|| NativeHttpBrokerFailure::coded("request_binding_stale"))?,
+            None => request.url.clone(),
+        };
         let mut builder = ureq::http::Request::builder()
             .method(parsed_method)
-            .uri(&request.url)
+            .uri(&target_url)
             .header("Authorization", format!("Bearer {credential}"));
         for (name, value) in &request.headers {
             builder = builder.header(name, value);
@@ -4964,6 +5129,7 @@ fn station_native_http_request_to_sink_blocking(
             &origin,
             &reference,
             &credential,
+            pinned.as_ref(),
         )
         .map_err(|error| NativeHttpBrokerFailure::coded(error.code))?;
         let response_body_budget =
@@ -4991,16 +5157,27 @@ fn station_native_http_request_to_sink_blocking(
             slot,
             &cancel,
             move || {
-                native_http_transport::run(&agent, request, &retry_cancel, body_deadline, || {
-                    revalidate_native_http_profile(
-                        &retry_app,
-                        &retry_authority,
-                        retry_binding.as_deref(),
-                        &retry_origin,
-                        &retry_reference,
-                    )
-                    .map_err(|error| NativeHttpBrokerFailure::coded(error.code))
-                })
+                native_http_transport::run_with(
+                    &agent,
+                    request,
+                    &retry_cancel,
+                    body_deadline,
+                    || {
+                        revalidate_native_http_profile(
+                            &retry_app,
+                            &retry_authority,
+                            retry_binding.as_deref(),
+                            &retry_origin,
+                            &retry_reference,
+                        )
+                        .map_err(|error| NativeHttpBrokerFailure::coded(error.code))
+                    },
+                    // A replay of a pinned request is pinned too.
+                    move || match &pinned {
+                        Some(target) => target.agent(),
+                        None => native_http_agent(),
+                    },
+                )
             },
             |result| {
                 let mut response = result?;
@@ -5448,12 +5625,29 @@ fn station_native_consent_review_blocking(
                 )
             }
         })?;
-    let agent: ureq::Agent = ureq::Agent::config_builder()
-        .max_redirects(0)
-        .timeout_global(Some(std::time::Duration::from_secs(20)))
-        .http_status_as_error(false)
-        .build()
-        .into();
+    // A host-enrolled credential goes only to its pinned listener (#6019).
+    let pinned = native_http_pinned_target(&app, &reference, &credential).map_err(|code| {
+        NativeCommandError::new(code, "the local Station could not be reached safely")
+    })?;
+    let send_origin = match &pinned {
+        Some(target) => target
+            .rebase(&origin)
+            .map(|url| url.trim_end_matches('/').to_string())
+            .ok_or_else(|| {
+                NativeCommandError::new("request_binding_stale", "request_binding_stale")
+            })?,
+        None => origin.clone(),
+    };
+    let consent_config = || {
+        ureq::Agent::config_builder()
+            .max_redirects(0)
+            .timeout_global(Some(std::time::Duration::from_secs(20)))
+            .http_status_as_error(false)
+    };
+    let agent: ureq::Agent = match &pinned {
+        Some(target) => target.agent_from(consent_config()),
+        None => consent_config().build().into(),
+    };
     let scope_query = requester
         .as_ref()
         .and_then(|entry| entry.scope.as_ref())
@@ -5474,7 +5668,7 @@ fn station_native_consent_review_blocking(
         }
     }
     let review_url =
-        format!("{origin}/api/consent/requests/{request_id}/native-review{scope_query}");
+        format!("{send_origin}/api/consent/requests/{request_id}/native-review{scope_query}");
     let (status, body) = consent_broker_post(
         &agent,
         &review_url,
@@ -5531,7 +5725,7 @@ fn station_native_consent_review_blocking(
         }
     }
     let decide_url =
-        format!("{origin}/api/consent/requests/{request_id}/native-decide{scope_query}");
+        format!("{send_origin}/api/consent/requests/{request_id}/native-decide{scope_query}");
     let decide_body = serde_json::json!({
         "decision": if approved { "approve" } else { "deny" },
         "nonce": review.nonce,
@@ -5887,6 +6081,7 @@ fn station_native_pairing_exchange_blocking(
             client_instance_id,
             device_id: device.id.clone(),
             device_kind: device.kind.clone(),
+            host_binding: None,
             expires_at: now + Duration::from_secs(120),
             phase: NativePairingPhase::AwaitingRequiresAuth,
         },
@@ -6126,6 +6321,7 @@ fn publish_authenticated_native_enrollment(
         client_instance_id: route.surface.client_instance_id.clone(),
         device_id: authenticated.device_id().into(),
         device_kind: "device".into(),
+        host_binding: None,
         expires_at: SystemTime::now() + Duration::from_secs(120),
         phase: if resumed {
             NativePairingPhase::RequiresAuthPersisted {
@@ -6434,7 +6630,11 @@ fn credential_vault_commit_pairing_with_custody(
         &entry.client_instance_id,
         &entry.device_id,
         &entry.device_kind,
-    );
+    )
+    .and_then(|metadata| match &entry.host_binding {
+        Some(binding) => metadata.with_host_binding(binding),
+        None => Ok(metadata),
+    });
     let metadata = match custody_metadata {
         Ok(metadata) => metadata,
         Err(error) => {
@@ -8826,6 +9026,13 @@ fn station_local_self_provision_blocking(
             "only this desktop channel's local Station may self-provision",
         ));
     }
+    // The probe and exchange below send a credential over plain loopback
+    // HTTP. A host-enrolled credential (#6019) never takes that path, even if
+    // its saved Station was edited to look like this channel's own.
+    if let Some(reference) = &profile.credential_ref {
+        refuse_unpinned_credential(reference)
+            .map_err(|message| NativeCommandError::new("local_profile_not_owned", message))?;
+    }
     let state = app.try_state::<DesktopServerState>().ok_or_else(|| {
         NativeCommandError::new(
             "local_profile_not_owned",
@@ -8943,6 +9150,7 @@ fn station_local_self_provision_blocking(
                     client_instance_id: client_instance_id.clone(),
                     device_id: device.id,
                     device_kind: device.kind,
+                    host_binding: None,
                     expires_at: now + Duration::from_secs(120),
                     phase: NativePairingPhase::AwaitingRequiresAuth,
                 },
@@ -9839,6 +10047,11 @@ struct RegistryInstanceEntry {
     port: Option<u16>,
     pid: Option<u32>,
     pid_alive: Option<bool>,
+    /// Fail-closed: the process is proven to be the one that registered.
+    /// `pid_alive` fences a second writer and stays fail-open; trusting a
+    /// service needs this (#6020 L10). An older bridge omits it.
+    #[serde(default)]
+    identity_verified: Option<bool>,
 }
 
 #[cfg(not(mobile))]
@@ -15847,6 +16060,8 @@ If a stable instance is running, this launch will focus its window and exit.",
         native_route_authorization::station_profile_refresh_routes,
         station_ensure_bundled_local_profile,
         station_local_self_provision,
+        pinned_local_service::station_local_service_offer,
+        pinned_local_service::station_local_service_connect,
         station_native_http_request,
         station_native_public_handshake,
         station_native_http_cancel,
@@ -16456,6 +16671,7 @@ mod tests {
                 client_instance_id: "11111111-1111-4111-8111-111111111111".into(),
                 device_id: "55555555-5555-4555-8555-555555555555".into(),
                 device_kind: "device".into(),
+                host_binding: None,
                 expires_at: SystemTime::now() + Duration::from_secs(120),
                 phase: NativePairingPhase::AwaitingRequiresAuth,
             },
@@ -16756,6 +16972,7 @@ mod tests {
                 client_instance_id: client_instance_id.into(),
                 device_id: "66666666-6666-4666-8666-666666666666".into(),
                 device_kind: "device".into(),
+                host_binding: None,
                 expires_at: SystemTime::now() + Duration::from_secs(120),
                 phase: NativePairingPhase::AwaitingRequiresAuth,
             },
@@ -19766,6 +19983,7 @@ mod tests {
             port,
             pid,
             pid_alive,
+            identity_verified: pid_alive,
         }
     }
 
@@ -23925,6 +24143,7 @@ mod tests {
             client_instance_id: "11111111-1111-4111-8111-111111111111".to_string(),
             device_id: "55555555-5555-4555-8555-555555555555".to_string(),
             device_kind: "device".to_string(),
+            host_binding: None,
             expires_at: SystemTime::now() + Duration::from_secs(60),
             phase: NativePairingPhase::RequiresAuthPersisted {
                 profile_name: "pending".to_string(),

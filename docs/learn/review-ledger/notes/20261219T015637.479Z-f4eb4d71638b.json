@@ -1,0 +1,7 @@
+{
+  "revision": "e3eb49884b56c637ef39d33dcface64022afcd53",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"Third-party history: the settings hooks and client functions now come from the external-session-history-settings-query subpath, checked against packages/sdk/package.json, query-domains/externalSessionHistorySettings.ts, client/external-session-history-settings.ts and the publicBarrel classification. The history hooks and the gating and refusal text are unchanged.","inputs":["docs/reference/sdk.md","packages/sdk/package.json","packages/sdk/package.json#/exports","packages/sdk/src/__tests__/publicBarrel.test.ts","packages/sdk/src/client/external-session-history.ts","packages/sdk/src/query-domains/externalSessionHistory.ts"]}
+  ]
+}

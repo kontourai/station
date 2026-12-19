@@ -106,6 +106,7 @@ import {
 import type { CredentialProfileRecoveryAdapter } from '../../services/orchestration/credential-recovery-module.js';
 import { EventBus } from '../../services/orchestration/event-bus.js';
 import { EventStore } from '../../services/orchestration/event-store.js';
+import type { ExternalSessionHistorySettingsStore } from '../../services/orchestration/external-session-history-settings.js';
 import type { MCPToolProvenanceGeneration } from '../../services/orchestration/mcp-tool-provenance.js';
 import {
   type InterruptedTurnMemoryAdapter,
@@ -227,7 +228,8 @@ export interface InitializeRuntimeDeps {
     | import('../mcp/station-control-caller.js').StationControlCallerRecordResolver
     | undefined;
   attachedSessionSources?: AttachedSessionSource[];
-  externalSessionHistoryPreview?: FeaturePreviewSelector;
+  /** Absent on hosted Stations, which serve no third-party history. */
+  externalSessionHistorySettings?: ExternalSessionHistorySettingsStore;
   port: number;
   host?: string;
   logger: Logger;
@@ -291,8 +293,8 @@ export interface InitializeRuntimeDeps {
   /** Reconcile the built-in role after background ACP readiness settles. */
   onACPConnectionsReady?: () => void | Promise<void>;
   orchestrationEventStore: EventStore;
-  /** The `chat-host-images` Feature Preview selector, passed to orchestration. */
-  hostImagesPreview?: FeaturePreviewSelector;
+  /** Chat images from the host, read at each consuming branch by orchestration. */
+  hostImagesEnabled?: () => boolean;
   /** #3628: absent on a hosted Station, where no chat is a coordinator. */
   coordinatorSessionPreview?: FeaturePreviewSelector;
   /** #6067: default orchestration tools; absent on a hosted Station. */
@@ -805,8 +807,8 @@ export async function initializeRuntime(
       ? { preToolPolicyReplaced: deps.preToolPolicyReplaced }
       : {}),
     nativeForkStoredReadVerifier: nativeForkStoredReadDomain.verifyForService,
-    ...(deps.hostImagesPreview
-      ? { hostImagesPreview: deps.hostImagesPreview }
+    ...(deps.hostImagesEnabled
+      ? { hostImagesEnabled: deps.hostImagesEnabled }
       : {}),
     ...(deps.projectSessionContext
       ? { projectSessionContext: deps.projectSessionContext }
@@ -1045,7 +1047,7 @@ export async function initializeRuntime(
   const attachedProjectResourceResolver = new ProjectResourceResolver({
     homeDir: configLoader.getProjectHomeDir(),
   });
-  const archivePreview = deps.externalSessionHistoryPreview;
+  const archiveSettings = deps.externalSessionHistorySettings;
   const attachedSessionFollowService = new AttachedSessionFollowService({
     sources: deps.attachedSessionSources ?? [],
     adapterRegistry: publicAdapterRegistry,
@@ -1354,10 +1356,10 @@ export async function initializeRuntime(
         composeStationHttpApp(app, (routes) =>
           configureRoutes(
             routes,
-            archivePreview
+            archiveSettings
               ? {
                   follow: attachedSessionFollowService,
-                  preview: archivePreview,
+                  settings: archiveSettings,
                 }
               : undefined,
           ),

@@ -361,7 +361,7 @@ export function PermissionsSettings({
           </p>
           <StationConfigSection
             {...settingProps}
-            settingKeys={['approvalGuardian']}
+            settingKeys={['approvalGuardian', 'chatServerLogApproval']}
             readOnly={readOnly}
           />
           {!readOnly && (

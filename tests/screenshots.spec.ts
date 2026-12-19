@@ -7686,10 +7686,29 @@ function externalHistoryScreens(): Screen[] {
                 {
                   id: 'external-session-history',
                   label: 'Third-party history',
-                  description: 'Browse older conversations.',
+                  description:
+                    'Now a setting in Host options, with a choice for each engine. This switch can no longer be changed.',
                   enabled: true,
+                  graduated: true,
                 },
               ]),
+            ),
+            // A host that serves the setting: History offers only the
+            // engines turned on there.
+            await withRoute(
+              page,
+              '**/api/orchestration/external-history/settings',
+              read({
+                enabled: true,
+                providers: {
+                  claude: true,
+                  codex: false,
+                  opencode: false,
+                  grok: false,
+                  acp: false,
+                },
+                acpListing: false,
+              }),
             ),
             await withRoute(
               page,

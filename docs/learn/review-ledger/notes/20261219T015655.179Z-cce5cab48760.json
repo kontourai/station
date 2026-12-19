@@ -1,0 +1,7 @@
+{
+  "revision": "e3eb49884b56c637ef39d33dcface64022afcd53",
+
+  "notes": [
+    {"path":"docs/guides/desktop-build.md","note":"Checked after settings-catalog-completeness.test.tsx changed only the module path it mocks for the Third-party history setting; no claim here depends on it.","inputs":["docs/guides/desktop-build.md","src-ui/src/__tests__/settings-catalog-completeness.test.tsx"]}
+  ]
+}

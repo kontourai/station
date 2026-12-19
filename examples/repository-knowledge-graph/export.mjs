@@ -4,6 +4,7 @@ import { invokedDirectly } from '../../scripts/lib/module-entry.mjs';
 import {
   exportRepositoryKnowledge,
   GRAPH_LIMITS,
+  graphLimitError,
   validateKnowledgeSnapshot,
 } from './graph.mjs';
 
@@ -20,7 +21,10 @@ export function main(args = process.argv.slice(2)) {
   );
   const serialized = `${JSON.stringify(snapshot, null, 2)}\n`;
   if (Buffer.byteLength(serialized) > GRAPH_LIMITS.outputBytes)
-    throw new Error('Formatted snapshot exceeds byte limit.');
+    throw graphLimitError(
+      'The formatted snapshot',
+      `${GRAPH_LIMITS.outputBytes} bytes`,
+    );
   if (output) {
     writeFileSync(output, serialized, { flag: 'wx', mode: 0o600 });
     process.stdout.write(

@@ -5356,6 +5356,10 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     { method: 'POST', path: '/api/orchestration/delegations/options' },
     { method: 'GET', path: '/api/orchestration/events' },
     { method: 'GET', path: '/api/orchestration/external-history' },
+    // Third-party history's setting. The route itself also requires owner
+    // standing, and refuses a change that may be an agent's.
+    { method: 'GET', path: '/api/orchestration/external-history/settings' },
+    { method: 'PUT', path: '/api/orchestration/external-history/settings' },
     {
       method: 'GET',
       path: '/api/orchestration/external-history/:id/transcript',

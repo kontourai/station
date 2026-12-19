@@ -1,4 +1,5 @@
 import type { ExternalSessionHistoryEntry } from '@kontourai/station-contracts/orchestration';
+import { StationHttpError } from '@kontourai/station-sdk/client';
 import {
   cancelExternalSessionHistoryImport,
   useExternalSessionHistoryQuery,
@@ -129,6 +130,19 @@ function ArchiveList({
   );
   if (query.isLoading)
     return <SkeletonList label="Finding third-party conversations" />;
+  // A host with per-engine consent refuses an engine that is off, or every
+  // engine when none is on. Say where to turn it on, in this client's words.
+  if (
+    query.error instanceof StationHttpError &&
+    query.error.code === 'feature_preview_disabled'
+  )
+    return (
+      <Empty
+        label={`Turn on ${
+          (provider && engineNames[provider]) || 'an engine'
+        } under Third-party history in Settings → Advanced → Host options.`}
+      />
+    );
   if (query.isError)
     return (
       <ErrorState
