@@ -148,7 +148,7 @@ function carriesRefusedHeader(has: (name: string) => boolean): boolean {
 }
 
 /** The voice socket path the pinned listener serves (#6019). */
-export const PINNED_VOICE_SOCKET_PATH = '/api/voice/socket';
+const PINNED_VOICE_SOCKET_PATH = '/api/voice/socket';
 
 export class PinnedHostListener {
   private previewSelected: () => boolean = () => false;
