@@ -9,12 +9,16 @@ import { NavigationProvider } from '../contexts/NavigationContext';
 import { navigationStore } from '../contexts/navigation-store';
 import { ProjectOverviewSection } from '../views/project-page/ProjectOverviewSection';
 
-const fixture = vi.hoisted(() => ({
-  tasks: [] as TaskRecord[],
-  sessions: [] as OrchestrationSessionSummary[],
-  shape: vi.fn(),
-  readPullRequestFacts: vi.fn(() => ({ data: { tasks: {} } })),
-}));
+const fixture = vi.hoisted(() => {
+  const tasks: TaskRecord[] = [];
+  const sessions: OrchestrationSessionSummary[] = [];
+  return {
+    tasks,
+    sessions,
+    shape: vi.fn(),
+    readPullRequestFacts: vi.fn(() => ({ data: { tasks: {} } })),
+  };
+});
 vi.mock('@kontourai/station-sdk', async (load) => ({
   ...(await load<typeof import('@kontourai/station-sdk')>()),
   useFeaturePreviewsQuery: () => ({ data: [] }),
