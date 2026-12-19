@@ -1,8 +1,8 @@
 import type { ExternalSessionHistoryEntry } from '@kontourai/station-contracts/orchestration';
+import { StationHttpError } from '@kontourai/station-sdk/client';
 import {
   cancelExternalSessionHistoryImport,
   useExternalSessionHistoryQuery,
-  useExternalSessionHistorySettingsQuery,
   useExternalSessionTranscriptQuery,
   useImportExternalSessionHistory,
 } from '@kontourai/station-sdk/external-session-history-query';
@@ -25,23 +25,11 @@ const engineNames: Readonly<Record<string, string>> = {
 export function ExternalSessionHistory({
   onClose,
   onOpenSaved,
-  settingServed = false,
 }: {
   onClose: () => void;
   onOpenSaved: (threadId: string) => void;
-  /** The host has per-engine consent: offer only the engines turned on. */
-  settingServed?: boolean;
 }) {
   const scope = useHostRequestAuthorityScope();
-  const consent = useExternalSessionHistorySettingsQuery(scope, {
-    enabled: settingServed,
-  });
-  // Without an answer (a failed read), every engine stays offered: the host
-  // refuses one that is off, so this only trims the list.
-  const consented = settingServed ? consent.data?.providers : undefined;
-  const engines = Object.entries(engineNames).filter(
-    ([id]) => !consented || consented[id as keyof typeof consented],
-  );
   const [selected, select] = useState<ExternalSessionHistoryEntry>();
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
@@ -55,10 +43,6 @@ export function ExternalSessionHistory({
     >
       {!scope ? (
         <Empty label="Connect to a Station to browse history" />
-      ) : settingServed && consent.isLoading ? (
-        <SkeletonList label="Finding third-party conversations" />
-      ) : consented && engines.length === 0 ? (
-        <Empty label="Turn on an engine under Third-party history in Settings → Host options" />
       ) : selected ? (
         <ArchiveTranscript
           key={selected.id}
@@ -88,7 +72,7 @@ export function ExternalSessionHistory({
                 }}
               >
                 <option value="">All engines</option>
-                {engines.map(([id, name]) => (
+                {Object.entries(engineNames).map(([id, name]) => (
                   <option key={id} value={id}>
                     {name}
                   </option>
@@ -146,6 +130,13 @@ function ArchiveList({
   );
   if (query.isLoading)
     return <SkeletonList label="Finding third-party conversations" />;
+  // A host with per-engine consent refuses an engine that is off, or every
+  // engine when none is on, and says where to turn it on.
+  if (
+    query.error instanceof StationHttpError &&
+    query.error.code === 'feature_preview_disabled'
+  )
+    return <Empty label={query.error.message} />;
   if (query.isError)
     return (
       <ErrorState

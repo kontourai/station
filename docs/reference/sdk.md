@@ -2448,13 +2448,15 @@ The catalog and transcript load on demand.
 Canceling keeps the batches an earlier request committed, and a later request
 can resume from the saved cursor. A canceled or failed first batch saves nothing.
 
-`useExternalSessionHistorySettingsQuery(scope, { enabled? })` reads the
-owner-only setting and its per-provider consents, and
+The `@kontourai/station-sdk/external-session-history-settings-query` subpath
+exports `useExternalSessionHistorySettingsQuery(scope, { enabled? })`, which
+reads the owner-only setting and its per-provider consents, and
 `useUpdateExternalSessionHistorySettings(scope)` saves a partial
 `ExternalSessionHistorySettingsUpdate`; it refreshes the setting, the feature
 preview catalog and the history listings. The plain client functions are
 `fetchExternalSessionHistorySettings` and
-`updateExternalSessionHistorySettings`.
+`updateExternalSessionHistorySettings`. The setting has its own subpath so
+the history browser and Settings load no shared module.
 
 Gate on the `external-session-history` entry of `useFeaturePreviewsQuery`:
 mount the history queries while it is `enabled`, and read or change the

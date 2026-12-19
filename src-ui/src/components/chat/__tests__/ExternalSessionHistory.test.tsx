@@ -1,35 +1,27 @@
 /**
  * @vitest-environment jsdom
  */
-import type { ExternalSessionHistorySettings } from '@kontourai/station-contracts/orchestration';
+import { StationHttpError } from '@kontourai/station-sdk/client';
 import { render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({
-  consent: undefined as ExternalSessionHistorySettings | undefined,
-  consentLoading: false,
-  consentQueried: [] as boolean[],
+  error: null as Error | null,
 }));
 
 vi.mock('@kontourai/station-sdk/external-session-history-query', () => ({
   cancelExternalSessionHistoryImport: vi.fn(),
   useExternalSessionHistoryQuery: () => ({
-    data: { sessions: [], nextOffset: null, partial: false },
+    data: state.error
+      ? undefined
+      : { sessions: [], nextOffset: null, partial: false },
     isLoading: false,
-    isError: false,
+    isError: state.error !== null,
+    error: state.error,
     refetch: vi.fn(),
   }),
   useExternalSessionTranscriptQuery: () => ({}),
   useImportExternalSessionHistory: () => ({ mutate: vi.fn() }),
-  useExternalSessionHistorySettingsQuery: (
-    _scope: unknown,
-    { enabled }: { enabled: boolean },
-  ) => {
-    state.consentQueried.push(enabled);
-    return enabled
-      ? { data: state.consent, isLoading: state.consentLoading }
-      : { data: undefined, isLoading: false };
-  },
 }));
 vi.mock('../../../contexts/ApiBaseContext', () => ({
   useHostRequestAuthorityScope: () => ({
@@ -40,66 +32,28 @@ vi.mock('../../../contexts/ApiBaseContext', () => ({
 
 import { ExternalSessionHistory } from '../ExternalSessionHistory';
 
-const providers = {
-  claude: false,
-  codex: false,
-  opencode: false,
-  grok: false,
-  acp: false,
-};
-
-function engines() {
-  const picker = screen.getByLabelText('Engine');
-  return within(picker)
-    .getAllByRole('option')
-    .map((option) => option.textContent);
+/** What a host with per-engine consent answers for an engine that is off. */
+function consentRefusal(message: string) {
+  return new StationHttpError(404, message, {
+    code: 'feature_preview_disabled',
+  });
 }
 
-describe('ExternalSessionHistory engine picker', () => {
+describe('ExternalSessionHistory', () => {
   beforeEach(() => {
-    state.consent = undefined;
-    state.consentLoading = false;
-    state.consentQueried = [];
+    state.error = null;
   });
 
-  test('offers only the engines turned on in Settings', () => {
-    state.consent = {
-      enabled: true,
-      providers: { ...providers, claude: true, grok: true },
-      acpListing: false,
-    };
-    render(
-      <ExternalSessionHistory
-        settingServed
-        onClose={() => {}}
-        onOpenSaved={() => {}}
-      />,
-    );
-    expect(engines()).toEqual(['All engines', 'Claude Code', 'Grok']);
-  });
-
-  test('with no engine turned on, it points to Settings instead of a picker', () => {
-    state.consent = { enabled: true, providers, acpListing: false };
-    render(
-      <ExternalSessionHistory
-        settingServed
-        onClose={() => {}}
-        onOpenSaved={() => {}}
-      />,
-    );
-    expect(screen.queryByLabelText('Engine')).toBeNull();
-    expect(
-      screen.getByText(
-        'Turn on an engine under Third-party history in Settings → Host options',
-      ),
-    ).toBeTruthy();
-  });
-
-  test('an older host without the setting keeps every engine and is not asked for it', () => {
+  test('offers every engine; the host decides which ones it reads', () => {
     render(
       <ExternalSessionHistory onClose={() => {}} onOpenSaved={() => {}} />,
     );
-    expect(engines()).toEqual([
+    const picker = screen.getByLabelText('Engine');
+    expect(
+      within(picker)
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual([
       'All engines',
       'Claude Code',
       'Codex',
@@ -107,6 +61,29 @@ describe('ExternalSessionHistory engine picker', () => {
       'OpenCode',
       'Custom engine',
     ]);
-    expect(state.consentQueried.every((enabled) => !enabled)).toBe(true);
+  });
+
+  test('an engine that is off shows where to turn it on, not a connection error', () => {
+    state.error = consentRefusal(
+      'Turn on Codex under Third-party history in Settings → Advanced → Host options.',
+    );
+    render(
+      <ExternalSessionHistory onClose={() => {}} onOpenSaved={() => {}} />,
+    );
+    expect(
+      screen.getByText(
+        'Turn on Codex under Third-party history in Settings → Advanced → Host options.',
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText("Couldn't load third-party history")).toBeNull();
+  });
+
+  test('any other failure still offers a retry', () => {
+    state.error = new StationHttpError(503, 'Station unavailable');
+    render(
+      <ExternalSessionHistory onClose={() => {}} onOpenSaved={() => {}} />,
+    );
+    expect(screen.getByText("Couldn't load third-party history")).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy();
   });
 });

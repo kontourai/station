@@ -2,12 +2,12 @@ import type { ExternalSessionHistoryProvider } from '@kontourai/station-contract
 import {
   useExternalSessionHistorySettingsQuery,
   useUpdateExternalSessionHistorySettings,
-} from '@kontourai/station-sdk/external-session-history-query';
+} from '@kontourai/station-sdk/external-session-history-settings-query';
 import { Button } from '../../components/Button';
 import { ErrorState, SkeletonBlock } from '../../components/state';
+import { Toggle } from '../../components/Toggle';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { describeStationFailure } from '../../utils/stationFailure';
-import { SettingsToggle } from './feature-toggle';
 import { settingsRow } from './settings-catalog';
 
 const PROVIDER_NAMES: Record<ExternalSessionHistoryProvider, string> = {
@@ -64,14 +64,15 @@ export function ExternalSessionHistorySettings() {
         />
       ) : (
         <>
-          <SettingsToggle
-            className="settings__toggle-row"
-            checked={data.enabled}
-            disabled={update.isPending}
-            onChange={() => update.mutate({ enabled: !data.enabled })}
-            describedBy="external-session-history-desc"
-            label="Browse other tools’ history"
-          >
+          <div className="settings__toggle-row">
+            <Toggle
+              size="sm"
+              checked={data.enabled}
+              disabled={update.isPending}
+              onChange={() => update.mutate({ enabled: !data.enabled })}
+              describedBy="external-session-history-desc"
+              label="Browse other tools’ history"
+            />
             <div>
               <div className="settings__toggle-label">
                 Browse other tools’ history
@@ -84,7 +85,7 @@ export function ExternalSessionHistorySettings() {
                 import the ones you choose.
               </div>
             </div>
-          </SettingsToggle>
+          </div>
           <p className="settings__field-hint">
             Station reads an engine’s local history only when you turn that
             engine on.
@@ -97,22 +98,23 @@ export function ExternalSessionHistorySettings() {
                 : STARTUP_OPT_IN[provider];
               return (
                 <li key={provider}>
-                  <SettingsToggle
-                    className="settings__toggle-row"
-                    checked={data.providers[provider]}
-                    disabled={update.isPending || !data.enabled}
-                    onChange={() =>
-                      update.mutate({
-                        providers: { [provider]: !data.providers[provider] },
-                      })
-                    }
-                    describedBy={
-                      optIn
-                        ? `external-session-history-${provider}-desc`
-                        : undefined
-                    }
-                    label={name}
-                  >
+                  <div className="settings__toggle-row">
+                    <Toggle
+                      size="sm"
+                      checked={data.providers[provider]}
+                      disabled={update.isPending || !data.enabled}
+                      onChange={() =>
+                        update.mutate({
+                          providers: { [provider]: !data.providers[provider] },
+                        })
+                      }
+                      describedBy={
+                        optIn
+                          ? `external-session-history-${provider}-desc`
+                          : undefined
+                      }
+                      label={name}
+                    />
                     <div>
                       <div className="settings__toggle-label">{name}</div>
                       {optIn && (
@@ -124,7 +126,7 @@ export function ExternalSessionHistorySettings() {
                         </div>
                       )}
                     </div>
-                  </SettingsToggle>
+                  </div>
                 </li>
               );
             })}

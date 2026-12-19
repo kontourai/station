@@ -14,19 +14,22 @@ const state = vi.hoisted(() => ({
   mutate: vi.fn(),
 }));
 
-vi.mock('@kontourai/station-sdk/external-session-history-query', () => ({
-  useExternalSessionHistorySettingsQuery: () => ({
-    data: state.data,
-    error: state.error,
-    isLoading: state.loading,
-    refetch: state.refetch,
+vi.mock(
+  '@kontourai/station-sdk/external-session-history-settings-query',
+  () => ({
+    useExternalSessionHistorySettingsQuery: () => ({
+      data: state.data,
+      error: state.error,
+      isLoading: state.loading,
+      refetch: state.refetch,
+    }),
+    useUpdateExternalSessionHistorySettings: () => ({
+      mutate: state.mutate,
+      isPending: state.pending,
+      error: null,
+    }),
   }),
-  useUpdateExternalSessionHistorySettings: () => ({
-    mutate: state.mutate,
-    isPending: state.pending,
-    error: null,
-  }),
-}));
+);
 vi.mock('../../../contexts/ApiBaseContext', () => ({
   useHostRequestAuthorityScope: () => ({
     apiBase: 'http://station.test',

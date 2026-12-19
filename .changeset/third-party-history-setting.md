@@ -8,4 +8,4 @@ provider, replacing its Feature Preview. Add `ExternalSessionHistorySettings`,
 `EXTERNAL_SESSION_HISTORY_PROVIDERS` and the refusal `reason` type, plus
 `useExternalSessionHistorySettingsQuery`,
 `useUpdateExternalSessionHistorySettings` and their client functions on the
-`external-session-history-query` subpath.
+new `external-session-history-settings-query` subpath.

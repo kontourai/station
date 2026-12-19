@@ -49,29 +49,32 @@ import {
 import { RESETTABLE_STATION_SETTING_KEYS } from '../views/settings/station-reset';
 import { visibleCatalogIds } from './helpers/settings-catalog-visibility';
 
-vi.mock('@kontourai/station-sdk/external-session-history-query', () => ({
-  useExternalSessionHistorySettingsQuery: () => ({
-    isLoading: false,
-    error: null,
-    data: {
-      enabled: false,
-      providers: {
-        claude: false,
-        codex: false,
-        opencode: false,
-        grok: false,
-        acp: false,
+vi.mock(
+  '@kontourai/station-sdk/external-session-history-settings-query',
+  () => ({
+    useExternalSessionHistorySettingsQuery: () => ({
+      isLoading: false,
+      error: null,
+      data: {
+        enabled: false,
+        providers: {
+          claude: false,
+          codex: false,
+          opencode: false,
+          grok: false,
+          acp: false,
+        },
+        acpListing: false,
       },
-      acpListing: false,
-    },
-    refetch: vi.fn(),
+      refetch: vi.fn(),
+    }),
+    useUpdateExternalSessionHistorySettings: () => ({
+      mutate: vi.fn(),
+      isPending: false,
+      error: null,
+    }),
   }),
-  useUpdateExternalSessionHistorySettings: () => ({
-    mutate: vi.fn(),
-    isPending: false,
-    error: null,
-  }),
-}));
+);
 // The memory review panel has its own tests; this catalog test does not render it.
 vi.mock('../views/settings/MemoryReview', () => ({ MemoryReview: () => null }));
 vi.mock('../views/settings/DeviceHostsPanel', () => ({

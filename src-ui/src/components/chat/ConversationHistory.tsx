@@ -221,10 +221,6 @@ export function ConversationHistory({
       {showArchive && openedAuthority === archiveScope?.authorityKey && (
         <ExternalSessionHistory
           key={archiveScope?.authorityKey}
-          settingServed={previews.data?.some(
-            ({ id, graduated }) =>
-              id === EXTERNAL_SESSION_HISTORY_PREVIEW && graduated === true,
-          )}
           onClose={() => setOpenedAuthority(undefined)}
           onOpenSaved={(threadId) => {
             onClose();
