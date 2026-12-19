@@ -1764,3 +1764,77 @@ test.each(THEMES)(
   },
   120_000,
 );
+
+/** Where the sky's stars show: pixels that change when they are taken away. */
+async function starPixels(page: Page) {
+  const drawn = PNG.sync.read(await page.screenshot());
+  const style = await page.addStyleTag({
+    content: '.station-sky__stars { display: none !important }',
+  });
+  const starless = PNG.sync.read(await page.screenshot());
+  await style.evaluate((element) => (element as Element).remove());
+  const shown: [number, number][] = [];
+  for (let index = 0; index < drawn.data.length; index += 4)
+    if (
+      [0, 1, 2].some(
+        (channel) =>
+          Math.abs(
+            drawn.data[index + channel] - starless.data[index + channel],
+          ) > 2,
+      )
+    )
+      shown.push([
+        (index / 4) % drawn.width,
+        Math.floor(index / 4 / drawn.width),
+      ]);
+  return shown;
+}
+
+test.each([
+  [1440, 900],
+  [1024, 768],
+  [390, 844],
+] as const)(
+  'at %ix%i the sky’s stars stay in open sky, off the toolbar, the content column and the dock',
+  async (width, height) => {
+    const { browser, page, errors } = await open(width, height, 'dark');
+    try {
+      for (const scene of SCENES) {
+        await setDock(page, { scene, strength: 1, state: 'collapsed' });
+        const boxes = await page.evaluate(() =>
+          Object.fromEntries(
+            ['toolbar', 'content', 'dock'].map((testId) => {
+              const rect = document
+                .querySelector(`[data-testid="${testId}"]`)!
+                .getBoundingClientRect();
+              return [testId, rect.toJSON() as DOMRect];
+            }),
+          ),
+        );
+        const shown = await starPixels(page);
+        const over = Object.entries(boxes).flatMap(([name, box]) =>
+          shown
+            .filter(
+              ([x, y]) =>
+                x >= box.left &&
+                x < box.right &&
+                y >= box.top &&
+                y < box.bottom,
+            )
+            .map(([x, y]) => `${name} (${x}, ${y})`),
+        );
+        expect(over.slice(0, 8), scene).toEqual([]);
+        // A wide window still has open sky beside the column, and the stars
+        // are drawn there (at 1024 the column's margins hold none); a
+        // phone's page spans the window.
+        if (width >= 1440) expect(shown.length, scene).toBeGreaterThan(0);
+        if (width <= 768) expect(shown.length, scene).toBe(0);
+      }
+      await shot(page, `stars-${width}x${height}-dark`);
+      expect(errors).toEqual([]);
+    } finally {
+      await browser.close();
+    }
+  },
+  120_000,
+);
