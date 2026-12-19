@@ -2364,7 +2364,10 @@ photographed, recorded per screen as `uiAudit` in `gallery/capture.json`
   the 44px rule: about 1,370 of 1,672 desktop controls measured under 44px
   when it was introduced, so it would measure the desktop design, not defects;
 - horizontal overflow: the document scrolling sideways, and elements that
-  cross the viewport edge without an on-screen scroller or a narrower clip;
+  cross the viewport edge without an on-screen scroller or a narrower clip.
+  A full-width clip still contains decorative overflow the user cannot
+  reach (`aria-hidden` with `pointer-events: none`); interactive content
+  cut off at the viewport edge remains a finding;
 - blocking (serious/critical) axe violations, through
   `getBlockingAccessibilityViolations`.
 

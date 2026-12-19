@@ -34,25 +34,11 @@ test.each(['valley', 'coast', 'dunes'] as const)(
         const label = `${width}x${height}`;
         const layout = await auditPageLayout(page);
         const box = (await foreground.boundingBox())!;
-        // Nothing scrolls sideways, and the only thing past the window's
-        // edge is the drawing itself where it is cropped, clipped by its sky.
+        // Nothing scrolls sideways. A phone crops the drawing past the
+        // window, but the sky clips that overflow, so it is not a finding.
         expect.soft(layout.documentOverflow, label).toBe(0);
         const cropped = box.width > width + 1;
-        expect
-          .soft(
-            layout.elements.map(({ left, right }) => ({ left, right })),
-            label,
-          )
-          .toEqual(
-            cropped
-              ? [
-                  {
-                    left: Math.round(box.x),
-                    right: Math.round(box.x + box.width),
-                  },
-                ]
-              : [],
-          );
+        expect.soft(layout.elements, label).toEqual([]);
         // Never stretched: the box keeps the drawing's 1440 by 400.
         expect
           .soft(Math.abs(box.width / box.height - 3.6), label)
