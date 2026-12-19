@@ -9,7 +9,9 @@
 //!
 //! The bridge sends no credential: a terminal socket is admitted by the
 //! single-use ticket the webview fetched through the request broker, which is
-//! pinned too. It opens only the paths in [`ALLOWED_PATHS`], only for a saved
+//! pinned too, and a voice socket is speech without Station tools, as a
+//! desktop voice session is today. It opens only [`TERMINAL_PATH`] and
+//! [`VOICE_PATH`], only for a saved
 //! Station whose credential is host-enrolled, and only to the port the home
 //! publishes now. A listener that cannot prove the key gets a refused
 //! handshake and not one byte of the upgrade request.
@@ -28,9 +30,10 @@ use tungstenite::protocol::frame::coding::CloseCode;
 use tungstenite::protocol::{CloseFrame, WebSocketConfig};
 use tungstenite::{Message, WebSocket};
 
-/// The socket paths the bridge may open. Each is a path the host serves on
-/// the pinned listener and admits by a ticket, not by a credential.
-pub(crate) const ALLOWED_PATHS: &[&str] = &["/api/terminal/socket"];
+/// The terminal socket: admitted by a single-use ticket in its subprotocols.
+pub(crate) const TERMINAL_PATH: &str = "/api/terminal/socket";
+/// The voice socket: a credential-free speech session, chosen by `agent`.
+pub(crate) const VOICE_PATH: &str = "/api/voice/socket";
 const MAX_SOCKETS: usize = 16;
 const MAX_PROTOCOLS: usize = 8;
 const MAX_PROTOCOL_BYTES: usize = 512;
@@ -84,20 +87,31 @@ impl SocketRefusal {
     }
 }
 
-/// The path and query the webview asked for, if the bridge may open it.
-pub(crate) fn allowed_path(url: &url::Url) -> Option<&str> {
-    if url.query().is_some() || url.fragment().is_some() {
+/// The path and query the webview asked for, if the bridge may open it, and
+/// whether that socket needs subprotocols (the terminal's ticket).
+pub(crate) fn allowed_path(url: &url::Url) -> Option<(String, bool)> {
+    if url.fragment().is_some() {
         return None;
     }
-    ALLOWED_PATHS
-        .iter()
-        .find(|allowed| **allowed == url.path())
-        .copied()
+    match (url.path(), url.query()) {
+        (TERMINAL_PATH, None) => Some((TERMINAL_PATH.to_owned(), true)),
+        (VOICE_PATH, Some(query)) => {
+            let agent = query.strip_prefix("agent=")?;
+            (!agent.is_empty()
+                && agent.len() <= 128
+                && agent
+                    .bytes()
+                    .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_')))
+            .then(|| (format!("{VOICE_PATH}?agent={agent}"), false))
+        }
+        _ => None,
+    }
 }
 
-/// Subprotocols as RFC 6455 tokens, bounded in number and size.
-pub(crate) fn valid_protocols(protocols: &[String]) -> bool {
-    !protocols.is_empty()
+/// Subprotocols as RFC 6455 tokens, bounded in number and size. `required`
+/// refuses an empty list.
+pub(crate) fn valid_protocols(protocols: &[String], required: bool) -> bool {
+    (!required || !protocols.is_empty())
         && protocols.len() <= MAX_PROTOCOLS
         && protocols.iter().all(|protocol| {
             !protocol.is_empty()
@@ -159,13 +173,15 @@ pub(crate) fn connect(
     let mut request = format!("wss://127.0.0.1:{}{path}", host.tls_port)
         .into_client_request()
         .map_err(|_| SocketRefusal::Path)?;
-    request.headers_mut().insert(
-        "Sec-WebSocket-Protocol",
-        protocols
-            .join(", ")
-            .parse()
-            .map_err(|_| SocketRefusal::Protocols)?,
-    );
+    if !protocols.is_empty() {
+        request.headers_mut().insert(
+            "Sec-WebSocket-Protocol",
+            protocols
+                .join(", ")
+                .parse()
+                .map_err(|_| SocketRefusal::Protocols)?,
+        );
+    }
     let config = WebSocketConfig::default()
         .max_message_size(Some(MAX_MESSAGE_BYTES))
         .max_frame_size(Some(MAX_MESSAGE_BYTES));
@@ -504,24 +520,77 @@ mod tests {
 
     #[test]
     fn only_listed_paths_and_well_formed_protocols_are_opened() {
-        let allowed = url::Url::parse("https://127.0.0.1:9/api/terminal/socket").unwrap();
-        assert_eq!(allowed_path(&allowed), Some("/api/terminal/socket"));
+        let path = |value: &str| allowed_path(&url::Url::parse(value).unwrap());
+        assert_eq!(
+            path("https://127.0.0.1:9/api/terminal/socket"),
+            Some(("/api/terminal/socket".into(), true))
+        );
+        assert_eq!(
+            path("https://127.0.0.1:9/api/voice/socket?agent=station-voice"),
+            Some(("/api/voice/socket?agent=station-voice".into(), false))
+        );
         for refused in [
             "https://127.0.0.1:9/api/auth/status",
             "https://127.0.0.1:9/api/terminal/socket?x=1",
             "https://127.0.0.1:9/api/terminal/socket#x",
             "https://127.0.0.1:9/api/terminal/socket/",
+            "https://127.0.0.1:9/api/voice/socket",
+            "https://127.0.0.1:9/api/voice/socket?agent=a&authenticate=1",
+            "https://127.0.0.1:9/api/voice/socket?agent=a%20b",
+            "https://127.0.0.1:9/api/voice/socket?credential=x",
         ] {
-            assert_eq!(
-                allowed_path(&url::Url::parse(refused).unwrap()),
-                None,
-                "{refused}"
-            );
+            assert_eq!(path(refused), None, "{refused}");
         }
-        assert!(valid_protocols(&["station.terminal.v2".into()]));
-        assert!(!valid_protocols(&[]));
-        assert!(!valid_protocols(&["a, b".into()]));
-        assert!(!valid_protocols(&["a\r\nAuthorization: x".into()]));
-        assert!(!valid_protocols(&vec!["a".to_string(); 9]));
+        assert!(valid_protocols(&["station.terminal.v2".into()], true));
+        assert!(!valid_protocols(&[], true));
+        assert!(valid_protocols(&[], false));
+        assert!(!valid_protocols(&["a, b".into()], false));
+        assert!(!valid_protocols(&["a\r\nAuthorization: x".into()], false));
+        assert!(!valid_protocols(&vec!["a".to_string(); 9], false));
+    }
+}
+
+#[cfg(test)]
+mod voice_tests {
+    use super::*;
+    use crate::pinned_host::resolve;
+    use crate::pinned_host::tests::{station_home, Station};
+
+    #[test]
+    fn voice_over_the_pinned_listener_is_a_credential_free_session_for_the_named_agent() {
+        let home = station_home();
+        let _station = Station::start(home.path());
+        let host = resolve(home.path(), None).unwrap();
+        let (socket, protocol) = connect(&host, "/api/voice/socket?agent=station-voice", &[])
+            .expect("the pinned listener serves voice");
+        assert_eq!(protocol, "");
+        let (sender, receiver) = mpsc::channel();
+        let (events_out, events) = mpsc::channel();
+        let relay = std::thread::spawn(move || {
+            relay(socket, receiver, move |event| {
+                events_out.send(event).is_ok()
+            })
+        });
+        let SocketEvent::Text { data } = events.recv_timeout(Duration::from_secs(10)).unwrap()
+        else {
+            panic!("expected the session report");
+        };
+        let session: serde_json::Value = serde_json::from_str(&data).unwrap();
+        assert_eq!(session["agentSlug"], "station-voice");
+        // No credential reached the session: speech only, no Station tools.
+        assert_eq!(session["principalId"], serde_json::Value::Null);
+        sender
+            .send(Outgoing::Binary {
+                data: STANDARD.encode([1_u8, 2, 3]),
+            })
+            .unwrap();
+        assert_eq!(
+            events.recv_timeout(Duration::from_secs(10)).unwrap(),
+            SocketEvent::Binary {
+                data: STANDARD.encode([1_u8, 2, 3])
+            }
+        );
+        drop(sender);
+        relay.join().unwrap();
     }
 }

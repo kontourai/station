@@ -22,6 +22,11 @@ const CONNECTING = 0;
 const OPEN = 1;
 const CLOSING = 2;
 const CLOSED = 3;
+type ReadyState =
+  | typeof CONNECTING
+  | typeof OPEN
+  | typeof CLOSING
+  | typeof CLOSED;
 
 function encode(bytes: Uint8Array): string {
   let binary = '';
@@ -61,9 +66,14 @@ async function tauriHost(): Promise<PinnedSocketHost> {
  * the credential and the listener's key never reach the webview.
  */
 export class PinnedSocket extends EventTarget implements TerminalSessionSocket {
-  readyState = CONNECTING;
+  readyState: ReadyState = CONNECTING;
   protocol = '';
   binaryType = 'arraybuffer';
+  // The handler properties a WebSocket has; voice uses them.
+  onopen: ((event: Event) => void) | null = null;
+  onmessage: ((event: MessageEvent) => void) | null = null;
+  onerror: ((event: Event) => void) | null = null;
+  onclose: ((event: CloseEvent) => void) | null = null;
   private id?: string;
   private host?: PinnedSocketHost;
   private queued: Frame[] = [];
@@ -99,6 +109,15 @@ export class PinnedSocket extends EventTarget implements TerminalSessionSocket {
     } catch {
       this.finish(1006, '', true);
     }
+  }
+
+  override dispatchEvent(event: Event): boolean {
+    const handled = super.dispatchEvent(event);
+    if (event.type === 'open') this.onopen?.(event);
+    else if (event.type === 'message') this.onmessage?.(event as MessageEvent);
+    else if (event.type === 'error') this.onerror?.(event);
+    else if (event.type === 'close') this.onclose?.(event as CloseEvent);
+    return handled;
   }
 
   private receive(event: SocketEvent) {

@@ -8,6 +8,8 @@
  * pinned listener beside the plain one.
  */
 import { TERMINAL_TICKET_PATH } from '@kontourai/station-contracts/terminal-transport';
+import type { WebSocket } from 'ws';
+import { pinnedVoiceUpgrade } from '../routes/operations/voice.js';
 import { configureRuntimeHttp } from '../runtime/bootstrap/runtime-http.js';
 import { stationHttpServer } from '../runtime/bootstrap/station-http-server.js';
 import { DIRECT_LISTENER_LINK } from '../runtime/bootstrap/supervisor-link.js';
@@ -36,6 +38,7 @@ import {
 import type { TerminalSessions } from '../services/terminal/terminal-sessions.js';
 import { TerminalTickets } from '../services/terminal/terminal-tickets.js';
 import type { Logger } from '../utils/logger.js';
+import type { VoiceSessionService } from '../voice/voice-session.js';
 
 /** An authenticated route that reports what the middleware decided. */
 export const PINNED_HOST_PROBE_PATH = '/api/auth/status';
@@ -101,6 +104,25 @@ export async function startPinnedHostStation(options: {
   }> = [];
   const pinned = new PinnedHostListener({ homeDir, intervalMs: 20 });
   pinned.setPreview(() => state.preview);
+  // The production voice upgrade, over a voice service that reports the
+  // session it was asked for and echoes what it receives.
+  pinned.setVoiceUpgrade(
+    pinnedVoiceUpgrade({
+      createSession: (
+        ws: WebSocket,
+        session: { agentSlug?: string; principalId?: string },
+      ) => {
+        ws.send(
+          JSON.stringify({
+            type: 'voice-session',
+            agentSlug: session.agentSlug ?? null,
+            principalId: session.principalId ?? null,
+          }),
+        );
+        ws.on('message', (data, binary) => ws.send(data, { binary }));
+      },
+    } as unknown as VoiceSessionService),
+  );
   const config = {
     port: 0,
     hostname: '127.0.0.1',

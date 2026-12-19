@@ -5404,9 +5404,9 @@ fn station_native_socket_open_blocking(
     parsed
         .set_scheme(http_scheme)
         .map_err(|_| "invalid Station socket URL".to_string())?;
-    let path = pinned_socket::allowed_path(&parsed)
+    let (path, needs_protocols) = pinned_socket::allowed_path(&parsed)
         .ok_or_else(|| refused(pinned_socket::SocketRefusal::Path))?;
-    if !pinned_socket::valid_protocols(protocols) {
+    if !pinned_socket::valid_protocols(protocols, needs_protocols) {
         return Err(refused(pinned_socket::SocketRefusal::Protocols));
     }
     let origin = exact_origin(parsed.as_str()).map_err(NativeCommandError::from)?;
@@ -5431,7 +5431,7 @@ fn station_native_socket_open_blocking(
     drop(credential);
     revalidate_native_http_profile(app, authority, None, &origin, &reference)?;
     let (socket, protocol) =
-        pinned_socket::connect(&target.host, path, protocols).map_err(refused)?;
+        pinned_socket::connect(&target.host, &path, protocols).map_err(refused)?;
     on_event
         .send(pinned_socket::SocketEvent::Open { protocol })
         .map_err(|_| "the webview closed the socket".to_string())?;
