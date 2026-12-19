@@ -1,11 +1,10 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useCoarsePointer } from '../../hooks/useCoarsePointer';
 import { useGitLocationByThreadId } from '../../hooks/useGitLocationByThreadId';
 import { useProjectAccents } from '../../hooks/useProjectAccents';
 import { useProjectIcons } from '../../hooks/useProjectIcons';
 import { useProjectNames } from '../../hooks/useProjectNames';
 import { useRowFocusPreservation } from '../../hooks/useRowFocusPreservation';
-import { messageTime } from '../../utils/relativeTime';
 import type { SessionIconAgent } from '../../utils/sessionDisplay';
 import {
   olderDraftsLabel,
@@ -24,12 +23,12 @@ import type { HomeWorkLanes } from '../../views/home/useHomeWorkLanes';
 import type { WorkFactsById } from '../../views/home/work-facts';
 import { workStatus } from '../../views/home/work-status';
 import { Button } from '../Button';
-import { Count } from '../Count';
 import { DisclosureToggle } from '../DisclosureToggle';
 import { ReturnGlyph } from '../icons/Glyph';
 import { ReadStatusNote } from '../inbox-row/ReadStatusNote';
 import { RowArrivalScope } from '../inbox-row/RowArrival';
 import { WorkGroupLabel } from '../inbox-row/WorkGroupLabel';
+import { LazyBoundary } from '../LazyBoundary';
 import { HideableHeldReadNote } from '../notifications/HideableHeldReadNote';
 import { useWarningVisibility } from '../notifications/hidden-warnings';
 import {
@@ -41,6 +40,11 @@ import {
 import { type UpdatingSource, useUpdating } from '../refresh/updatingSource';
 import { Empty, ErrorState, SkeletonList } from '../state';
 import { type HomeRowContext, renderHomeWorkRow } from './HomeWorkRow';
+
+const loadHomeRepeatedTasks = () =>
+  import('./HomeRepeatedTasks').then((module) => ({
+    default: module.HomeRepeatedTasks,
+  }));
 
 const SETTLED_PAGE_SIZE = 5;
 
@@ -640,7 +644,10 @@ function HomeLiveLane({
   // Empty live lanes render nothing, like Just finished: three "(0)"
   // headings would be noise.
   if (items.length === 0) return null;
-  const row = (task: HomeLaneItem, headline?: HomeRowHeadline) =>
+  const row = (
+    task: HomeLaneItem,
+    headline?: Parameters<typeof renderHomeWorkRow>[0]['headline'],
+  ) =>
     renderHomeWorkRow({
       task,
       isWoken: controller.lanes.isWoken(task.id),
@@ -686,120 +693,49 @@ function HomeLiveLane({
           fold.items.length === 1 ? (
             row(fold.items[0])
           ) : (
-            <HomeRepeatedTasks
+            <LazyBoundary
               key={fold.key}
-              // Newest first: the rows lead with when each was created.
-              tasks={[...fold.items].sort(
-                (left, right) =>
-                  taskCreatedAt(right, context.workFacts) -
-                  taskCreatedAt(left, context.workFacts),
-              )}
-              chrome={context.chrome}
-              expanded={controller.expandedFamilies.has(fold.key)}
-              onToggle={() => {
-                // Closing unmounts the rows, and with them an open sheet.
-                if (
-                  fold.items.some(
-                    (task) =>
-                      task.id === controller.detailsFor ||
-                      controller.lanes.childrenById
-                        .get(task.id)
-                        ?.some((child) => child.id === controller.detailsFor),
-                  )
-                )
-                  controller.setDetailsFor(null);
-                controller.setExpandedFamilies((previous) => {
-                  const next = new Set(previous);
-                  if (!next.delete(fold.key)) next.add(fold.key);
-                  return next;
-                });
-              }}
-              renderRow={(task) =>
-                row(
-                  task,
-                  taskCreatedHeadline(
-                    task,
-                    context.workFacts?.get(task.id)?.taskCreatedAt,
-                    context.now,
-                  ),
-                )
+              load={loadHomeRepeatedTasks}
+              pending={
+                <li
+                  className={`home-view__repeated home-view__repeated--${context.chrome}`}
+                >
+                  <span className="home-view__repeated-title">
+                    {fold.items[0].title}
+                  </span>
+                </li>
               }
+              componentProps={{
+                tasks: fold.items,
+                workFacts: context.workFacts,
+                now: context.now,
+                chrome: context.chrome,
+                expanded: controller.expandedFamilies.has(fold.key),
+                onToggle: () => {
+                  // Closing unmounts the rows, and with them an open sheet.
+                  if (
+                    fold.items.some(
+                      (task) =>
+                        task.id === controller.detailsFor ||
+                        controller.lanes.childrenById
+                          .get(task.id)
+                          ?.some((child) => child.id === controller.detailsFor),
+                    )
+                  )
+                    controller.setDetailsFor(null);
+                  controller.setExpandedFamilies((previous) => {
+                    const next = new Set(previous);
+                    if (!next.delete(fold.key)) next.add(fold.key);
+                    return next;
+                  });
+                },
+                renderRow: row,
+              }}
             />
           ),
         )}
       </ul>
     </section>
-  );
-}
-
-type HomeRowHeadline = Parameters<typeof renderHomeWorkRow>[0]['headline'];
-
-/** Epoch ms a Task was created, or 0 when no time was recorded. */
-function taskCreatedAt(task: HomeLaneItem, workFacts?: WorkFactsById): number {
-  return Date.parse(workFacts?.get(task.id)?.taskCreatedAt ?? '') || 0;
-}
-
-/**
- * "Created Nov 27, 2:47 AM" (the transcript's own time format), or nothing
- * when no time was recorded and the row keeps its title. A Task last changed
- * on the day it was created does not say that day a second time.
- */
-function taskCreatedHeadline(
-  task: HomeLaneItem,
-  createdAt: string | undefined,
-  now: number,
-): HomeRowHeadline {
-  const at = Date.parse(createdAt ?? '');
-  const created = messageTime(at, now);
-  if (!created) return undefined;
-  return {
-    text: `Created ${created}`,
-    coversTime:
-      new Date(at).toDateString() === new Date(task.updatedAt).toDateString(),
-  };
-}
-
-/**
- * Tasks that read the same on a row (`foldRepeatedTasks`), as one line: the
- * name they share and how many there are. Opened, each is its own row that
- * leads with when it was created, the fact that tells them apart, in place
- * of the name the line above already says.
- */
-function HomeRepeatedTasks({
-  tasks,
-  chrome,
-  expanded,
-  onToggle,
-  renderRow,
-}: {
-  tasks: readonly HomeLaneItem[];
-  chrome: HomeRowContext['chrome'];
-  expanded: boolean;
-  onToggle: () => void;
-  renderRow: (task: HomeLaneItem) => React.ReactNode;
-}) {
-  const listId = useId();
-  return (
-    <li className={`home-view__repeated home-view__repeated--${chrome}`}>
-      <DisclosureToggle
-        className="home-view__repeated-toggle"
-        expanded={expanded}
-        controls={expanded ? listId : undefined}
-        onToggle={onToggle}
-      >
-        <span className="home-view__repeated-title">{tasks[0].title}</span>{' '}
-        <Count quiet value={`${tasks.length} Tasks`} />
-      </DisclosureToggle>
-      {expanded && (
-        <ul
-          id={listId}
-          className="home-view__task-list home-view__repeated-list"
-          aria-label={`${tasks.length} Tasks named ${tasks[0].title}`}
-        >
-          {tasks.map(renderRow)}
-        </ul>
-      )}
-    </li>
   );
 }
 

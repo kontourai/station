@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { AfterFirstView } from '../../app-shell/AfterFirstView';
 import { agentRunnability } from '../../components/agent-runnability';
 import {
   EngineChoice,
@@ -15,7 +16,6 @@ import {
 } from '../../components/home/HomeActionSection';
 import { HomeCardSlot } from '../../components/home/HomeCardSlot';
 import { HomeCoordinatorCard } from '../../components/home/HomeCoordinatorCard';
-import { HomeRecentWorkSection } from '../../components/home/HomeRecentWorkSection';
 import { HomeStartComposer } from '../../components/home/HomeStartComposer';
 import { useInstallCheck } from '../../components/home/install-check';
 import { LazyBoundary } from '../../components/LazyBoundary';
@@ -38,6 +38,12 @@ export type HomeViewModel = ReturnType<typeof useHomeViewModel>;
 const loadHomeInstallDialog = () =>
   import('../../components/home/HomeInstallDialog').then((module) => ({
     default: module.HomeInstallDialog,
+  }));
+// Recent work is the list under the composer. It loads in the first idle
+// period after that composer paints, so a cold Home does not wait on it.
+const loadHomeRecentWorkSection = () =>
+  import('../../components/home/HomeRecentWorkSection').then((module) => ({
+    default: module.HomeRecentWorkSection,
   }));
 const INSTALL_SURFACE = { id: 'home-install', label: 'the installer' };
 /** How long Home waits to learn whether this is a first run. */
@@ -234,25 +240,37 @@ export function HomeSurface({
     />
   ) : null;
   const recentWork = showRecentWork && (
-    <HomeRecentWorkSection
-      id={RECENT_WORK_SECTION_ID}
-      lanes={listedLanes}
-      workItems={model.workItems}
-      workFacts={model.workFacts}
-      workLoading={model.workLoading}
-      workDegraded={model.workDegraded}
-      workError={model.workError}
-      workHeld={model.workHeld}
-      agents={model.agents}
-      remoteReadError={model.remoteReadError}
-      remoteRead={model.remoteRead}
-      remoteUnavailable={model.remoteUnavailable}
-      remoteAuthenticationRequired={model.remoteAuthenticationRequired}
-      onOpen={model.continueWork}
-      onRetry={model.retryWork}
-      refresh={model.refreshWork}
-      updating={model.workUpdating}
-    />
+    <AfterFirstView>
+      <LazyBoundary
+        load={loadHomeRecentWorkSection}
+        pending={
+          <section
+            id={RECENT_WORK_SECTION_ID}
+            aria-label="Recent work"
+            aria-busy="true"
+          />
+        }
+        componentProps={{
+          id: RECENT_WORK_SECTION_ID,
+          lanes: listedLanes,
+          workItems: model.workItems,
+          workFacts: model.workFacts,
+          workLoading: model.workLoading,
+          workDegraded: model.workDegraded,
+          workError: model.workError,
+          workHeld: model.workHeld,
+          agents: model.agents,
+          remoteReadError: model.remoteReadError,
+          remoteRead: model.remoteRead,
+          remoteUnavailable: model.remoteUnavailable,
+          remoteAuthenticationRequired: model.remoteAuthenticationRequired,
+          onOpen: model.continueWork,
+          onRetry: model.retryWork,
+          refresh: model.refreshWork,
+          updating: model.workUpdating,
+        }}
+      />
+    </AfterFirstView>
   );
   // One bar is not a comparison. The chart earns its height past one row.
   const chart = heatRows.length > 1 && (

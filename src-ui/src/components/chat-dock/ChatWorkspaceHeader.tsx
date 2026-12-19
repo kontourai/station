@@ -26,11 +26,8 @@ import {
 import { AutomationChatChip } from './ChatDockActiveIdentity';
 import { ChatsBackMark } from './ChatsBackMark';
 import { useChildChatTrail } from './ChildChatNavigationContext';
-import {
-  type ChatWorkspaceAction,
-  chatMenuGlyph,
-  chatMenuRows,
-} from './chatHeaderActions';
+import type { ChatWorkspaceAction } from './chatHeaderActions';
+import { chatMenuGlyph, chatMenuRows } from './chatMenuRows';
 import {
   type DockChromeShowing,
   dockChromeActions,
