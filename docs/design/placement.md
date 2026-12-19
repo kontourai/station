@@ -2095,10 +2095,12 @@ per conversation.** The Chat workspace Book exception is described above.
   accent pill. Its accessible name stays the item's.
 - **The empty side panel (#3047).** Past the fold, closing the tool on
   screen leaves the side panel open with the launcher instead of a
-  successor: the host runs with `closeSelection="clear"`, so a user close of
-  the pane the URL names clears `?pane=` rather than naming the next pane,
-  and the workbench, seeing its side tool gone, keeps the panel open as
-  **Tools**. The launcher lists exactly the layout's tools (the rail's, in
+  successor. The pane host still names a successor and then reports the
+  removal; the layout's removal callback, in that same task and before
+  anything renders, clears `?pane=` when the removed pane was the side tool
+  (`ProjectLayoutRenderer`), so the host's startup chunk is unchanged. The
+  workbench, seeing its side tool gone, keeps the panel open as **Tools**.
+  A tool removed from beside Chat by the catalog leaves the launcher too. The launcher lists exactly the layout's tools (the rail's, in
   rail order) as full-width 44px rows, icon and name, a file preview tipped
   with its whole path; a click, or focus and Enter or Space, opens one as a
   rail pick does. There are no single-key shortcuts, by decision. Its Close

@@ -1301,9 +1301,10 @@ describe('CodingWorkbench — panels beside and below Chat past the wide fold (#
 });
 
 /**
- * A host that holds `initial` and closes a tool the way the real one does
- * past the wide fold with `closeSelection="clear"`: the URL's pane is cleared
- * first, and the document reports the pane gone a commit later.
+ * A host that holds `initial` and closes a tool the way the real Coding
+ * layout does past the wide fold: the URL's pane is cleared first (the
+ * layout's removal callback, ProjectLayoutRenderer.test.tsx), and the
+ * document reports the pane gone a commit later.
  */
 const closing = vi.hoisted(() => ({
   clearUrl: () => {},

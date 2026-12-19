@@ -1,7 +1,7 @@
 /**
  * #3047 in Chromium, live: the Coding layout past its wide fold, with a host
- * that closes a tool the way the real one does with `closeSelection="clear"`
- * (the URL's pane is cleared, then the document drops the pane).
+ * that closes a tool the way the real layout does (the URL's pane is
+ * cleared, then the document drops the pane).
  *
  * - Closing the tool beside Chat leaves the side panel open with the launcher:
  *   exactly the layout's tools, as full-width 44px rows inside the panel.

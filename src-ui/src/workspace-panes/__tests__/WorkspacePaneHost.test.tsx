@@ -3052,63 +3052,6 @@ test("'explicit' selection: closing the named pane corrects the entry in place, 
   expect(navigationStore.getHistoryIndex()).toBe(index);
 });
 
-test.each(['replace', 'explicit'] as const)(
-  "closeSelection 'clear' (%s): closing the named pane clears the URL's pane instead of naming a successor (#3047)",
-  async (navigationSelection) => {
-    const initial = flatHostDocument(one.instanceId);
-    navigationStore.navigate('/projects/project/layouts/layout', {
-      pane: one.instanceId,
-      paneScope: workspacePaneHostScopeKey(initial.scope),
-    });
-    render(
-      <WorkspacePaneHost
-        document={initial}
-        navigationSelection={navigationSelection}
-        closeSelection="clear"
-        renderPane={(pane) => <div>{pane.descriptorId} content</div>}
-      />,
-    );
-    await act(async () => {
-      await Promise.resolve();
-    });
-    const index = navigationStore.getHistoryIndex();
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Close One' }));
-      await Promise.resolve();
-      await Promise.resolve();
-    });
-    const url = new URL(window.location.href).searchParams;
-    expect(url.get('pane')).toBeNull();
-    expect(url.get('paneScope')).toBeNull();
-    expect(navigationStore.getHistoryIndex()).toBe(index);
-  },
-);
-
-test("closeSelection 'clear' leaves a close of a pane the URL does not name to the successor rule", async () => {
-  const initial = flatHostDocument(one.instanceId);
-  navigationStore.navigate('/projects/project/layouts/layout', {
-    pane: two.instanceId,
-    paneScope: workspacePaneHostScopeKey(initial.scope),
-  });
-  render(
-    <WorkspacePaneHost
-      document={initial}
-      navigationSelection="replace"
-      closeSelection="clear"
-      renderPane={(pane) => <div>{pane.descriptorId} content</div>}
-    />,
-  );
-  await act(async () => {
-    await Promise.resolve();
-  });
-  await act(async () => {
-    fireEvent.click(screen.getByRole('button', { name: 'Close One' }));
-    await Promise.resolve();
-    await Promise.resolve();
-  });
-  expect(new URL(window.location.href).searchParams.get('pane')).not.toBeNull();
-});
-
 test('a Coding preview baseline delta preserves and persists unrelated panes and their grouping', async () => {
   const original = hostDocument();
   const previous = singlePaneHostDocument(original.id, one, 'layout');

@@ -1741,9 +1741,22 @@ describe('ProjectLayoutRenderer', () => {
       expect.objectContaining({
         presentation: 'chromeless',
         navigationSelection: 'explicit',
-        // Below the fold a closed drill-in names its successor, as ever.
-        closeSelection: 'successor',
       }),
+    );
+    // Below the fold a removed drill-in keeps the successor the host names
+    // (#3047 leaves the stack as it was).
+    const shownPane = new URL(window.location.href).searchParams.get('pane');
+    expect(shownPane).not.toBeNull();
+    act(() =>
+      hostMock.mock.lastCall?.[0].onInstanceRemoved(
+        hostMock.mock.lastCall?.[0].document.instances.find(
+          (instance: { instanceId: string }) =>
+            instance.instanceId === shownPane,
+        ),
+      ),
+    );
+    expect(new URL(window.location.href).searchParams.get('pane')).toBe(
+      shownPane,
     );
     // The dock's Chat, in the centre: the dock's conversation scope, and no
     // maximize chord for a page that has nothing to maximize.
@@ -3096,14 +3109,24 @@ describe('ProjectLayoutRenderer past the wide fold (#3040 review M5)', () => {
       await act(async () => undefined);
       drillIntoHostPane(terminal.instanceId);
       await act(async () => undefined);
-      // Past the fold a closed tool leaves the side panel to its launcher
-      // (#3047): the host clears the URL's pane instead of a successor.
-      expect(hostMock).toHaveBeenLastCalledWith(
-        expect.objectContaining({
-          navigationSelection: 'replace',
-          closeSelection: 'clear',
+      // Past the fold the tool removed from beside Chat leaves the side
+      // panel to its launcher (#3047): the URL names no pane, rather than
+      // the successor the host names. Another pane's removal changes nothing.
+      const scopeKey = new URL(window.location.href).searchParams.get(
+        'paneScope',
+      );
+      act(() =>
+        navigationStore.updateParams({
+          pane: coding.instance.instanceId,
+          paneScope: scopeKey,
         }),
       );
+      act(() => hostMock.mock.lastCall?.[0].onInstanceRemoved(terminal));
+      expect(new URL(window.location.href).searchParams.get('pane')).toBe(
+        coding.instance.instanceId,
+      );
+      act(() => hostMock.mock.lastCall?.[0].onInstanceRemoved(coding.instance));
+      expect(new URL(window.location.href).searchParams.get('pane')).toBeNull();
       // Past the fold the Terminal is the lower panel's: one on the page,
       // and one mount in all — the host was never handed it, not even for
       // the render before the URL's `?pane=` became the panel.
