@@ -31,17 +31,10 @@ import {
   WINDOWS_TRUST_COMMAND_TIMEOUT_MS,
 } from '@kontourai/station-shared/windows-path-trust';
 import { Hono } from 'hono';
-import {
-  afterAll,
-  afterEach,
-  beforeAll,
-  describe,
-  expect,
-  test,
-  vi,
-} from 'vitest';
+import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
 import { openOutsideHostChannel } from '../../../packages/cli/src/commands/outside-host-channel.js';
 import type { ProfileCredentialStore } from '../../../packages/cli/src/commands/profile-credentials.js';
+import { trackTempDirs } from '../../__test-utils__/temp-dirs';
 import { PairingFailureLimiter } from '../../security/pairing-failure-limiter.js';
 import {
   getRuntimeAuthenticatedRequestPrincipal,
@@ -3672,10 +3665,10 @@ describe('local self-authorization grant exchange (station#1715)', () => {
     // start here, through the same real ensure program on a scratch
     // directory, under a hook budget above the product's own. The test still
     // runs and counts all four real calls itself.
-    let warmUpHome: string | undefined;
+    const warmUpTempDir = trackTempDirs({ lifetime: 'file' });
     beforeAll(() => {
       if (process.platform !== 'win32') return;
-      warmUpHome = mkdtempSync(join(tmpdir(), 'station-local-grant-warm-up-'));
+      const warmUpHome = warmUpTempDir('station-local-grant-warm-up-');
       windowsTrust.real = true;
       windowsTrust.phase = 'warm-up';
       try {
@@ -3687,9 +3680,6 @@ describe('local self-authorization grant exchange (station#1715)', () => {
         windowsTrust.phase = 'idle';
       }
     }, WINDOWS_TRUST_COMMAND_TIMEOUT_MS + 30_000);
-    afterAll(() => {
-      if (warmUpHome) rmSync(warmUpHome, { recursive: true, force: true });
-    });
 
     test('writes the secret file 0600 and mints a different value on every configure (boot)', async () => {
       const started = performance.now();
