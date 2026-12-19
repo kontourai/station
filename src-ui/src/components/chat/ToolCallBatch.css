@@ -77,7 +77,7 @@
    agent's own words for why they are happening. Two lines at most. */
 .tool-call-batch__thought {
   align-items: flex-start;
-  color: var(--text-secondary);
+  color: var(--k-text-muted);
 }
 
 .tool-call-batch__thought-text {

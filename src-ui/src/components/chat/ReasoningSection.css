@@ -2,6 +2,6 @@
    headline takes the ellipsis. */
 .reasoning-section__meta {
   flex-shrink: 0;
-  color: var(--text-secondary);
+  color: var(--k-text-muted);
   white-space: pre;
 }
