@@ -909,9 +909,6 @@
 }
 
 /* Citations: the touch pill above the composer, excerpts, sent cards. */
-.citation-pill-slot:empty {
-  display: none;
-}
 .citation-pill {
   display: flex;
   flex-direction: column;
@@ -922,16 +919,6 @@
 .citation-pill .button {
   min-height: 44px;
   border-radius: var(--st-radius-pill);
-}
-.citation-pill--floating {
-  position: fixed;
-  z-index: var(--layer-surface-popover);
-  inset-inline: var(--k-space-4);
-  bottom: var(--k-space-4);
-  padding: var(--k-space-2);
-  border: var(--k-border-thin) solid var(--k-line);
-  border-radius: var(--k-radius-control);
-  background: var(--k-panel-raised);
 }
 .citation-excerpt {
   margin: 0;

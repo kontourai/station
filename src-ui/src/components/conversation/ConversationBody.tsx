@@ -130,6 +130,7 @@ import {
   HtmlReplyChoiceDraftContext,
   useReplyDraftTarget,
 } from '../chat/ChatInteractionContexts';
+import { CitationPill } from '../chat/CitationPill';
 import type { CiteVia } from '../chat/CitationSelectionToolbar';
 import {
   citationEditorStore,
@@ -1653,8 +1654,6 @@ function LiveConversationBody({
   const citationSources = citationsPreview
     ? ALL_CITATION_SOURCES
     : ANSWER_CITATION_SOURCES;
-  const [citationPillSlot, setCitationPillSlot] =
-    useState<HTMLDivElement | null>(null);
   const insertCitation = chatInput.insertCitation;
   const openCitationId = useOpenCitationEditor(activeSession.id);
   const updateCitation = chatInput.updateCitation;
@@ -2545,7 +2544,6 @@ function LiveConversationBody({
               owner,
               onCite: citeMessage,
               citationSources,
-              citationPillSlot,
               onForkFromTurn: forkFromTurn,
               onNewChatFromMessage: onNewChat ? newChatFromMessage : undefined,
               onResendFromMessage: resendFromMessage,
@@ -3489,11 +3487,7 @@ function LiveConversationBody({
               unavailable={() => null}
             />
           ) : null}
-          <div
-            ref={setCitationPillSlot}
-            className="citation-pill-slot"
-            data-citation-skip=""
-          />
+          <CitationPill />
           {chatInput.quotes.some(isAttachedQuote) && (
             <LazyBoundary
               load={loadSourceQuoteDrafts}

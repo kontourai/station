@@ -6,9 +6,10 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  useSyncExternalStore,
 } from 'react';
-import { createPortal } from 'react-dom';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
+import { useToast } from '../../contexts/ToastContext';
 import { useCoarsePointer } from '../../hooks/useCoarsePointer';
 import {
   hasNativeCiteMenu,
@@ -24,7 +25,9 @@ import {
 } from '../../utils/citations';
 import { StationUiError } from '../../utils/StationUiError';
 import { describeStationFailure } from '../../utils/stationFailure';
+import { AnchoredMenu } from '../AnchoredMenu';
 import { Button } from '../Button';
+import { citationPillStore } from './CitationPill';
 import {
   type CitableRegion,
   captureCitableSelection,
@@ -60,35 +63,37 @@ function viewportBox() {
  * Offers to cite text selected in the transcript.
  *
  * - With a mouse or trackpad, a small toolbar floats above the selection
- *   (below it when there is no room). Tab moves focus to it; Escape
+ *   (below it when there is no room). Tab moves focus to it; Escape there
  *   dismisses it.
  * - In a native app whose OS selection menu has a "Cite" item, nothing is
  *   drawn: the menu item is enabled while the selection is citable.
  * - In a phone browser, the OS owns the menu beside the selection, so the
- *   offer is a pill above the composer (`pillSlot`), once the selection has
- *   settled.
+ *   offer is a pill above the composer (`CitationPill`), once the selection
+ *   has settled.
  *
  * Answers are checked against the Station's copy before they are cited, so
  * the citation records which revision was quoted.
  */
 export function CitationSelectionToolbar({
   container,
-  pillSlot,
   sources,
   onCite,
 }: {
   container: RefObject<HTMLDivElement | null>;
-  /** Where the touch pill renders (above the composer). */
-  pillSlot?: HTMLElement | null;
   /** Which kinds of text can be cited; answers only unless the preview is on. */
   sources: readonly CitationSource[];
   onCite: (citation: SavedCitation, via: CiteVia) => void;
 }) {
   const coarse = useCoarsePointer();
   const native = hasNativeCiteMenu();
+  const pillHost = useSyncExternalStore(
+    citationPillStore.subscribe,
+    citationPillStore.hasHost,
+    () => false,
+  );
   const mode: CiteVia = native
     ? 'native'
-    : coarse && pillSlot
+    : coarse && pillHost
       ? 'touch'
       : 'pointer';
   const [candidate, setCandidate] = useState<Candidate | null>(null);
@@ -166,71 +171,58 @@ export function CitationSelectionToolbar({
   }, []);
 
   const cite = useCitationCapture(onCite, done);
+  const run = cite.run;
+  const press = useCallback(() => {
+    held.current = candidate;
+  }, [candidate]);
+  const release = useCallback(() => {
+    held.current = null;
+  }, []);
+  const activate = useCallback(() => {
+    const target = held.current ?? candidate;
+    if (!target) return;
+    void run(target, mode).finally(release);
+  }, [candidate, mode, run, release]);
 
   // The OS menu's Cite reads the live selection at the moment it is tapped.
   useEffect(() => {
     if (mode !== 'native') return;
     return subscribeNativeCite(() => {
       const current = read();
-      if (current) void cite.run(current, 'native');
+      if (current) void run(current, 'native');
     });
-  }, [mode, read, cite.run]);
+  }, [mode, read, run]);
 
-  if (mode === 'native')
-    return cite.error ? <CiteError message={cite.error} /> : null;
-  if (!candidate) return null;
-  const control = (
-    <Button
-      variant={mode === 'touch' ? 'secondary' : undefined}
-      disabled={!cite.available}
-      pending={cite.pending}
-      pendingLabel="Citing…"
-      onPointerDown={(event) => {
-        event.preventDefault();
-        held.current = candidate;
-      }}
-      onPointerCancel={() => {
-        held.current = null;
-      }}
-      onClick={() => {
-        const target = held.current ?? candidate;
-        void cite.run(target, mode).finally(() => {
-          held.current = null;
-        });
-      }}
-    >
-      {mode === 'touch' ? 'Cite selection' : 'Cite'}
-    </Button>
-  );
-  if (mode === 'touch')
-    return pillSlot
-      ? createPortal(
-          <div
-            className="citation-pill"
-            role="toolbar"
-            aria-label="Selected text"
-          >
-            {control}
-            {cite.error && <p role="alert">{cite.error}</p>}
-          </div>,
-          pillSlot,
-        )
-      : null;
-  return createPortal(
+  // The phone pill renders above the composer; this offers it what to do.
+  useEffect(() => {
+    if (mode !== 'touch' || !candidate) return;
+    citationPillStore.offer({
+      pending: cite.pending,
+      disabled: !cite.available,
+      press,
+      release,
+      activate,
+    });
+    return () => citationPillStore.offer(null);
+  }, [mode, candidate, cite.pending, cite.available, press, release, activate]);
+
+  if (mode !== 'pointer' || !candidate) return null;
+  return (
     <FloatingCiteToolbar rect={candidate.rect} onDismiss={done}>
-      {control}
-      {cite.error && <p role="alert">{cite.error}</p>}
-    </FloatingCiteToolbar>,
-    document.body,
-  );
-}
-
-function CiteError({ message }: { message: string }) {
-  return createPortal(
-    <div className="citation-pill citation-pill--floating" role="alert">
-      {message}
-    </div>,
-    document.body,
+      <Button
+        disabled={!cite.available}
+        pending={cite.pending}
+        pendingLabel="Citing…"
+        onPointerDown={(event) => {
+          event.preventDefault();
+          press();
+        }}
+        onPointerCancel={release}
+        onClick={activate}
+      >
+        Cite
+      </Button>
+    </FloatingCiteToolbar>
   );
 }
 
@@ -268,14 +260,9 @@ function FloatingCiteToolbar({
     );
     setPosition({ left, top });
   }, [rect]);
+  // The first Tab after selecting moves to Cite, so the keyboard can reach it.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        event.stopPropagation();
-        onDismiss();
-        return;
-      }
       if (
         !tabCaptured.current &&
         event.key === 'Tab' &&
@@ -294,21 +281,25 @@ function FloatingCiteToolbar({
     };
     document.addEventListener('keydown', onKey, true);
     return () => document.removeEventListener('keydown', onKey, true);
-  }, [onDismiss]);
+  }, []);
   return (
-    <div
-      ref={ref}
+    <AnchoredMenu
+      role="group"
+      label="Selected text"
       className="source-quote-selection"
-      role="toolbar"
-      aria-label="Selected text"
-      style={
-        position
-          ? { left: position.left, top: position.top }
-          : { left: -9999, top: -9999, visibility: 'hidden' }
-      }
+      panelRef={ref}
+      focusOnOpen={false}
+      dismissOnOutsidePress={false}
+      onClose={onDismiss}
+      externalPosition
+      style={{
+        position: 'fixed',
+        zIndex: 'var(--layer-surface-popover)',
+        ...(position ?? { left: -9999, top: -9999, visibility: 'hidden' }),
+      }}
     >
       {children}
-    </div>
+    </AnchoredMenu>
   );
 }
 
@@ -322,8 +313,8 @@ function useCitationCapture(
   onDone: () => void,
 ) {
   const scope = useHostRequestAuthorityScope();
+  const { showToast } = useToast();
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const flight = useRef<AbortController | null>(null);
   useEffect(() => () => flight.current?.abort(), []);
   const run = useCallback(
@@ -332,7 +323,6 @@ function useCitationCapture(
       const controller = new AbortController();
       flight.current = controller;
       setPending(true);
-      setError(null);
       try {
         let revision: string | undefined;
         const { region, selector } = candidate;
@@ -373,7 +363,13 @@ function useCitationCapture(
         onDone();
       } catch (cause) {
         if (!controller.signal.aborted)
-          setError(describeStationFailure(cause).body);
+          showToast(
+            describeStationFailure(cause).body,
+            undefined,
+            undefined,
+            undefined,
+            'error',
+          );
       } finally {
         if (flight.current === controller) {
           flight.current = null;
@@ -381,7 +377,7 @@ function useCitationCapture(
         }
       }
     },
-    [scope, onCite, onDone],
+    [scope, onCite, onDone, showToast],
   );
-  return { run, pending, error, available: Boolean(scope?.isCurrent()) };
+  return { run, pending, available: Boolean(scope?.isCurrent()) };
 }

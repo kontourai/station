@@ -37,6 +37,10 @@ vi.mock('../../../platform/native/cite-menu', () => ({
     };
   },
 }));
+const showToast = vi.hoisted(() => vi.fn());
+vi.mock('../../../contexts/ToastContext', () => ({
+  useToast: () => ({ showToast }),
+}));
 vi.mock('../../../hooks/useCoarsePointer', () => ({
   useCoarsePointer: () => pointer.coarse,
 }));
@@ -51,6 +55,7 @@ vi.mock('../../../contexts/ApiBaseContext', () => ({
   }),
 }));
 
+import { CitationPill } from '../CitationPill';
 import { CitationSelectionToolbar } from '../CitationSelectionToolbar';
 import {
   captureCitableSelection,
@@ -271,13 +276,15 @@ describe('CitationSelectionToolbar', () => {
     const slot = document.body.appendChild(document.createElement('div'));
     const onCite = vi.fn();
     render(
-      <CitationSelectionToolbar
-        container={{ current: list }}
-        pillSlot={slot}
-        sources={['answer', 'message', 'tool']}
-        onCite={onCite}
-      />,
-      { container: document.body.appendChild(document.createElement('div')) },
+      <>
+        <CitationSelectionToolbar
+          container={{ current: list }}
+          sources={['answer', 'message', 'tool']}
+          onCite={onCite}
+        />
+        <CitationPill />
+      </>,
+      { container: slot },
     );
     act(() => {
       select(textOf('#question p'), 0, textOf('#question p'), 'Why'.length);

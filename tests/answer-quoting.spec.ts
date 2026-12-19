@@ -21,6 +21,7 @@ test.beforeAll(async () => {
       import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
       import { CitationSelectionToolbar } from './src-ui/src/components/chat/CitationSelectionToolbar';
       import { CitationEditor } from './src-ui/src/components/chat/CitationEditor';
+      import { CitationPill } from './src-ui/src/components/chat/CitationPill';
       import { ComposerMentionChips } from './src-ui/src/components/chat/ComposerMentionChips';
       import { SentCitations } from './src-ui/src/components/chat/SentCitations';
       import { useCitationReveal } from './src-ui/src/components/chat/citation-navigation';
@@ -57,7 +58,7 @@ test.beforeAll(async () => {
       function Harness() {
         const root = useRef(null); const [input, setInput] = useState('Keep existing draft');
         const [sent, setSent] = useState(''); const [epoch, setEpoch] = useState(0); const [viewing, setViewing] = useState(false);
-        const [editing, setEditing] = useState(null); const [pillSlot, setPillSlot] = useState(null);
+        const [editing, setEditing] = useState(null);
         const quotes = useSyncExternalStore(chatDraftsStore.subscribe, () => chatDraftsStore.getQuotes('reply-a'));
         const citations = new Map(quotes.filter(isCitation).map((c) => [c.id, c]));
         const tokens = parseComposerTokens(input);
@@ -69,8 +70,8 @@ test.beforeAll(async () => {
         };
         return <main data-epoch={epoch} style={{padding:24,position:'relative',zIndex:'var(--layer-dock)'}}>
           <div ref={root} style={{maxHeight:300,overflow:'auto'}}><div className="message" data-citation-scope="answer-a" data-citation-scope-session="session-a" data-citation-scope-turn="turn-a"><div data-citation-source="answer" data-citation-message="answer-a" data-citation-session="session-a" data-citation-turn="turn-a" tabIndex={-1}><MarkdownRenderer>{messages[0].content}</MarkdownRenderer></div></div></div>
-          <CitationSelectionToolbar container={root} pillSlot={pillSlot} sources={['answer','message','tool']} onCite={cite} />
-          <div ref={setPillSlot} className="citation-pill-slot" />
+          <CitationSelectionToolbar container={root} sources={['answer','message','tool']} onCite={cite} />
+          <CitationPill />
           <label>Reply<textarea value={composerDisplayValue(input, tokens)} onChange={(e) => setInput(reconcileComposerDisplay(input, e.target.value))} /></label>
           {tokens.length > 0 && <ComposerMentionChips value={input} onChange={setInput} onFocusInput={() => {}} tokens={tokens} citations={citations} onOpenCitation={setEditing} />}
           {editing && citations.get(editing) && <CitationEditor citation={citations.get(editing)} commentsEnabled onSave={(c) => chatDraftsStore.updateCitation('reply-a', c)} onRemove={() => setEditing(null)} onClose={() => setEditing(null)} />}
@@ -303,7 +304,7 @@ test('a phone browser offers Cite selection above the composer, not beside the O
       page.getByRole('button', { name: 'Cite', exact: true }),
     ).toHaveCount(0);
     const pill = page
-      .locator('.citation-pill-slot')
+      .locator('.citation-pill')
       .getByRole('button', { name: 'Cite selection' });
     await expect(pill).toBeVisible();
     await pill.tap();

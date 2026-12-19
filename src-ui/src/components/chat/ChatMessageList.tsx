@@ -266,8 +266,7 @@ interface ChatMessageListProps {
   onCite?: (citation: SavedCitation, via: CiteVia) => void;
   /** Which kinds of text can be cited (answers only without the Citations preview). */
   citationSources?: readonly CitationSource[];
-  /** Where the phone-browser "Cite selection" pill renders, above the composer. */
-  citationPillSlot?: HTMLElement | null;
+
   /**
    * #2316: the transcript window's runtime events. Open approvals no rendered
    * row can answer are derived from them here and rendered as the
@@ -559,7 +558,6 @@ function ChatMessageListComponent({
   onResendFromMessage,
   onCite,
   citationSources = ANSWER_CITATIONS,
-  citationPillSlot,
   approvalEvents,
   approvalEventsSettled,
   approvalsHeld = false,
@@ -3347,7 +3345,6 @@ function ChatMessageListComponent({
               {onCite && !activeSession.replay && (
                 <CitationSelectionToolbar
                   container={messagesContainerRef}
-                  pillSlot={citationPillSlot}
                   sources={citationSources}
                   onCite={onCite}
                 />
