@@ -1088,3 +1088,77 @@
   min-height: 0;
   border-bottom: 0;
 }
+
+/* #3047: the side panel with no tool in it lists the layout's tools, one
+   full-width row each (icon, name, count), 44px tall on every pointer. */
+.coding-workbench__panel-body[hidden] {
+  display: none;
+}
+
+.coding-workbench__launcher {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-1);
+  margin: 0;
+  padding: var(--k-space-3);
+  list-style: none;
+  overflow-y: auto;
+}
+
+.coding-workbench__launcher-item {
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-3);
+  width: 100%;
+  min-height: 44px;
+  padding: 0 var(--k-space-3);
+  border: 0;
+  border-radius: var(--k-radius-md);
+  background: transparent;
+  color: var(--k-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.coding-workbench__launcher-item:hover {
+  background: var(--k-panel-raised);
+}
+
+.coding-workbench__launcher-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* #3047: inactive rail items are icon-only; the active one also shows its
+   label, set vertically in the rail's own width beneath its icon, inside the
+   same accent pill. The icon keeps its place, so nothing on the rail moves
+   but the items after it. */
+.coding-workbench__rail-label {
+  display: none;
+}
+
+.coding-workbench__rail-item:is([aria-current="page"], [aria-pressed="true"]) {
+  grid-auto-flow: row;
+  align-content: start;
+  gap: var(--k-space-1);
+  height: auto;
+  min-height: 44px;
+  padding-block: calc((44px - 1em) / 2);
+}
+
+.coding-workbench__rail-item:is([aria-current="page"], [aria-pressed="true"])
+  .coding-workbench__rail-label {
+  display: block;
+  max-height: 8rem;
+  overflow: hidden;
+  /* A label a person reads, not metadata: never under sm (#4403). */
+  font-size: var(--k-text-sm);
+  font-weight: var(--weight-bold);
+  line-height: 1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  writing-mode: vertical-rl;
+}

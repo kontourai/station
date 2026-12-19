@@ -101,6 +101,11 @@ interface WorkspacePaneHostControllerOptions {
    * reader away from it. Reads are the same as `true`.
    */
   navigationSelection?: boolean | 'explicit' | 'replace';
+  /**
+   * After a user close of the pane the URL names: name its successor
+   * (default), or clear the selection (`'clear'`, #3047).
+   */
+  closeSelection?: 'successor' | 'clear';
   runtime?: WorkspacePaneHostRuntime;
   storage?: WorkspacePaneHostStorage;
   lockManager?: WorkspacePaneHostLockManager | null;
@@ -169,6 +174,7 @@ export function useWorkspacePaneHostController({
   document,
   compact,
   navigationSelection = true,
+  closeSelection = 'successor',
   runtime,
   storage,
   lockManager,
@@ -834,7 +840,15 @@ export function useWorkspacePaneHostController({
       );
       stateRef.current = { ...stateRef.current, document: next };
       dispatch({ type: 'close', instanceId });
-      writeSelection(next, successor);
+      const snapshot = navigationStore.getSnapshot();
+      if (
+        closeSelection === 'clear' &&
+        navigationSelection &&
+        snapshot.activeWorkspacePane === instanceId &&
+        workspacePaneHostSelectionIsNamed(next)
+      )
+        replaceWorkspacePaneHostSelection(next, null);
+      else writeSelection(next, successor);
       if (closed && durablyPublished) {
         onInstanceRemoved?.(closed);
         emitOperationalEvent(closed, 'closed', 'user');
@@ -842,11 +856,13 @@ export function useWorkspacePaneHostController({
       if (group) focusTab(compact ? 'compact' : group.id, successor);
     },
     [
+      closeSelection,
       compact,
       emitOperationalEvent,
       focusTab,
       hasPersistenceLease,
       hostStorage,
+      navigationSelection,
       onInstanceRemoved,
       writeSelection,
     ],

@@ -102,6 +102,13 @@ export interface WorkspacePaneHostTreeProps {
    * beside Chat is not a page, so Back never steps through panel changes).
    */
   navigationSelection?: boolean | 'explicit' | 'replace';
+  /**
+   * What the URL names after the reader closes the pane it names: its
+   * successor (default), or nothing (`'clear'`). The Coding layout past its
+   * wide fold passes `'clear'`, so closing the tool beside Chat leaves the
+   * side panel to offer its tools rather than opening one by itself (#3047).
+   */
+  closeSelection?: 'successor' | 'clear';
   runtime?: WorkspacePaneHostRuntime;
   storage?: WorkspacePaneHostStorage;
   /** Injectable only at the browser-lock boundary; production uses Web Locks. */
@@ -188,6 +195,7 @@ export function WorkspacePaneHostTree({
   presentation = 'tabbed',
   dockGroupId,
   navigationSelection,
+  closeSelection,
   runtime,
   storage,
   lockManager,
@@ -232,6 +240,7 @@ export function WorkspacePaneHostTree({
     document,
     compact,
     navigationSelection,
+    closeSelection,
     runtime,
     storage,
     lockManager,

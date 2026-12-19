@@ -1285,6 +1285,10 @@ export function LayoutStackHost({
           // from Files) lands beside Chat like a rail pick: the entry is
           // corrected in place, never pushed (#3040).
           navigationSelection={wide ? 'replace' : 'explicit'}
+          // Beside Chat, closing the tool on screen leaves the side panel
+          // offering the layout's tools instead of opening another by
+          // itself (#3047); the stack below the fold keeps its successor.
+          closeSelection={wide ? 'clear' : 'successor'}
           // A drill-in is its page: the pane and nothing else. No tab strip, no
           // save notice, no pane-actions chrome — the stack's breadcrumb, rail
           // and ⋯ carry what the reader needs (`CodingWorkbench`).

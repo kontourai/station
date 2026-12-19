@@ -127,10 +127,11 @@ export function CodingTerminalPanel({
 
   // Inside a host that draws the pane's head itself (the Coding layout's
   // lower panel), the tab strip renders INTO that row after the host's
-  // heading — one row of chrome, not two (#3046 round). A single occupant
-  // whose strip holds one tab still shows it: the tab is where its rename,
-  // its close and its mode toggle live.
+  // heading — one row of chrome, not two (#3046 round). One terminal draws
+  // no strip at all (#3047): no tab to choose, only its own controls (its
+  // run's status, its mode toggle and its close), each named for it.
   const headSlots = usePaneHeadSlots();
+  const single = tabs.length === 1 ? tabs[0]! : null;
   const tabsRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     tabsRef.current
@@ -138,111 +139,140 @@ export function CodingTerminalPanel({
       ?.closest('.coding-layout__terminal-tab-item')
       ?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
   }, [activeTabId]);
+  /** A tab's own controls beside it: its mode toggle and its close. */
+  const tabControls = (tab: TerminalTab) => {
+    const isClosing = closingTabIds.has(tab.id);
+    return (
+      <>
+        {tab.type === 'agent' && canTogglePTY(tab) && (
+          <button
+            type="button"
+            className="coding-layout__terminal-tab-toggle"
+            onClick={() => onToggleTabMode(tab.id)}
+            title={
+              tab.mode === 'terminal'
+                ? 'Switch to Chat UI'
+                : 'Switch to Terminal'
+            }
+            aria-label={
+              tab.mode === 'terminal'
+                ? `Switch ${tab.label} to Chat UI`
+                : `Switch ${tab.label} to Terminal`
+            }
+          >
+            {tab.mode === 'terminal' ? <MessageGlyph /> : '>_'}
+          </button>
+        )}
+        <button
+          type="button"
+          className="coding-layout__terminal-tab-close"
+          aria-label={isClosing ? `Closing ${tab.label}` : `Close ${tab.label}`}
+          disabled={isClosing}
+          onClick={() => onCloseTab(tab.id)}
+        >
+          ×
+        </button>
+      </>
+    );
+  };
+  const singleStatus = single?.type === 'script' ? scriptStatus(single) : null;
   const bar = (
     <div
       className={`coding-layout__terminal-bar${headSlots ? ' coding-layout__terminal-bar--head' : ''}`}
     >
-      <div
-        ref={tabsRef}
-        className="coding-layout__terminal-tabs"
-        role="tablist"
-        aria-label="Terminal tabs"
-      >
-        {tabs.map((tab, index) => {
-          const selected = tab.id === activeTabId;
-          const isClosing = closingTabIds.has(tab.id);
-          const status = tab.type === 'script' ? scriptStatus(tab) : null;
-          const tabId = `coding-terminal-tab-${tab.id}`;
-          const panelId = `coding-terminal-panel-${tab.id}`;
-          return (
-            <div className="coding-layout__terminal-tab-item" key={tab.id}>
-              {editingTabId === tab.id ? (
-                <input
-                  aria-label={`Rename ${tab.label}`}
-                  className="coding-layout__terminal-tab-rename"
-                  defaultValue={tab.label}
-                  onBlur={(event) => onFinishRename(tab.id, event.target.value)}
-                  onKeyDown={(event) => {
-                    if (event.key === 'Enter' && !isComposingKeyEvent(event)) {
-                      onFinishRename(tab.id, event.currentTarget.value);
+      {single ? (
+        <div className="coding-layout__terminal-tab-item coding-layout__terminal-single">
+          {singleStatus && (
+            <StatusChip
+              tone={singleStatus.tone}
+              workStatus={singleStatus.text}
+              className="coding-layout__terminal-tab-status"
+            >
+              {singleStatus.text}
+            </StatusChip>
+          )}
+          {tabControls(single)}
+        </div>
+      ) : (
+        <div
+          ref={tabsRef}
+          className="coding-layout__terminal-tabs"
+          role="tablist"
+          aria-label="Terminal tabs"
+        >
+          {tabs.map((tab, index) => {
+            const selected = tab.id === activeTabId;
+            const status = tab.type === 'script' ? scriptStatus(tab) : null;
+            const tabId = `coding-terminal-tab-${tab.id}`;
+            const panelId = `coding-terminal-panel-${tab.id}`;
+            return (
+              <div className="coding-layout__terminal-tab-item" key={tab.id}>
+                {editingTabId === tab.id ? (
+                  <input
+                    aria-label={`Rename ${tab.label}`}
+                    className="coding-layout__terminal-tab-rename"
+                    defaultValue={tab.label}
+                    onBlur={(event) =>
+                      onFinishRename(tab.id, event.target.value)
                     }
-                    if (event.key === 'Escape') onCancelRename();
-                  }}
-                />
-              ) : (
-                <button
-                  id={tabId}
-                  type="button"
-                  role="tab"
-                  aria-label={
-                    status ? `${tab.label}, ${status.text}` : tab.label
-                  }
-                  aria-controls={panelId}
-                  aria-selected={selected}
-                  tabIndex={selected ? 0 : -1}
-                  data-terminal-tab-id={tab.id}
-                  className={`coding-layout__terminal-tab ${selected ? 'coding-layout__terminal-tab--active' : ''}`}
-                  onClick={() => onSelectTab(tab.id)}
-                  onDoubleClick={() => onStartRename(tab.id)}
-                  onKeyDown={(event) => moveFocus(event, index)}
-                >
-                  <span className="coding-layout__terminal-tab-icon">
-                    {tab.type === 'agent' ? (
-                      <AgentGlyph />
-                    ) : tab.type === 'script' ? (
-                      <PlayGlyph />
-                    ) : (
-                      '>'
+                    onKeyDown={(event) => {
+                      if (
+                        event.key === 'Enter' &&
+                        !isComposingKeyEvent(event)
+                      ) {
+                        onFinishRename(tab.id, event.currentTarget.value);
+                      }
+                      if (event.key === 'Escape') onCancelRename();
+                    }}
+                  />
+                ) : (
+                  <button
+                    id={tabId}
+                    type="button"
+                    role="tab"
+                    aria-label={
+                      status ? `${tab.label}, ${status.text}` : tab.label
+                    }
+                    aria-controls={panelId}
+                    aria-selected={selected}
+                    tabIndex={selected ? 0 : -1}
+                    // Inactive tabs are icon-only (#3047): the tip says the name.
+                    title={selected ? undefined : tab.label}
+                    data-terminal-tab-id={tab.id}
+                    className={`coding-layout__terminal-tab ${selected ? 'coding-layout__terminal-tab--active' : ''}`}
+                    onClick={() => onSelectTab(tab.id)}
+                    onDoubleClick={() => onStartRename(tab.id)}
+                    onKeyDown={(event) => moveFocus(event, index)}
+                  >
+                    <span className="coding-layout__terminal-tab-icon">
+                      {tab.type === 'agent' ? (
+                        <AgentGlyph />
+                      ) : tab.type === 'script' ? (
+                        <PlayGlyph />
+                      ) : (
+                        '>'
+                      )}
+                    </span>
+                    <span className="coding-layout__terminal-tab-label">
+                      {tab.label}
+                    </span>
+                    {status && (
+                      <StatusChip
+                        tone={status.tone}
+                        workStatus={status.text}
+                        className="coding-layout__terminal-tab-status"
+                      >
+                        {status.text}
+                      </StatusChip>
                     )}
-                  </span>
-                  <span className="coding-layout__terminal-tab-label">
-                    {tab.label}
-                  </span>
-                  {status && (
-                    <StatusChip
-                      tone={status.tone}
-                      workStatus={status.text}
-                      className="coding-layout__terminal-tab-status"
-                    >
-                      {status.text}
-                    </StatusChip>
-                  )}
-                </button>
-              )}
-              {tab.type === 'agent' && canTogglePTY(tab) && (
-                <button
-                  type="button"
-                  className="coding-layout__terminal-tab-toggle"
-                  onClick={() => onToggleTabMode(tab.id)}
-                  title={
-                    tab.mode === 'terminal'
-                      ? 'Switch to Chat UI'
-                      : 'Switch to Terminal'
-                  }
-                  aria-label={
-                    tab.mode === 'terminal'
-                      ? `Switch ${tab.label} to Chat UI`
-                      : `Switch ${tab.label} to Terminal`
-                  }
-                >
-                  {tab.mode === 'terminal' ? <MessageGlyph /> : '>_'}
-                </button>
-              )}
-              <button
-                type="button"
-                className="coding-layout__terminal-tab-close"
-                aria-label={
-                  isClosing ? `Closing ${tab.label}` : `Close ${tab.label}`
-                }
-                disabled={isClosing}
-                onClick={() => onCloseTab(tab.id)}
-              >
-                ×
-              </button>
-            </div>
-          );
-        })}
-      </div>
+                  </button>
+                )}
+                {tabControls(tab)}
+              </div>
+            );
+          })}
+        </div>
+      )}
       {headSlots && tabs.length === 0 ? null : (
         // In a host's head with no terminal yet, the empty state's own
         // "New Terminal" says it; a second "+" would say it twice. Outside
@@ -348,8 +378,12 @@ export function CodingTerminalPanel({
             <div
               key={tab.id}
               id={`coding-terminal-panel-${tab.id}`}
-              role="tabpanel"
-              aria-labelledby={`coding-terminal-tab-${tab.id}`}
+              {...(single
+                ? {}
+                : {
+                    role: 'tabpanel',
+                    'aria-labelledby': `coding-terminal-tab-${tab.id}`,
+                  })}
               style={{
                 display: tab.id === activeTabId ? 'contents' : 'none',
               }}

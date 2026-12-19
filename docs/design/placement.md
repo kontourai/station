@@ -2083,12 +2083,28 @@ per conversation.** The Chat workspace Book exception is described above.
   `PaneHeadSlots` (`workspace-panes/PaneHeadSlots.tsx`): Files renders its
   "+" into the head's trailing slot and no title row; the Terminal renders
   its tab strip and "+" into the leading slot and no bar of its own. A pane
-  on its own (a drill-in page, a region) keeps its own rows. A strip with one
-  terminal tab still shows it: the tab is where its rename, close and mode
-  toggle live, and hiding it would hide them.
+  on its own (a drill-in page, a region) keeps its own rows. One terminal
+  draws no strip (#3047): only its own controls, named for it (its run's
+  status, its mode toggle and its close). With more, an inactive tab is its
+  icon, named and tipped with its label, and the active one shows its label.
 - **Rail names (#3047).** A File Preview item is named by its file; its
   tooltip, and the panel head's title, carry the full path
-  (`filePreviewPanePresentationPath`). The lower panel opens at three tenths
+  (`filePreviewPanePresentationPath`). Inactive rail items are icon-only;
+  the active one (current below the fold, pressed past it) also shows its
+  label, set vertically under its icon inside the rail's 44px and the same
+  accent pill. Its accessible name stays the item's.
+- **The empty side panel (#3047).** Past the fold, closing the tool on
+  screen leaves the side panel open with the launcher instead of a
+  successor: the host runs with `closeSelection="clear"`, so a user close of
+  the pane the URL names clears `?pane=` rather than naming the next pane,
+  and the workbench, seeing its side tool gone, keeps the panel open as
+  **Tools**. The launcher lists exactly the layout's tools (the rail's, in
+  rail order) as full-width 44px rows, icon and name, a file preview tipped
+  with its whole path; a click, or focus and Enter or Space, opens one as a
+  rail pick does. There are no single-key shortcuts, by decision. Its Close
+  or Escape inside it hides the panel. The reader's own Close of a tool
+  still hides the panel, a link naming a pane the host lost still shows the
+  pane on screen, and the stack below the fold keeps its successor. The lower panel opens at three tenths
   of the room (`CODING_LOWER_DEFAULT_FRACTION`), between 160px and Chat's
   240px floor, and is remembered and resizable as before.
 - **The Terminal across the fold.** Past it the pane host is handed nothing
