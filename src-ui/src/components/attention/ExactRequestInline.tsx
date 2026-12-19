@@ -274,11 +274,21 @@ function ExactRequestDecisionRow({
     </>
   );
   // On a conversation row the request is one line, whatever it holds: the
-  // row keeps its height until the person chooses to Review it.
+  // row keeps its height until the person chooses to Review it. A row with
+  // nothing to decide here (read-only, no displayable request) shows nothing
+  // but a receipt or a failure; the row itself opens the chat.
   const summary =
-    conversationRow && openRequest && !confirmed
+    conversationRow && openRequest && !confirmed && canShowDecision && command
       ? exactRequestSummary(openRequest)
       : undefined;
+  if (
+    conversationRow &&
+    !summary &&
+    !confirmed &&
+    !response.isError &&
+    !query.isError
+  )
+    return null;
   return (
     <div
       className={`exact-request${conversationRow ? ' exact-request--row inbox-row__approval' : ''}`}

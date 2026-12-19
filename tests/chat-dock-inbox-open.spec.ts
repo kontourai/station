@@ -622,7 +622,9 @@ for (const [mode, width, theme, decision] of [
       })
       .click();
     // In place: the decision does not navigate away from the Inbox.
-    await expect(row.getByText('Decision sent.')).toBeVisible();
+    await expect(
+      row.getByText(decision === 'accept' ? 'Allowed once.' : 'Denied.'),
+    ).toBeVisible();
     expect(attempted).toBe(1);
   });
 }
