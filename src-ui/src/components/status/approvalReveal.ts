@@ -232,6 +232,8 @@ export const OPEN_APPROVAL_CHAT_EVENT = 'station:open-approval-chat';
 export function openApprovalChat(
   detail: RevealApprovalDetail,
 ): Promise<boolean | undefined> {
+  // No document, no chat to uncover (a toast built outside a browser).
+  if (typeof window === 'undefined') return Promise.resolve(undefined);
   window.dispatchEvent(
     new CustomEvent<RevealApprovalDetail>(OPEN_APPROVAL_CHAT_EVENT, {
       detail,
