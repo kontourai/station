@@ -2031,7 +2031,7 @@ const MAX_TOOL_TITLE_CHARS = 80;
  * claude.ai connectors), by tool-use id. Engine text, so each is shown in its
  * display form and bounded; a malformed entry is skipped.
  */
-export function claudeToolUseTitles(
+function claudeToolUseTitles(
   message: unknown,
 ): ReadonlyMap<string, { toolTitle?: string; toolServerTitle?: string }> {
   const titles = new Map<

@@ -106,7 +106,7 @@ export function isToolCallPart(
  * for, so it takes no row and no place in a batch summary. One that failed or
  * waits on a person is still shown.
  */
-export function isHousekeepingToolCall(part: ToolCallLike): boolean {
+function isHousekeepingToolCall(part: ToolCallLike): boolean {
   if (!isToolCallPart(part)) return false;
   // Only a load that ran, or is running, without trouble is hidden: a
   // failed, denied, cancelled, unresolved or proposed one keeps its row.
