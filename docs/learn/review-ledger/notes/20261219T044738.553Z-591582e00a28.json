@@ -1,0 +1,7 @@
+{
+  "revision": "229d1313a5413f80b2d2cbf61b294727fee5e428",
+
+  "notes": [
+    {"path":"docs/architecture/abstraction-review.md","note":"Its only link to walkthroughs.md is the presentation-evidence passage about Task and Connections captures; the walkthrough edit touched only the Knowledge Library fresh-snapshot step, so that passage stays accurate.","inputs":["docs/architecture/abstraction-review.md","docs/learn/walkthroughs.md"]}
+  ]
+}
