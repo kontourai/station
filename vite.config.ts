@@ -327,12 +327,9 @@ export function stationDevIdentity(
   };
 }
 
-// Home, Inbox and Project Overview use these shared work and composer modules.
+// Home, Inbox and Project Overview share this work list model.
 const homeWorkImports = new Set([
   'packages/contracts/src/task-memory.ts',
-  'src-ui/src/components/chat-start/startChatSelection.ts',
-  'src-ui/src/components/engine-install/InstalledButNotFound.tsx',
-  'src-ui/src/components/home/HomeStartComposer.tsx',
   'src-ui/src/components/inbox-row/useInboxRowIdentityActions.ts',
   'src-ui/src/components/inbox-row/work-group-label.ts',
   'src-ui/src/utils/sessionDisplay.ts',
@@ -514,7 +511,11 @@ export default defineConfig(({ command, mode }) => {
         output: {
           onlyExplicitManualChunks: true,
           manualChunks(id) {
-            if (homeWorkImports.has(path.relative(__dirname, id)))
+            if (
+              homeWorkImports.has(
+                path.relative(__dirname, id).split(path.sep).join('/'),
+              )
+            )
               return 'home-work';
           },
         },

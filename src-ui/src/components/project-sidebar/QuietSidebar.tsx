@@ -14,7 +14,6 @@ import { useShortcutDisplay } from '../../hooks/useKeyboardShortcut';
 import { dispatchNewChatIntent } from '../../lib/newChatIntent';
 import { FOCUSABLE_SELECTOR } from '../../utils/focusable';
 import { useSidebarPins } from '../../views/customize/useSidebarPins';
-import { ProjectWaitingOnYouSource } from '../../views/project-page/ProjectWaitingOnYouSource';
 import { NewChatGlyph } from '../icons/Glyph';
 import { LazyBoundary } from '../LazyBoundary';
 import { UpdatesControl } from '../updates/UpdatesControl';
@@ -54,6 +53,10 @@ interface QuietSidebarPartProps {
 }
 
 const loadCustomizeAttention = () => import('./CustomizeAttention');
+const loadWaitingOnYouSource = () =>
+  import('../../views/project-page/ProjectWaitingOnYouSource').then(
+    ({ ProjectWaitingOnYouSource }) => ({ default: ProjectWaitingOnYouSource }),
+  );
 /** The dot is decorative: a chunk that cannot load leaves the row without it. */
 const noAttention = () => null;
 
@@ -220,7 +223,13 @@ export default function QuietSidebarPart({
     return (
       <>
         <AfterFirstView>
-          <ProjectWaitingOnYouSource />
+          <LazyBoundary
+            load={loadWaitingOnYouSource}
+            componentProps={{}}
+            pending={null}
+            unavailable={noAttention}
+            shareAcrossMounts
+          />
         </AfterFirstView>
         <ProjectSidebarApps {...props} />
       </>
