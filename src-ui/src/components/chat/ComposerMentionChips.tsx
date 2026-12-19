@@ -4,6 +4,7 @@ import {
   type ComposerToken,
   isPullRequestReferenceToken,
 } from './composer-mentions';
+import './ComposerMentionChips.css';
 
 /**
  * The draft's file mentions, pull request references and chat references as

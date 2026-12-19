@@ -14,6 +14,7 @@ import {
   useChatMentionCandidates,
 } from './chatMentionCandidates';
 import { CHAT_REFERENCE_GLYPH } from './composer-mentions';
+import './MentionAutocomplete.css';
 
 /** File rows when the menu has only files; fewer when chats share it. */
 const MAX_FILE_ROWS = 8;
