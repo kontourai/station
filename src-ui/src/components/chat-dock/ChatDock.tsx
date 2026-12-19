@@ -6993,6 +6993,12 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                           ? openInboxHistory
                           : undefined,
                       onOpenChatSettings: openChatSettings,
+                      openInCoding:
+                        !showNewChatModal &&
+                        !showOpeningIdentity &&
+                        !readerCovered
+                          ? codingLayoutAction
+                          : undefined,
                       onOpenConversationHistory:
                         activeSession?.conversationId && !activeSession.replay
                           ? openConversationHistory
@@ -7720,7 +7726,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                         variant="ghost"
                                         onClick={backToChats}
                                       >
-                                        Back to Chats
+                                        Back to chats
                                       </Button>
                                     </>
                                   }

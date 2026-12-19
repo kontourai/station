@@ -276,6 +276,19 @@ export function ChatDockMobileOverflowSheet({
             {overflow.inputOriginLabel}
           </div>
         )}
+        {overflow.openInCoding && (
+          <button
+            type="button"
+            role="menuitem"
+            className="composer-actions-menu__item"
+            onClick={() => {
+              const open = overflow.openInCoding?.onSelect;
+              run(() => open?.());
+            }}
+          >
+            {overflow.openInCoding.label}
+          </button>
+        )}
         {/* Collapse/expand lives on the header; full screen keeps a named,
             reversible action so the gesture is optional. */}
         {overflow.dockControls !== false && overflow.isDockMaximized ? (

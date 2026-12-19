@@ -32,7 +32,7 @@ const stubs: Plugin = {
   setup(builder) {
     const modules: Record<string, string> = {
       KeyboardShortcutsContext:
-        'export const setShortcutContext = () => {}; export const withShortcutHint = (label) => label;',
+        'export const setShortcutContext = () => {}; export const withShortcutHint = (label) => label; export const activateShortcutScope = () => () => {}; export const useOptionalKeyboardShortcuts = () => null;',
       UnconfirmedDiscardConfirm:
         'export const UnconfirmedDiscardConfirm=()=>null; export const useUnconfirmedDiscardDisclosure=()=>({});',
       ModelSelector: 'export const ModelSelectorAutocomplete=()=>null;',
@@ -72,6 +72,9 @@ const stubs: Plugin = {
       'ContextPercentage',
     ])
       modules[name] = `export const ${name}=()=>null;`;
+    // The Agent & model picker reads the context window label from here.
+    modules.SessionModelPicker +=
+      ' export const formatContextWindow=(tokens)=>`${Math.round(tokens/1000)}k`;';
     builder.onResolve({ filter: /./ }, (args) => {
       const name = args.path.split('/').at(-1)!;
       return name in modules && args.namespace !== 'voice-stubs'
@@ -252,7 +255,8 @@ test('a 390px composer shows one voice control whose menu tells Dictate from Tal
     expect(mic.x + mic.width).toBeLessThanOrEqual(390);
     // It sits on the same line as the controls on either side of it.
     const actions = await box(page, 'Composer actions');
-    const setup = (await page.getByTestId('run-setup-trigger').boundingBox())!;
+    // The reply's Agent & model chip (the shared picker's trigger).
+    const setup = (await page.locator('.agent-model-trigger').boundingBox())!;
     expect(Math.abs(centre(mic) - centre(actions))).toBeLessThanOrEqual(1);
     expect(Math.abs(centre(mic) - centre(setup))).toBeLessThanOrEqual(1);
     // No gap or overlap with the control that follows it.
@@ -711,7 +715,7 @@ test('dictating at 390px fills the microphone and keeps the composer where it wa
     await voice.waitFor();
     await settle(page);
     const resting = (await capsule.boundingBox())!;
-    const setup = page.getByTestId('run-setup-trigger');
+    const setup = page.locator('.agent-model-trigger');
     const neighbour = (await setup.boundingBox())!;
     await voice.tap();
     await page.getByRole('menuitem', { name: 'Dictate' }).tap();

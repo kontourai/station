@@ -507,7 +507,7 @@ mark and Mic beside the text; Send takes Mic's place once there is a draft, and
 Stop shows during a turn. With Station Voice on, that one mic opens a Voice
 menu (**Dictate**, and **Talk with** the agent's name) instead of standing
 beside a separate Talk control. The bar sits a small inset in from the screen edges. During a turn, typing moves Stop beside
-Queue or Steer above the draft. Project chat headers offer Coding when available.
+Queue or Steer above the draft. A Project chat offers Coding from its menu when available: the desktop header keeps a button for it, and a phone's chat menu lists **Open in Coding**.
 The new-chat composer's controls are one row at every width from 320px:
 Attach, voice and More, then Agent & model, then Start with its whole label.
 Agent & model gives up its width first: it shows the model's short name

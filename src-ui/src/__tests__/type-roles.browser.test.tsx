@@ -110,7 +110,7 @@ const composerStubs: Plugin = {
   setup(builder) {
     const modules: Record<string, string> = {
       KeyboardShortcutsContext:
-        'export const setShortcutContext = () => {}; export const withShortcutHint = (label) => label;',
+        'export const setShortcutContext = () => {}; export const withShortcutHint = (label) => label; export const activateShortcutScope = () => () => {}; export const useOptionalKeyboardShortcuts = () => null;',
       UnconfirmedDiscardConfirm:
         'export const UnconfirmedDiscardConfirm=()=>null; export const useUnconfirmedDiscardDisclosure=()=>({});',
       ModelSelector: 'export const ModelSelectorAutocomplete=()=>null;',
@@ -130,6 +130,9 @@ const composerStubs: Plugin = {
       'ContextPercentage',
     ])
       modules[name] = `export const ${name}=()=>null;`;
+    // The Agent & model picker reads the context window label from here.
+    modules.SessionModelPicker +=
+      ' export const formatContextWindow=(tokens)=>`${Math.round(tokens/1000)}k`;';
     builder.onResolve({ filter: /./ }, (args) => {
       const name = args.path.split('/').at(-1)!;
       return name in modules && args.namespace !== 'type-roles-composer'
@@ -789,7 +792,10 @@ const RULES: RoleRule[] = [
   { role: 'page title', within: /^h1\b|page__title/ },
   { role: 'bar title', within: /^span < div\.chat-workspace-header__title/ },
   // Home's "Continue" and "Recent work": the title step, above their lists.
-  { role: 'home section title', within: /^h2 < div\.home-view__section-heading/ },
+  {
+    role: 'home section title',
+    within: /^h2 < div\.home-view__section-heading/,
+  },
   {
     role: 'section title',
     within:

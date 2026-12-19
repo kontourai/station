@@ -125,6 +125,7 @@ function renderHeader(
     projectScope?: { name: string; onClear: () => void } | null;
     agentIdentity?: { name: string; slug: string; icon?: string } | null;
     onOpenProject?: (() => void) | null;
+    openInCoding?: { label: string; onSelect: () => void };
     openProjectName?: string | null;
     showConnection?: boolean;
     regionPanes?: { id: string; title: string; selected: boolean }[];
@@ -219,6 +220,7 @@ function renderHeader(
           onOpenConversation: vi.fn(),
           onOpenInbox: vi.fn(),
           onOpenChatSettings: overrides.onOpenChatSettings ?? vi.fn(),
+          openInCoding: overrides.openInCoding,
           onOpenProject: overrides.onOpenProject ?? null,
           openProjectName: overrides.openProjectName ?? null,
           sideChatParent: overrides.sideChatParent,
@@ -559,6 +561,23 @@ describe('mobile conversation focus', () => {
     expect(onClear).toHaveBeenCalledOnce();
   });
 
+  test('Open in Coding is a row of the sheet, since the bar has no button for it', async () => {
+    const onSelect = vi.fn();
+    renderHeader({ openInCoding: { label: 'Open in Coding', onSelect } });
+    // The bar's three trailing slots are the menu, New chat and the size
+    // control: no Coding button beside them.
+    expect(screen.queryByRole('button', { name: 'Open in Coding' })).toBeNull();
+    await openActions();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Open in Coding' }));
+    expect(onSelect).toHaveBeenCalledOnce();
+  });
+  test('the sheet has no Coding row for a chat with no Coding layout to open', async () => {
+    renderHeader({});
+    await openActions();
+    expect(
+      screen.queryByRole('menuitem', { name: 'Open in Coding' }),
+    ).toBeNull();
+  });
   test('the sheet keeps chat settings without the connection row', async () => {
     renderHeader({ showConnection: false });
     await openActions();

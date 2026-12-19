@@ -49,6 +49,13 @@ export interface ChatDockMobileOverflowActions {
   onOpenInbox?: () => void;
   onBrowseConversations?: () => void;
   onOpenChatSettings: () => void;
+  /**
+   * Opens this chat in the Project's Coding layout. The phone bar no longer
+   * carries a button for it (its three trailing slots are the menu, New chat
+   * and the size control), so this row is its phone entry. Absent: the chat
+   * is already in a layout, or has no Coding layout to open.
+   */
+  openInCoding?: { label: string; onSelect: () => void };
   onOpenConversationHistory?: () => void;
   /**
    * Desktop More-menu parity: the dock header's clipboard rows (Copy thread

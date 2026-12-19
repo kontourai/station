@@ -46,7 +46,7 @@ const unrelated: Plugin = {
   setup(builder) {
     const modules: Record<string, string> = {
       KeyboardShortcutsContext:
-        'export const setShortcutContext = () => {}; export const withShortcutHint = (label) => label;',
+        'export const setShortcutContext = () => {}; export const withShortcutHint = (label) => label; export const activateShortcutScope = () => () => {}; export const useOptionalKeyboardShortcuts = () => null;',
       UnconfirmedDiscardConfirm:
         'export const UnconfirmedDiscardConfirm=()=>null; export const useUnconfirmedDiscardDisclosure=()=>({});',
       ModelSelector: 'export const ModelSelectorAutocomplete=()=>null;',
@@ -66,6 +66,9 @@ const unrelated: Plugin = {
       'ContextPercentage',
     ])
       modules[name] = `export const ${name}=()=>null;`;
+    // The Agent & model picker reads the context window label from here.
+    modules.SessionModelPicker +=
+      ' export const formatContextWindow=(tokens)=>`${Math.round(tokens/1000)}k`;';
     builder.onResolve({ filter: /./ }, (args) => {
       const name = args.path.split('/').at(-1)!;
       return name in modules && args.namespace !== 'composer-unrelated'
@@ -228,8 +231,10 @@ for (const theme of ['dark', 'light'] as const)
               const tools = [...host.querySelectorAll(TOOLS)].filter(
                 (tool) => tool.getClientRects().length > 0,
               );
+              // The start composers' run control, or the reply's Agent &
+              // model chip (the shared picker's trigger).
               const setup = host.querySelector(
-                '[data-testid="run-setup-trigger"]',
+                '[data-testid="run-setup-trigger"], .agent-model-trigger',
               );
               const primary = host.querySelector(PRIMARY)!;
               return {

@@ -1606,7 +1606,8 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
    the separate mobile `⋯` draft button. The sheet keeps **Delegate…**, the command
    launcher, **Continue with…** and **Reset agent context…**, which have no other phone
    entry point (`/` opens the slash menu, not the launcher). It leaves out **Open in
-   Coding**, which the chat header offers. Panel toggles (Changed files, Task
+   Coding**, which the chat's own menu offers (the desktop header also keeps a
+   button for it). Panel toggles (Changed files, Task
    context) are not composer actions: they are rows of the dock header's More menu
    and of the phone's Actions sheet.
    With both `side-chats` and `chat-workspace` enabled, the shared chat header
