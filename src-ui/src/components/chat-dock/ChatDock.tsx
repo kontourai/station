@@ -2582,9 +2582,15 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     : 'Chat';
   const [importedActionSlot, setImportedActionSlot] =
     useState<HTMLElement | null>(null);
-  const importedOrigin = importedSession
-    ? `Started in ${displayProvider(importedSession)}`
-    : 'Started in another app';
+  const taskStation =
+    importedSession?.delegation?.environmentKind === 'peer'
+      ? pairedStationName(importedSession.delegation.environmentName)
+      : undefined;
+  const importedOrigin = taskStation
+    ? `Task on ${taskStation}`
+    : importedSession
+      ? `Started in ${displayProvider(importedSession)}`
+      : 'Started in another app';
   // The same title the header leads with, published to a host that shows it
   // elsewhere (the Coding stack's breadcrumb).
   const presentationTitle = importedSessionId
@@ -6910,6 +6916,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                   />
                 ) : isMobile ? (
                   <ChatDockMobileHeader
+                    taskStation={showNewChatModal ? undefined : taskStation}
                     inboxActive={mobileInboxShown}
                     isCollapsedDragPreview={isCollapsedDragPreview}
                     codingLayout={

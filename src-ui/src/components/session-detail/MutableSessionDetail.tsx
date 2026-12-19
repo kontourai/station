@@ -87,6 +87,7 @@ export function MutableSessionDetail({
   session,
   onTaskChanged,
   onOwnedWorkRemoved,
+  chatFontSize,
   events,
   visualViewport,
   evidenceReveal,
@@ -97,6 +98,7 @@ export function MutableSessionDetail({
   conversationWritable,
 }: {
   apiBase: string;
+  chatFontSize?: number;
   draftScope?: string;
   onOpenConversation?: () => void;
   session: OrchestrationSessionSummary;
@@ -409,6 +411,7 @@ export function MutableSessionDetail({
         readOnly={isPeerRecord || conversationWritable === false}
         answeringDeniedReason={sessionUnanswerableNotice ?? undefined}
         reader={{
+          fontSize: chatFontSize,
           agentLabel,
           agents,
           isStreaming,
@@ -473,6 +476,11 @@ export function MutableSessionDetail({
             >
               <summary>Details</summary>
               <div className="sessions-detail__disclosure-body">
+                {isPeerRecord && (
+                  <p className="sessions-detail__meta-line">
+                    {meta.filter(Boolean).join(' · ')}
+                  </p>
+                )}
                 <p className="sessions-detail__session-id">
                   <span>Session ID</span>
                   <code>{threadId}</code>

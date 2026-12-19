@@ -24,6 +24,7 @@ import { useDocumentFocused } from '../../hooks/useDocumentFocused';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { useSwipeActions } from '../../hooks/useSwipeActions';
 import { agentMark, workIdentityMarks } from '../../utils/identity-marks';
+import { pairedStationName } from '../../utils/pairedStationName';
 import { clockTime, relativeTime } from '../../utils/relativeTime';
 import type { SessionIconAgent } from '../../utils/sessionDisplay';
 import {
@@ -37,6 +38,7 @@ import {
 import type { HomeWorkItem } from '../../views/home/home-view-model';
 import { useObservedWorkStatus } from '../../views/home/useObservedWorkStatus';
 import type { WorkFacts } from '../../views/home/work-facts';
+import { resolveWorkItemOpenAction } from '../../views/home/work-item-open-policy';
 import { type WorkStatus, workStatusText } from '../../views/home/work-status';
 import {
   type AnchoredMenuAction,
@@ -90,8 +92,8 @@ import {
   ResponsiveDialogSurface,
 } from '../ResponsiveDialogSurface';
 import { StationRunLabel } from '../StationRunLabel';
-import { InboxLinkedPullRequest } from './InboxLinkedPullRequest';
 import { discardUnsentDraft } from './inbox-dismissals';
+import { LazyInboxLinkedPullRequest } from './LazyInboxLinkedPullRequest';
 import './ChatDockInboxPanel.css';
 import {
   endConversationReferenceDrag,
@@ -703,6 +705,7 @@ export function InboxRowProjectLine({
   projectAccent,
   projectIcon,
   stationLabel,
+  readOnlyTask,
   hasUnsentDraft,
   compact = true,
   remoteProject = false,
@@ -714,6 +717,7 @@ export function InboxRowProjectLine({
   /** The label names the folder the chat runs in, not a project. */
   folder?: boolean;
   stationLabel?: string;
+  readOnlyTask?: boolean;
   hasUnsentDraft?: boolean;
   remoteProject?: boolean;
   children?: ReactNode;
@@ -744,7 +748,11 @@ export function InboxRowProjectLine({
         <span className="inbox-row__project">{contextLabel}</span>
       )}
       {stationLabel && (
-        <StationRunLabel className="inbox-row__station" label={stationLabel} />
+        <StationRunLabel
+          readOnlyTask={readOnlyTask}
+          className="inbox-row__station"
+          label={stationLabel}
+        />
       )}
       {hasUnsentDraft && <DraftMarker />} {children}
     </span>
@@ -901,10 +909,17 @@ export function InboxRow({
   // The ONE status read (#3042): the line here and the lane this row was
   // filed under come from the same function.
   const status = useObservedWorkStatus(item, now, facts);
-  const claims = useSessionWorkClaims(facts?.hostDetails === false ? {} : item);
-  const remoteProject = Boolean(item.environmentId || facts?.station);
-  const stationLabel = facts?.station?.label ?? item.environmentLabel;
+  const peer = item.delegationEnvironmentKind === 'peer';
+  const claims = useSessionWorkClaims(
+    peer || facts?.hostDetails === false ? {} : item,
+  );
+  const remoteProject = Boolean(peer || item.environmentId || facts?.station);
+  const station = facts?.station?.label ?? item.environmentLabel;
+  const stationLabel = peer ? pairedStationName(station) : station;
+  const readOnlyTask =
+    peer && resolveWorkItemOpenAction(item).kind === 'navigate';
   const chips = inboxRowChips(item, {
+    readOnlyTask,
     isWoken,
     claims,
     stationLabel,
@@ -921,10 +936,7 @@ export function InboxRow({
     !item.projectSlug && item.projectLabel === 'No project' && item.cwdLabel;
   const contextLabel = directoryContext
     ? directoryContext
-    : compact &&
-        !remoteProject &&
-        facts?.hostDetails !== false &&
-        item.delegationEnvironmentKind !== 'peer'
+    : compact && !remoteProject && facts?.hostDetails !== false
       ? (projectName ?? item.projectLabel)
       : item.projectLabel;
   const hasTime = item.updatedAt > 0;
@@ -972,6 +984,7 @@ export function InboxRow({
   const composerDraftSessionId =
     hasUnsentDraft && item.chatSessionId ? item.chatSessionId : undefined;
   const actions = inboxRowActions({
+    task: readOnlyTask,
     title: item.title,
     now,
     open: () => onActivate(item),
@@ -1103,6 +1116,7 @@ export function InboxRow({
       projectAccent={projectAccent}
       projectIcon={projectIcon}
       remoteProject={remoteProject}
+      readOnlyTask={readOnlyTask}
       stationLabel={summary ? stationLabel : undefined}
       hasUnsentDraft={hasUnsentDraft}
     >
@@ -1330,6 +1344,7 @@ export function InboxRow({
             durationId={durationId}
             facts={facts}
             chips={chips}
+            readOnlyTask={readOnlyTask}
             station={stationLabel ?? facts?.chatBinding?.stationName}
             title={<InboxRowTitle title={item.title} pinned={pinned} />}
             project={
@@ -1394,6 +1409,7 @@ export function InboxRow({
                 never read as local work. */}
             {stationLabel && (
               <StationRunLabel
+                readOnlyTask={readOnlyTask}
                 className="inbox-row__slim-remote"
                 label={stationLabel}
               />
@@ -1491,8 +1507,11 @@ export function InboxRow({
           </>
         )}
       </button>
-      {!chatList && !actionsOnHold && facts?.pullRequests?.length ? (
-        <InboxLinkedPullRequest
+      {!rowDetails &&
+      !chatList &&
+      !actionsOnHold &&
+      facts?.pullRequests?.length ? (
+        <LazyInboxLinkedPullRequest
           links={facts?.pullRequests}
           projectSlug={item.projectSlug}
         />
