@@ -1,0 +1,7 @@
+{
+  "revision": "af3305308b7227844016294074374d5f91539609",
+
+  "notes": [
+    {"path":"docs/guides/visual-assistance.md","note":"Reviewed the mobile-chat-composer change (painted-frame reading-row check in the session-exit-behind-Inbox journeys). It touches no screen review, speech, question or draft-delivery claim this guide makes. No prose change needed.","inputs":["docs/guides/visual-assistance.md","tests/mobile-chat-composer.spec.ts"]}
+  ]
+}
