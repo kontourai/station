@@ -4874,6 +4874,7 @@ function delegatedTaskListLimit(value: number | undefined): number {
 function delegatedTaskCandidate(
   rawSession: unknown,
   environmentId: string,
+  readablePeerTasks: ReadonlySet<string> | undefined,
 ): Record<string, unknown> | undefined {
   const session = record(rawSession);
   const delegation = record(session.delegation);
@@ -4882,6 +4883,7 @@ function delegatedTaskCandidate(
   if (
     !taskId ||
     taskId !== threadId ||
+    (readablePeerTasks && !readablePeerTasks.has(taskId)) ||
     delegation.environmentId !== environmentId ||
     !taskTargetFromDelegation(delegation)
   ) {
@@ -4931,7 +4933,8 @@ async function verifyDelegatedTaskListItem(options: {
     metadata?.environmentId !== options.target.environmentId ||
     !boundTarget ||
     !boundTargetId ||
-    (typeof boundUserId === 'string' &&
+    (options.target.kind !== 'peer' &&
+      typeof boundUserId === 'string' &&
       boundUserId !== options.readAuthority.userId)
   ) {
     return undefined;
@@ -4981,9 +4984,9 @@ async function verifyDelegatedTaskListItem(options: {
 }
 
 /**
- * Recover compact task handles without replaying task history. Candidate
- * summaries are bounded, then the first event page is used only to verify the
- * persisted environment/target/user binding before a task is disclosed.
+ * Verify the task, environment and Agent against the first event page.
+ * For a paired Station, the sender's Activity controls caller visibility.
+ * Local and SSH tasks use the user binding on the event page.
  */
 export async function listDelegatedTasks(
   input: DelegatedTaskListInput,
@@ -5042,8 +5045,26 @@ export async function listDelegatedTasks(
     );
   }
 
+  // A peer records the receiving delegation device as the owner. Only the
+  // sender's Activity records say which of its users may see those tasks.
+  // Filter before the scan limit so another user's tasks cannot crowd ours out.
+  let readablePeerTasks: Set<string> | undefined;
+  if (target.kind === 'peer') {
+    readablePeerTasks = new Set<string>();
+    const activity =
+      await orchestrationService?.listPeerDelegationActivity(readAuthority);
+    for (const { delegation } of activity ?? []) {
+      if (
+        delegation?.environmentKind === 'peer' &&
+        delegation.environmentId === target.environmentId
+      )
+        readablePeerTasks.add(delegation.taskId);
+    }
+  }
   const candidates = rawSessions
-    .map((session) => delegatedTaskCandidate(session, target.environmentId))
+    .map((session) =>
+      delegatedTaskCandidate(session, target.environmentId, readablePeerTasks),
+    )
     .filter((session): session is Record<string, unknown> => Boolean(session))
     .sort((left, right) =>
       (optionalString(right.updatedAt, 64) ?? '').localeCompare(
