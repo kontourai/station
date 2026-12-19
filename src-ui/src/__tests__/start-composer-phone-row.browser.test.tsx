@@ -350,18 +350,32 @@ for (const theme of ['dark', 'light'] as const)
           // and the line under the box names a model the control cut.
           expect(bar.name, at).toBe(`OpenCode · ${NAMES[name].label}`);
           expect(bar.title, at).toBe(bar.name);
-          expect(bar.named, at).toEqual(
+          // Whether 40 characters fit a 360px phone's line depends on the
+          // system font (they do on macOS, not on Linux CI), so the long
+          // name's line is held to whole only where every font fits it, and
+          // to cut where none does; its title carries the name either way.
+          const lineWhole =
+            name !== 'long'
+              ? true
+              : width >= 390
+                ? true
+                : width <= 320
+                  ? false
+                  : undefined;
+          const { whole, ...named } = bar.named ?? { whole: undefined };
+          expect(bar.named === null ? null : named, at).toEqual(
             shows === 'whole'
               ? null
               : {
                   text: `Uses ${NAMES[name].shown}`,
                   title: NAMES[name].label,
                   shown: true,
-                  // Read whole there; 40 characters are wider than a 320px
-                  // phone's line.
-                  whole: name !== 'long' || width > 320,
                 },
           );
+          if (shows !== 'whole' && lineWhole !== undefined)
+            expect(whole, `${at}: the line under the box reads whole`).toBe(
+              lineWhole,
+            );
 
           if (width < 1440)
             for (const target of [bar.setup, bar.start]) {
