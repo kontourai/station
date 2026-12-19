@@ -262,7 +262,7 @@ test('reopening a Project on desktop keeps its overview in place once the splash
     name: 'Repository sources',
   });
   await expect(
-    repositories.getByText('No repositories recorded'),
+    repositories.getByText('Repositories not recorded yet'),
   ).toBeVisible();
   await expect(
     repositories.getByText("Couldn't load repositories"),

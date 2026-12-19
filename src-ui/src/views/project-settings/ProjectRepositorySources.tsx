@@ -141,7 +141,7 @@ export function ProjectRepositorySources({
         notPrepared ? (
           <Empty
             variant="compact"
-            label="No repositories recorded"
+            label="Repositories not recorded yet"
             description="This Project works from its folder. Repositories are recorded once the Project is prepared."
           />
         ) : (

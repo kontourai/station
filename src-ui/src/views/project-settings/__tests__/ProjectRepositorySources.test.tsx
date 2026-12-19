@@ -420,7 +420,7 @@ test('a Project created before portable identity reads as having no recorded rep
     { posture: 'not-backing' },
     { identityNotPrepared: true, appRetry: true, compact: true },
   );
-  await screen.findByText('No repositories recorded');
+  await screen.findByText('Repositories not recorded yet');
   // The verified absence is not retried: a retry only moved the section a
   // second later, from its placeholder to an error it was not.
   await new Promise((settle) => setTimeout(settle, 50));
