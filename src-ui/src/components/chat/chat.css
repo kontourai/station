@@ -35,6 +35,7 @@
   transition:
     opacity var(--motion-fast) var(--ease-standard),
     transform var(--motion-fast) var(--ease-standard),
+    translate var(--motion-fast) var(--ease-standard),
     background-color var(--motion-fast) var(--ease-standard);
 }
 
@@ -44,9 +45,16 @@
   pointer-events: none;
 }
 
-/* A control of the transcript is under it (ScrollToBottomButton): it steps
-   aside so that control keeps its whole target, and is back once the control
-   has scrolled clear. Keyboard focus shows it where it is. */
+/* A control of the transcript is under its corner (ScrollToBottomButton): it
+   rises just above that control, so both keep their whole target and the way
+   back stays offered, and settles once the control has scrolled clear.
+   `translate`, not `transform`, so the entrance and exit still run. */
+.chat-scroll-to-bottom[data-lifted] {
+  translate: 0 calc(-1 * var(--chat-scroll-to-bottom-lift, 0px));
+}
+
+/* Rising would put it over another control: it steps aside instead, and is
+   back once the control has scrolled clear. Keyboard focus shows it. */
 .chat-scroll-to-bottom[data-yielding]:not(:focus-visible) {
   opacity: 0;
   pointer-events: none;

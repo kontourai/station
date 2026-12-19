@@ -686,6 +686,12 @@ test.each([
   async (_label, viewport, options) => {
     const { browser, page, errors } = await opened(viewport, options);
     try {
+      // This measures the corner itself: no transcript control may come
+      // under it and lift it while the rows move.
+      await page.addStyleTag({
+        content:
+          '.chat-messages :is(button, [role="button"], summary, a[href]) { visibility: hidden !important }',
+      });
       await wheelTo(page, 600);
       await button(page).waitFor();
       const alone = (await button(page).boundingBox())!;
@@ -866,7 +872,7 @@ test.each([
   ['390 touch dock', PHONE, { touch: true }],
   ['390 touch chat workspace', PHONE, { touch: true, chatWorkspace: true }],
 ] as const)(
-  '(%s) it steps aside while a control of the transcript is under it, and is back once that control has scrolled clear',
+  '(%s) it rises above a control of the transcript under its corner, still offered, and settles once that control has scrolled clear',
   async (_name, viewport, options) => {
     const { browser, page, errors } = await opened(viewport, options);
     try {
@@ -884,11 +890,14 @@ test.each([
       const place = await box(page, '.chat-scroll-to-bottom');
       const yielding = () =>
         page.locator('.chat-scroll-to-bottom').getAttribute('data-yielding');
+      const lifted = () =>
+        page.locator('.chat-scroll-to-bottom').getAttribute('data-lifted');
       const opacity = () =>
         page
           .locator('.chat-scroll-to-bottom')
           .evaluate((element) => getComputedStyle(element).opacity);
       expect(await yielding()).toBeNull();
+      expect(await lifted()).toBeNull();
 
       // A row's trailing control comes under it: 70px wide, ending at the
       // row's trailing edge, as a code block's Copy does.
@@ -897,11 +906,17 @@ test.each([
       expect(overlaps(copy, place), 'the control is under the corner').toBe(
         true,
       );
-      await expect.poll(yielding).toBe('true');
-      await expect.poll(opacity).toBe('0');
-      // Still the reader's, by name, and in the same place.
+      await expect.poll(lifted).toBe('true');
+      // Still the reader's way back: shown, named, and above the control.
+      expect(await yielding()).toBeNull();
+      await expect.poll(opacity).toBe('1');
       expect(await button(page).count()).toBe(1);
-      expect(await box(page, '.chat-scroll-to-bottom')).toEqual(place);
+      await expect
+        .poll(async () => (await box(page, '.chat-scroll-to-bottom')).y)
+        .toBeLessThanOrEqual(copy.y - place.height);
+      const risen = await box(page, '.chat-scroll-to-bottom');
+      expect(risen.x, 'it rises straight up').toBe(place.x);
+      expect(overlaps(copy, risen), 'it has left the control').toBe(false);
       // The whole of the control's target is its own.
       const owned = await page.evaluate(() => {
         const control = document.querySelector('[data-row-control]')!;
@@ -920,7 +935,7 @@ test.each([
           .map((hit) => `${hit?.tagName}.${hit?.className}`);
       });
       expect(owned).toEqual([]);
-      // Pressed where the button stood over it: its trailing end.
+      // Pressed where the button used to stand over it: its trailing end.
       await page
         .locator('[data-row-control]')
         .click({ position: { x: copy.width - 6, y: copy.height / 2 } });
@@ -938,8 +953,12 @@ test.each([
         overlaps(await box(page, '[data-row-control]'), place),
         'the control has left the corner',
       ).toBe(false);
-      await expect.poll(yielding).toBeNull();
+      await expect.poll(lifted).toBeNull();
+      expect(await yielding()).toBeNull();
       await expect.poll(opacity).toBe('1');
+      await expect
+        .poll(async () => (await box(page, '.chat-scroll-to-bottom')).y)
+        .toBe(place.y);
 
       // A control as wide as the row loses a corner of its target to the
       // button and keeps the rest: the button stays.
@@ -950,6 +969,7 @@ test.each([
       ).toBe(true);
       await frames(page, 4);
       expect(await yielding()).toBeNull();
+      expect(await lifted()).toBeNull();
       expect(await opacity()).toBe('1');
       await button(page).click();
       await expect.poll(() => distanceFromEnd(page)).toBeLessThanOrEqual(1);

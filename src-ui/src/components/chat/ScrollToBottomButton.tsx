@@ -1,4 +1,10 @@
-import { type RefObject, useLayoutEffect, useRef, useState } from 'react';
+import {
+  type CSSProperties,
+  type RefObject,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 
 /**
  * Scroll to bottom shows once more of the transcript than this lies below
@@ -99,59 +105,106 @@ export function useEndFarBelowView(
 const TRANSCRIPT_CONTROL = 'button, [role="button"], summary, a[href]';
 /** A control gives way to the button only by less than this share of its box. */
 const COVERED_SHARE = 0.2;
+/** Room left between the lifted button and the control it rose above. */
+const LIFT_GAP = 8;
+
+interface Box {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
+
+/** The transcript controls whose box the button at `box` covers by more than
+ * `COVERED_SHARE`. */
+function controlsCovered(button: Element, box: Box): DOMRect[] {
+  const controls = new Set<Element>();
+  for (const x of [box.left + 2, (box.left + box.right) / 2, box.right - 2])
+    for (const y of [box.top + 2, (box.top + box.bottom) / 2, box.bottom - 2])
+      for (const element of document.elementsFromPoint(x, y)) {
+        const control = element.closest(TRANSCRIPT_CONTROL);
+        if (control && control !== button && !button.contains(control))
+          controls.add(control);
+      }
+  return [...controls]
+    .map((control) => control.getBoundingClientRect())
+    .filter((rect) => {
+      const covered =
+        Math.max(
+          0,
+          Math.min(rect.right, box.right) - Math.max(rect.left, box.left),
+        ) *
+        Math.max(
+          0,
+          Math.min(rect.bottom, box.bottom) - Math.max(rect.top, box.top),
+        );
+      return covered >= rect.width * rect.height * COVERED_SHARE;
+    });
+}
 
 /**
- * Whether a control of the transcript lies under Scroll to bottom. The button
- * floats over the transcript's trailing corner, which is also where a code
- * block's Copy and a reply's actions end. Over words that is fine for the
- * moment it lasts; over another control it took part of that control's
- * target. So it steps aside while one is under it, and is back once the
- * control has scrolled clear. A row-wide control that loses a corner of its
- * target keeps the rest, and does not move it.
+ * Where Scroll to bottom stands while a control of the transcript is under
+ * its corner. The button floats over the transcript's trailing corner, which
+ * is also where a code block's Copy and a reply's actions end; over words that
+ * is fine for the moment it lasts, but over another control it took part of
+ * that control's target. So it rises just above that control, keeping both
+ * targets whole and the way back offered, and settles once the control has
+ * scrolled clear. Only when rising would put it over another control, or more
+ * than two of its own heights up, does it step aside instead. A row-wide
+ * control that loses a corner of its target keeps the rest, and does not move
+ * it.
  */
 function useControlUnder(
   buttonRef: RefObject<HTMLButtonElement | null>,
   shown: boolean,
 ) {
-  const [under, setUnder] = useState(false);
+  const [place, setPlace] = useState({ lift: 0, yielding: false });
+  const liftRef = useRef(0);
   const lookRef = useRef<(() => void) | null>(null);
   useLayoutEffect(() => {
     const button = buttonRef.current;
     if (!shown || !button || typeof document.elementsFromPoint !== 'function') {
-      setUnder(false);
+      liftRef.current = 0;
+      setPlace({ lift: 0, yielding: false });
       return;
     }
     let frame = 0;
+    const settle = (lift: number, yielding: boolean) => {
+      liftRef.current = lift;
+      setPlace((last) =>
+        last.lift === lift && last.yielding === yielding
+          ? last
+          : { lift, yielding },
+      );
+    };
     const look = () => {
       frame = 0;
       const box = button.getBoundingClientRect();
       if (!box.width || !box.height) return;
-      const controls = new Set<Element>();
-      for (const x of [box.left + 2, (box.left + box.right) / 2, box.right - 2])
-        for (const y of [
-          box.top + 2,
-          (box.top + box.bottom) / 2,
-          box.bottom - 2,
-        ])
-          for (const element of document.elementsFromPoint(x, y)) {
-            const control = element.closest(TRANSCRIPT_CONTROL);
-            if (control && control !== button) controls.add(control);
-          }
-      setUnder(
-        [...controls].some((control) => {
-          const rect = control.getBoundingClientRect();
-          const covered =
-            Math.max(
-              0,
-              Math.min(rect.right, box.right) - Math.max(rect.left, box.left),
-            ) *
-            Math.max(
-              0,
-              Math.min(rect.bottom, box.bottom) - Math.max(rect.top, box.top),
-            );
-          return covered >= rect.width * rect.height * COVERED_SHARE;
-        }),
-      );
+      // Measured where it rests, whatever lift it has now.
+      const lift = liftRef.current;
+      const rest = {
+        left: box.left,
+        right: box.right,
+        top: box.top + lift,
+        bottom: box.bottom + lift,
+      };
+      const under = controlsCovered(button, rest);
+      if (!under.length) return settle(0, false);
+      const rise =
+        Math.ceil(rest.bottom - Math.min(...under.map((rect) => rect.top))) +
+        LIFT_GAP;
+      const risen = {
+        ...rest,
+        top: rest.top - rise,
+        bottom: rest.bottom - rise,
+      };
+      if (
+        rise > 2 * box.height + LIFT_GAP ||
+        controlsCovered(button, risen).length
+      )
+        return settle(0, true);
+      settle(rise, false);
     };
     const schedule = () => {
       frame ||= requestAnimationFrame(look);
@@ -177,7 +230,7 @@ function useControlUnder(
   useLayoutEffect(() => {
     lookRef.current?.();
   });
-  return under;
+  return place;
 }
 
 interface ScrollToBottomButtonProps {
@@ -200,7 +253,7 @@ export function ScrollToBottomButton({
   const [present, setPresent] = useState(shown);
   if (shown && !present) setPresent(true);
   const buttonRef = useRef<HTMLButtonElement>(null);
-  const yielding = useControlUnder(buttonRef, shown && present);
+  const { lift, yielding } = useControlUnder(buttonRef, shown && present);
   useLayoutEffect(() => {
     if (shown || !present) return;
     // The stylesheet's exit runs on `data-leaving`. With none running (a DOM
@@ -228,6 +281,12 @@ export function ScrollToBottomButton({
       className="chat-scroll-to-bottom"
       data-leaving={!shown || undefined}
       data-yielding={(shown && yielding) || undefined}
+      data-lifted={(shown && lift > 0) || undefined}
+      style={
+        shown && lift > 0
+          ? ({ '--chat-scroll-to-bottom-lift': `${lift}px` } as CSSProperties)
+          : undefined
+      }
       aria-hidden={!shown || undefined}
       tabIndex={shown ? undefined : -1}
       onClick={shown ? onClick : undefined}
