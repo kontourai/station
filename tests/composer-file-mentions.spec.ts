@@ -324,7 +324,9 @@ for (const width of [390, 1440])
 test('#6606: a chat with no project folder gets the Chats group alone', async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+  // Desktop width: the phone composer's placeholder stays one line and does
+  // not name `@`.
+  await page.setViewportSize({ width: 1024, height: 768 });
   await mount(page, { chats: [earlierWork], hash: '#no-project' });
   const composer = page.getByRole('textbox');
   await expect(composer).toHaveAttribute(
