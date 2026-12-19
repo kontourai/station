@@ -1,0 +1,7 @@
+{
+  "revision": "881e054ab060d28a4e158087c3f6e712dd2f44f6",
+
+  "notes": [
+    {"path":"docs/design/pane-relationships.md","note":"Re-checked session-detail pane claims: MutableSessionDetail words the current tool through tool-name-phrases; pane relationships unchanged.","inputs":["docs/design/pane-relationships.md","src-ui/src/components/session-detail/MutableSessionDetail.tsx"]}
+  ]
+}
