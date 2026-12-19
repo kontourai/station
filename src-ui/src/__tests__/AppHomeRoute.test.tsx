@@ -442,10 +442,14 @@ vi.mock('../workspace-panes/RegionPaneHost', async () => {
     },
   };
 });
-// The palette is a child of the lazily loaded deferred overlays, so its
-// marker shows that chunk rendered rather than failing into its boundary.
 vi.mock('../components/CommandPaletteHost', () => ({
-  CommandPaletteHost: () => <div data-testid="deferred-overlays-mounted" />,
+  CommandPaletteHost: () => null,
+}));
+// The notification opener is a child of the deferred overlay boundary.
+vi.mock('../components/notifications/NotificationStationOpener', () => ({
+  NotificationStationOpener: () => (
+    <div data-testid="deferred-overlays-mounted" />
+  ),
 }));
 // #928 C2a: the Activity shell is what `main` renders when Activity occupies
 // it. Stubbed: its content (the sessions surface) is not this route's

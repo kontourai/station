@@ -33,6 +33,7 @@ import {
   resolveViewFromPath,
 } from './app-shell/routing';
 import { useScrollRestoration } from './app-shell/useScrollRestoration';
+import { CommandPaletteHost } from './components/CommandPaletteHost';
 import { TaskShapingHost } from './components/chat/DeferredTaskShapingHost';
 import { ChatAuthRecoveryProvider } from './components/chat-dock/ChatAuthRecoveryContext';
 import {
@@ -98,17 +99,6 @@ const loadShortcutsCheatsheet = () =>
     default: module.ShortcutsCheatsheet,
   }));
 
-/**
- * The command palette is an overlay, not first-paint content. Keep its command
- * catalog and search implementation out of the entry chunk while still
- * mounting it at startup so its global shortcut and event listener remain
- * available as soon as the small lazy chunk resolves.
- *
- * archive#2652: the guided first run rides this SAME boundary
- * rather than adding its own — a second lazy boundary cost the entry chunk 131
- * gzip bytes of chunk-registration metadata, far more than the feature's own
- * eager bytes. See `DeferredAppOverlays`.
- */
 const loadHomeRouteHostFailure = () =>
   import('./app-shell/HomeRouteHostFailure');
 
@@ -931,11 +921,14 @@ function App({
 
                   {showAmbientChatDock && <RegionShells />}
                   {!isPanePopOut && (
-                    <LazyBoundary
-                      load={loadDeferredAppOverlays}
-                      componentProps={{}}
-                      pending={null}
-                    />
+                    <>
+                      <CommandPaletteHost />
+                      <LazyBoundary
+                        load={loadDeferredAppOverlays}
+                        componentProps={{}}
+                        pending={null}
+                      />
+                    </>
                   )}
                   <NativeContextMenuGuard />
                   {/* Single floating voice affordance: the S2S pill. The separate STT

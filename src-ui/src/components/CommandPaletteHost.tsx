@@ -5,7 +5,7 @@ import {
 import {
   type ReactNode,
   useCallback,
-  useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from 'react';
@@ -58,7 +58,8 @@ export function CommandPaletteHost() {
     () => openPalette(),
   );
 
-  useEffect(() => {
+  // The toolbar can dispatch its opener as soon as the shell paints.
+  useLayoutEffect(() => {
     const events = [
       'open-command-palette',
       'open-project-search',
