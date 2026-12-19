@@ -1,0 +1,15 @@
+{
+  "revision": "293de13e8c23efc04c61cc934670ea02a786b3da",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Registers the # pull request reference journey in the product suite as parallel-safe; no page lists individual composer specs","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/plans/multiplayer-validation.md","note":"Registers the # pull request reference journey in the product suite as parallel-safe; no page lists individual composer specs","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Registers the # pull request reference journey in the product suite as parallel-safe; no page lists individual composer specs","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"Registers the # pull request reference journey in the product suite as parallel-safe; no page lists individual composer specs","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"tests/fixtures/layout-stack-parity/README.md","note":"Registers the # pull request reference journey in the product suite as parallel-safe; no page lists individual composer specs","inputs":["tests/e2e-manifest.mjs"]}
+  ]
+}
