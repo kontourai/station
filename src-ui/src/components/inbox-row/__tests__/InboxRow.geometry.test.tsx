@@ -557,18 +557,30 @@ describe.skipIf(!chromiumAvailable)('inbox row geometry (#3043)', () => {
   });
 
   test('a phone inbox with the chat workspace preview sets chat and Task row titles at one size', async () => {
+    // A Task as Home builds it, beside a chat of its own.
+    const tasks = [
+      {
+        id: 'task-status',
+        projectId: 'station',
+        title: 'Check the status page draft',
+        description: '',
+        createdBy: 'user',
+        priority: 'normal' as const,
+        status: 'in_progress' as const,
+        createdAt: '2026-09-30T10:00:00Z',
+        updatedAt: '2026-09-30T10:01:00Z',
+      },
+    ];
+    const items = buildHomeWorkItems({
+      chats: {},
+      sessions: [],
+      agents: [],
+      tasks,
+      chatItems: [item({ id: 'chat', title: 'Review the rollout checklist' })],
+    });
     const work: RowFixture = {
-      items: [
-        item({ id: 'chat', title: 'Review the rollout checklist' }),
-        item({
-          id: 'task',
-          kind: 'task',
-          kindLabel: 'Task',
-          chatSessionId: undefined,
-          title: 'Check the status page draft',
-        }),
-      ],
-      facts: new Map(),
+      items,
+      facts: buildWorkFacts({ items, tasks }),
       preview: true,
     };
     const pg = await browser.newPage({
@@ -581,7 +593,7 @@ describe.skipIf(!chromiumAvailable)('inbox row geometry (#3043)', () => {
       await settle(pg);
       const type = (title: string) =>
         pg
-          .getByTestId('inbox-row')
+          .locator('.chat-dock-inbox__row')
           .filter({ hasText: title })
           .evaluate((row) => {
             const size = (selector: string) => {
