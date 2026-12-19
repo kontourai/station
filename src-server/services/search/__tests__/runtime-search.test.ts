@@ -328,19 +328,36 @@ describe('runtime search HTTP composition', () => {
       });
       f.message(threadId, 'alpha');
     }
-    const response = await f.request({
+    const body = {
       ...query,
       query: 'actions dependencies',
       filters: { kinds: ['session'], projectId: 'project-alpha' },
-    });
-    expect(response.status).toBe(200);
-    const { data } = await readJson<{ data: UnifiedSearchResponse }>(response);
+    };
+    const optedIn = await f.request(body, '?include=provider');
+    expect(optedIn.status).toBe(200);
+    const { data } = await readJson<{ data: UnifiedSearchResponse }>(optedIn);
     expect(
       Object.fromEntries(data.results.map((row) => [row.id, row.provider])),
     ).toEqual({ 'github-chat': 'github', 'gitlab-chat': 'gitlab' });
     expect(
       data.results.find((row) => row.id === 'gitlab-chat')?.snippet,
     ).toContain('!5593');
+
+    // An older SDK rejects a row field it does not know, so a request that
+    // does not opt in gets rows exactly as before the field existed: the
+    // opted-in answer with `provider` taken out, and nothing else changed.
+    const oldStyle = await f.request(body);
+    expect(oldStyle.status).toBe(200);
+    const oldText = await oldStyle.text();
+    expect(oldText).not.toContain('"provider"');
+    const withoutField = {
+      success: true,
+      data: {
+        ...data,
+        results: data.results.map(({ provider: _provider, ...row }) => row),
+      },
+    };
+    expect(oldText).toBe(JSON.stringify(withoutField));
   });
 
   test('hosted search does not read the personal linked PR source', async () => {

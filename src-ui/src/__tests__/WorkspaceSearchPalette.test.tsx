@@ -1034,6 +1034,8 @@ test.each([
   [['github', 'gitlab'], 'Linked pull and merge requests'],
   [['gitlab'], 'Linked merge request'],
   [['github'], 'Linked pull request'],
+  // A Station from before the opt-in names no forge: the generic label.
+  [[null, null], 'Linked pull requests'],
 ] as const)(
   'Linked pull requests preview: results linking %j are headed %s (#4834)',
   async (providers, heading) => {
@@ -1050,10 +1052,10 @@ test.each([
         providerId: 'station.linked-pull-requests',
         kind: 'session',
         title: `Linked chat ${index}`,
-        snippet: `${provider === 'gitlab' ? '!' : '#'}5593 Cobalt pins`,
+        snippet: `${provider === 'github' ? '#' : '!'}5593 Cobalt pins`,
         scope,
         matchedFields: ['label'],
-        provider,
+        ...(provider ? { provider } : {}),
         openIntent: {
           kind: 'station-resource',
           resourceKind: 'session',
@@ -1062,13 +1064,16 @@ test.each([
         },
       };
     });
+    const searches: string[] = [];
     vi.stubGlobal(
       'fetch',
       vi.fn(async (input: RequestInfo | URL) => {
-        const path = new URL(String(input)).pathname;
+        const url = new URL(String(input));
+        const path = url.pathname;
         if (path === '/api/conversations')
           return reply({ items: [], hasMore: false });
         if (path === '/api/tasks') return reply([]);
+        searches.push(url.search);
         return reply({
           ...search(),
           state: 'complete',
@@ -1092,6 +1097,9 @@ test.each([
         name: /^Linked chat/,
       });
       expect(rows).toHaveLength(providers.length);
+      // The client opts in to each row's forge.
+      expect(searches.length).toBeGreaterThan(0);
+      for (const search of searches) expect(search).toBe('?include=provider');
       for (const row of rows)
         expect(row.querySelector('.global-find__context')?.textContent).toBe(
           ` ${heading}`,
@@ -1555,7 +1563,7 @@ test.each([
       );
       expect(requests).toEqual([
         ...setupRequests,
-        'POST /api/search',
+        'POST /api/search?include=provider',
         'POST /api/search/resolve-open',
       ]);
     } else {
