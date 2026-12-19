@@ -8,7 +8,9 @@
 > `pinned-local-host` Feature Preview, which is off by default; see
 > [What is built](#what-is-built). The desktop app uses them for one route,
 > **Use the Station already running on this computer** (L10), offered only
-> when that Station has the preview on.
+> when that Station has the preview on. The CLI uses them for every request
+> to a local Station whose home has an identity key, and `station open` mints
+> its sign-in link there.
 > Under the [lifecycle decision](../decisions/desktop-host-lifecycle.md#l9-the-app-trusts-a-local-service-only-through-a-credential-it-was-given),
 > background connections and adoption of an existing service remain blocked.
 > App-only setup can ship separately with its existing startup proof.
@@ -71,6 +73,7 @@ extra port and refuses both enrollment routes.
 | Enrollment requests and routes | [`host-enrollment-requests.ts`](../../src-server/security/host-enrollment-requests.ts), [`host-enrollment-routes.ts`](../../src-server/runtime/routes/host-enrollment-routes.ts) | [`host-enrollment-requests.test.ts`](../../src-server/security/__tests__/host-enrollment-requests.test.ts) and the suite above |
 | Credential kinds and where they are accepted | [`pinned-host-scope.ts`](../../src-server/security/pinned-host-scope.ts), [`host-enrolled-devices.ts`](../../src-server/services/ssh/host-enrolled-devices.ts) | [`host-enrolled-devices.test.ts`](../../src-server/services/ssh/__tests__/host-enrolled-devices.test.ts) |
 | Node client (CLI, tests) | [`pinned-host-client.ts`](../../packages/shared/src/pinned-host-client.ts), [`owner-only-file.ts`](../../packages/shared/src/owner-only-file.ts) | the listener suite: impostor TLS key, plain listener, redirect, closed port |
+| CLI requests, self-authorization and `station open` | [`pinned-local-host.ts`](../../packages/cli/src/commands/pinned-local-host.ts), [`local-self-auth.ts`](../../packages/cli/src/commands/local-self-auth.ts), [`profile-credentials.ts`](../../packages/cli/src/commands/profile-credentials.ts), [`local-browser.ts`](../../packages/cli/src/commands/local-browser.ts), the `browser` purpose in [`host-enrollment-routes.ts`](../../src-server/runtime/routes/host-enrollment-routes.ts) and [`ui-bootstrap-capabilities.ts`](../../src-server/security/ui-bootstrap-capabilities.ts) | [`pinned-host-cli.test.ts`](../../src-server/runtime/__tests__/pinned-host-cli.test.ts): the CLI against the production host, including a moved port, an impostor key and a plain listener that record every byte |
 | Desktop client | [`pinned_host.rs`](../../src-desktop/src/pinned_host.rs) | its own tests, which start the production host and check the same refusals from `rustls` |
 | Offer and connect (L10), request broker | [`pinned_local_service.rs`](../../src-desktop/src/pinned_local_service.rs), the broker in [`lib.rs`](../../src-desktop/src/lib.rs), the host binding in [`native_device_custody.rs`](../../src-desktop/src/native_device_custody.rs) | the same harness: the broker's own agent and request rebase reach the moved listener and send nothing to another key or a plain listener; a missing, unbound or other-bearer record and a replaced home key are refused |
 | Fail-closed service identity | `identityVerified` in [`instance-registry-bridge.ts`](../../src-server/tools/instance-registry-bridge.ts) | [`instance-registry-bridge.test.ts`](../../src-server/tools/__tests__/instance-registry-bridge.test.ts) |
@@ -156,11 +159,31 @@ The desktop side of L10 works as follows.
   the device record, and a new key after a keychain reset gets a new id.
 - **The saved Station** has setup source `existing` and no `localService`,
   so the sidecar and service paths never treat it as one they own.
-- **The CLI** shares the saved Stations and the keychain. Until it has a
-  pinned client it refuses to read or write a `host-enrolled:` credential,
-  matching the prefix without regard to case, and reports it as
-  unavailable. The desktop's self-provision probe, which sends a credential
-  over plain loopback HTTP, refuses one too.
+- **The CLI** shares the saved Stations and the keychain. For a local
+  Station whose home has an identity key (`security/host-identity.crt`;
+  anything at that path counts, so a link or an unreadable file is refused
+  rather than read as "no key"), it never uses `local-grant.secret`.
+  Self-authorization enrolls over the pinned listener with purpose `cli`,
+  and the credential is stored under a `host-enrolled:cli:<uuid>` reference
+  together with the identity pin, the home and the device key. The pin and
+  home stay in the keychain, not `profiles.json`, so a profile edit cannot
+  redirect the credential. Every request for that saved Station then goes
+  over a TLS connection pinned to that key, at the port the home publishes
+  at the time of the request. A failure says why and is not retried any
+  other way. Re-authorizing with the same home and key reuses the device key
+  and client id, so the Station replaces the device record instead of adding
+  one. The CLI's general credential store never returns a `host-enrolled:`
+  value. It still reports the app's own as unavailable and refuses them,
+  matching the prefix without regard to case. The desktop's self-provision
+  probe, which sends a credential over plain loopback HTTP, refuses both.
+- **`station open`** for such a home mints its single-use sign-in link
+  through host enrollment's `browser` purpose. That purpose needs the same
+  proof of home access as `cli` and issues no credential. It writes into
+  the same slot as the local-grant secret's `pairing/mint-ui-bootstrap`, so
+  the browser redeems the link on the ordinary `pairing/ui-bootstrap` route,
+  and a new link replaces an unspent one whichever exchange minted it. The
+  launcher's own browser open takes the same path, and on a refusal it opens
+  the browser without a link.
 
 An independent review of this slice found the CLI and self-provision paths
 above before it shipped; tests for both fail when their refusal is removed.
@@ -179,7 +202,7 @@ a check followed by a rename.
 
 Not built yet: credential rotation, host key rotation, the device-proof
 requirement for privileged requests on the listener, binding terminal
-tickets to the listener that issued them, use by the CLI, the app-only
+tickets to the listener that issued them, the app-only
 sidecar and background setup, and the retirement of `local-grant.secret`.
 Terminal, voice and attachment-upload connections open from the webview
 directly and cannot reach the pinned listener, so they do not work on a

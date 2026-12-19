@@ -660,6 +660,15 @@ registry, refuses unless exactly one live instance answers, mints a one-time
 local UI-bootstrap token, and hands the browser the same redeemable URL the
 launcher does (station#1991).
 
+When the Station's home has an identity key, because the **Private
+connection for the Station app** preview has been on, the token comes from the pinned local listener
+(host enrollment's `browser` purpose) instead of the per-boot local-grant
+secret. A refusal there names its state, such as `unreachable` or
+`identity-mismatch`, and is not retried over plain HTTP. Every other CLI
+request for that saved Station goes over the same pinned listener.
+`station mcp-clients authorize --station=<name>` authorizes the CLI there
+again, for example after the home gets a new identity key.
+
 ```text
 station open [--home=<directory>] [--instance=<name>] [--dev-ui-port=<port>] [--manage] [--print]
 ```

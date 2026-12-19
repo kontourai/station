@@ -45,12 +45,13 @@ export function describePinnedHostFailure(error: unknown): string {
   }
   const remedy: Partial<Record<PinnedHostError['state'], string>> = {
     unreachable:
-      'Start Station, or check that its Pinned local host preview is still on.',
+      'Start Station, or check that its Private connection for the Station app preview is still on.',
     'identity-mismatch':
       'Nothing was sent. Retry after Station restarts; if it persists, find what is listening on its port.',
     'identity-changed':
       'The Station in this home has a new identity key. Authorize the CLI again with `station mcp-clients authorize --station=<name>` only if you replaced it on purpose.',
-    'preview-disabled': 'Turn on the Pinned local host preview, or update.',
+    'preview-disabled':
+      'Turn on the Private connection for the Station app preview, or update Station.',
     'enrollment-limited': 'Wait a minute and try again.',
   };
   return [`${error.message} (${error.state})`, remedy[error.state]]
