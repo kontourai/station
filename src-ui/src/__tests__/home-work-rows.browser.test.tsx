@@ -1,4 +1,4 @@
-import { mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, test } from 'vitest';
 import { resolveCssImports } from '../../../tests/helpers/css-cascade-fixture';
@@ -177,12 +177,29 @@ test.each([390, 1440] as const)(
         : { viewport: { width, height: 900 } },
     );
     try {
+      // The fixture aborts every request but its own page, so the
+      // stylesheet's `/fonts/dm-sans-*.woff2` never arrives. macOS then
+      // draws the Arial fallback; Linux CI has no Arial and falls through
+      // to a wider system face, which wraps "Last known: Working".
+      const fonts = resolve(import.meta.dirname, '../../public/fonts');
+      await page.route('**/fonts/*', (route) => {
+        const name = new URL(route.request().url()).pathname.split('/').pop()!;
+        const file = resolve(fonts, name);
+        if (!existsSync(file)) return route.abort();
+        return route.fulfill({ path: file, contentType: 'font/woff2' });
+      });
       await page.addStyleTag({
         content: resolveCssImports(
           resolve(import.meta.dirname, '../index.css'),
         ),
       });
-      await page.evaluate(() => document.fonts.ready);
+      await page.evaluate(async () => {
+        await document.fonts.load('650 13px "DM Sans"');
+        await document.fonts.ready;
+      });
+      expect(
+        await page.evaluate(() => document.fonts.check('650 13px "DM Sans"')),
+      ).toBe(true);
       for (const theme of ['dark', 'light'] as const) {
         await page.evaluate(
           (value) => document.documentElement.setAttribute('data-theme', value),
