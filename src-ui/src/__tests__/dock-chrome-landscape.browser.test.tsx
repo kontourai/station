@@ -1697,3 +1697,70 @@ test('at 390x844 the page scrolls its last row clear of the collapsed bar, home 
     await browser.close();
   }
 }, 60_000);
+
+test.each(THEMES)(
+  'at 390x844 %s a row scrolled up to the collapsed bar keeps 4.5:1 under its top edge',
+  async (theme) => {
+    const { browser, page, errors } = await open(390, 844, theme);
+    try {
+      for (const scene of ['none', 'coast']) {
+        await setDock(page, { scene, strength: 0.65, state: 'collapsed' });
+        const names = new Set<string>();
+        for (const name of ['title', 'project', 'status', 'time']) {
+          // That line of the last row, its foot 4px above the bar's edge:
+          // inside the band where a sheet's shadow would fall.
+          const found = await page.evaluate((ink) => {
+            const element = document.querySelector<HTMLElement>(
+              `[data-testid="row-14"] [data-page-ink="${ink}"]`,
+            )!;
+            const scroller = document.querySelector(
+              '[data-testid="scroller"]',
+            )!;
+            const edge = document
+              .querySelector('#chat-dock')!
+              .getBoundingClientRect().top;
+            const range = document.createRange();
+            range.selectNodeContents(element);
+            scroller.scrollTop +=
+              range.getBoundingClientRect().bottom - (edge - 4);
+            const rect = range.getBoundingClientRect();
+            // `rgb(r, g, b)` or `color(srgb r g b)`.
+            const value = getComputedStyle(element).color;
+            const scale = value.startsWith('color(') ? 255 : 1;
+            return {
+              edge,
+              colour: value
+                .match(/[\d.]+/g)!
+                .slice(0, 3)
+                .map((part) => Math.round(Number(part) * scale)),
+              left: Math.ceil(rect.left),
+              right: Math.floor(rect.right),
+              top: Math.max(Math.ceil(rect.top), Math.ceil(edge - 40)),
+              bottom: Math.floor(Math.min(rect.bottom, edge)),
+            };
+          }, name);
+          expect(found.bottom, name).toBeGreaterThan(found.top);
+          const behind = await pixels(page, NO_PAGE_INK);
+          let least = Number.POSITIVE_INFINITY;
+          for (let y = found.top; y < found.bottom; y += 1)
+            for (let x = found.left; x < found.right; x += 1)
+              least = Math.min(
+                least,
+                contrast(found.colour as Rgb, behind(x, y)),
+              );
+          names.add(name);
+          expect(
+            least,
+            `${scene}: ${name} under the bar's edge at y ${found.top}-${found.bottom}`,
+          ).toBeGreaterThanOrEqual(4.5);
+        }
+        expect(names.size).toBe(4);
+        await shot(page, `collapsed-edge-${scene}-390-${theme}`);
+      }
+      expect(errors).toEqual([]);
+    } finally {
+      await browser.close();
+    }
+  },
+  120_000,
+);

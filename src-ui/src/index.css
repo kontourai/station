@@ -8442,8 +8442,12 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
     box-shadow: var(--st-elev-sheet);
   }
 
-  /* Full screen has no page above it to stand over. */
-  .app__main > .chat-dock--bottom.is-maximized:not(.is-dragging) {
+  /* Full screen has no page above it to stand over. A collapsed bar is not a
+     sheet over the page either: the page's rows scroll up to its edge, and a
+     shadow cast up there darkened the text under it below 4.5:1 in the light
+     theme. The band marks the edge on its own. */
+  .app__main
+    > .chat-dock--bottom:is(.is-maximized, .is-collapsed):not(.is-dragging) {
     box-shadow: none;
   }
 
