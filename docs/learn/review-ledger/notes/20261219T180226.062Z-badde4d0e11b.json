@@ -1,0 +1,7 @@
+{
+  "revision": "2057b44f30b07e07481df3675ee6465920f95cb8",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Added the citations Feature Preview row; checked name and description against the registry's rememberConsumer definition and the disabled behavior against ConversationBody (answer-only sources, no comments) and the toolbar (no pill or native Cite without touch/native modes, which are only reachable with the preview). Other rows unchanged.","inputs":["docs/user/settings.md"]}
+  ]
+}
