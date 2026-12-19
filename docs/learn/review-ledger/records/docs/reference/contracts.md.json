@@ -476,8 +476,6 @@
 
     "packages/contracts/src/__tests__/station-routes.test.ts",
 
-    "packages/contracts/src/station-route-discovery.ts",
-
     "packages/contracts/src/task-write-back.ts",
 
     "packages/contracts/src/__tests__/task-benchmark.test.ts",

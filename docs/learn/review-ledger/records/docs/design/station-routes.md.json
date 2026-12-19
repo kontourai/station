@@ -28,8 +28,6 @@
 
     "src-ui/src/views/settings/StationRoutesSection.tsx",
 
-    "packages/contracts/src/station-route-discovery.ts",
-
     "src-ui/src/components/people/InvitationRoutes.tsx",
 
     "src-server/services/identity/account-sharing-origins.ts",
