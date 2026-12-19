@@ -1,0 +1,7 @@
+{
+  "revision": "4a0026c75d119cf44e2ce6583a7f89f02abaff90",
+
+  "notes": [
+    {"path":"docs/design/local-host-trust.md","note":"Edited: What is built now lists the desktop offer, connect command, broker pinning, host binding and fail-closed registry field with their tests, and Not built yet lists the CLI, sidecar, terminal, voice and upload connections, reconnect after revocation and the packaged-app evidence still open. Checked each statement against pinned_local_service.rs, lib.rs and native_device_custody.rs.","inputs":["docs/design/local-host-trust.md"]}
+  ]
+}

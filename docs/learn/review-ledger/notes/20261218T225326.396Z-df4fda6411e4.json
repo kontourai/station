@@ -1,0 +1,7 @@
+{
+  "revision": "4a0026c75d119cf44e2ce6583a7f89f02abaff90",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Edited: describes Use the Station already running on this computer, its preview requirement, where it appears, its refusals and that terminals, voice and uploads do not work over it yet, matching DesktopSetup.tsx, DesktopConnectionStartup.tsx and the design record.","inputs":["docs/user/getting-started.md"]}
+  ]
+}

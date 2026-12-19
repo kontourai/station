@@ -90,6 +90,16 @@ impl PinnedHost {
     pub(crate) fn origin(&self) -> String {
         format!("https://127.0.0.1:{}", self.tls_port)
     }
+
+    /// The same identity published on another port, as a stale or forged
+    /// port hint would name it.
+    #[cfg(test)]
+    pub(crate) fn on_port(&self, tls_port: u16) -> Self {
+        Self {
+            tls_port,
+            ..self.clone()
+        }
+    }
 }
 
 enum PrivateFileError {
@@ -316,18 +326,63 @@ pub(crate) fn pin_tls(
     host: &PinnedHost,
     builder: ureq::config::ConfigBuilder<ureq::typestate::AgentScope>,
 ) -> ureq::config::ConfigBuilder<ureq::typestate::AgentScope> {
+    pin_anchor(host, builder)
+        .max_idle_connections(0)
+        .max_idle_connections_per_host(0)
+}
+
+/// [`pin_tls`] without its connection limit, for the app's request broker.
+/// A kept connection was itself opened by a pinned handshake, so reusing it
+/// sends nothing to a listener that has not proved the key.
+pub(crate) fn pin_anchor(
+    host: &PinnedHost,
+    builder: ureq::config::ConfigBuilder<ureq::typestate::AgentScope>,
+) -> ureq::config::ConfigBuilder<ureq::typestate::AgentScope> {
     let anchor = ureq::tls::Certificate::from_der(&host.certificate_der).to_owned();
     builder
         .proxy(None)
         .max_redirects(0)
-        .max_idle_connections(0)
-        .max_idle_connections_per_host(0)
         .https_only(true)
         .tls_config(
             ureq::tls::TlsConfig::builder()
                 .root_certs(ureq::tls::RootCerts::Specific(Arc::new(vec![anchor])))
                 .build(),
         )
+}
+
+/// `url` with its origin replaced by the pinned listener's. The listener's
+/// port can change when the Station restarts; the credential stays bound to
+/// the key, so the broker sends each request to wherever the home says the
+/// key is served now.
+pub(crate) fn rebase(url: &str, host: &PinnedHost) -> Option<String> {
+    let parsed = url::Url::parse(url).ok()?;
+    if !parsed.username().is_empty() || parsed.password().is_some() {
+        return None;
+    }
+    let mut rebased = url::Url::parse(&host.origin()).ok()?;
+    rebased.set_path(parsed.path());
+    rebased.set_query(parsed.query());
+    Some(rebased.to_string())
+}
+
+/// Proves the Station serving `home` holds its key and returns its
+/// environment id. Sends no credential.
+pub(crate) fn identify(host: &PinnedHost) -> Result<String, PinnedHostFailure> {
+    let handshake = exchange(host, "GET", HANDSHAKE_PATH, None)?;
+    if handshake.status != 200 {
+        return Err(if handshake.status == 404 {
+            refusal(&handshake)
+        } else {
+            PinnedHostFailure::Unreachable
+        });
+    }
+    handshake
+        .body
+        .get("environmentId")
+        .and_then(|value| value.as_str())
+        .filter(|value| !value.is_empty())
+        .map(str::to_owned)
+        .ok_or(PinnedHostFailure::Unreachable)
 }
 
 /// Whether a transport error means nothing was listening, as opposed to
@@ -574,6 +629,7 @@ pub(crate) struct Enrolled {
     pub(crate) environment_id: String,
     pub(crate) device_id: String,
     pub(crate) device_name: String,
+    pub(crate) device_kind: String,
     /// The bearer. It goes to the keychain and to the pinned listener only.
     pub(crate) credential: zeroize::Zeroizing<String>,
     /// The identity pin to keep beside the credential.
@@ -602,20 +658,7 @@ pub(crate) fn enroll(
     sign: &dyn Fn(&[u8]) -> Option<Vec<u8>>,
 ) -> Result<Enrolled, PinnedHostFailure> {
     let host = resolve(home, input.expected_pin)?;
-    let handshake = exchange(&host, "GET", HANDSHAKE_PATH, None)?;
-    if handshake.status != 200 {
-        return Err(if handshake.status == 404 {
-            refusal(&handshake)
-        } else {
-            PinnedHostFailure::Unreachable
-        });
-    }
-    let environment_id = handshake
-        .body
-        .get("environmentId")
-        .and_then(|value| value.as_str())
-        .ok_or(PinnedHostFailure::Unreachable)?
-        .to_owned();
+    let environment_id = identify(&host)?;
 
     let directory = assert_private_requests_directory(home)?;
     let random = ring::rand::SystemRandom::new();
@@ -709,17 +752,19 @@ pub(crate) fn enroll(
     if issued_environment != environment_id {
         return Err(PinnedHostFailure::EnrollmentRefused);
     }
+    let device_kind = text("/device/kind").unwrap_or_else(|| "device".to_owned());
     Ok(Enrolled {
         environment_id,
         device_id,
         device_name,
+        device_kind,
         credential: zeroize::Zeroizing::new(credential),
         pin: host.pin,
     })
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use ring::signature::{self, KeyPair};
     use std::io::{BufRead, BufReader};
@@ -908,14 +953,14 @@ CMzGqbxYvNv7
 
     /// The real host: `src-server/__test-utils__/pinned-host-station-cli.ts`
     /// serves the production routes, middleware and pinned listener.
-    struct Station {
+    pub(crate) struct Station {
         child: Child,
         output: BufReader<std::process::ChildStdout>,
-        plain: String,
+        pub(crate) plain: String,
     }
 
     impl Station {
-        fn start(home: &Path) -> Self {
+        pub(crate) fn start(home: &Path) -> Self {
             let mut command = Command::new("node");
             command
                 .current_dir(Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap())
@@ -949,7 +994,7 @@ CMzGqbxYvNv7
             }
         }
 
-        fn command(&mut self, command: &str) -> serde_json::Value {
+        pub(crate) fn command(&mut self, command: &str) -> serde_json::Value {
             let stdin = self.child.stdin.as_mut().unwrap();
             writeln!(stdin, "{command}").unwrap();
             stdin.flush().unwrap();
@@ -959,7 +1004,7 @@ CMzGqbxYvNv7
         }
 
         /// Stops the Station and waits until it has released its ports.
-        fn stop(mut self) {
+        pub(crate) fn stop(mut self) {
             drop(self.child.stdin.take());
             let _ = self.child.wait();
         }
@@ -972,10 +1017,10 @@ CMzGqbxYvNv7
         }
     }
 
-    struct DeviceKey(signature::EcdsaKeyPair);
+    pub(crate) struct DeviceKey(signature::EcdsaKeyPair);
 
     impl DeviceKey {
-        fn generate() -> Self {
+        pub(crate) fn generate() -> Self {
             let random = ring::rand::SystemRandom::new();
             let pkcs8 = signature::EcdsaKeyPair::generate_pkcs8(
                 &signature::ECDSA_P256_SHA256_FIXED_SIGNING,
@@ -1004,7 +1049,7 @@ CMzGqbxYvNv7
         }
     }
 
-    fn enroll_app(
+    pub(crate) fn enroll_app(
         home: &Path,
         client_id: &str,
         key: &DeviceKey,
@@ -1052,7 +1097,7 @@ CMzGqbxYvNv7
         ))
     }
 
-    fn station_home() -> tempfile::TempDir {
+    pub(crate) fn station_home() -> tempfile::TempDir {
         let home = tempfile::tempdir().unwrap();
         #[cfg(unix)]
         {
