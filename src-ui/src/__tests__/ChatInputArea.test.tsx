@@ -203,7 +203,15 @@ function ComposerWithCommands({
   );
 }
 
-function ComposerWithSuggestions({ onKeyDown }: { onKeyDown: () => void }) {
+function ComposerWithSuggestions({
+  onKeyDown,
+  slashCommands = [
+    { cmd: '/compact', description: 'Compact this conversation' },
+  ],
+}: {
+  onKeyDown: () => void;
+  slashCommands?: { cmd: string; description: string }[];
+}) {
   const [input, setInput] = useState('');
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const { commandQuery, modelQuery, updateFromInput, closeCommand, closeAll } =
@@ -223,9 +231,7 @@ function ComposerWithSuggestions({ onKeyDown }: { onKeyDown: () => void }) {
         updateFromInput={updateFromInput}
         onCommandClose={closeCommand}
         closeAll={closeAll}
-        slashCommands={[
-          { cmd: '/compact', description: 'Compact this conversation' },
-        ]}
+        slashCommands={slashCommands}
       />
     </div>
   );
@@ -698,6 +704,23 @@ describe('ChatInputArea', () => {
       (screen.getByRole('button', { name: 'Send' }) as HTMLButtonElement)
         .disabled,
     ).toBe(true);
+  });
+
+  // #6692: the menu's own Escape listener attaches after it first renders.
+  // Until then the composer handles Escape itself, and the key must still go
+  // no further than the composer.
+  test('Escape that the composer handles itself does not reach outer key handlers', () => {
+    const onKeyDown = vi.fn();
+    render(
+      <ComposerWithSuggestions onKeyDown={onKeyDown} slashCommands={[]} />,
+    );
+    const input = screen.getByRole('textbox', { name: 'Message' });
+    input.focus();
+    fireEvent.change(input, { target: { value: '/' } });
+    expect(screen.queryByRole('option')).toBeNull();
+    fireEvent.keyDown(input, { key: 'Escape' });
+    expect(onKeyDown).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(input);
   });
 
   test('the slash popup consumes Escape, retains input focus and closes on an outside click', async () => {
