@@ -174,6 +174,7 @@ import {
   installedManagedUpdates,
   managedInstallerEnv,
 } from './managed-update-installer.js';
+import { cliHostTransport } from './pinned-local-host.js';
 import {
   captureStableProcessFingerprint,
   createAppShortcut,
@@ -185,7 +186,6 @@ import {
   promptYN,
   sleepSync,
 } from './platform.js';
-import { cliHostTransport } from './pinned-local-host.js';
 import {
   getProfileCredentialStore,
   isCliHostCredentialRef,
