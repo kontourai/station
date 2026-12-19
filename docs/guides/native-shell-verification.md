@@ -487,6 +487,34 @@ and supervisor unit tests use injected boundaries. Neither their passing result
 nor the existence of the shell lane establishes a completed native run here.
 Mobile background renewal and packaged-platform acceptance remain separate.
 
+### A Station already running on this computer
+
+To watch the desktop app adopt a local Station over the pinned listener
+([design](../design/local-host-trust.md)), run this manual lane from a
+worktree with a built shell:
+
+```sh
+npm run test:tauri-shell -- --build --lane=native-local-service
+```
+
+The lane starts the production server in an isolated home with the
+`pinned-local-host` preview on, registers it as a service and launches the
+real shell. It checks that the app offers the Station before anything is
+sent, that one click enrolls over TLS pinned to the home's identity key and
+records one device, that the app's own connection probe then settles, that a
+second click mints nothing new, and that the socket bridge refuses a path
+outside its list. It writes `local-service-offer.png`,
+`local-service-connected.png` and `local-service-page.txt` under
+`.kontourai/tauri-shell-e2e/`.
+
+The lane uses the mock credential store, so it proves the app's behavior and
+not keychain custody. The app pauses its connection probe while its window
+is hidden; on a locked or asleep screen the lane records that and reports
+the window visible, as it is for a person using the app. A WebView on a
+locked screen also runs no animation frames, so do not read its screenshots
+as visual evidence unless the screen was unlocked. Terminals, voice and
+uploads are not driven through the running app by this lane.
+
 ### Relay-management source integration
 
 The Connections [operator panel](../../src-ui/src/views/connections-hub/RelayOperatorPanel.tsx)

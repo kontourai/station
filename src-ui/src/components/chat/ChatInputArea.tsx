@@ -593,8 +593,21 @@ function placeStatusRow(body: HTMLElement, composer: HTMLElement) {
       row && getComputedStyle(row).position !== 'absolute'
         ? row.getBoundingClientRect().height
         : 0;
+    // A busy placeholder above the transcript (the chat record still being
+    // read) hands its height to the transcript as it leaves. Counted now, the
+    // decision is the same before and after, so the room does not arrive with
+    // the answer and lift every row by its height (a phone reopening a chat).
+    let yielding = 0;
+    for (
+      let node = transcript.previousElementSibling;
+      node;
+      node = node.previousElementSibling
+    )
+      if (node.matches('[aria-busy="true"]'))
+        yielding += node.getBoundingClientRect().height;
     floats =
-      transcript.clientHeight + rowInFlow >= STATUS_FLOAT_MIN_TRANSCRIPT_PX;
+      transcript.clientHeight + rowInFlow + yielding >=
+      STATUS_FLOAT_MIN_TRANSCRIPT_PX;
   }
   const room = floats;
   // A row that stays in the composer does not float, and the turn rail's

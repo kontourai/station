@@ -1,0 +1,7 @@
+{
+  "revision": "f5735ce92ca384b10837b0003897174f289d92fc",
+
+  "notes": [
+    {"path":"docs/design/placement.md","note":"Only the notice's Working glyph now orbits; placement claims (where the card sits) unchanged.","inputs":["src-ui/src/components/chat/BackgroundTaskNoticeCard.tsx"]}
+  ]
+}
