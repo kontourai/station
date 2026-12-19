@@ -454,7 +454,9 @@
 
     "src-ui/src/views/station/station-health.ts",
 
-    "src-ui/src/components/chat-start/StartStationMenu.css"
+    "src-ui/src/components/chat-start/StartStationMenu.css",
+
+    "src-ui/src/components/chat-start/StartFileThumbnail.tsx"
   ],
 
   "checks": [
