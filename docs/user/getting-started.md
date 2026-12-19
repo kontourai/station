@@ -45,8 +45,9 @@ and the app appears under that Station's devices, where you can remove it.
 app offers a running Station only when it can confirm that the Station's
 process is the one that registered and that it holds this Station's identity
 key. Otherwise it shows why, such as a Station that stopped or is too old,
-and connects to nothing. While this preview runs, terminals, voice and file
-uploads do not work over this connection.
+and connects to nothing. Terminals, voice and file uploads work over this
+connection. Voice there is speech only, without Station tools, as it is
+for the desktop app's own local Station.
 
 ### 2. Connect an agent
 

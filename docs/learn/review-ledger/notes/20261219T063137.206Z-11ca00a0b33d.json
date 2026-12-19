@@ -1,0 +1,21 @@
+{
+  "revision": "7391576955d9502e99aa8168375d77875cbbc92b",
+
+  "notes": [
+    {"path":"docs/design/local-host-trust.md","note":"Cargo.toml adds rustls (already in the tree through ureq, ring provider) and tungstenite 0.30 without TLS or async features, for the pinned socket bridge on desktop targets only. No mobile dependency, feature flag or build configuration claim on this page changes.","inputs":["src-desktop/Cargo.toml"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Cargo.toml adds rustls (already in the tree through ureq, ring provider) and tungstenite 0.30 without TLS or async features, for the pinned socket bridge on desktop targets only. No mobile dependency, feature flag or build configuration claim on this page changes.","inputs":["src-desktop/Cargo.toml"]},
+
+    {"path":"docs/guides/android-build.md","note":"Cargo.toml adds rustls (already in the tree through ureq, ring provider) and tungstenite 0.30 without TLS or async features, for the pinned socket bridge on desktop targets only. No mobile dependency, feature flag or build configuration claim on this page changes.","inputs":["src-desktop/Cargo.toml"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Cargo.toml adds rustls (already in the tree through ureq, ring provider) and tungstenite 0.30 without TLS or async features, for the pinned socket bridge on desktop targets only. No mobile dependency, feature flag or build configuration claim on this page changes.","inputs":["src-desktop/Cargo.toml"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Cargo.toml adds rustls (already in the tree through ureq, ring provider) and tungstenite 0.30 without TLS or async features, for the pinned socket bridge on desktop targets only. No mobile dependency, feature flag or build configuration claim on this page changes.","inputs":["src-desktop/Cargo.toml"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"Cargo.toml adds rustls (already in the tree through ureq, ring provider) and tungstenite 0.30 without TLS or async features, for the pinned socket bridge on desktop targets only. No mobile dependency, feature flag or build configuration claim on this page changes.","inputs":["src-desktop/Cargo.toml"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"Cargo.toml adds rustls (already in the tree through ureq, ring provider) and tungstenite 0.30 without TLS or async features, for the pinned socket bridge on desktop targets only. No mobile dependency, feature flag or build configuration claim on this page changes.","inputs":["src-desktop/Cargo.toml"]},
+
+    {"path":"patches/android-native-keyring-store/README.md","note":"Cargo.toml adds rustls (already in the tree through ureq, ring provider) and tungstenite 0.30 without TLS or async features, for the pinned socket bridge on desktop targets only. No mobile dependency, feature flag or build configuration claim on this page changes.","inputs":["src-desktop/Cargo.toml"]}
+  ]
+}

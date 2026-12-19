@@ -91,6 +91,29 @@ impl PinnedHost {
         format!("https://127.0.0.1:{}", self.tls_port)
     }
 
+    /// A `rustls` client configuration that trusts this identity and
+    /// nothing else, offering TLS 1.3 only, for a stream that is not an HTTP
+    /// request (the pinned socket bridge).
+    pub(crate) fn rustls_config(&self) -> Result<Arc<rustls::ClientConfig>, PinnedHostFailure> {
+        let mut roots = rustls::RootCertStore::empty();
+        roots
+            .add(rustls::pki_types::CertificateDer::from(
+                self.certificate_der.clone(),
+            ))
+            .map_err(|_| PinnedHostFailure::HomeUnsafe)?;
+        // The provider ureq uses for every other pinned request (its
+        // `rustls` feature selects ring), so both paths offer the same
+        // algorithms to the listener.
+        #[allow(deprecated)]
+        let provider = rustls::crypto::ring::default_provider();
+        let config = rustls::ClientConfig::builder_with_provider(Arc::new(provider))
+            .with_protocol_versions(&[&rustls::version::TLS13])
+            .map_err(|_| PinnedHostFailure::IdentityMismatch)?
+            .with_root_certificates(roots)
+            .with_no_client_auth();
+        Ok(Arc::new(config))
+    }
+
     /// The same identity published on another port, as a stale or forged
     /// port hint would name it.
     #[cfg(test)]
