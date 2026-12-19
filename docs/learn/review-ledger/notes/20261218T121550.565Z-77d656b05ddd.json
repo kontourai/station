@@ -1,0 +1,21 @@
+{
+  "revision": "ffb1401cb8dc64d2247f18fae3cbeb9452a3a604",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reply engine list offers only startable engines, as before; troubleshooting text unaffected","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reply engine list offers only startable engines, as before; troubleshooting text unaffected","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Reply engine list offers only startable engines, as before; troubleshooting text unaffected","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Reply engine list offers only startable engines, as before; troubleshooting text unaffected","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/troubleshoot-in-app.md","note":"Reply engine list offers only startable engines, as before; troubleshooting text unaffected","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"Reply engine list offers only startable engines, as before; troubleshooting text unaffected","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/user/html-replies.md","note":"Reply engine list offers only startable engines, as before; troubleshooting text unaffected","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Reply engine list offers only startable engines, as before; troubleshooting text unaffected","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]}
+  ]
+}

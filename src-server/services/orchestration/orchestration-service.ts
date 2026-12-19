@@ -318,7 +318,6 @@ import {
 } from '../../security/coding-authority.js';
 import {
   type ConfinementProvider,
-  ConfinementRefusedError,
   noMechanismConfinementRecord,
   readConfinementRecord,
   requiredConfinementLevel,
@@ -859,6 +858,8 @@ interface OrchestrationDispatchInternalOptions {
    * `startSessionInternal` can forward it structurally.
    */
   ephemeralSessionVisibility?: boolean;
+  /** #6583: see `SessionCommandInternalOptions.omitProjectSessionContext`. */
+  omitProjectSessionContext?: true;
   conversationIdentity?: {
     conversationId: string;
     environmentId: string;
@@ -5768,8 +5769,7 @@ export class OrchestrationService {
   async shutdown(): Promise<void> {
     // Revoke reattachment now; existing consumers still observe the room-parking exits below.
     this.eventConsumptionStopped = true;
-    this.serverLogReadGrants.clear();
-    for (const read of this.serverLogReads.values()) read.settle('cancelled');
+    this.revokeServerLogReads();
     this.adapterRegistryUnsubscribe?.();
     this.adapterRegistryUnsubscribe = undefined;
     this.stopCascadeDelivery();
@@ -9264,6 +9264,33 @@ export class OrchestrationService {
     return this.sessionAuthz.canReadSession(conversationId, authority);
   }
 
+  async setLiveEngineMode(
+    threadId: string,
+    modeId: string,
+    access: { current(): boolean; mayGrantFullAccess(): boolean },
+  ) {
+    this.initialize();
+    const conversationId =
+      this.conversationActivity?.conversationIdForThread(threadId);
+    const current = () =>
+      access.current() &&
+      (!conversationId ||
+        this.conversationActivity?.currentSessionId(conversationId) ===
+          threadId);
+    const adapter = this.sessionAdapters.get(threadId);
+    if (
+      !current() ||
+      !adapter?.setLiveEngineMode ||
+      !this.isAdapterCurrent(adapter) ||
+      this.isReadOnlyAttachedSession(threadId)
+    )
+      return { state: 'refused', reason: 'session-not-live' } as const;
+    return await adapter.setLiveEngineMode(threadId, modeId, {
+      ...access,
+      current,
+    });
+  }
+
   liveSessionGoalAdapter(
     threadId: string,
   ): Pick<ProviderAdapterShape, 'goals'> | undefined {
@@ -10017,15 +10044,10 @@ export class OrchestrationService {
             readExecutionWorkspaceBinding(internal?.executionWorkspace)
               ? 'worktree'
               : 'shared';
-          const inheritedApproval = await this.inheritableApprovalLevel(
-            await this.delegationApprovalDefault(
-              postureInput.threadId,
-              postureInput.metadata?.delegation,
-              internal?.delegationProvenance,
-            ),
-            adapter.provider,
-            confinement,
-            isolationMode,
+          const inheritedApproval = await this.delegationApprovalDefault(
+            postureInput.threadId,
+            postureInput.metadata?.delegation,
+            internal?.delegationProvenance,
           );
           const startModelOptions = await this.approvalPosture.resolve({
             threadId: postureInput.threadId,
@@ -10436,10 +10458,13 @@ export class OrchestrationService {
           // reaches new Sessions, never a running one. A successor in the
           // same conversation carries its predecessor's record instead, so
           // a running conversation keeps what it started with.
-          const projectContext = await this.projectSessionContextForStart(
-            startInput,
-            lineage?.predecessorSessionId,
-          );
+          // #6583: a benchmark arm's chat starts from its prompt alone.
+          const projectContext = internal?.omitProjectSessionContext
+            ? undefined
+            : await this.projectSessionContextForStart(
+                startInput,
+                lineage?.predecessorSessionId,
+              );
           if (projectContext) {
             startInput = {
               ...startInput,
@@ -10692,6 +10717,10 @@ export class OrchestrationService {
                             await receiver?.recheck();
                             throwIfAborted(startSignal);
                             verifyReceiver();
+                            // Refuse before the start boundary records a possible
+                            // effect. Turn preparation atomically takes the slot.
+                            if (receiverSnapshot)
+                              this.options.eventStore?.runnerCapacity.assertAvailable();
                             this.assertDispatchCwdAtSpawn(
                               input,
                               context.dispatchCwdAdmission,
@@ -12538,7 +12567,9 @@ export class OrchestrationService {
                                 ),
                               });
                               const prepared = boundary.prepareIntent(
-                                captured,
+                                internal?.receiverExecutionAdmission?.admitted
+                                  ? { ...captured, portableRunner: true }
+                                  : captured,
                                 ownedClientTurnClaim,
                                 new Date().toISOString(),
                               );
@@ -18080,6 +18111,17 @@ export class OrchestrationService {
     this.serverLogReads.get(threadId)?.settle('cancelled');
   }
 
+  /**
+   * Ends every session's server log grant and cancels every open log
+   * approval, as when the chat approval preview is turned off: turning it
+   * back on asks the owner again.
+   */
+  revokeServerLogReads(): void {
+    this.serverLogReadGrants.clear();
+    for (const read of [...this.serverLogReads.values()])
+      read.settle('cancelled');
+  }
+
   async requestServerLogRead(
     threadId: string,
     description: string,
@@ -18508,7 +18550,13 @@ export class OrchestrationService {
     confinement: StationConfinement,
     isolationMode: WorkspaceIsolationMode,
   ): Promise<T> {
-    const appliedMode = approvalKnobSupported(engine)
+    const appliedMode = this.approvalKnobForThread(
+      input.threadId,
+      engine,
+      typeof input.metadata?.connectionId === 'string'
+        ? input.metadata.connectionId
+        : undefined,
+    )
       ? readApprovalMode(input.modelOptions)
       : undefined;
     const network =
@@ -18533,42 +18581,6 @@ export class OrchestrationService {
           noMechanismConfinementRecord(resolution),
       },
     };
-  }
-
-  /**
-   * An inherited Full access is sandboxed (`requiredConfinementLevel`), so
-   * where this host has no sandbox that can run this engine's start, it is
-   * lowered to Auto rather than refusing the delegated start: delegating from
-   * a Full-access chat never fails for want of a sandbox. A Full access the
-   * person picks there still refuses with its reason, as before; this only
-   * shapes a default.
-   */
-  private async inheritableApprovalLevel(
-    level: ApprovalMode | undefined,
-    engine: EngineId,
-    confinement: StationConfinement,
-    isolationMode: WorkspaceIsolationMode,
-  ): Promise<ApprovalMode | undefined> {
-    if (level !== 'never') return level;
-    if (requiredConfinementLevel(confinement, level) === 'host') return level;
-    try {
-      const network = await this.options.confinedNetworkPolicy?.();
-      const resolution = resolveConfinement({
-        confinement,
-        engine,
-        appliedMode: level,
-        isolationMode,
-        providers:
-          this.options.confinementProviders ?? DEFAULT_CONFINEMENT_PROVIDERS,
-        network: () => network,
-      });
-      return resolution.plan ? level : 'auto';
-    } catch (error) {
-      // No mechanism (or none that can restrict the network) for this
-      // engine here: the start this would refuse runs at Auto instead.
-      if (error instanceof ConfinementRefusedError) return 'auto';
-      throw error;
-    }
   }
 
   /**

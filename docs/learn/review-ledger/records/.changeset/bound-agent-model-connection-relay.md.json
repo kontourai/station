@@ -1,0 +1,15 @@
+{
+  "path": ".changeset/bound-agent-model-connection-relay.md",
+
+  "kind": "release-note",
+
+  "state": "classified",
+
+  "summary": "Release intent for the root application only: a Station-engine Agent bound to a model provider now runs its turns on that provider instead of a default.",
+
+  "limits": "A changeset is release intent, not proof of a published release or of downstream compatibility. Which provider a live turn is billed to was not observed.",
+
+  "sources": [],
+
+  "checks": []
+}

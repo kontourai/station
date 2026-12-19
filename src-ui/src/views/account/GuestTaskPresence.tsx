@@ -4,11 +4,19 @@ import { Checkbox } from '../../components/Checkbox';
 import { Dialog } from '../../components/Dialog';
 import { CheckGlyph, PeopleGlyph } from '../../components/icons/Glyph';
 import { RoomAvatar } from '../../components/room/RoomAvatar';
-import { roomTypingLabel } from '../../components/room/roomMentions';
 import { StatusChip } from '../../components/StatusChip';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import type { GuestPresenceView } from './guest-task-presence';
 import './GuestTaskPresence.css';
+
+/** Same wording as Project rooms. Kept local so the guest view does not split
+ * room mention parsing into a separate chunk loaded before Home paints. */
+function typingLabel(names: readonly string[]) {
+  if (!names.length) return '';
+  if (names.length === 1) return `${names[0]} is typing…`;
+  if (names.length === 2) return `${names[0]} and ${names[1]} are typing…`;
+  return 'Several people are typing…';
+}
 
 export function GuestTypingStatus({ view }: { view?: GuestPresenceView }) {
   const people = view?.roster.people;
@@ -19,7 +27,7 @@ export function GuestTypingStatus({ view }: { view?: GuestPresenceView }) {
       aria-label="Typing activity"
       className="guest-presence__typing"
     >
-      {roomTypingLabel(
+      {typingLabel(
         people.filter((person) => person.typing).map((person) => person.label),
       )}
     </p>

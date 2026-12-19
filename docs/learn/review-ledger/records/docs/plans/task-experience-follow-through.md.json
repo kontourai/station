@@ -1,0 +1,29 @@
+{
+  "path": "docs/plans/task-experience-follow-through.md",
+
+  "kind": "historical",
+
+  "state": "source-reviewed",
+
+  "summary": "Lane plan from October 2026 for the Task follow-through branch: Task cache refresh after mutations (#3707), reload recovery for drafts and uncertain operations, and tracker write-back (#3703) held on upstream contracts. The branch merged as PR #4014 on 2026-10-21; the review confirmed the merged code is present and corrected the status line to say so.",
+
+  "limits": "Source inspection only. The plan's test counts, mutation controls, typechecks, browser journeys and the Basis owner's review were not re-run or re-read. The record does not establish hosted or release qualification, which the plan itself disclaims.",
+
+  "sources": [
+    "packages/sdk/src/query-domains/taskGraph.ts",
+
+    "packages/sdk/src/query-domains/taskList.ts",
+
+    "packages/sdk/src/query-domains/taskResponse.ts",
+
+    "src-ui/src/workspace-panes/task-room-draft-recovery.ts",
+
+    "src-ui/src/workspace-panes/TaskRoomComposer.tsx",
+
+    "tests/task-room-reload-recovery.spec.ts",
+
+    "docs/plans/task-tracker-sync-upstream-gaps.md"
+  ],
+
+  "checks": []
+}

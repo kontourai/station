@@ -36,6 +36,10 @@
 
     "src-server/runtime/routes/pairing-endpoint-check-route.ts",
 
+    "src-ui/src/components/StationLaunchChecks.tsx",
+
+    "src-ui/src/components/connections/__tests__/StationRouteLearning.test.tsx",
+
     "src-ui/src/views/settings/RemoteAccessGuide.tsx",
 
     "src-ui/src/views/settings/StationRoutesSection.css",

@@ -140,6 +140,7 @@ interface PluginLifecycleRouteDeps {
    * `plugin-identity-enumeration.ts`.
    */
   visibility?: PluginPrincipalResolution;
+  managesUpdates?: (name: string) => boolean;
   installationHost?: PluginInstallationHost;
   registryTrustPolicyAuthority?: RegistryTrustPolicyAuthority;
   packageMcpJournal?: PackageMcpAdmissionJournal;
@@ -465,7 +466,13 @@ export function registerPluginLifecycleRoutes(
       // so the boot-time background check can run it in-process; the route
       // stays the operator-gated HTTP seam over the same scan.
       try {
-        return c.json(await checkPluginUpdates({ pluginsDir, logger }));
+        const scan = await checkPluginUpdates({ pluginsDir, logger });
+        return c.json({
+          ...scan,
+          updates: scan.updates.filter(
+            (item) => !deps.managesUpdates?.(item.name),
+          ),
+        });
       } catch (error: unknown) {
         logger.error('Failed to check for updates', {
           error: errorMessage(error),
@@ -612,6 +619,18 @@ export function registerPluginLifecycleRoutes(
         );
       }
       installedPluginName = registryOwner.installedName;
+      if (
+        installedPluginName !== name &&
+        deps.managesUpdates?.(installedPluginName)
+      )
+        return c.json(
+          {
+            success: false,
+            error:
+              'Use Updates in this app’s details to change its managed version.',
+          },
+          409,
+        );
       if (!updateTarget)
         updateTarget = captureUpdateTarget(installedPluginName);
       pluginDir =

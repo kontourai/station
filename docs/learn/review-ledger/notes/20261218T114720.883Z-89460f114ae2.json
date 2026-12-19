@@ -1,0 +1,7 @@
+{
+  "revision": "e51822b66fd3ed321e81de50e9343d3f21903bc1",
+
+  "notes": [
+    {"path":"docs/architecture/modules/verification-and-evidence.md","note":"Checked after merging main's review sweep. task-review-module.ts adds shared answer comment threads and moves the text-quote check into checkReviewQuote; freezePlan is still called before a plan anchor, so the claim that Task Review claims the exact revision first, the 256-receipt / 4 MiB ledger and freeze refusal behavior still hold.","inputs":["docs/architecture/modules/verification-and-evidence.md","src-server/services/projects/task-review-module.ts"]}
+  ]
+}

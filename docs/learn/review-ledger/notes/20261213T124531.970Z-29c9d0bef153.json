@@ -1,0 +1,39 @@
+{
+  "revision": "3d5a5094891fa20502d75bfc4fcd0890f65abb42",
+
+  "notes": [
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Compared the merged ChatDock with the visible-tab shortcut and its tests. The active pane still handles Command-W or Ctrl-W only when visible and uncovered. Fleet changes remote Project context and task navigation without changing close, cut or Browser focus handling.","inputs":["docs/guides/keyboard-shortcuts.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the shared mobile field rule and Flow assignment caller. Framed controls keep the shared touch floor. The wrapped issue label uses the same text size while the native select still owns focus and selection. Other pages keep their existing actions, setup and navigation.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Checked the shared mobile field rule and Flow assignment caller. Framed controls keep the shared touch floor. The wrapped issue label uses the same text size while the native select still owns focus and selection. Other pages keep their existing actions, setup and navigation.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked the shared mobile field rule and Flow assignment caller. Framed controls keep the shared touch floor. The wrapped issue label uses the same text size while the native select still owns focus and selection. Other pages keep their existing actions, setup and navigation.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"Checked the shared mobile field rule and Flow assignment caller. Framed controls keep the shared touch floor. The wrapped issue label uses the same text size while the native select still owns focus and selection. Other pages keep their existing actions, setup and navigation.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"Checked the shared mobile field rule and Flow assignment caller. Framed controls keep the shared touch floor. The wrapped issue label uses the same text size while the native select still owns focus and selection. Other pages keep their existing actions, setup and navigation.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Checked the shared mobile field rule and Flow assignment caller. Framed controls keep the shared touch floor. The wrapped issue label uses the same text size while the native select still owns focus and selection. Other pages keep their existing actions, setup and navigation.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Checked the shared mobile field rule and Flow assignment caller. Framed controls keep the shared touch floor. The wrapped issue label uses the same text size while the native select still owns focus and selection. Other pages keep their existing actions, setup and navigation.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/project-with-task.png","note":"Checked the shared mobile field rule and Flow assignment caller. Framed controls keep the shared touch floor. The wrapped issue label uses the same text size while the native select still owns focus and selection. Other pages keep their existing actions, setup and navigation.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge-narrow.png","note":"Checked the shared mobile field rule and Flow assignment caller. Framed controls keep the shared touch floor. The wrapped issue label uses the same text size while the native select still owns focus and selection. Other pages keep their existing actions, setup and navigation.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge.png","note":"Checked the shared mobile field rule and Flow assignment caller. Framed controls keep the shared touch floor. The wrapped issue label uses the same text size while the native select still owns focus and selection. Other pages keep their existing actions, setup and navigation.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Checked the shared mobile field rule and Flow assignment caller. Framed controls keep the shared touch floor. The wrapped issue label uses the same text size while the native select still owns focus and selection. Other pages keep their existing actions, setup and navigation.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Checked the shared mobile field rule and Flow assignment caller. Framed controls keep the shared touch floor. The wrapped issue label uses the same text size while the native select still owns focus and selection. Other pages keep their existing actions, setup and navigation.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Checked the shared mobile field rule and Flow assignment caller. Framed controls keep the shared touch floor. The wrapped issue label uses the same text size while the native select still owns focus and selection. Other pages keep their existing actions, setup and navigation.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Checked the shared mobile field rule and Flow assignment caller. Framed controls keep the shared touch floor. The wrapped issue label uses the same text size while the native select still owns focus and selection. Other pages keep their existing actions, setup and navigation.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the shared mobile field rule and Flow assignment caller. Framed controls keep the shared touch floor. The wrapped issue label uses the same text size while the native select still owns focus and selection. Other pages keep their existing actions, setup and navigation.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"examples/knowledge-library/README.md","note":"Checked the shared mobile field rule and Flow assignment caller. Framed controls keep the shared touch floor. The wrapped issue label uses the same text size while the native select still owns focus and selection. Other pages keep their existing actions, setup and navigation.","inputs":["src-ui/src/views/page-layout.css"]}
+  ]
+}

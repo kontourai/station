@@ -130,7 +130,11 @@
 
     "src-ui/src/lib/font-preferences.ts",
 
-    "src-ui/src/__tests__/text-size-fonts.browser.test.tsx"
+    "src-ui/src/__tests__/text-size-fonts.browser.test.tsx",
+
+    "src-ui/src/lib/display-preferences.ts",
+
+    "src-ui/public/startup-theme.js"
   ],
 
   "checks": [

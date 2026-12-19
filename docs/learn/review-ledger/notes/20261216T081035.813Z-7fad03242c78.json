@@ -1,0 +1,17 @@
+{
+  "revision": "5bce5bdd711ef257fd720b30f1bdd1cf0bf5ebab",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Verified the read-only proposal footer follows the first step and names the owning Station. A record directs the reader to the original chat. The host Create Task control is unchanged.","inputs":["docs/design/chat-composer.md","src-ui/src/__tests__/MessageBubble.answerSessionIdentity.test.tsx","src-ui/src/components/chat/MessageBubble.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"The new proposal footer takes its Station name from the bound conversation. No setting, preference or developer control was added.","inputs":["docs/design/settings-architecture.md","src-ui/src/components/chat/MessageBubble.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Checked the relay assertion for the named receiver. The proposal now directs the reader to the original Station and carries no task creation action across the connection.","inputs":["docs/design/station-connection.md","tests/station-connection-chat.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"The receiver name is asserted inside the existing paired chat browser case with the same isolated receiver and controlled model. The product command and fixture lifecycle are unchanged.","inputs":["docs/guides/testing.md","tests/station-connection-chat.spec.ts"]},
+
+    {"path":"docs/user/settings.md","note":"The hint under a remote brief uses the owning Station name, with no change to Feature Preview selection, chat profile access or device settings.","inputs":["docs/user/settings.md","src-ui/src/components/chat/MessageBubble.tsx"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Traced the new footer in the proposal section. It has no interaction with the turn changes section or settled checkpoint restore control.","inputs":["docs/user/workspace-checkpoints.md","src-ui/src/components/chat/MessageBubble.tsx"]}
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "path": ".changeset/review-handoffs.md",
+
+  "kind": "release-note",
+
+  "state": "classified",
+
+  "summary": "Release intent for Task attention distinguishing an unavailable question count from zero and naming the automation waits counted for the reader when Task Inbox actions are enabled.",
+
+  "limits": "A changeset is release intent, not proof of a published release or of downstream compatibility.",
+
+  "sources": [],
+
+  "checks": []
+}

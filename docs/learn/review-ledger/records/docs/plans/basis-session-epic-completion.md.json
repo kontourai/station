@@ -1,0 +1,15 @@
+{
+  "path": "docs/plans/basis-session-epic-completion.md",
+
+  "kind": "historical",
+
+  "state": "classified",
+
+  "summary": "Working record of the branch that delivered the remaining Basis and Session inventory work for epic #418: acceptance checklist, ownership boundaries and dated local evidence. The branch merged as pull request #4052 on 2026-10-23; the status line was corrected to say so.",
+
+  "limits": "Historical record only. The test counts, browser journeys, fault injections and branch commits it cites were not repeated, and most of the cited branch commits are not reachable in this repository's history. It does not establish current Basis behaviour, provider or device qualification.",
+
+  "sources": [],
+
+  "checks": []
+}

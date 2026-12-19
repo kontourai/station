@@ -3,11 +3,11 @@
 
   "kind": "current",
 
-  "state": "partial",
+  "state": "source-reviewed",
 
-  "summary": "Scoped delta review: Reviewed Tier 1 ownership and import isolation, default versus host terminal authority, retention and bounded Station source adoption through 029068f7728.",
+  "summary": "Context document for @kontourai/monument: its Tier 1 status, the machines and rules the kernel owns, what it leaves to other owners, the import boundary and its threat model, retention rules and invocation terminal ownership. Every section was read against packages/monument/src, the import boundary gate and its wiring, and the Station bindings under src-server.",
 
-  "limits": "No independent provider, device or release qualification. Station source uses this API for boundary writes and current/witness terminal reads, source-approved at 029068f7728; installed native-origin fidelity, older executables, concurrent writers and whole-runtime qualification remain unverified. Existing unchanged primitive descriptions are not a new subsystem-wide audit.",
+  "limits": "Source inspection only: no test, gate or build was executed. The owners named for concerns outside the kernel (thread, relay, dispatch, conduit, flow, ephemeris) live in other repositories and were not checked. It does not establish concurrent older writers, installed-runtime or provider behavior, or physical power-loss durability.",
 
   "sources": [
     "packages/monument/src/port.ts",
@@ -96,7 +96,39 @@
 
     "src-server/services/orchestration/session-turn-boundary-binding.ts",
 
-    "src-server/services/orchestration/sqlite-session-control-request-keys.ts"
+    "src-server/services/orchestration/sqlite-session-control-request-keys.ts",
+
+    "packages/monument/package.json",
+
+    "packages/monument/src/owner.ts",
+
+    "packages/monument/src/decisions/inbox.ts",
+
+    "packages/monument/src/decisions/request-keys.ts",
+
+    "scripts/monument-import-boundary-gate.mjs",
+
+    "scripts/__tests__/monument-import-boundary-gate.test.ts",
+
+    "scripts/run-ci-fast.mjs",
+
+    "docs/adr/0005-require-a-second-consumer-before-extraction.md",
+
+    "src-server/services/orchestration/thread-inbox.ts",
+
+    "src-server/domain/migrations/003-orchestration-events.ts",
+
+    "package.json#/scripts/monument-import-boundary:gate",
+
+    "package.json#/scripts/ci:fast",
+
+    "package.json#/scripts/ci:fast:raw",
+
+    "package.json#/scripts/verify:static",
+
+    "package.json#/scripts/verify:static:raw",
+
+    "package.json#/scripts/gate:platform"
   ],
 
   "checks": []

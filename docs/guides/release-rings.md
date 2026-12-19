@@ -160,8 +160,11 @@ rolling-pointer operations. Final publication performs these steps:
 A separate `host-pointer` job then moves the pointer. It runs once publish
 reports the release public, even if a later publish step such as the deploy
 ledger failed (but not after the owner cancels the run), and its own failure
-never skips the ledger or release availability. Re-running the failed job retries only the pointer. It holds no
-secret: it downloads the signed manifest and its payload from the public
+never skips the ledger or release availability. The pointer job checks the
+remaining [advisory window](releasing.md#expired-release-scans) after its own
+environment wait. A failed-job rerun alone cannot reuse an earlier attempt's
+scans. Check the current pointer and public version, then use a fresh protected
+publication or authorized repair for the original release mode. The job downloads the signed manifest and its payload from the public
 versioned release, requires the payload to name this run's version, producing tag and
 source SHA (and its authenticated producer tag for promotion), and verifies them with the pinned key table before any pointer
 write. The pointer plan also refuses a signed manifest for any other

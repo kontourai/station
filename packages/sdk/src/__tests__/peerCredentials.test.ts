@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   StationRequestAuthorityError,
+  StationRequestTimeoutError,
   setClientCredentialResolver,
 } from '../client/http';
 
@@ -91,6 +92,26 @@ describe('Peer credentials SDK domain (station#settings-revamp slice 5)', () => 
     await expect(fetchPeerCredentials()).rejects.toThrow(
       'Peer credentials are not available to this caller',
     );
+  });
+
+  it('rejects an unreadable successful response instead of showing an empty list', async () => {
+    vi.mocked(fetch).mockResolvedValue(new Response('Not JSON'));
+    await expect(fetchPeerCredentials()).rejects.toMatchObject({
+      status: 200,
+      message: 'Peer credentials request failed',
+    });
+  });
+
+  it('preserves a deadline reached while reading the peer list', async () => {
+    const deadline = new StationRequestTimeoutError(
+      'http://example.test/api/environments/peers',
+      1000,
+      { method: 'GET' },
+    );
+    const response = Response.json({ success: true, data: [] });
+    vi.spyOn(response, 'json').mockRejectedValue(deadline);
+    vi.mocked(fetch).mockResolvedValue(response);
+    await expect(fetchPeerCredentials()).rejects.toBe(deadline);
   });
 
   it.each(['json', 'text'])(

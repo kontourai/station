@@ -585,3 +585,65 @@
 .station-fleet__engine-section dl {
   margin: 0;
 }
+
+.station-fleet__capacity {
+  font-size: var(--k-text-sm);
+  overflow-wrap: anywhere;
+}
+
+.station-fleet__capacity .disclosure-toggle {
+  min-block-size: var(--touch-target-min, 0px);
+  justify-self: start;
+}
+
+.station-map-panel {
+  padding: var(--k-space-3);
+  background: var(--k-panel);
+  border: var(--k-border-thin) solid var(--k-line);
+  border-radius: var(--k-radius-md);
+  font-size: var(--k-text-sm);
+  overflow-wrap: anywhere;
+}
+
+.station-map__heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--k-space-3);
+  color: var(--k-text-muted);
+}
+
+.station-map__incoming {
+  padding-block-start: var(--k-space-3);
+  border-block-start: var(--k-border-thin) solid var(--k-line);
+}
+
+.station-map__incoming,
+.station-map__incoming li {
+  display: flex;
+  gap: var(--k-space-2);
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.station-map__incoming ul {
+  flex: 1 1 16rem;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.station-map__incoming small {
+  color: var(--k-text-muted);
+}
+
+.station-map__incoming a.inline-link {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--touch-target-min, 0px);
+}
+
+.station-fleet__card:focus {
+  outline: var(--k-border-thick, 2px) solid var(--st-accent);
+  outline-offset: var(--k-space-1);
+}

@@ -1,0 +1,13 @@
+{
+  "revision": "cc390af04dfd8c92db4277a9e785ac4a219043b0",
+
+  "notes": [
+    {"path":"docs/guides/starter-work.md","note":"Checked the Project Tasks fixture and navigation assertions. Starter Work still reuses the launch identity on retry and opens the created Task even if clearing retry state fails. Start Task still uses the provider reference.","inputs":["docs/guides/starter-work.md","src-ui/src/__tests__/ProjectTasksSection.test.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the EventStore capacity and Flow assignment dependencies alongside the work-item routes. GitHub issue search and import retain their own request fields and access checks. Flow assignment reads and writes still require owner access and the local Project identity.","inputs":["docs/reference/api.md","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked Import issue and Start Task on the shared Tasks board. Add to backlog sends the reviewed GitHub reference without launching an agent. An open local Task with that reference removes the duplicate provider item from remote assignment choices.","inputs":["docs/user/getting-started.md","src-ui/src/__tests__/ProjectTasksSection.test.tsx"]},
+
+    {"path":"docs/user/html-replies.md","note":"Traced ConversationBody draft references through the updated relay and approval controls. Adding a page still requires an editable chat outside replay and current host authority. The user reviews the draft before sending.","inputs":["docs/user/html-replies.md","src-ui/src/components/conversation/ConversationBody.tsx"]}
+  ]
+}

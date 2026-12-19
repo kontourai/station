@@ -29,8 +29,8 @@ See the [application walkthrough](../learn/walkthroughs.md#connections) for a ca
 
 ## Integration capability status
 
-The status is read from the API. Customize does not show an **Integration status** strip in the first
-release: it is a preview, and the page that will show it is not built.
+The status is read from the API. Customize does not show an **Integration
+status** strip, and the page that will show it is not built.
 
 **Works** requires a computed probe; **Unverified** means the observation did
 not establish that the action will succeed. **Failed** includes the failure;
@@ -432,14 +432,26 @@ approval of that request supersedes the unsaved grant. Nothing needs removing
 on the computer. A phone's first Station, including a plain-HTTP loopback
 address, saves its approved access even though saving it selects that Station.
 
-On the sending Station, operators can choose either or both requests.
-Other sign-ins can still connect their own device. The saved address form
-offers task setup only to an operator. The connection dialog checks the
-sending Station again before enabling that choice.
+On the sending Station, operators can choose either or both requests. To
+use a normal sign-in on that computer, enable **Local task connections** in
+**Settings → Advanced → Feature previews** on a personal Station. Open
+Station in the desktop app or start a browser with `station open`. Other
+sign-ins can still connect their own device.
 
 - **Use the destination from this device** saves this device's approved access.
 - **Let the current Station send work to the destination** requests a separate,
   server-held delegation grant.
+
+Already paired this device? Stay on the Station that should **send** the
+work. In **Stations you can open**, expand the destination’s saved direct
+address and choose **Connect for tasks**. Check the direction and the
+address before continuing. Station checks that the saved identity still
+matches. This shortcut leaves your device pairing alone. If the sender
+already has a connection, choose **Review task access** to see what it
+allows. A connection saved for room mirroring alone cannot send tasks.
+
+For a tunnel or broker address that only this device can use, open **Other
+Stations → Connect for tasks** and enter an address the sender can reach.
 
 Use **Fleet name** to give the task connection a short, familiar name.
 Leave it blank to use the destination address. Another address for the
@@ -448,16 +460,34 @@ already saved, review it in **Other Stations**. Starting setup again keeps
 the saved connection, even if another request finishes during approval.
 Check the receiving Station and revoke any unused grant before trying again.
 
+With the preview, choose **Review in the desktop app** or **Review in a new tab**.
+Check the sending Station, the receiving Station and its address. Choose
+**Request task access** and return to setup. Only then does the sender ask the
+receiver. After a reload or a Station switch, use the same sign-in and
+destination address in this tab to resume the request. Each review opens
+independently, so check the destination in that window before approving.
+The operator can still request
+access directly and is the only one who can replace or remove a saved connection.
+
 Each request has its own six-digit number. Give the receiver’s approver the
 number shown for the access they are reviewing. A different number turns that
-request down. Peer enrollment also requires an
-operator-authorized session on the controlling Station; ordinary paired-device
-access cannot manage peer credentials. If that authority is unavailable, the
-dialog explains the limitation instead of asking for an operator key. Existing
-trusted approval surfaces remain the remedy; this flow does not implement
-remote operator elevation. A refused peer request keeps its reference for retry
-from an operator session. **Request access for this device** remains available
-independently, so peer setup cannot prevent Device pairing.
+request down. Choose **Check approval** to save the task connection.
+**Request access for this device** remains available independently.
+
+To end a task connection, check both Stations.
+
+- On the **receiver**, open **Manage Station → Devices with access**. Find
+  the **Incoming Station** entry and choose **Change access → Revoke access**.
+  This stops future use of that grant. If you see a message to ask the
+  operator, have them revoke it on this Station.
+- On the **sender**, the operator can choose **Manage Station → Other
+  Stations → Remove** with **Local task connections** enabled. Check the name
+  and address before confirming. This forgets the stored credential here.
+  The receiver's grant, saved SSH profile and this device's own sign-in
+  are separate.
+
+Running tasks can continue. Check their status where they started before
+sending the same work again.
 
 Peer enrollment presents the receiver's own address as its `Origin`. A receiver
 published through a local Tailscale Serve HTTPS mapping to its own API or
@@ -1831,17 +1861,17 @@ app-home opt-in or a selected credential profile.
 
 On macOS, a Claude session that a Project member, a shared Agent or delegated
 work starts at full access runs inside Station's Seatbelt profile. Such a
-session cannot use your Keychain login, and Station never copies it there.
-Give it a credential of its own: set `ANTHROPIC_API_KEY`, or a
+session needs its own credential. Station does not copy your Keychain login
+into the confined home. Set `ANTHROPIC_API_KEY`, or a
 `CLAUDE_CODE_OAUTH_TOKEN` from `claude setup-token`, in the Claude
-connection's `env`. Without one, such a session runs at Auto, and says so. The
+connection's `env`. Without a usable credential the session cannot start. The
 optional **Confined Claude credential** readiness entry reports whether one is
 present. A confined session uses a Station-owned Claude configuration
 directory, so your own `CLAUDE.md`, settings, hooks, plugins and MCP
 configuration do not apply to it. A selected credential profile gets a
 confined copy of its own that starts empty, so a login held only in that
-profile does not reach it: the session runs at Auto until it has an
-environment credential. The readiness entry checks only the default confined
+profile does not reach it. Give the session its own environment credential
+or enroll a credential in the confined home. The readiness entry checks only the default confined
 home. `station doctor` asks the selected Station the question a start asks:
 whether the Seatbelt profile applies on that Station's host, and whether a
 confined start that names no credential profile of its own (the connection's
@@ -1859,6 +1889,13 @@ history but cannot stage or commit. It can still create a `.claude` or
 `.codex` folder in the workspace, which your next unconfined session there
 would load: check for one before you start such a session yourself. The readiness entry is macOS-only;
 `station doctor` answers both questions on Linux too.
+
+If Station refuses a Linux start because it cannot isolate the D-Bus session
+address, check `DBUS_SESSION_BUS_ADDRESS` in the desktop session and the
+connection settings. Every listed address must use a filesystem socket
+(`unix:path`) outside the workspace and other mounted folders. Use the
+filesystem bus provided by your desktop session. Removing the variable
+alone leaves abstract sockets reachable on the shared network.
 
 A confined session also gets only an allowlisted environment. Variables you
 set in the connection's `env` pass, as do paths, locale, proxy and TLS
@@ -1907,9 +1944,10 @@ connecting to an SSH agent socket, and Station does not give it its own
 browser. The Claude connection must use Anthropic's API or an `https:`
 `ANTHROPIC_BASE_URL`. Such a session is refused, naming why, rather than run
 open: on Linux and for Codex, where a restricted network is not available
-yet; with a connection that uses Bedrock, Vertex or Foundry; and where it
-would otherwise run at Auto (no confined credential, a folder too broad to
-confine, a resume recorded elsewhere, an adoption). Tools inside the session
+yet, or with a connection that uses Bedrock, Vertex or Foundry. Under either
+network policy, a required sandbox must have a usable credential and a safe
+workspace. Claude cannot resume or adopt a transcript bound to a different
+configuration home under that sandbox. Tools inside the session
 reach the listed hosts over HTTPS only, through the proxy variables Station
 sets; `ssh` and plain HTTP are blocked. Station also does not let such a
 session drive a device, render HTML previews, start or steer other
@@ -1927,7 +1965,15 @@ from a device you granted full access) runs under a Codex permission profile
 Station defines, `station-workspace`. Its sandbox lets it write only inside
 its folder and its temp directories, and on macOS it cannot create, change or
 read any `.codex` or `.claude` directory in the folder, at any depth, which
-other sessions there would load. It ignores every
+other sessions there would load. The profile also denies commands access to
+Station's private data and common credential locations, including SSH keys
+and the selected Codex login file. If a project or its Git directory would
+reopen one of those locations, Station stops the launch. Choose a project
+outside the private folder. Chats without a project can still use their
+own workspace. Codex itself uses its own login to reach the model. This
+command sandbox does not isolate the entire engine.
+
+Station ignores every
 `sandbox_workspace_write.writable_roots` setting and every `sandbox_mode` or
 `default_permissions` setting, whether from the folder's configuration or
 your own. It also ignores `sandbox_workspace_write.network_access`: to give
@@ -2399,6 +2445,8 @@ Enable **Repository sign-in details** in **Settings → Advanced → Feature pre
 to read the owning Station’s GitHub CLI health, active account and reported scopes.
 This operator-only observation runs `gh auth status --hostname github.com --json
 hosts --no-refresh`, bounded to five seconds and 8 KiB, with a ten-second cache.
+A GitHub CLI older than 2.103.0 has no token refresh and rejects that flag, so it
+is asked once more without it.
 It returns no token, credential source path or inactive account. On hosts that do
 not report authentication details, sign-in stays **Not confirmed**. Missing account
 or scope fields remain **Not reported**; malformed or unsupported CLI output is

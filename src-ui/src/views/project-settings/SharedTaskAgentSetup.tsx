@@ -27,9 +27,17 @@ import { Empty, ErrorState, SkeletonBlock } from '../../components/state';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
 import { userFacingErrorMessage } from '../../utils/errorText';
-import { slugify } from '../agent-editor/utils';
 
 import './SharedTaskAgentSetup.css';
+
+/** Same rule as the Agent editor's slug. Kept local so project settings do not
+ * split the editor's helpers into a separate chunk loaded before Home paints. */
+function slugify(name: string): string {
+  return name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+}
 
 export type SetupProject = Pick<ProjectConfig, 'id' | 'slug' | 'name'>;
 type SavedAgent = { name: string; slug: string; warnings?: string[] };
@@ -484,8 +492,7 @@ function ManageModelsDialog({
     <>
       <Dialog
         title="Shared Task models"
-        eyebrow={agent.name}
-        subtitle="Changes cancel queued requests. Active requests may finish."
+        subtitle={`${agent.name}. Changes cancel queued requests. Active requests may finish.`}
         closeLabel={pending ? undefined : 'Close shared models'}
         onClose={close}
         dismissible={!pending}

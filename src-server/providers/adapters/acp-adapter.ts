@@ -265,6 +265,7 @@ import {
   acpAppliedApprovalMode,
   acpApprovalFloor,
   acpApprovalModeAllows,
+  assertAcpStartConfinement,
   governedModeRefusal,
   isOpenCodeGovernedMode,
 } from './acp-approval-mode.js';
@@ -338,6 +339,7 @@ import {
   applyAcpEffort,
   applyAdvertisedAcpSessionMode,
   findAcpEffortConfigOption,
+  isFullAccessAcpMode,
   permittedAcpSessionMode,
   requestedAcpEffort,
   requestedAcpSessionMode,
@@ -932,6 +934,7 @@ export interface AcpSessionRecord {
    */
   executionConfinement: StationConfinement | undefined;
   currentModeId?: string;
+  changingEngineMode?: boolean;
   /**
    * #3290: who decides which of this session's actions ask, from the
    * command it was launched with (`acpApprovalControl`).
@@ -1618,6 +1621,7 @@ export class AcpAdapter implements ProviderAdapterShape {
   async startSession(
     input: ProviderSessionStartInput,
   ): Promise<ProviderSession> {
+    assertAcpStartConfinement(input);
     if (this.shuttingDown) {
       throw new Error(
         'ACP adapter is shutting down and cannot start a session.',
@@ -1673,6 +1677,7 @@ export class AcpAdapter implements ProviderAdapterShape {
    * kept briefly for the start that follows.
    */
   async preflightStart(input: ProviderSessionStartInput): Promise<void> {
+    assertAcpStartConfinement(input);
     // The same connection the start resolves, a resumed one included.
     const connectionId =
       typeof input.metadata?.connectionId === 'string'
@@ -3244,6 +3249,80 @@ export class AcpAdapter implements ProviderAdapterShape {
     }
   }
 
+  async setLiveEngineMode(
+    ...[threadId, modeId, access]: Parameters<
+      NonNullable<ProviderAdapterShape['setLiveEngineMode']>
+    >
+  ): ReturnType<NonNullable<ProviderAdapterShape['setLiveEngineMode']>> {
+    const record = this.sessions.get(threadId);
+    if (
+      !access.current() ||
+      !record ||
+      record.stopping ||
+      !record.process.sessionId
+    )
+      return { state: 'refused', reason: 'session-not-live' };
+    if (
+      record.activeTurnId ||
+      record.startSettled ||
+      record.sendsPreparing ||
+      record.rewinding ||
+      record.relaunching ||
+      record.reattaching ||
+      record.changingEngineMode
+    )
+      return { state: 'refused', reason: 'busy' };
+    const catalog = record.acpModeCatalog;
+    if (
+      !catalog?.modes.some((mode) => mode.id === modeId) ||
+      (record.approvalFloor && !isOpenCodeGovernedMode(modeId))
+    )
+      return { state: 'refused', reason: 'unsupported-mode' };
+    if (
+      isFullAccessAcpMode(catalog, modeId) &&
+      (record.executionConfinement !== 'host' || !access.mayGrantFullAccess())
+    )
+      return { state: 'refused', reason: 'permission-required' };
+
+    record.changingEngineMode = true;
+    try {
+      const applied = await applyAdvertisedAcpSessionMode(
+        record.process,
+        catalog,
+        modeId,
+        record.connectionId,
+      );
+      if (record.stopping || this.sessions.get(threadId) !== record)
+        return { state: 'indeterminate' };
+      record.recoveryStart = {
+        ...record.recoveryStart,
+        modelOptions: {
+          ...record.recoveryStart.modelOptions,
+          mode: applied.currentModeId,
+        },
+      };
+      record.currentModeId = applied.currentModeId;
+      record.acpModeCatalog = {
+        ...catalog,
+        currentModeId: applied.currentModeId,
+      };
+      if (applied.configOptions) record.configOptions = applied.configOptions;
+      this.publish({
+        eventId: crypto.randomUUID(),
+        provider: this.provider,
+        threadId,
+        createdAt: new Date().toISOString(),
+        method: 'session.engine-mode-observed',
+        modeId: applied.currentModeId,
+      });
+      return { state: 'applied', modeId: applied.currentModeId };
+    } catch {
+      return { state: 'indeterminate' };
+    } finally {
+      record.changingEngineMode = false;
+    }
+  }
+
   private async startPreparedTurn(
     input: ProviderSendTurnInput,
   ): Promise<ProviderTurnStartResult> {
@@ -3265,6 +3344,12 @@ export class AcpAdapter implements ProviderAdapterShape {
     // caller that did not (or a start that began since) is refused
     // retryably rather than racing the start.
     if (record.startSettled) throw new ProviderSessionStartingError();
+    if (record.changingEngineMode)
+      throw new SendTurnRefusedError(
+        'Wait for the engine mode change to finish.',
+        'busy',
+      );
+
     // #2497: the turn carries the session's confinement as it stands now (a
     // revoked grant re-confines it); the engine's terminal commands follow.
     if (input.confinement !== undefined)

@@ -1,0 +1,7 @@
+{
+  "revision": "7e7536fbf8c9d97c4049b58b20b33870b0d3bf71",
+
+  "notes": [
+    {"path":"docs/design/extensibility-audit.md","note":"Merged main's new export and kept ./client/session-engine-mode; count is 95","inputs":["docs/design/extensibility-audit.md"]}
+  ]
+}

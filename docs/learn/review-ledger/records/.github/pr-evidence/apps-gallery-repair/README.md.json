@@ -1,0 +1,15 @@
+{
+  "path": ".github/pr-evidence/apps-gallery-repair/README.md",
+
+  "kind": "historical",
+
+  "state": "classified",
+
+  "summary": "Before and after gallery captures for #4621 of the Apps library and Apps details scenes, at phone and desktop widths in both themes. Added on 2026-11-06 by commit 8106790e82 (PR #4621, feat(apps): add a personal Board library and launcher).",
+
+  "limits": "Historical record only. The captures were not re-taken and the journey was not re-run for this classification. The note says no pixel comparison ran because all eight scenes were new, and that provider, installed, physical-device and release behavior are not qualified.",
+
+  "sources": [],
+
+  "checks": []
+}

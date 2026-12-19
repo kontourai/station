@@ -1,4 +1,4 @@
-/* The Customize items a person pinned. A row reuses the Boards section's row
+/* Pinned Customize items and Orbit agents. A row reuses the Boards section's row
    frame (`ProjectSidebarBoards.css`): the link, then a `⋯` that shows on hover
    and focus. The menu is the shared floating `RowMenu`, so it is not styled
    here. Only the row's own attention dot is new. */
@@ -21,4 +21,9 @@
   top: var(--k-space-1);
   right: var(--k-space-2);
   margin-left: 0;
+}
+
+.sidebar__pinned .orbit-patch--compact {
+  inline-size: var(--st-icon-lg);
+  block-size: var(--st-icon-lg);
 }

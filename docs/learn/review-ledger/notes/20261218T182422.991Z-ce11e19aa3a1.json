@@ -1,0 +1,7 @@
+{
+  "revision": "0d29c54ba44e1c170be39fdd8ec41b8681fde946",
+
+  "notes": [
+    {"path":"docs/design/knowledge-recall-ui.md","note":"Checked after the SDK root added sharedAnswerReviewQueryKey. The page covers the KnowledgeRecall component and its read-only record query; nothing about recall exports, ownership or boundaries changed.","inputs":["docs/design/knowledge-recall-ui.md","packages/sdk/src/index.ts"]}
+  ]
+}

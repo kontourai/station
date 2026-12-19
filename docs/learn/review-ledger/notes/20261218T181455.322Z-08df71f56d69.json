@@ -1,0 +1,7 @@
+{
+  "revision": "0d29c54ba44e1c170be39fdd8ec41b8681fde946",
+
+  "notes": [
+    {"path":"docs/architecture.md","note":"Checked after the SDK root gained sharedAnswerReviewQueryKey for guest answer comments. The page's SDK claims are general (public extension interfaces, Pane contracts, voiceRegistry, the extension UI row); the added query key is a public SDK export and changes none of them.","inputs":["docs/architecture.md","packages/sdk/src/index.ts"]}
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "path": ".changeset/side-chat-fork-relation.md",
+
+  "kind": "release-note",
+
+  "state": "classified",
+
+  "summary": "Release intent for the side chat marker on a fork (relation 'side-chat') under the Side chats preview, with its refusal codes and fork provenance on the conversation point read.",
+
+  "limits": "A changeset is release intent, not proof of a published release or of downstream compatibility. Which reads carry the marker with the preview off, and the built-in Agent 409 fix, were not traced.",
+
+  "sources": [],
+
+  "checks": []
+}

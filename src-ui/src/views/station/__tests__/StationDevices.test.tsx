@@ -17,6 +17,7 @@ const state = vi.hoisted(() => ({
   people: [] as unknown[],
   peopleReadable: true,
   thisDeviceId: undefined as string | undefined,
+  authorityKey: 'a',
   fetch: vi.fn(),
   isMobile: false,
   hostLocal: true,
@@ -65,7 +66,7 @@ vi.mock('../../../contexts/ApiBaseContext', () => ({
   useApiBase: () => ({ apiBase: 'https://studio.example.test:3141' }),
   useHostRequestAuthorityScope: () => ({
     apiBase: 'https://studio.example.test:3141',
-    authorityKey: 'a',
+    authorityKey: state.authorityKey,
     isCurrent: () => true,
   }),
 }));
@@ -145,11 +146,14 @@ function person(group: 'admin' | 'member', deviceId = 'd1', scope = STANDARD) {
 }
 
 function renderDevices() {
-  return render(
-    <QueryClientProvider client={new QueryClient()}>
+  const client = new QueryClient();
+  const page = () => (
+    <QueryClientProvider client={client}>
       <StationDevices />
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
+  const { rerender, unmount } = render(page());
+  return { refresh: () => rerender(page()), unmount };
 }
 
 const ok = (body: unknown = {}) =>
@@ -187,6 +191,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   state.devicesError = null;
   state.isMobile = false;
+  state.authorityKey = 'a';
   state.hostLocal = true;
   state.preview = false;
   state.managedLimit = undefined;
@@ -278,15 +283,9 @@ describe('Devices with access', () => {
   );
 
   it('preserves drafts and the original save precondition when a resize changes the layout', async () => {
-    const client = new QueryClient();
-    const page = () => (
-      <QueryClientProvider client={client}>
-        <StationDevices />
-      </QueryClientProvider>
-    );
     state.devices = [device({ scope: READ_ONLY })];
     state.fetch.mockResolvedValueOnce(ok({}));
-    const { rerender } = render(page());
+    const { refresh } = renderDevices();
     fireEvent.click(
       screen.getByRole('button', { name: 'Rename Windows · Chrome' }),
     );
@@ -294,7 +293,7 @@ describe('Devices with access', () => {
       target: { value: 'Office computer' },
     });
     state.isMobile = true;
-    rerender(page());
+    refresh();
     expect(screen.queryByRole('table')).toBeNull();
     expect(screen.getByRole('textbox')).toHaveProperty(
       'value',
@@ -309,7 +308,7 @@ describe('Devices with access', () => {
     fireEvent.click(screen.getByRole('radio', { name: /^Delegation/ }));
     state.devices = [device({ scope: STANDARD })];
     state.isMobile = false;
-    rerender(page());
+    refresh();
     expect(screen.getByRole('table')).toBeTruthy();
     expect(screen.getByRole('radio', { name: /^Delegation/ })).toHaveProperty(
       'checked',
@@ -324,16 +323,10 @@ describe('Devices with access', () => {
   });
 
   it('opens MCP setup from Devices only when the preview and device access are enabled', async () => {
-    const view = renderDevices();
+    const { refresh } = renderDevices();
     const setup = { name: /Use Station in another app/ };
     expect(screen.queryByRole('button', setup)).toBeNull();
     state.preview = true;
-    const refresh = () =>
-      view.rerender(
-        <QueryClientProvider client={new QueryClient()}>
-          <StationDevices />
-        </QueryClientProvider>,
-      );
     refresh();
     fireEvent.click(await screen.findByRole('button', setup));
     expect(await screen.findByLabelText('Connection name')).toBeTruthy();
@@ -619,6 +612,102 @@ describe('Devices with access', () => {
         scope: [...PAIRING_SCOPE_PRESETS['read-only']],
         expectedScope: STANDARD,
       });
+    });
+
+    it('labels incoming task access and confirms revocation on the receiver', async () => {
+      state.devices = [
+        device({
+          name: 'Studio',
+          kind: 'delegation',
+          scope: PAIRING_SCOPE_PRESETS.delegation.join(' '),
+          viewerCanRevoke: true,
+        }),
+      ];
+      state.fetch.mockResolvedValueOnce(ok());
+      renderDevices();
+      expect(screen.getByText('Incoming Station · Delegation')).toBeTruthy();
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Change access for Studio' }),
+      );
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Revoke access for Studio' }),
+      );
+      const confirm = await screen.findByRole('alertdialog');
+      expect(confirm.textContent).toContain(
+        'sending Station keeps its saved connection',
+      );
+      expect(state.fetch).not.toHaveBeenCalled();
+      fireEvent.click(
+        within(confirm).getByRole('button', { name: 'Revoke access' }),
+      );
+      await waitFor(() =>
+        expect(state.fetch).toHaveBeenCalledWith(
+          'https://studio.example.test:3141/api/pairing/devices/d1',
+          expect.objectContaining({
+            method: 'DELETE',
+            requestScope: {
+              apiBase: 'https://studio.example.test:3141',
+              authorityKey: 'a',
+            },
+          }),
+        ),
+      );
+    });
+
+    it('drops the incoming grant confirmation when the receiver sign-in changes', async () => {
+      state.devices = [
+        device({ name: 'Studio', kind: 'delegation', viewerCanRevoke: true }),
+      ];
+      const { refresh } = renderDevices();
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Change access for Studio' }),
+      );
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Revoke access for Studio' }),
+      );
+      expect(await screen.findByRole('alertdialog')).toBeTruthy();
+      state.authorityKey = 'b';
+      refresh();
+      expect(screen.queryByRole('alertdialog')).toBeNull();
+      expect(state.fetch).not.toHaveBeenCalled();
+    });
+
+    it('dismisses incoming Station edits and confirmation when permission is lost during a resize', async () => {
+      const peer = device({
+        name: 'Studio',
+        kind: 'delegation',
+        scope: PAIRING_SCOPE_PRESETS.delegation.join(' '),
+        viewerCanRevoke: true,
+        viewerCanRename: false,
+      });
+      state.devices = [peer];
+      const { refresh } = renderDevices();
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Change access for Studio' }),
+      );
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Revoke access for Studio' }),
+      );
+      expect(await screen.findByRole('alertdialog')).toBeTruthy();
+
+      state.devices = [{ ...peer, viewerCanRevoke: false }];
+      state.isMobile = true;
+      refresh();
+      expect(screen.queryByRole('table')).toBeNull();
+      expect(screen.queryByRole('alertdialog')).toBeNull();
+      expect(
+        screen.getByText('Ask the operator to revoke this Station’s access.'),
+      ).toBeTruthy();
+      expect(
+        screen.queryByRole('button', { name: /access for Studio/ }),
+      ).toBeNull();
+      state.devices = [peer];
+      refresh();
+      expect(
+        screen.getByRole('button', { name: 'Change access for Studio' }),
+      ).toBeTruthy();
+      expect(screen.queryByRole('alertdialog')).toBeNull();
+      expect(state.fetch).not.toHaveBeenCalled();
     });
 
     it('removes through the existing revoke route, only after a confirmation that names the device', async () => {

@@ -1,6 +1,7 @@
 /** @vitest-environment jsdom */
 
 import { agentId } from '@kontourai/station-contracts/agent-identity';
+import { environmentId } from '@kontourai/station-contracts/execution-target';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
@@ -104,6 +105,26 @@ describe('delegateOrchestrationTask per-invocation authority (#480 review)', () 
       prompt: 'Ship it',
       target: { environment: { kind: 'current' }, agent: 'codex' },
       parentTaskId: 'parent:1',
+    });
+  });
+
+  test('passes the reviewed saved connection version to the sender', async () => {
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(delegationSuccess());
+    vi.stubGlobal('fetch', fetchMock);
+    await delegateOrchestrationTask({
+      apiBase: HOME_A,
+      prompt: 'Run on peer',
+      expectedPeerUpdatedAt: 42,
+      target: {
+        environment: { kind: 'saved', id: environmentId('studio') },
+        agent: agentId('codex'),
+      },
+    });
+    expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toMatchObject({
+      expectedPeerUpdatedAt: 42,
+      target: { environment: { kind: 'saved', id: 'studio' } },
     });
   });
 

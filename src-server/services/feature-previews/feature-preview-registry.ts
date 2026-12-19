@@ -163,7 +163,7 @@ export class FeaturePreviewRegistry {
       id: 'station-fleet-dashboard',
       label: 'Station Fleet',
       description:
-        'See connection health and available activity for this Station and its enrolled execution hosts.',
+        'Compare connected Stations for Project tasks. Set how many incoming tasks can run at once or pause new work.',
     });
     this.rememberConsumer({
       id: 'navigation-history',
@@ -194,12 +194,6 @@ export class FeaturePreviewRegistry {
       label: 'Apps library',
       description:
         'Browse, search and personalize your Boards in an app launcher.',
-    });
-    this.rememberConsumer({
-      id: 'chat-apps',
-      label: 'Chat apps',
-      description:
-        'Show integration capability status and Task write-back history.',
     });
     this.rememberConsumer({
       id: 'native-attention-badge',

@@ -20,6 +20,7 @@ const state = vi.hoisted(() => ({
   connections: {} as Record<string, unknown>,
   health: {} as Record<string, unknown>,
   fetch: vi.fn(),
+  checkAddress: vi.fn(),
   config: {} as Record<string, unknown>,
   update: {} as Record<string, unknown>,
   mutate: vi.fn(),
@@ -32,7 +33,10 @@ vi.mock('@kontourai/station-connect', async (importOriginal) => ({
 }));
 vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@kontourai/station-sdk')>()),
-  authenticatedFetch: (...args: unknown[]) => state.fetch(...args),
+  authenticatedFetch: (url: string, init: RequestInit) =>
+    url.endsWith('/api/pairing/endpoint-check')
+      ? state.checkAddress(url, init)
+      : state.fetch(url, init),
   useConfigQuery: () => state.config,
   useUpdateConfigMutation: () => state.update,
 }));
@@ -150,14 +154,15 @@ beforeEach(() => {
   };
 });
 
-afterEach(() => {
-  // Abort pending route reads before resetting the next test's fetch history.
+afterEach(async () => {
   cleanup();
   vi.unstubAllGlobals();
+  await vi.dynamicImportSettled();
   addRoute.mockClear();
   removeRoute.mockClear();
   recheck.mockClear();
   state.fetch.mockReset();
+  state.checkAddress.mockReset();
   state.mutate.mockReset();
 });
 
@@ -313,23 +318,15 @@ describe('StationRoutesSection', () => {
     expect(recheck).not.toHaveBeenCalled();
   });
 
-  async function openGuide() {
+  function openGuide() {
     renderPanel(station());
-    // The routes read loads its contract lazily; let it finish so it cannot
-    // consume a one-shot fetch answer meant for the address check.
-    await waitFor(() =>
-      expect(state.fetch).toHaveBeenCalledWith(
-        `${lan.url}/api/system/routes`,
-        expect.anything(),
-      ),
-    );
     fireEvent.click(
       screen.getByRole('button', { name: 'Set up remote access' }),
     );
   }
 
-  it('explains the selected path and keeps setup detail folded until requested', async () => {
-    await openGuide();
+  it('explains the selected path and keeps setup detail folded until requested', () => {
+    openGuide();
     expect(
       screen.getByRole('radio', { name: 'Tailscale', checked: true }),
     ).toBeTruthy();
@@ -356,7 +353,7 @@ describe('StationRoutesSection', () => {
   });
 
   it('checks the HTTPS address through the current Station and waits for explicit save', async () => {
-    await openGuide();
+    openGuide();
     const endpoint = 'https://remote.example';
     fireEvent.click(screen.getByRole('radio', { name: 'Cloudflare' }));
     expect(screen.getByText(/Cloudflare can read/)).toBeTruthy();
@@ -375,13 +372,13 @@ describe('StationRoutesSection', () => {
           .hasAttribute('disabled'),
       ).toBe(true);
     }
-    state.fetch.mockResolvedValueOnce(
+    state.checkAddress.mockResolvedValueOnce(
       Response.json({ endpoint, result: 'same-station' }),
     );
     fireEvent.change(field, { target: { value: `${endpoint}/` } });
     fireEvent.click(screen.getByRole('button', { name: 'Check address' }));
     const save = await screen.findByRole('button', { name: 'Save route' });
-    expect(state.fetch).toHaveBeenLastCalledWith(
+    expect(state.checkAddress).toHaveBeenCalledExactlyOnceWith(
       `${lan.url}/api/pairing/endpoint-check`,
       expect.objectContaining({
         method: 'POST',
@@ -410,8 +407,10 @@ describe('StationRoutesSection', () => {
   ] as const)(
     'keeps a %s answer for %s out of the route list',
     async (result, endpoint, message) => {
-      await openGuide();
-      state.fetch.mockResolvedValueOnce(Response.json({ endpoint, result }));
+      openGuide();
+      state.checkAddress.mockResolvedValueOnce(
+        Response.json({ endpoint, result }),
+      );
       fireEvent.change(screen.getByLabelText('Station HTTPS address'), {
         target: { value: 'https://remote.example' },
       });
@@ -423,9 +422,9 @@ describe('StationRoutesSection', () => {
   );
 
   it('keeps a checked address editable when storage declines it', async () => {
-    await openGuide();
+    openGuide();
     const endpoint = 'https://remote.example';
-    state.fetch.mockResolvedValueOnce(
+    state.checkAddress.mockResolvedValueOnce(
       Response.json({ endpoint, result: 'same-station' }),
     );
     fireEvent.change(screen.getByLabelText('Station HTTPS address'), {
@@ -441,9 +440,9 @@ describe('StationRoutesSection', () => {
 
   it('allows checking without offering to modify a fixed profile', async () => {
     state.connections.addRoute = undefined;
-    await openGuide();
+    openGuide();
     const endpoint = 'https://remote.example';
-    state.fetch.mockResolvedValueOnce(
+    state.checkAddress.mockResolvedValueOnce(
       Response.json({ endpoint, result: 'same-station' }),
     );
     fireEvent.change(screen.getByLabelText('Station HTTPS address'), {
@@ -457,17 +456,17 @@ describe('StationRoutesSection', () => {
   });
 
   it('retires the old check on edit and keeps relay enrollment separate', async () => {
-    await openGuide();
+    openGuide();
     const input = screen.getByLabelText('Station HTTPS address');
     let answer!: (response: Response) => void;
-    state.fetch.mockReturnValueOnce(
+    state.checkAddress.mockReturnValueOnce(
       new Promise<Response>((resolve) => {
         answer = resolve;
       }),
     );
     fireEvent.change(input, { target: { value: 'https://first.example' } });
     fireEvent.click(screen.getByRole('button', { name: 'Check address' }));
-    const signal = state.fetch.mock.calls.at(-1)?.[1].signal;
+    const signal = state.checkAddress.mock.calls.at(-1)?.[1].signal;
     fireEvent.change(input, { target: { value: 'https://next.example' } });
     expect(signal.aborted).toBe(true);
     await act(async () => {
@@ -489,14 +488,14 @@ describe('StationRoutesSection', () => {
     expect(addRoute).not.toHaveBeenCalled();
   });
 
-  it('explains a managed restriction without offering setup', async () => {
+  it('explains a managed restriction without offering setup', () => {
     state.refusal = 'Remote connections are disabled by your organization.';
-    await openGuide();
+    openGuide();
     expect(screen.getByText(state.refusal)).toBeTruthy();
     expect(screen.queryByRole('combobox')).toBeNull();
   });
 
-  it('renders nothing while the preview is off', async () => {
+  it('renders nothing and requests no routes while both previews are off', async () => {
     state.preview = false;
     const { container } = renderPanel(station());
     await vi.dynamicImportSettled();

@@ -1,0 +1,7 @@
+{
+  "revision": "2878e3e9c1a4f43928b51c60ce749e9d193a6438",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"#2901: the only plugins.md change is a note that the layout slug portable is reserved for Kit panes. The getting-started guide's plugin statements (Apps > Library loading, plugin-served skills, installed plugin reads) do not depend on layout slugs or pane ids, so no prose change.","inputs":["docs/user/getting-started.md","docs/guides/plugins.md"]}
+  ]
+}

@@ -41,6 +41,18 @@ and embeds the result. The server accepts up to 1 MiB of decoded file
 bytes, 4,096 pixels per side and 16 million pixels total. It checks the
 signature, headers and dimensions. The browser decodes the pixels.
 
+## Motion
+
+Choose **Appearance → Layout and motion → Motion**. **System** follows your device.
+Choose **Reduced** to limit movement throughout Station. With the
+**Notification inbox** preview enabled, **Expressive** adds a spring to
+arriving alerts and a fading ring around a success checkmark. Your device’s
+reduced-motion setting takes priority in every mode.
+
+Use **Try an alert** in **Settings → Notifications** to see your choice.
+The motion setting follows your account. How often alerts appear is set on
+each device.
+
 ## Text size and fonts
 
 **Text size** (90%, 100%, 110% or 125%), **Interface font** and **Code font**
