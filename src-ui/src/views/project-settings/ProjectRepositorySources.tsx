@@ -9,6 +9,7 @@ import {
   useProjectResolutionQuery,
 } from '@kontourai/station-sdk';
 import type { ApiRequestScope } from '@kontourai/station-sdk/client';
+import { isProjectIdentityNotPrepared } from '@kontourai/station-sdk/project-identity';
 import { useState } from 'react';
 import { Button } from '../../components/Button';
 import { ForgeMark, forgeForHost } from '../../components/icons/ForgeMark';
@@ -16,6 +17,7 @@ import { CheckGlyph, ExternalLinkGlyph } from '../../components/icons/Glyph';
 import { StationPath } from '../../components/StationPath';
 import { Empty, ErrorState, SkeletonList } from '../../components/state';
 import { Tag } from '../../components/Tag';
+import { stationViewReadQueryOptions } from '../../lib/queryDefaults';
 import { errorText } from '../../utils/errorText';
 import { ProjectRepositoryAccess } from './ProjectRepositoryAccess';
 
@@ -54,7 +56,16 @@ export function ProjectRepositorySources({
     requestScope: authority,
     requireRequestScope: true,
     expectedProjectId: projectId,
+    // A Project created before portable identity has no record: the server
+    // answers a verified not-prepared 404, the defined compatibility state.
+    // Asking again cannot change that, and a retry only moved the section a
+    // second later, from its placeholder to a failure it was not.
+    retry: (failureCount, error) =>
+      !isProjectIdentityNotPrepared(error) &&
+      stationViewReadQueryOptions.retry(failureCount, error),
   });
+  const notPrepared =
+    identity.isError && isProjectIdentityNotPrepared(identity.error);
   const resolution = useProjectResolutionQuery(slug, {
     requestScope: authority,
     requireRequestScope: true,
@@ -92,7 +103,7 @@ export function ProjectRepositorySources({
           </Button>
         )}
       </div>
-      {identity.isError && (
+      {identity.isError && !notPrepared && (
         <ErrorState
           variant="compact"
           title="Couldn't load repositories"
@@ -117,7 +128,15 @@ export function ProjectRepositorySources({
         />
       )}
       {!manifest ? (
-        !identity.isError && <SkeletonList count={2} />
+        notPrepared ? (
+          <Empty
+            variant="compact"
+            label="No repositories recorded"
+            description="This Project works from its folder. Repositories are recorded once the Project is prepared."
+          />
+        ) : (
+          !identity.isError && <SkeletonList count={2} />
+        )
       ) : !manifest.repos.length ? (
         <Empty
           variant="compact"

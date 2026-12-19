@@ -1380,10 +1380,13 @@ function ProjectRoomSession({
         {followControl}
       </section>
     );
+  // Every settled room (opened or not) shows its channel header, so the
+  // loading one does too: a header that arrived with the room moved the
+  // section and everything under it.
   if (!view)
     return (
       <section className={roomClass} aria-label="Project room">
-        {phone && channelHeader()}
+        {channelHeader()}
         <SkeletonBlock count={2} label="Loading room" />
       </section>
     );
