@@ -39,9 +39,26 @@
 <p>Choosing a background starts a preview. Select <strong>Keep</strong> within 20 seconds, or use <strong>Discard</strong> or Escape to restore the previous look. This changes your appearance on this Station without editing a saved library copy. You can also choose a background while editing a custom theme.</p>
 <p>The picture extends across the chat list, conversation and inline details. With your own picture, Station puts your theme’s colors behind replies, inbox rows and chat details so a bright or dark patch stays clear of the text. You can still see the image between rows. Menus and sheets keep their own surface. Station hides pictures and scenes in forced colors and higher contrast modes. Backgrounds pause during approvals.</p>
 <p>The browser scales uploads to 1,920 pixels on the longest side if needed and embeds the result. The server accepts up to 1 MiB of decoded file bytes, 4,096 pixels per side and 16 million pixels total. It checks the signature, headers and dimensions. The browser decodes the pixels.</p>
-<h2 id="motion">Motion</h2>
-<p>Choose <strong>Appearance → Layout and motion → Motion</strong>. <strong>System</strong> follows your device. Choose <strong>Reduced</strong> to limit movement throughout Station. With the <strong>Notification inbox</strong> preview enabled, <strong>Expressive</strong> adds a spring to arriving alerts and a fading ring around a success checkmark. Your device’s reduced-motion setting takes priority in every mode.</p>
-<p>Use <strong>Try an alert</strong> in <strong>Settings → Notifications</strong> to see your choice. The motion setting follows your account. How often alerts appear is set on each device.</p>
+<h2 id="layout-and-motion">Layout and motion</h2>
+<p>These choices are under <strong>Layout and motion</strong> on the Appearance page. When you are signed in, they are saved to your account on this Station. Otherwise they are saved on this device.</p>
+<ul>
+<li><strong>Density</strong>: <strong>Comfortable</strong> (the default) or <strong>Compact</strong>, which uses smaller text and tighter spacing.
+</li>
+<li><strong>Motion</strong>: <strong>System</strong> (the default) follows your device. <strong>Reduced</strong> limits movement throughout Station. <strong>Expressive</strong> adds more movement:
+<ul>
+<li>A new page slides gently into place, and Back slides the other way.
+</li>
+<li>Dialogs, sheets and menus fade in and out, and pop-up notifications slide in. Closing never makes you wait: the dialog is gone at once, and you can keep working while its fading image disappears.
+</li>
+<li>With the <strong>Notification inbox</strong> preview enabled, arriving alerts get a spring and a success checkmark gets a fading ring.
+</li>
+</ul>
+</li>
+<li><strong>Answer width</strong>: <strong>Narrow</strong>, <strong>Wide</strong> (the default) or <strong>Full</strong> sets how wide replies are in chat.
+</li>
+</ul>
+<p>Your device’s reduced-motion setting takes priority in every mode. When your device reduces motion, the Motion row says so and Expressive adds nothing. A browser without support for page transitions, such as the Linux desktop app on a system with an older WebKit, changes pages without the slide.</p>
+<p>Use <strong>Try an alert</strong> in <strong>Settings → Notifications</strong> to see your choice. How often alerts appear is set on each device.</p>
 <h2 id="text-size-and-fonts">Text size and fonts</h2>
 <p><strong>Text size</strong> (90%, 100%, 110% or 125%), <strong>Interface font</strong> and <strong>Code font</strong> sit under <strong>Text</strong>. They are saved on this device only, never on your account or this Station, because a font installed here may not be installed elsewhere.</p>
 <ul>
