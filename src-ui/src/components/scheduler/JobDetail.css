@@ -51,9 +51,36 @@
 }
 
 .schedule__detail-logs-wrap {
+  container: schedule-logs / inline-size;
   padding: var(--k-space-2) var(--k-space-3);
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
+}
+
+/* Duration, Missed and Type have their own columns while the table has room.
+   In a narrow table (a phone, or a narrow pane) they leave their columns and
+   stand under Started at, so no column is cut off; Output stays pinned at the
+   trailing edge. Sized by the table's own room, not the viewport, so the
+   component needs no page breakpoint. */
+.schedule__log-stacked {
+  display: none;
+}
+
+@container schedule-logs (max-width: 34rem) {
+  .schedule__logs .schedule__log-secondary {
+    display: none;
+  }
+
+  .schedule__log-stacked {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--k-space-3);
+    margin-top: var(--k-space-1);
+  }
+
+  .schedule__log-stacked-label {
+    color: var(--k-text-muted);
+  }
 }
 
 .schedule__log-status--idle {

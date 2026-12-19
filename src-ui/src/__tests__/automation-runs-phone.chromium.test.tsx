@@ -9,6 +9,9 @@
  * #5776: a run that opens its chat is a link row. On a phone the whole row is
  *   the link, with a trailing chevron and no separate link text; on a desktop
  *   the link reads as its words.
+ * #5777: a file-output automation's run table keeps every column in reach at
+ *   360px: Duration, Missed and Type stand under Started at, and Output stays
+ *   pinned and fully on screen.
  */
 import { resolve } from 'node:path';
 import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
@@ -145,6 +148,7 @@ function runsCard(subject: SchedulerJob): string {
 }
 
 let chatCard = '';
+let fileCard = '';
 
 beforeAll(() => {
   state.runs = [
@@ -161,6 +165,25 @@ beforeAll(() => {
     ),
   ];
   chatCard = runsCard(job());
+  state.runs = [
+    run(
+      'f1',
+      '2026-11-20T15:00:00.000Z',
+      { outputRef: { kind: 'file', id: 'out-1' } },
+      { runTarget: undefined, missedCount: 2 },
+    ),
+    run(
+      'f2',
+      '2026-11-19T15:00:00.000Z',
+      {
+        attempt: 2,
+        maxAttempts: 3,
+        outputRef: { kind: 'file', id: 'out-2' },
+      },
+      { runTarget: undefined, manual: true },
+    ),
+  ];
+  fileCard = runsCard(job({ target: undefined }));
 });
 
 const THEMES = ['light', 'dark'] as const;
@@ -297,6 +320,79 @@ describe.skipIf(!chromiumAvailable)('the Runs card, measured', () => {
           await page.close();
         }
       });
+
+      test(`on a phone the run table keeps every column in reach (${theme}, ${width}px)`, async () => {
+        const page = await open(fileCard, width, theme);
+        try {
+          const m = await page.evaluate(() => {
+            const wrap = document.querySelector(
+              '.schedule__detail-logs-wrap',
+            ) as HTMLElement;
+            const wrapBox = wrap.getBoundingClientRect();
+            const secondaryShown = [
+              ...document.querySelectorAll('.schedule__log-secondary'),
+            ].filter(
+              (cell) => getComputedStyle(cell).display !== 'none',
+            ).length;
+            const rows = [...document.querySelectorAll('tr[data-run-id]')].map(
+              (row) => {
+                const stacked = row.querySelector(
+                  '.schedule__log-stacked',
+                ) as HTMLElement;
+                const stackedBox = stacked.getBoundingClientRect();
+                const started = row
+                  .querySelector('.schedule__log-started')!
+                  .getBoundingClientRect();
+                const output = [...row.querySelectorAll('button')]
+                  .find((button) => button.textContent === 'Output')!
+                  .getBoundingClientRect();
+                return {
+                  stacked: stacked.textContent ?? '',
+                  stackedShown: getComputedStyle(stacked).display !== 'none',
+                  stackedInside:
+                    stackedBox.left >= wrapBox.left - 0.5 &&
+                    stackedBox.right <= wrapBox.right + 0.5 &&
+                    stackedBox.width > 0,
+                  underStart:
+                    stackedBox.top >= started.top &&
+                    stackedBox.left >= started.left - 0.5 &&
+                    stackedBox.right <= started.right + 0.5,
+                  outputInside:
+                    output.left >= wrapBox.left - 0.5 &&
+                    output.right <= wrapBox.right + 0.5 &&
+                    output.right <= window.innerWidth,
+                };
+              },
+            );
+            return {
+              secondaryShown,
+              rows,
+              wrapScrolls: wrap.scrollWidth > wrap.clientWidth,
+              pageScrolls:
+                document.documentElement.scrollWidth > window.innerWidth,
+            };
+          });
+          expect(m.secondaryShown).toBe(0);
+          expect(m.pageScrolls).toBe(false);
+          // Nothing is left past the table's edge to scroll to.
+          expect(m.wrapScrolls).toBe(false);
+          expect(m.rows).toHaveLength(2);
+          for (const row of m.rows) {
+            expect(row.stackedShown).toBe(true);
+            expect(row.stackedInside).toBe(true);
+            expect(row.underStart).toBe(true);
+            expect(row.outputInside).toBe(true);
+          }
+          // Newest first: the manual retry, then the scheduled run.
+          expect(m.rows[0]!.stacked).toMatch(/Duration\s+2 min/);
+          expect(m.rows[0]!.stacked).toMatch(/Missed\s+-/);
+          expect(m.rows[0]!.stacked).toMatch(/Type\s+manual \(retry 1\/2\)/);
+          expect(m.rows[1]!.stacked).toMatch(/Missed\s+2/);
+          expect(m.rows[1]!.stacked).toMatch(/Type\s+cron/);
+        } finally {
+          await page.close();
+        }
+      });
     }
 
     test(`on a desktop the run link reads as its words (${theme}, 1440px)`, async () => {
@@ -329,6 +425,31 @@ describe.skipIf(!chromiumAvailable)('the Runs card, measured', () => {
         expect(m.glyphOpens).toBe(false);
       } finally {
         await chat.close();
+      }
+    });
+
+    test(`on a desktop the run table keeps its columns (${theme}, 1440px)`, async () => {
+      const file = await open(fileCard, 1440, theme);
+      try {
+        const m = await file.evaluate(() => ({
+          headers: [...document.querySelectorAll('.schedule__logs th')]
+            .filter((th) => getComputedStyle(th).display !== 'none')
+            .map((th) => th.textContent),
+          stacked: [...document.querySelectorAll('.schedule__log-stacked')].map(
+            (span) => getComputedStyle(span).display,
+          ),
+        }));
+        expect(m.headers).toEqual([
+          'Started at',
+          'Status',
+          'Duration',
+          'Missed',
+          'Type',
+          '',
+        ]);
+        expect(m.stacked).toEqual(['none', 'none']);
+      } finally {
+        await file.close();
       }
     });
   }
