@@ -123,6 +123,23 @@ function approvedHead(reviews, maintainers, pullHead) {
   );
 }
 
+/**
+ * A designated maintainer's comment `first-paint-approved <head SHA>` approves
+ * that exact head. It stands in for an approving review, which GitHub refuses
+ * a pull request's own author, so a sole maintainer can approve their own
+ * change. Naming the full SHA keeps the approval bound to one head: a later
+ * push needs a fresh comment.
+ */
+const APPROVAL_COMMENT = /^\s*first-paint-approved\s+([a-f0-9]{40})\s*$/i;
+
+export function commentApprovedHead(comments, maintainers, pullHead) {
+  return comments.some((comment) => {
+    const login = comment.user?.login?.toLowerCase();
+    const head = comment.body?.match(APPROVAL_COMMENT)?.[1]?.toLowerCase();
+    return maintainers.has(login) && head === pullHead;
+  });
+}
+
 function eligiblePull(pull, number, repository) {
   return (
     pull.number === number &&
@@ -165,7 +182,15 @@ export async function readFirstPaintApproval(env, git) {
 
   // GitHub returns pull reviews in chronological order.
   const reviews = await allGitHubRecords(`pulls/${number}/reviews`, env);
-  if (!approvedHead(reviews, maintainers, pullHead)) return false;
+  if (
+    !approvedHead(reviews, maintainers, pullHead) &&
+    !commentApprovedHead(
+      await allGitHubRecords(`issues/${number}/comments`, env),
+      maintainers,
+      pullHead,
+    )
+  )
+    return false;
 
   return pr || isQueuedHead(number, pullHead, event.merge_group, env);
 }
