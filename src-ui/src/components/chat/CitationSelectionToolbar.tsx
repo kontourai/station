@@ -216,7 +216,7 @@ export function CitationSelectionToolbar({
   return (
     <FloatingCiteToolbar
       rect={candidate.rect}
-      preferBelow={false}
+      preferBelow={coarse}
       onDismiss={done}
     >
       <Button
