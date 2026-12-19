@@ -8,8 +8,10 @@ import {
   requiredPairingScope,
 } from '../../security/pairing-route-scopes.js';
 import {
+  type CredentialMintKind,
   type CurrentRuntimeRequestPrincipalSecurity,
   getRuntimeAuthenticatedRequestPrincipal,
+  isDesktopOperatorMintKind,
   runtimeRequestPrincipalMayAccessHttpRoute,
 } from '../../security/runtime-request-security.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../services/identity/principal-resolver.js';
@@ -29,9 +31,7 @@ export interface RuntimeAttentionRouteDependencies {
     /** The pairing service's own answers, which the decision rules read. */
     credentialMayManagePairing?(credential: string): boolean;
     credentialLocality?(credential: string): 'home-possession' | undefined;
-    credentialMintKind?(
-      credential: string,
-    ): 'local-grant' | 'ui-bootstrap' | undefined;
+    credentialMintKind?(credential: string): CredentialMintKind | undefined;
   };
   stationControlDispatchScope: StationControlDispatchScope | undefined;
   /** Absent on a hosted Station, which composes no pull request feedback. */
@@ -188,7 +188,7 @@ export function runtimePairingDecisionFor(
         device &&
         principal.locality === 'home-possession' &&
         security.credentialLocality?.(credential) === 'home-possession' &&
-        (security.credentialMintKind?.(credential) === 'local-grant' ||
+        (isDesktopOperatorMintKind(security.credentialMintKind?.(credential)) ||
           hostBrowser),
       ownerDevice:
         device &&

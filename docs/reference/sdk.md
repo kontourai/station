@@ -1332,13 +1332,21 @@ entry in `shared` and recheck the current account before and after reads.
    `available` event, keep presence hidden.
 2. On `available` or `changed`, call
    `readProjectSharedTaskPresence(apiBase, shared, { principalId, signal })`.
-   Render `people` as other visible participants. Offer the `selfLabel` for
-   review only if `canPublish` is true.
+   Render `people` as other visible participants. Show typing only for
+   entries with `typing: true`. Offer the `selfLabel` for review only if
+   `canPublish` is true.
 3. After explicit confirmation, call
    `changeProjectSharedTaskPresence(apiBase, shared, action, { principalId, signal })`.
    Use [show, renew and hide](api.md#shared-task-presence) for one visit.
    Discard the lease on departure, loss of access or a changed generation.
-4. Clear the roster on `unavailable`, disconnect or failed validation.
+4. Offer a separate unchecked typing choice each visit only with
+   `canType: true`. The SDK requests typing support automatically. Older
+   hosts omit the field. After opt-in and a successful `show`, pass
+   `{ command: 'typing', generation, visitId, leaseId, sequence, typing }`
+   to the same change method. Increase `sequence` for every signal,
+   including stops. Never attach a draft. Stop on blur or opt-out and keep
+   renewing the visible visit independently.
+5. Clear the roster on `unavailable`, disconnect or failed validation.
    A reconnect can refresh the list. Only a new confirmation may show the guest.
 
 The [client](../../packages/sdk/src/client/shared-task-presence.ts) rejects a
@@ -1379,7 +1387,12 @@ Task identity, current actor ID and publication options. Preserve the exact
 `taskCreatedAt` from the shared Task. The client rejects an invalid publication
 UUID or noncanonical creation time before reading any requests. Each
 `PendingSharedTaskRoomRequest` carries the withdrawal preconditions, publication,
-Agent, model and status. It omits prompts, Brief text and selected answers.
+Agent, model, status and `target`. It omits prompts, Brief text and answer
+text. A new question has target `'new-thread'`. A follow-up has a
+`SharedResultRef` when its single verified source belongs to the destination
+thread, otherwise `'thread'`. Match the entire reference against the current
+publication list before displaying an answer number. Pass the original
+status back unchanged for withdrawal.
 
 | Status | Available action |
 | --- | --- |
@@ -6079,6 +6092,14 @@ ID in `rootIds` for a direct record search. Check that the current Station offer
 and enables the preview before sending this option. Older hosts can ignore
 unknown options and use an embedding connection. A direct response reports
 `index.mode === 'local'`, `index.skippedRoots` and `index.scanLimitReached`.
+
+For a file graph, pass `expectedRegistrationId` and the active `requestScope`
+to `getKnowledgeGraph` or `useKnowledgeGraphQuery`. The client rejects a
+missing or changed registration in the response, including on older hosts.
+The hook separates pinned results by authority and registration. Show
+`partial` when present and true. `edgesTruncated` indicates the link limit
+was reached. A missing edge can also reflect a record scan limit.
+
 For `markdown-folder`, pass `validateKnowledgeRoot`’s `folderIdentity` back
 as `expectedFolderIdentity` to `createKnowledgeRoot` with the same path.
 If the folder changes, check it again before connecting. Use direct search. Show `index.incompleteRoots` when

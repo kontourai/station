@@ -42,6 +42,9 @@ type Lease = {
   label: string;
   publicKey: string;
   expires: number;
+  sequence: number;
+  typingUntil?: number;
+  timer?: ReturnType<typeof setTimeout>;
   current(): boolean;
 };
 
@@ -152,13 +155,46 @@ export function createSharedTaskPresence(ports: PresencePorts) {
     stopWhenIdle();
   }
 
+  // A lease expires independently of typing. Timer closures retain no request.
+  function clearTyping(lease: Lease) {
+    clearTimeout(lease.timer);
+    delete lease.timer;
+    delete lease.typingUntil;
+  }
+
+  function typing(
+    key: string,
+    lease: Lease,
+    sequence: number,
+    active: boolean,
+  ) {
+    clearTyping(lease);
+    lease.sequence = sequence;
+    if (active) {
+      lease.typingUntil = performance.now() + 5_000;
+      lease.timer = setTimeout(() => {
+        if (lease.sequence !== sequence || !lease.typingUntil) return;
+        clearTyping(lease);
+        if (enabled()) wake(key, true);
+      }, 5_000);
+      lease.timer.unref?.();
+    }
+    wake(key, true);
+  }
+
   function prune(key: string) {
     const leases = visits.get(key);
     const now = performance.now();
     if (!leases) return false;
     const departed = new Set<string>();
+    let stopped = false;
     for (const lease of leases) {
-      if (lease.expires <= now || !safe(lease.current)) {
+      const expired = lease.expires <= now || !safe(lease.current);
+      if (lease.typingUntil && (expired || lease.typingUntil <= now)) {
+        clearTyping(lease);
+        stopped = true;
+      }
+      if (expired) {
         departed.add(lease.principalId);
         leases.delete(lease);
         leaseCount--;
@@ -167,10 +203,12 @@ export function createSharedTaskPresence(ports: PresencePorts) {
     if (!leases.size) visits.delete(key);
     for (const lease of leases) departed.delete(lease.principalId);
     stopWhenIdle();
-    return departed.size > 0;
+    return stopped || departed.size > 0;
   }
 
   function reset() {
+    for (const leases of visits.values())
+      for (const lease of leases) clearTyping(lease);
     visits.clear();
     leaseCount = 0;
     for (const observers of watchers.values())
@@ -279,6 +317,16 @@ export function createSharedTaskPresence(ports: PresencePorts) {
     const generation = `${token.slice(0, 8)}-${token.slice(8, 12)}-4${token.slice(13, 16)}-8${token.slice(17, 20)}-${token.slice(20, 32)}`;
     const canPublish = () => ports.mayAccess(request, 'POST', slug, task.id);
 
+    const supportsTyping = request.headers.get('X-Station-Typing') === '1';
+    const canType = () =>
+      supportsTyping &&
+      canPublish() &&
+      admitted(
+        target,
+        ports.access.admit(request, task.id, 'discuss'),
+        revision,
+      );
+
     function snapshot(leaseId?: string): ProjectSharedTaskPresence | undefined {
       if (!current()) return;
       if (prune(key)) wake(key, true);
@@ -290,13 +338,18 @@ export function createSharedTaskPresence(ports: PresencePorts) {
         )
       )
         return;
-      const people = new Map<string, { key: string; label: string }>();
+      const people = new Map<
+        string,
+        ProjectSharedTaskPresence['people'][number]
+      >();
       for (const lease of visits.get(key) ?? []) {
-        if (lease.principalId !== principalId && !people.has(lease.principalId))
-          people.set(lease.principalId, {
-            key: lease.publicKey,
-            label: lease.label,
-          });
+        if (lease.principalId === principalId) continue;
+        const person = people.get(lease.principalId) ?? {
+          key: lease.publicKey,
+          label: lease.label,
+        };
+        if (supportsTyping && lease.typingUntil) person.typing = true;
+        people.set(lease.principalId, person);
       }
       const publish = canPublish();
       if (
@@ -309,6 +362,7 @@ export function createSharedTaskPresence(ports: PresencePorts) {
         shareId,
         generation,
         canPublish: publish,
+        ...(canType() ? { canType: true as const } : {}),
         ...(publish ? { selfLabel: label } : {}),
         people: [...people.values()],
         ...(leaseId ? { leaseId } : {}),
@@ -369,6 +423,7 @@ export function createSharedTaskPresence(ports: PresencePorts) {
             publicKey: mine[0]?.publicKey ?? randomUUID(),
             label,
             current: detached,
+            sequence: 0,
             expires: performance.now() + 30_000,
           };
           leases.add(lease);
@@ -379,11 +434,18 @@ export function createSharedTaskPresence(ports: PresencePorts) {
           return snapshot(lease.leaseId);
         }
         if (!visit || command.leaseId !== visit.leaseId) return;
+        if (command.command === 'typing') {
+          if (!canType() || command.sequence <= visit.sequence) return;
+          typing(key, visit, command.sequence, command.typing);
+          return snapshot(visit.leaseId);
+        }
         if (command.command === 'hide') {
+          const wasTyping = !!visit.typingUntil;
+          clearTyping(visit);
           leases.delete(visit);
           leaseCount--;
           if (!leases.size) visits.delete(key);
-          if (mine.length === 1) wake(key, true);
+          if (mine.length === 1 || wasTyping) wake(key, true);
           stopWhenIdle();
           return snapshot();
         }

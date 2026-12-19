@@ -1,0 +1,25 @@
+{
+  "revision": "bc77c3b3c0cba8f5ae6bb96d9512b2cb24951d88",
+
+  "notes": [
+    {"path":"docs/architecture/abstraction-review.md","note":"One sentence was added to the diagnostics note: with the pinned-local-host preview, host enrollment also mints home-possession locality. No setting, default or other statement on the page changed.","inputs":["docs/reference/config.md"]},
+
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"One sentence was added to the diagnostics note: with the pinned-local-host preview, host enrollment also mints home-possession locality. No setting, default or other statement on the page changed.","inputs":["docs/reference/config.md"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"One sentence was added to the diagnostics note: with the pinned-local-host preview, host enrollment also mints home-possession locality. No setting, default or other statement on the page changed.","inputs":["docs/reference/config.md"]},
+
+    {"path":"docs/design/automations.md","note":"One subsection was added under Credential transport and storage: Pinned local listener and host enrollment (preview). Existing sections, including the ones this page cites, are unchanged.","inputs":["docs/security/remote-access-threat-model.md"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"One section was added before Decide a pending paired-device request: Enroll a local client (preview). No existing endpoint description changed.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/design/terminal.md","note":"One section was added before Decide a pending paired-device request: Enroll a local client (preview). No existing endpoint description changed.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"One section was added before Decide a pending paired-device request: Enroll a local client (preview). No existing endpoint description changed.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"One row was added to the Feature previews table: pinned-local-host. No existing row or setting description changed.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"One row was added to the Feature previews table: pinned-local-host. No existing row or setting description changed.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"One row was added to the Feature previews table: pinned-local-host. No existing row or setting description changed.","inputs":["docs/user/settings.md"]}
+  ]
+}

@@ -214,7 +214,10 @@ route tests exercise two principals. Independent human use remains unverified.
 **Guest visibility.** The [presence preview](../reference/api.md#shared-task-presence)
 uses the same Project `view` action for observing and volunteering a label.
 Publishing also requires an approved participating browser and explicit
-confirmation for this visit. The signed account, Device grant, membership
+confirmation for this visit. A Viewer can show a label. Sharing typing
+also requires Project `discuss` and a live visible visit. The guest makes
+that choice separately each visit. A read-only observer can see both signals
+without publishing either. The signed account, Device grant, membership
 revision and publication must stay current. The roster excludes the reader
 and anyone who merely holds a role. Hiding a visit leaves the person's
 membership, messages and access to published work unchanged.

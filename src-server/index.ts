@@ -538,6 +538,7 @@ async function main() {
         port,
         host,
         process.env.STATION_STDOUT_HANDSHAKE === '1',
+        runtime.pinnedLocalHostEndpoint(),
       )
     ) {
       stdoutBrokenPipe = true;

@@ -226,7 +226,27 @@
 
     "src-server/services/knowledge/recall-postings.ts",
 
-    "src-server/services/knowledge/recall-precision.ts"
+    "src-server/services/knowledge/recall-precision.ts",
+
+    "src-ui/src/views/KnowledgeMap.tsx",
+
+    "src-ui/src/views/KnowledgeMap.css",
+
+    "src-ui/src/__tests__/KnowledgeConnectionView.test.tsx",
+
+    "src-server/routes/knowledge/knowledge-record-routes.ts",
+
+    "src-server/routes/knowledge/__tests__/knowledge-record.routes.test.ts",
+
+    "src-server/services/knowledge/source-graph.ts",
+
+    "src-server/services/knowledge/folder-links.ts",
+
+    "src-server/services/knowledge/__tests__/source-graph.test.ts",
+
+    "src-server/services/knowledge/__tests__/folder-links.test.ts",
+
+    "scripts/fixtures/knowledge-retrieval-missing.json"
   ],
 
   "checks": [

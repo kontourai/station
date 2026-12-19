@@ -80,6 +80,7 @@ export function SharedTaskHistoryRecord({
         : record.actor.label);
   return (
     <li
+      data-chat-message-key={record.sequence}
       className={`task-room-message${grouped ? ' task-room-message--grouped' : ''}`}
     >
       {!grouped && (
@@ -238,17 +239,7 @@ export function SharedTaskHistoryList<T extends HistoryRecord>({
       className="shared-task-history"
       aria-busy={pending || loadingEarlier || undefined}
     >
-      {hasEarlier && (
-        <Button
-          variant="ghost"
-          onClick={onLoadEarlier}
-          pending={loadingEarlier}
-        >
-          Load earlier messages
-        </Button>
-      )}
       {pending && <SkeletonList count={2} label="Loading messages" />}
-      {failure}
       {!pending && !failed && !records.length && (
         <Empty variant="compact" label={emptyLabel} />
       )}
@@ -266,6 +257,16 @@ export function SharedTaskHistoryList<T extends HistoryRecord>({
           ),
         )}
       </ol>
+      {failure}
+      {hasEarlier && !failed && (
+        <Button
+          variant="ghost"
+          onClick={onLoadEarlier}
+          pending={loadingEarlier}
+        >
+          Load more messages
+        </Button>
+      )}
     </div>
   );
 }

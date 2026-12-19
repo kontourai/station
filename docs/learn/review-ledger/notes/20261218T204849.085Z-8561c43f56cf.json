@@ -1,0 +1,7 @@
+{
+  "revision": "79177e120058f5dbe326d2faef3789c020e277aa",
+
+  "notes": [
+    {"path":"docs/reference/contracts.md","note":"Read the whole diff: readFreshCredentialFacts runs its lookups as the request arrived (pinned if the pinned listener recorded the request, with no scope otherwise). The facts it reads and returns, and the observation shape the contracts reference describes, are unchanged.","inputs":["src-server/services/identity/authority-observation.ts"]}
+  ]
+}

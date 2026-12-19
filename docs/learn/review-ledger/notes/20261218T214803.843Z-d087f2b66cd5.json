@@ -1,0 +1,7 @@
+{
+  "revision": "80a1e636f5f0d397634507d62a26b0d1cb9f525c",
+
+  "notes": [
+    {"path":"packages/contracts/AGENTS.md","note":"Checked after contracts.md documented the optional typing presence command. The contracts package rules on documenting public contract changes still apply and are followed.","inputs":["packages/contracts/AGENTS.md","docs/reference/contracts.md"]}
+  ]
+}

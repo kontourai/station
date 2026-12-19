@@ -23,11 +23,7 @@ import {
   SharedTaskHistoryList,
 } from '../../components/conversation/SharedTaskHistoryList';
 import { IconButton } from '../../components/IconButton';
-import {
-  ArrowLeftGlyph,
-  CloseGlyph,
-  RefreshGlyph,
-} from '../../components/icons/Glyph';
+import { CloseGlyph, RefreshGlyph } from '../../components/icons/Glyph';
 import { PageRow } from '../../components/PageRow';
 import {
   PageFrameActions,
@@ -36,9 +32,10 @@ import {
 } from '../../components/page-frame';
 import { StatusChip } from '../../components/StatusChip';
 import { Empty, SkeletonBlock, SkeletonList } from '../../components/state';
-import { Tabs, tabElementId, tabPanelElementId } from '../../components/Tabs';
 import { navigationStore } from '../../contexts/navigation-store';
-import { GuestTaskPresence } from './GuestTaskPresence';
+import { GuestNavigationActions } from './GuestNavigationActions';
+import { GuestTaskHistory } from './GuestTaskHistory';
+import { GuestTaskPresence, GuestTypingStatus } from './GuestTaskPresence';
 import { GuestTaskReply } from './GuestTaskReply';
 import {
   GuestAccountRequired,
@@ -91,6 +88,7 @@ export function GuestSharedTaskView({
   principalId,
   project,
   initialShareId,
+  discussion,
   accepted,
   onSelectShare,
   onScopeLost,
@@ -99,6 +97,7 @@ export function GuestSharedTaskView({
   principalId: string;
   project: { id: string; slug: string; name?: string };
   initialShareId?: string;
+  discussion?: string;
   accepted?: string;
   onSelectShare?: (shareId?: string) => void;
   onScopeLost: () => void;
@@ -253,7 +252,7 @@ export function GuestSharedTaskView({
     [tasks.error, history.error, document.error].some(
       (error) => error instanceof GuestSharedScopeLost,
     );
-  const presenceKey =
+  const publicationKey =
     !scopeLost && selected && tasks.isSuccess
       ? JSON.stringify([...projectKey, ...selectedKey])
       : undefined;
@@ -283,7 +282,7 @@ export function GuestSharedTaskView({
       },
       {
         ...requestOptions(controller.signal),
-        presence: presenceKey
+        presence: publicationKey
           ? {
               principalId,
               onEvent(event) {
@@ -301,7 +300,7 @@ export function GuestSharedTaskView({
                         selected,
                         (view) => {
                           setPresence(
-                            view ? { key: presenceKey, view } : undefined,
+                            view ? { key: publicationKey, view } : undefined,
                           );
                         },
                       )
@@ -323,7 +322,7 @@ export function GuestSharedTaskView({
     apiBase,
     principalId,
     scopeLost,
-    presenceKey,
+    publicationKey,
     selected,
     refreshHistory,
     refreshDocument,
@@ -387,13 +386,17 @@ export function GuestSharedTaskView({
       </div>
     );
 
-  const presenceAction =
-    presence && presence.key === presenceKey ? (
-      <GuestTaskPresence
-        key={JSON.stringify([presenceKey, presence.view.roster.generation])}
-        view={presence.view}
-      />
-    ) : null;
+  const readable =
+    !scopeLost && tasks.isSuccess && !tasks.isFetching && !!selected;
+  const head = history.data?.pages[0];
+  const currentPresence =
+    presence && presence.key === publicationKey ? presence.view : undefined;
+  const presenceAction = currentPresence ? (
+    <GuestTaskPresence
+      key={JSON.stringify([publicationKey, currentPresence.roster.generation])}
+      view={currentPresence}
+    />
+  ) : null;
   const refreshAction = (
     <IconButton aria-label="Refresh shared Tasks" onClick={refreshTasks}>
       <RefreshGlyph />
@@ -450,13 +453,14 @@ export function GuestSharedTaskView({
         >
           {framedTask ? (
             <>
-              <PageFrameActions>
-                {presenceAction}
-                {refreshAction}
-              </PageFrameActions>
-              <Button variant="ghost" tone="link" onClick={returnToTasks}>
-                <ArrowLeftGlyph /> Shared Tasks
-              </Button>
+              {presenceAction && (
+                <PageFrameActions>{presenceAction}</PageFrameActions>
+              )}
+              <GuestNavigationActions
+                backTo="Tasks"
+                onBack={returnToTasks}
+                onRefresh={refreshTasks}
+              />
             </>
           ) : (
             <div className="account-entry__shared-task-heading">
@@ -468,33 +472,52 @@ export function GuestSharedTaskView({
               </IconButton>
             </div>
           )}
-          <Tabs
-            id="guest-shared-task"
-            className="task-room-guest__tabs"
-            aria-label="Shared Task views"
-            fill
-            activation="automatic"
-            activeKey={tab}
-            onSelect={(key) => setTab(key as typeof tab)}
-            items={['Brief', 'Chat'].map((name) => ({
-              key: name,
-              label: name,
-            }))}
-          />
-          <div
-            role="tabpanel"
-            id={tabPanelElementId('guest-shared-task', tab)}
-            aria-labelledby={tabElementId('guest-shared-task', tab)}
+          <GuestTaskHistory
+            key={publicationKey}
+            tab={tab}
+            onSelect={setTab}
+            through={
+              readable &&
+              !historyProjection.outcome &&
+              head?.kind === 'available'
+                ? head.checkpoint.throughSeq
+                : undefined
+            }
+            latest={historyProjection.records.at(-1)?.sequence}
+            brief={
+              <>
+                {tab === 'Brief' && document.isPending && (
+                  <SkeletonList count={2} label="Reading shared document" />
+                )}
+                {tab === 'Brief' && document.isError && (
+                  <p role="alert">Shared document is unavailable.</p>
+                )}
+                {document.isSuccess && document.data.kind === 'snapshot' ? (
+                  <div
+                    className="account-entry__shared-document task-room-brief-rendered"
+                    hidden={tab !== 'Brief'}
+                  >
+                    <LazyMarkdown
+                      skipHtml
+                      loadingProjection={
+                        <SkeletonBlock label="Loading brief" />
+                      }
+                    >
+                      {document.data.text}
+                    </LazyMarkdown>
+                  </div>
+                ) : document.isSuccess && tab === 'Brief' ? (
+                  <p role="status">{documentState(document.data.kind)}</p>
+                ) : null}
+              </>
+            }
           >
-            {tab === 'Chat' && (
+            {tasks.isFetching ? (
+              <SkeletonList count={2} label="Checking Task access" />
+            ) : (
               <SharedTaskHistoryList
                 records={historyProjection.records}
-                readable={
-                  !scopeLost &&
-                  tasks.isSuccess &&
-                  !tasks.isFetching &&
-                  !!selected
-                }
+                readable={readable}
                 pending={history.isPending}
                 failed={history.isError}
                 outcome={historyProjection.outcome}
@@ -508,29 +531,10 @@ export function GuestSharedTaskView({
                 }
               />
             )}
-            {tab === 'Brief' && document.isPending && (
-              <SkeletonList count={2} label="Reading shared document" />
-            )}
-            {tab === 'Brief' && document.isError && (
-              <p role="alert">Shared document is unavailable.</p>
-            )}
-            {document.isSuccess && document.data.kind === 'snapshot' ? (
-              <div
-                className="account-entry__shared-document task-room-brief-rendered"
-                hidden={tab !== 'Brief'}
-              >
-                <LazyMarkdown
-                  skipHtml
-                  loadingProjection={<SkeletonBlock label="Loading brief" />}
-                >
-                  {document.data.text}
-                </LazyMarkdown>
-              </div>
-            ) : document.isSuccess && tab === 'Brief' ? (
-              <p role="status">{documentState(document.data.kind)}</p>
-            ) : null}
-          </div>
+          </GuestTaskHistory>
+          <GuestTypingStatus view={currentPresence} />
           <GuestTaskReply
+            onTyping={currentPresence?.onTyping}
             key={selected.shareId}
             accepted={
               selected.shareId === initialShareId ? accepted : undefined
@@ -538,6 +542,9 @@ export function GuestSharedTaskView({
             apiBase={apiBase}
             principalId={principalId}
             shared={selected}
+            discussion={
+              selected.shareId === initialShareId ? discussion : undefined
+            }
             onSent={() => {
               setTab('Chat');
               void history.refetch();
