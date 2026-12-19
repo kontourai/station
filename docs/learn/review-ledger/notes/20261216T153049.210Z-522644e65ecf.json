@@ -1,0 +1,9 @@
+{
+  "revision": "6786b65a62dadc3476790058919e61adaa60fd26",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Reviewed the compact draft screenshot change against the Home coverage matrix and testing guide. The screenshot and attachment now resolve the same per-test filename directly through testInfo.outputPath, which satisfies the manifest check. The draft, selection, focus, sizing, overflow and four-response profiling assertions are unchanged. All four Chromium Home resize cases passed on the reviewed revision and retained 16 PNG files across light and dark themes and both sizing modes. This changes no fixture boundary or user workflow. It does not qualify physical devices or establish a performance improvement.","inputs":["tests/task-first-home.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Reviewed the compact draft screenshot change against the Home coverage matrix and testing guide. The screenshot and attachment now resolve the same per-test filename directly through testInfo.outputPath, which satisfies the manifest check. The draft, selection, focus, sizing, overflow and four-response profiling assertions are unchanged. All four Chromium Home resize cases passed on the reviewed revision and retained 16 PNG files across light and dark themes and both sizing modes. This changes no fixture boundary or user workflow. It does not qualify physical devices or establish a performance improvement.","inputs":["tests/task-first-home.spec.ts"]}
+  ]
+}

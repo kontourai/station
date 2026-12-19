@@ -1,0 +1,9 @@
+{
+  "revision": "1fb8f398fc708f23fc7ffdcbc1ff83d46583fbbb",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Bounded review of committed Home parity tests against the composer and Getting Started claims: actual mounted Home preserves latest edits through pending admission, live query-backed Agent catalog updates, late dictation and external dock choices. Inspected baseline, intended failing dictation/advertised-Agent mutations and restored named passes; freezing only useAgents was a harmless green control, not catch evidence. Full focused owner+sibling suite passed 110 tests. Historical Project-start images remain historical and unchanged. No user-facing contract or prose change; not live-provider/native evidence or a whole-guide review.","inputs":["src-ui/src/__tests__/StartComposerParity.test.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Bounded review of committed Home parity tests against the composer and Getting Started claims: actual mounted Home preserves latest edits through pending admission, live query-backed Agent catalog updates, late dictation and external dock choices. Inspected baseline, intended failing dictation/advertised-Agent mutations and restored named passes; freezing only useAgents was a harmless green control, not catch evidence. Full focused owner+sibling suite passed 110 tests. Historical Project-start images remain historical and unchanged. No user-facing contract or prose change; not live-provider/native evidence or a whole-guide review.","inputs":["src-ui/src/__tests__/StartComposerParity.test.tsx"]}
+  ]
+}
