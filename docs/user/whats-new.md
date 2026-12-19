@@ -4,6 +4,28 @@ Nightly publications record what changed since the previous ship on that channel
 
 ## 2026-12-19
 
+Nightly desktop `0.2.0-nightly.20261219` · Nightly for Android `0.2.0-nightly.20261219` · Nightly npm package `0.13.0-nightly.20261219.50466135784`
+
+[`7f1a1d2`](https://github.com/kontourai/station/commit/7f1a1d2a8a8cb4d66bbe38f98d37134644132a35)
+
+### Features
+
+- [#6689](https://github.com/kontourai/station/pull/6689) feat(desktop): use the Station already running on this computer over the pinned listener
+- [#6685](https://github.com/kontourai/station/pull/6685) feat(previews): carry out the December 18 owner decisions on five previews
+- [#6626](https://github.com/kontourai/station/pull/6626) feat(chat): reference pull requests with # in the composer (Feature Preview)
+- [#6639](https://github.com/kontourai/station/pull/6639) feat(desktop): let installed apps request microphone activity reminders and offer Meeting Notes 1.2.0
+- [#6683](https://github.com/kontourai/station/pull/6683) feat(security): pinned local listener and host enrollment behind a preview
+- [#6680](https://github.com/kontourai/station/pull/6680) feat(knowledge): explore source links and refine scoped recall
+- [#6385](https://github.com/kontourai/station/pull/6385) feat(sharing): preserve reading position, share typing and manage Task agent requests
+
+### Fixes
+
+- [#6695](https://github.com/kontourai/station/pull/6695) fix(examples): let the repository graph export and import this repository
+- [#6681](https://github.com/kontourai/station/pull/6681) fix(ci): let a sole maintainer approve first-paint growth on their own PR
+- [#6651](https://github.com/kontourai/station/pull/6651) fix: close 41 validated backlog issues in one combined change
+
+## 2026-12-19
+
 Nightly desktop `0.2.0-nightly.20261218.3` · Nightly for Android `0.2.0-nightly.20261218.3`
 
 [`da32af5`](https://github.com/kontourai/station/commit/da32af57f62a085d6d90c8d6fdc3f604577aa044)
@@ -187,29 +209,3 @@ Nightly npm package `0.13.0-nightly.20261217.50162197277`
 - [#6571](https://github.com/kontourai/station/pull/6571) feat(plugins): let trusted apps read a personal MCP resource
 - [#6546](https://github.com/kontourai/station/pull/6546) feat(sharing): verify Task handoffs across reviewers, teams and Stations
 - [#6586](https://github.com/kontourai/station/pull/6586) feat(dev): walk through a Station review using Open Factory 0.2.0
-
-## 2026-12-17
-
-Nightly npm package `0.13.0-nightly.20261217.50107332195`
-
-[`24c7d22`](https://github.com/kontourai/station/commit/24c7d22170abe9a4ccbc23374bf26a7c2947fcba)
-
-### Features
-
-- [#6138](https://github.com/kontourai/station/pull/6138) feat(automation): set up and follow new issue and pull request triggers in Settings and the Task view, behind a preview (#5869)
-- [#6579](https://github.com/kontourai/station/pull/6579) feat(previews): graduate workload budgets and fix trust and recovery blockers
-- [#6545](https://github.com/kontourai/station/pull/6545) feat(connect): guide remote access, improve phone pairing and remember verified devices
-- [#6568](https://github.com/kontourai/station/pull/6568) feat(appearance): add theme-aware backgrounds and protect text over photos
-- [#6577](https://github.com/kontourai/station/pull/6577) feat(desktop): update signed local servers with idle or confirmed restarts
-- [#6524](https://github.com/kontourai/station/pull/6524) feat(tasks): import issues and review updates for GitHub, Jira and Linear
-- [#6536](https://github.com/kontourai/station/pull/6536) feat(ui): show live speech activity and agent identity in Station Voice calls
-- [#6566](https://github.com/kontourai/station/pull/6566) feat(knowledge): improve scoped search and benchmark retrieval against KiroCrew
-- [#6569](https://github.com/kontourai/station/pull/6569) feat(scheduler): wake one-time jobs on time and verify rehearsal runs
-
-### Fixes
-
-- [#6632](https://github.com/kontourai/station/pull/6632) fix(chat): repair main after the phone composer redesign
-- [#6574](https://github.com/kontourai/station/pull/6574) fix(chat): compact the phone composer and surface project navigation in the header
-- [#6564](https://github.com/kontourai/station/pull/6564) fix(tooling): check edits before commit and require real focused test results
-- [#6578](https://github.com/kontourai/station/pull/6578) fix(chat): keep long model names clear of reply actions
-- [#6573](https://github.com/kontourai/station/pull/6573) fix(ui): give phone addresses, live questions and docked devices more room
