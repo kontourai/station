@@ -585,6 +585,11 @@ describe('Connect Station grant composition', () => {
     expect(intent?.mode).toBe('connect-station');
     setup.unmount();
     mount(false, undefined, intent ?? {});
+    expect(
+      screen.getByText(
+        'Ask the receiving Station’s operator to approve task access.',
+      ),
+    ).toBeTruthy();
     await identify();
     expect(
       screen.getByRole('checkbox', {

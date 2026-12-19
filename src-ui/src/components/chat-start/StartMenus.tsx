@@ -453,18 +453,20 @@ export function StartStationMenu({
               <span className="start-menu__mark">
                 {selected ? <CheckGlyph /> : <MonitorGlyph />}
               </span>
-              <bdi className="station-choice__name">{station.name}</bdi>
-              {badge ? (
-                <StatusChipFrame tone={badge.tone}>
-                  {badge.label}
-                </StatusChipFrame>
-              ) : (
-                <span className="station-choice__note">
-                  {station.kind === 'ssh'
-                    ? 'SSH'
-                    : station.name !== 'This Station' && 'This Station'}
-                </span>
-              )}
+              <span className="station-choice__summary">
+                <bdi className="station-choice__name">{station.name}</bdi>
+                {badge ? (
+                  <StatusChipFrame tone={badge.tone}>
+                    {badge.label}
+                  </StatusChipFrame>
+                ) : (
+                  <span className="station-choice__note">
+                    {station.kind === 'ssh'
+                      ? 'SSH'
+                      : station.name !== 'This Station' && 'This Station'}
+                  </span>
+                )}
+              </span>
               {reasonId && (
                 <span
                   className="station-choice__note station-choice__explanation"

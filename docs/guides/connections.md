@@ -471,8 +471,11 @@ access directly and is the only one who can replace or remove a saved connection
 
 Each request has its own six-digit number. Ask the receiving Station’s
 operator to approve task access and match its number. A device sign-in
-alone cannot approve delegation. A different number turns that
-request down. Choose **Check approval** to save the task connection.
+alone cannot approve delegation. If the browser can’t approve it, the
+operator can run `station environment access list` on the receiving computer,
+then `station environment access approve <request-id>` and enter the number
+at the prompt. A different number turns that request down. On the sender,
+choose **Check approval** to save the task connection.
 **Request access for this device** remains available independently.
 
 To end a task connection, check both Stations.

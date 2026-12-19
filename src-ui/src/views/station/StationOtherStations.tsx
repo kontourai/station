@@ -141,14 +141,7 @@ export function StationOtherStations() {
     );
   return (
     <div className="station-section">
-      {canEnroll ? (
-        <StationPeerSetup canEnroll />
-      ) : (
-        <p>
-          You can view task connections. To add one, ask the operator to open
-          this Station on its own computer.
-        </p>
-      )}
+      <StationPeerSetup canEnroll={canEnroll} />
       {peers.data.length === 0 ? (
         <Empty
           variant="compact"

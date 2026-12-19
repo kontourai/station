@@ -604,7 +604,9 @@ export function ConnectStationDialog({
           ? 'This device keeps its access. The receiving Station decides whether to accept work.'
           : intent.projectName
             ? `Keep ${intent.projectName} and its draft here while connecting another Station.`
-            : 'Choose a destination, then approve each kind of access separately.'
+            : intent.peerOnly
+              ? 'Ask the receiving Station’s operator to approve task access.'
+              : 'Choose a destination, then approve each kind of access separately.'
       }
       footer={
         <Button onClick={close}>

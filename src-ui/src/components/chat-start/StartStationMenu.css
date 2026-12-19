@@ -6,7 +6,7 @@
 
 .station-choices .station-choice {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr);
   padding-block: var(--k-space-3);
   border-radius: var(--k-radius-md);
 }
@@ -24,6 +24,14 @@
   border-radius: var(--st-radius-pill);
   background: var(--st-accent);
   color: var(--st-on-accent);
+}
+
+.station-choice__summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--k-space-1) var(--k-space-2);
 }
 
 .station-choice__name {
