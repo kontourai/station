@@ -135,7 +135,18 @@ export function CodingTerminalPanel({
   const single = tabs.length === 1 ? tabs[0]! : null;
   const tabsRef = useRef<HTMLDivElement>(null);
   const renameButtonRef = useRef<HTMLButtonElement>(null);
+  const singleRenameRef = useRef<HTMLInputElement>(null);
   const renameFocusReturn = useRef(false);
+  // The lone terminal's edit takes focus, with its name selected, once: when
+  // the edit starts. Not on every render (a sessions poll re-renders while
+  // the reader types), which would select the name again and let the next
+  // keystroke replace it.
+  const editingSingle = tabs.length === 1 && editingTabId === tabs[0]!.id;
+  useEffect(() => {
+    if (!editingSingle) return;
+    singleRenameRef.current?.focus();
+    singleRenameRef.current?.select();
+  }, [editingSingle]);
   useEffect(() => {
     if (editingTabId !== null || !renameFocusReturn.current) return;
     renameFocusReturn.current = false;
@@ -191,14 +202,7 @@ export function CodingTerminalPanel({
    */
   const renameInput = (tab: TerminalTab, takeFocus = false) => (
     <input
-      ref={
-        takeFocus
-          ? (input) => {
-              input?.focus();
-              input?.select();
-            }
-          : undefined
-      }
+      ref={takeFocus ? singleRenameRef : undefined}
       aria-label={`Rename ${tab.label}`}
       className="coding-layout__terminal-tab-rename"
       defaultValue={tab.label}

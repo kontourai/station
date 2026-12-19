@@ -1,6 +1,7 @@
 /** @vitest-environment jsdom */
 
 import { fireEvent, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { expect, test, vi } from 'vitest';
 import { PaneHeadSlotsContext } from '../../../workspace-panes/PaneHeadSlots';
 import { CodingTerminalPanel } from '../CodingTerminalPanel';
@@ -138,7 +139,7 @@ test('an inactive tab is its icon, named and tipped with its label; the active t
   expect(active.getAttribute('title')).toBeNull();
   expect(inactive.getAttribute('title')).toBe('Shell 2');
   // Both keep their label in the markup; the stylesheet shows only the
-  // active one's (measured in coding-tool-launcher.browser.test.tsx).
+  // active one's (measured in coding-terminal-tabs.chromium.test.tsx).
   expect(
     active.querySelector('.coding-layout__terminal-tab-label')?.textContent,
   ).toBe('Shell 1');
@@ -189,4 +190,52 @@ test('one script terminal still says how its run went', () => {
   expect(screen.queryByRole('tab')).toBeNull();
   expect(screen.getByText('Exit 0')).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Close lint' })).toBeTruthy();
+});
+
+test('a re-render while a lone terminal is being renamed keeps what was typed (#3047)', async () => {
+  const user = userEvent.setup();
+  const props = {
+    presentation: 'pane' as const,
+    terminalOpen: true,
+    tabs: [{ id: 'one', type: 'shell' as const, label: 'Shell 1' }],
+    activeTabId: 'one',
+    editingTabId: 'one',
+    onStartRename: vi.fn(),
+    onFinishRename: vi.fn(),
+    onCancelRename: vi.fn(),
+    onCloseTab: vi.fn(),
+    onToggleTabMode: vi.fn(),
+    canTogglePTY: () => false,
+    onOpenNewTerminal: vi.fn(),
+    projectSlug: 'demo',
+    workingDir: '/workspace',
+  };
+  // Each render passes new callbacks and a new tab list, as a sessions poll
+  // re-rendering the pane does.
+  const view = render(
+    <CodingTerminalPanel
+      {...props}
+      onSelectTab={vi.fn()}
+      tabs={[...props.tabs]}
+    />,
+  );
+  const input = screen.getByRole('textbox', {
+    name: 'Rename Shell 1',
+  }) as HTMLInputElement;
+  // Starting the edit selects the name, so typing replaces it.
+  expect(document.activeElement).toBe(input);
+  expect([input.selectionStart, input.selectionEnd]).toEqual([0, 7]);
+  await user.keyboard('Build');
+  expect(input.value).toBe('Build');
+  view.rerender(
+    <CodingTerminalPanel
+      {...props}
+      onSelectTab={vi.fn()}
+      tabs={[...props.tabs]}
+    />,
+  );
+  expect(screen.getByRole('textbox', { name: 'Rename Shell 1' })).toBe(input);
+  await user.keyboard(' logs');
+  expect(input.value).toBe('Build logs');
+  expect(props.onFinishRename).not.toHaveBeenCalled();
 });
