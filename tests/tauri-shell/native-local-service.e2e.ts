@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { type ChildProcess, spawn } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import {
   createWriteStream,
   existsSync,
@@ -21,6 +22,12 @@ import { startTauriShellFixture } from './direct-webdriver.js';
 // run in the fixture home, registered the way `station service install`
 // registers one. The app uses the mock credential store, so this proves the
 // app's behaviour, not keychain custody (S7).
+//
+// Named fixture seam: the app pauses its connection probe while its window
+// is hidden, so on a locked or asleep screen the header stays on its first
+// state. This lane records what the screen was and reports the window
+// visible, which is the state of a person using the app; from there the
+// product's own probe, route and native commands run unchanged.
 const root = resolve(import.meta.dirname, '../..');
 let service: ChildProcess | undefined;
 let servicePort = 0;
@@ -54,6 +61,11 @@ const fixture = await startTauriShellFixture({
           STATION_HOME: stationHome,
           STATION_ROOT: stationRoot,
           STATION_INSTANCE: instance,
+          // The lifecycle's own launch sets these: the identity route, which
+          // the app's connection probe reads, answers only to a process that
+          // can say which instance and boot it is.
+          STATION_INSTANCE_ID: instance,
+          STATION_BOOT_ID: randomUUID(),
           PORT: String(servicePort),
         },
         stdio: ['ignore', 'pipe', 'pipe'],
@@ -84,29 +96,31 @@ const fixture = await startTauriShellFixture({
 const { driver } = fixture;
 
 type Invoked = { ok: true; value: unknown } | { ok: false; reason: string };
-function invoke(command: string, args: Record<string, unknown> = {}) {
-  return driver.execute(
-    async (name, input) => {
-      const shell = window as unknown as {
-        __TAURI_INTERNALS__: {
-          invoke: (name: string, args: unknown) => Promise<unknown>;
-        };
-      };
-      try {
-        return {
-          ok: true,
-          value: await shell.__TAURI_INTERNALS__.invoke(name, input),
-        } as const;
-      } catch (error) {
-        return {
-          ok: false,
-          reason: JSON.stringify(error) ?? String(error),
-        } as const;
-      }
-    },
-    command,
-    args,
-  ) as Promise<Invoked>;
+
+/** Runs in the page; the test runner serializes this function by name. */
+async function invokeInPage(name: string, input: unknown): Promise<Invoked> {
+  const shell = window as unknown as {
+    __TAURI_INTERNALS__: {
+      invoke: (name: string, args: unknown) => Promise<unknown>;
+    };
+  };
+  try {
+    return {
+      ok: true,
+      value: await shell.__TAURI_INTERNALS__.invoke(name, input),
+    };
+  } catch (error) {
+    return { ok: false, reason: JSON.stringify(error) ?? String(error) };
+  }
+}
+
+function invoke(
+  command: string,
+  args: Record<string, unknown> = {},
+): Promise<Invoked> {
+  // The page answers with a promise; adopt it whether the driver already
+  // resolved it or not.
+  return driver.execute(invokeInPage, command, args).then((settled) => settled);
 }
 
 function devicesInHome(): unknown[] {
@@ -121,11 +135,36 @@ function devicesInHome(): unknown[] {
 
 let failure: unknown;
 try {
+  // The named fixture seam above, applied once the page exists and before
+  // the app's first screen.
+  await driver.waitUntil(
+    async () =>
+      Boolean(await driver.execute(() => document.readyState !== 'loading')),
+    { timeout: 60_000, timeoutMsg: 'The app page never loaded.' },
+  );
+  const screenState = await driver.execute(() => {
+    const wasHidden = document.visibilityState === 'hidden';
+    if (wasHidden) {
+      // Assigned, not written in a literal: a literal's `get:` is a named
+      // function, which the test runner wraps in a helper the page lacks.
+      const state: PropertyDescriptor = { configurable: true };
+      state.get = () => 'visible';
+      Reflect.defineProperty(document, 'visibilityState', state);
+      const hidden: PropertyDescriptor = { configurable: true };
+      hidden.get = () => false;
+      Reflect.defineProperty(document, 'hidden', hidden);
+      document.dispatchEvent(new Event('visibilitychange'));
+    }
+    return wasHidden ? 'hidden' : 'visible';
+  });
+
   // The app finds the service and offers it, before anything is sent.
   await driver.waitUntil(
     async () => {
       const offer = await invoke('station_local_service_offer');
-      return offer.ok && (offer.value as { state?: string }).state === 'available';
+      return (
+        offer.ok && (offer.value as { state?: string }).state === 'available'
+      );
     },
     {
       timeout: 60_000,
@@ -135,11 +174,24 @@ try {
   assert.deepEqual(devicesInHome(), []);
 
   // One click: the first-run dialog offers it in place of local setup.
-  const button = 'button[aria-label="Use the Station already running on this computer"]';
-  await driver.waitUntil(async () => Boolean(await driver.findElement(button)), {
-    timeout: 60_000,
-    timeoutMsg: 'The first-run dialog never offered the running Station.',
-  });
+  const button =
+    'button[aria-label="Use the Station already running on this computer"]';
+  await driver.waitUntil(
+    async () =>
+      Boolean(
+        await driver.execute((selector) => {
+          const element = document.querySelector<HTMLElement>(selector);
+          if (!element) return false;
+          // Painted, not only in the DOM.
+          const box = element.getBoundingClientRect();
+          return box.width > 0 && box.height > 0;
+        }, button),
+      ),
+    {
+      timeout: 60_000,
+      timeoutMsg: 'The first-run dialog never offered the running Station.',
+    },
+  );
   writeFileSync(
     join(root, '.kontourai', 'tauri-shell-e2e', 'local-service-offer.png'),
     await driver.screenshot(),
@@ -150,7 +202,9 @@ try {
   await driver.waitUntil(
     async () => {
       const offer = await invoke('station_local_service_offer');
-      return offer.ok && (offer.value as { state?: string }).state === 'connected';
+      return (
+        offer.ok && (offer.value as { state?: string }).state === 'connected'
+      );
     },
     {
       timeout: 60_000,
@@ -168,23 +222,36 @@ try {
     },
   );
   // The app is working against the Station, not just holding a credential:
-  // the connection settles and Home renders the Station's own content.
-  let lastHeader = '';
+  // its own probe settles the connection, and Home shows what it read from
+  // the Station (the first-run panel the Station's boot answer selects).
+  let lastState = '';
   try {
     await driver.waitUntil(
       async () => {
-        lastHeader = String(
-          await driver.execute(() => document.body.innerText.slice(0, 4000)),
+        lastState = String(
+          await driver.execute(() => {
+            const control = document.querySelector<HTMLElement>(
+              '[data-testid="app-toolbar-connection"]',
+            );
+            const main = document.querySelector('main');
+            return control
+              ? `${control.className} | ${control.getAttribute('title')} | home=${/Start your first conversation|coding engines/u.test(main?.innerText ?? '')}`
+              : 'no connection control';
+          }),
         );
-        return !/Reconnecting|Connecting/.test(lastHeader) &&
-          /Station|Home/.test(lastHeader);
+        return (
+          lastState.includes('app-toolbar__conn--connected') &&
+          lastState.endsWith('home=true')
+        );
       },
       { timeout: 90_000, timeoutMsg: 'The connection never settled.' },
     );
   } finally {
     writeFileSync(
       join(root, '.kontourai', 'tauri-shell-e2e', 'local-service-page.txt'),
-      lastHeader,
+      `screen was ${screenState}\n${lastState}\n---\n${String(
+        await driver.execute(() => document.body.innerText.slice(0, 4000)),
+      )}`,
     );
   }
   writeFileSync(
@@ -201,9 +268,13 @@ try {
   // with no ticket is refused by the host after a pinned handshake, and a
   // path outside the bridge's list is refused before anything is opened.
   const origin = `https://127.0.0.1:${
-    (JSON.parse(readFileSync(join(serviceHome, 'runtime', 'host-tls.json'), 'utf8')) as {
-      tlsPort: number;
-    }).tlsPort
+    (
+      JSON.parse(
+        readFileSync(join(serviceHome, 'runtime', 'host-tls.json'), 'utf8'),
+      ) as {
+        tlsPort: number;
+      }
+    ).tlsPort
   }`;
   const refusedPath = await invoke('station_native_socket_open', {
     url: `${origin.replace('https:', 'wss:')}/api/auth/status`,

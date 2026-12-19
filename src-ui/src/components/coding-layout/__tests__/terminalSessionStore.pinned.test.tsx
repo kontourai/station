@@ -16,16 +16,9 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   },
 }));
 
-let connection: { id: string; credentialRef: { id: string } };
-vi.mock('@kontourai/station-connect', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@kontourai/station-connect')>()),
-  useConnections: () => ({ activeConnection: connection }),
-}));
+let api: { connectionId: string; pinnedConnection: boolean };
 vi.mock('../../../contexts/ApiBaseContext', () => ({
-  useApiBase: () => ({
-    apiBase: 'https://127.0.0.1:4100',
-    connectionId: connection.id,
-  }),
+  useApiBase: () => ({ apiBase: 'https://127.0.0.1:4100', ...api }),
 }));
 
 describe('the terminal store for the selected Station', () => {
@@ -34,9 +27,9 @@ describe('the terminal store for the selected Station', () => {
   });
 
   test('a Station on the pinned listener gets sockets from the native shell; another keeps its own', () => {
-    connection = {
-      id: 'station-profile:this-computer',
-      credentialRef: { id: 'host-enrolled:one' },
+    api = {
+      connectionId: 'station-profile:this-computer',
+      pinnedConnection: true,
     };
     const pinned = renderHook(() => useTerminalSessionStore());
     expect(created.at(-1)).toEqual({
@@ -45,11 +38,25 @@ describe('the terminal store for the selected Station', () => {
     });
     pinned.unmount();
 
-    connection = {
-      id: 'station-profile:studio',
-      credentialRef: { id: 'paired:two' },
-    };
+    api = { connectionId: 'station-profile:studio', pinnedConnection: false };
     renderHook(() => useTerminalSessionStore()).unmount();
     expect(created.at(-1)).toEqual({ apiBase: 'https://127.0.0.1:4100' });
+  });
+
+  test('the same Station switching off the pinned listener gets a fresh store', () => {
+    api = {
+      connectionId: 'station-profile:this-computer',
+      pinnedConnection: true,
+    };
+    const first = renderHook(() => useTerminalSessionStore());
+    const pinnedStore = first.result.current;
+    api = {
+      connectionId: 'station-profile:this-computer',
+      pinnedConnection: false,
+    };
+    first.rerender();
+    expect(first.result.current).not.toBe(pinnedStore);
+    expect(created.at(-1)).toEqual({ apiBase: 'https://127.0.0.1:4100' });
+    first.unmount();
   });
 });

@@ -1,7 +1,21 @@
 import { TerminalSessionStore } from '@kontourai/station-sdk';
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import { isPinnedConnection } from '../pinnedConnection';
 import { PinnedSocket, type PinnedSocketHost } from '../pinnedSocket';
+
+/**
+ * The shared lazy Tauri boundary, recorded. The relay may reach the shell
+ * only through it; the SDK itself needs a webview and cannot load here.
+ */
+const boundary = vi.hoisted(() => ({
+  invokeTauri:
+    vi.fn<
+      (command: string, args?: Record<string, unknown>) => Promise<unknown>
+    >(),
+  loadTauriChannel:
+    vi.fn<() => Promise<new <T>() => { onmessage: (event: T) => void }>>(),
+}));
+vi.mock('../tauriInvoke', () => boundary);
 
 type Event =
   | { kind: 'open'; protocol: string }
@@ -160,6 +174,56 @@ describe('a socket relayed by the native shell', () => {
     expect(created[0].protocols.at(-1)).toBe(
       `station.terminal.ticket.${'a'.repeat(43)}`,
     );
+  });
+
+  test('with no injected host, the relay takes both of its primitives from the shared lazy boundary', async () => {
+    class ShellChannel<T = Event> {
+      onmessage: (event: T) => void = () => undefined;
+    }
+    boundary.loadTauriChannel.mockReset();
+    boundary.invokeTauri.mockReset();
+    boundary.loadTauriChannel.mockResolvedValue(ShellChannel);
+    boundary.invokeTauri.mockImplementation(async (command) =>
+      command === 'station_native_socket_open' ? 'socket-shell' : true,
+    );
+    const socket = new PinnedSocket(
+      'wss://127.0.0.1:4100/api/terminal/socket',
+      ['station.terminal.v2'],
+    );
+    const seen: unknown[] = [];
+    socket.addEventListener('message', (event) =>
+      seen.push((event as MessageEvent).data),
+    );
+    // The default host is loaded when the socket opens.
+    await vi.waitFor(() =>
+      expect(boundary.invokeTauri).toHaveBeenCalledWith(
+        'station_native_socket_open',
+        expect.anything(),
+      ),
+    );
+    expect(boundary.loadTauriChannel).toHaveBeenCalledTimes(1);
+    // The command receives one of the shell's channels...
+    const onEvent = boundary.invokeTauri.mock.calls[0]?.[1]?.onEvent;
+    if (!(onEvent instanceof ShellChannel))
+      throw new Error('The open carried no shell channel.');
+    expect(boundary.invokeTauri.mock.calls[0]?.[1]).toEqual({
+      url: 'wss://127.0.0.1:4100/api/terminal/socket',
+      protocols: ['station.terminal.v2'],
+      onEvent,
+    });
+    // ...and what the shell sends on it is what the socket dispatches.
+    onEvent.onmessage({ kind: 'open', protocol: 'station.terminal.v2' });
+    onEvent.onmessage({ kind: 'text', data: '{"type":"authenticated"}' });
+    expect(seen).toEqual(['{"type":"authenticated"}']);
+    socket.send('{"type":"ack"}');
+    await settle();
+    expect(boundary.invokeTauri.mock.calls.at(-1)).toEqual([
+      'station_native_socket_send',
+      {
+        id: 'socket-shell',
+        frame: { kind: 'text', data: '{"type":"ack"}' },
+      },
+    ]);
   });
 
   test('only a host-enrolled saved Station is pinned', () => {

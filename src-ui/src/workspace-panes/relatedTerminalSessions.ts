@@ -1,4 +1,3 @@
-import { useConnections } from '@kontourai/station-connect';
 import type { AuthorityObservation } from '@kontourai/station-contracts/authority-observation';
 import {
   type TerminalLaunchProfile,
@@ -14,7 +13,6 @@ import { useMemo } from 'react';
 import { borrowTerminalSessionStore } from '../components/coding-layout/terminalSessionStore';
 import { useApiBase } from '../contexts/ApiBaseContext';
 import { useAuthorityPersistence } from '../contexts/AuthorityPersistenceContext';
-import { isPinnedConnection } from '../platform/native/pinnedConnection';
 
 /**
  * What the viewer may do with terminals. A plugin principal holds no terminal
@@ -85,8 +83,7 @@ function startSession(
 }
 
 export function useRelatedTerminalSessions(): RelatedTerminalSessions {
-  const { apiBase, connectionId } = useApiBase();
-  const pinned = isPinnedConnection(useConnections().activeConnection);
+  const { apiBase, connectionId, pinnedConnection: pinned } = useApiBase();
   const { observation } = useAuthorityPersistence();
   const authority = viewerTerminalAuthority(observation);
   return useMemo(

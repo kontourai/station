@@ -1,8 +1,6 @@
-import { useConnections } from '@kontourai/station-connect';
 import { TerminalSessionStore } from '@kontourai/station-sdk';
 import { useEffect } from 'react';
 import { useApiBase } from '../../contexts/ApiBaseContext';
-import { isPinnedConnection } from '../../platform/native/pinnedConnection';
 import { createPinnedSocket } from '../../platform/native/pinnedSocket';
 
 type Entry = { key: string; store: TerminalSessionStore; users: number };
@@ -77,8 +75,7 @@ export function borrowTerminalSessionStore(
 }
 
 export function useTerminalSessionStore(): TerminalSessionStore {
-  const { apiBase, connectionId } = useApiBase();
-  const pinned = isPinnedConnection(useConnections().activeConnection);
+  const { apiBase, connectionId, pinnedConnection: pinned } = useApiBase();
   const entry = storeFor(
     storeKey(apiBase, connectionId, pinned),
     apiBase,

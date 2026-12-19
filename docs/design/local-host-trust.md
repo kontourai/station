@@ -73,6 +73,9 @@ extra port and refuses both enrollment routes.
 | Node client (CLI, tests) | [`pinned-host-client.ts`](../../packages/shared/src/pinned-host-client.ts), [`owner-only-file.ts`](../../packages/shared/src/owner-only-file.ts) | the listener suite: impostor TLS key, plain listener, redirect, closed port |
 | Desktop client | [`pinned_host.rs`](../../src-desktop/src/pinned_host.rs) | its own tests, which start the production host and check the same refusals from `rustls` |
 | Offer and connect (L10), request broker | [`pinned_local_service.rs`](../../src-desktop/src/pinned_local_service.rs), the broker in [`lib.rs`](../../src-desktop/src/lib.rs), the host binding in [`native_device_custody.rs`](../../src-desktop/src/native_device_custody.rs) | the same harness: the broker's own agent and request rebase reach the moved listener and send nothing to another key or a plain listener; a missing, unbound or other-bearer record and a replaced home key are refused |
+| Sockets and uploads | [`pinned_socket.rs`](../../src-desktop/src/pinned_socket.rs), [`pinnedSocket.ts`](../../src-ui/src/platform/native/pinnedSocket.ts), [`pinnedUpload.ts`](../../src-ui/src/platform/native/pinnedUpload.ts), the voice upgrade in [`voice.ts`](../../src-server/routes/operations/voice.ts) | the harness above for the bridge against the production ticket route, terminal gateway, voice upgrade and upload leaf; [`pinnedSocket.test.ts`](../../src-ui/src/platform/native/__tests__/pinnedSocket.test.ts), [`pinnedUpload.test.ts`](../../src-ui/src/platform/native/__tests__/pinnedUpload.test.ts) and [`NovaVoiceSessionAdapter.pinned.test.ts`](../../src-ui/src/providers/voice/__tests__/NovaVoiceSessionAdapter.pinned.test.ts) for the webview side |
+| Connection probe for a pinned Station | [`publicHandshakeTransport.ts`](../../src-ui/src/platform/native/publicHandshakeTransport.ts), the health route in [`ApiBaseContext.tsx`](../../src-ui/src/contexts/ApiBaseContext.tsx) | [`serverHealth.test.ts`](../../src-ui/src/__tests__/serverHealth.test.ts), [`publicHandshakeTransport.test.ts`](../../src-ui/src/platform/native/__tests__/publicHandshakeTransport.test.ts), and the manual shell lane below |
+| The whole desktop path in a running app | [`native-local-service.e2e.ts`](../../tests/tauri-shell/native-local-service.e2e.ts) | the real shell, the production server in an isolated home and the mock credential store; see its limits below |
 | Fail-closed service identity | `identityVerified` in [`instance-registry-bridge.ts`](../../src-server/tools/instance-registry-bridge.ts) | [`instance-registry-bridge.test.ts`](../../src-server/tools/__tests__/instance-registry-bridge.test.ts) |
 | First-run and Add Station choice | [`DesktopSetup.tsx`](../../src-ui/src/components/first-run/DesktopSetup.tsx), [`localServiceOffer.ts`](../../src-ui/src/platform/native/localServiceOffer.ts) | [`OnboardingGate.test.tsx`](../../src-ui/src/__tests__/OnboardingGate.test.tsx) drives both entry points through the one dialog |
 
@@ -164,6 +167,14 @@ The desktop side of L10 works as follows.
   credential-free speech, as desktop voice is on its own port. Attachment
   uploads go through `station_native_attachment_upload`, which sends the
   stage grant, never the credential, over the same pinned connection.
+- **The connection probe.** The app checks a Station by reading its public
+  handshake and then its identity. For a host-enrolled Station the webview
+  can do neither itself, so `station_native_public_handshake` sends the
+  handshake over the same pinned connection, with no credential, and the
+  identity read already went through the request broker. `useApiBase()`'s
+  `pinnedConnection` says whether the selected Station is reached this way;
+  the terminal store, related panes and voice read it to choose the shell's
+  socket.
 - **The saved Station** has setup source `existing` and no `localService`,
   so the sidecar and service paths never treat it as one they own.
 - **The CLI** shares the saved Stations and the keychain. Until it has a
@@ -194,9 +205,23 @@ tickets to the listener that issued them, use by the CLI, the app-only
 sidecar and background setup, and the retirement of `local-grant.secret`.
 The tray's client count and the notification feed are refused for a
 Station connected this way. Reconnect after revocation is not
-built: a revoked credential gets the plain refusal. Evidence items S3, S4
-and S7 are open; S5 and S6 are covered at the broker and command
-boundaries but not yet in a packaged app.
+built: a revoked credential gets the plain refusal. Evidence item S6 has
+one real-app run, described next; S3, S4 and S7 are open, and S5 and S6 are
+otherwise covered at the broker and command boundaries, not in a packaged
+app.
+
+The manual shell lane `native-local-service.e2e.ts` runs the desktop path in
+the real app against the production server in an isolated home: the offer
+arrives before anything is sent, one click enrolls over the pinned listener
+and records one device, the app's own probe settles the connection, a second
+click mints nothing, and the socket bridge refuses a path outside its list.
+Its limits: a debug build with the mock credential store (S7 is not
+covered); the app pauses its probe while its window is hidden, so on a
+locked or asleep screen the lane reports the window visible as a named
+fixture seam; and a WebView on a locked screen runs no animation frames, so
+the screenshots it saves show unpainted content and are not visual
+evidence. Terminals, voice and uploads are not driven through the running
+app there; their evidence is the bridge harness and the webview tests.
 
 ## Background: what exists today
 

@@ -925,6 +925,11 @@ export function useApiBase() {
   return {
     apiBase,
     connectionId: activeConnection?.id,
+    /**
+     * The selected Station is reached through the pinned local listener
+     * (#6019), which the webview can neither trust nor reach itself.
+     */
+    pinnedConnection: isPinnedConnection(activeConnection),
     setApiBase,
     resetToDefault,
     isCustom,

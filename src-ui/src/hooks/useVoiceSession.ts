@@ -1,4 +1,3 @@
-import { useConnections } from '@kontourai/station-connect';
 import {
   VoiceSessionAdapterRegistry,
   VoiceSessionManager,
@@ -6,7 +5,6 @@ import {
 } from '@kontourai/station-sdk/voice';
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
 import { useApiBase } from '../contexts/ApiBaseContext';
-import { isPinnedConnection } from '../platform/native/pinnedConnection';
 import { PinnedSocket } from '../platform/native/pinnedSocket';
 import {
   createNovaVoiceSessionAdapterDependencies,
@@ -85,8 +83,12 @@ function projectState(snapshot: VoiceSessionSnapshot): VoiceState {
  * NovaVoiceSessionAdapter and is serialized by VoiceSessionManager.
  */
 export function useVoiceSession(): UseVoiceSessionResult {
-  const { apiBase, connectionId, credentialProvider } = useApiBase();
-  const pinned = isPinnedConnection(useConnections().activeConnection);
+  const {
+    apiBase,
+    connectionId,
+    credentialProvider,
+    pinnedConnection: pinned,
+  } = useApiBase();
   const binding = useMemo(
     () =>
       createNovaSessionBinding(

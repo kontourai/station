@@ -56,8 +56,9 @@ export interface PinnedSocketHost {
 }
 
 async function tauriHost(): Promise<PinnedSocketHost> {
-  const { Channel, invoke } = await import('@tauri-apps/api/core');
-  return { invoke, channel: <T>() => new Channel<T>() };
+  const { invokeTauri, loadTauriChannel } = await import('./tauriInvoke');
+  const Channel = await loadTauriChannel();
+  return { invoke: invokeTauri, channel: <T>() => new Channel<T>() };
 }
 
 /**
