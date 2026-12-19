@@ -91,8 +91,11 @@ test('a closed Browser session reads as closed: dimmed chrome, centred message, 
       await page
         .getByRole('button', { name: 'Reopen www.google.com' })
         .waitFor();
+      // The theme change starts colour transitions on toolbar buttons, and the
+      // width change replaces some of those buttons, cancelling theirs. A
+      // cancelled animation rejects `finished`, so wait for every one to settle.
       await page.evaluate(() =>
-        Promise.all(document.getAnimations().map((a) => a.finished)),
+        Promise.allSettled(document.getAnimations().map((a) => a.finished)),
       );
       await page.screenshot({
         path: `${out}/browser-closed-${width}-${theme}.png`,
