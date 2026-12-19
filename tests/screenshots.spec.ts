@@ -6468,7 +6468,7 @@ function channelNavigationScreens(): Screen[] {
                   cleanups.push(() => expand.click());
                 }
                 await expect(expand).toBeVisible();
-                const project = sidebar.getByRole('button', {
+                const project = page.getByRole('button', {
                   name: /^Onboarding revamp views/,
                 });
                 await expect(project).toHaveAccessibleName(/Needs you: 1/);
