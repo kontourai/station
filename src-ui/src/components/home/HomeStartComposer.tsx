@@ -16,7 +16,6 @@ import {
   useScopedProjectRunLocationsQuery,
   useScopedProjectsQuery,
 } from '../../contexts/ProjectsContext';
-import { toastStore } from '../../contexts/ToastContext';
 import {
   resolveStartContextFromProjectSlug,
   useStartWorkspaceChoice,
@@ -35,6 +34,7 @@ import {
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import {
   dispatchNewChatIntent,
+  type FleetRequest,
   MANAGE_FLEET_EVENT,
   type NewChatHandoff,
   type NewChatIntent,
@@ -345,15 +345,9 @@ export function HomeStartComposer({
   // The field's current text, readable synchronously by a draft that comes
   // back while a dispatch is still running.
   const promptRef = useRef('');
-  const setPrompt = (next: string | ((current: string) => string)): void => {
-    // Written now, not in the updater: inside a dispatch React may defer the
-    // updater, and a clearSent in the same tick must see a restored draft.
-    if (typeof next === 'string') promptRef.current = next;
-    setPromptState((current) => {
-      const value = typeof next === 'function' ? next(current) : next;
-      promptRef.current = value;
-      return value;
-    });
+  const setPrompt = (next: string) => {
+    promptRef.current = next;
+    setPromptState(next);
   };
   // Files go to the dock with the prompt and leave this field only once a
   // chat started with them; a dismissed start keeps them here.
@@ -369,7 +363,7 @@ export function HomeStartComposer({
     setAutopilot((current) => (current === autopilot ? undefined : current));
   };
   const startVoice = useStartDictation((text) =>
-    setPrompt((current) => appendDictation(current, text)),
+    setPrompt(appendDictation(promptRef.current, text)),
   );
   const held = useSyncExternalStore(
     draftStore.subscribe,
@@ -383,17 +377,28 @@ export function HomeStartComposer({
     text: string;
     tone: 'status' | 'alert';
   } | null>(null);
+  const restoreDraft = (first: string, rest: string[]) => {
+    // Publish the new value before the synchronous store notification,
+    // so another waiting draft cannot replace the one being restored.
+    setPrompt(first);
+    draftStore.set(rest);
+    setNotice({
+      text: 'Your draft is back from the chat dock.',
+      tone: 'status',
+    });
+  };
   // A draft that comes back goes into the field only while the field is
   // empty; otherwise it waits behind "Restore your earlier draft", so the
   // text being typed is never overwritten. On mount (a Home remounted after
   // setup left the page) an empty field takes the oldest one back.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: setPrompt only writes a stable state setter and a ref; the subscription is for the component's life.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: restoreDraft writes stable setters and the subscribed store.
   useEffect(() => {
     let heldCount = draftStore.snapshot().length;
     const restoreIfEmpty = () => {
-      const grew = draftStore.snapshot().length > heldCount;
-      heldCount = draftStore.snapshot().length;
-      const [first, ...rest] = draftStore.snapshot();
+      const drafts = draftStore.snapshot();
+      const grew = drafts.length > heldCount;
+      heldCount = drafts.length;
+      const [first, ...rest] = drafts;
       if (first === undefined) {
         setHeldAnnouncement('');
         return;
@@ -406,12 +411,7 @@ export function HomeStartComposer({
           );
         return;
       }
-      draftStore.set(rest);
-      setPrompt(first);
-      setNotice({
-        text: 'Your draft is back from the chat dock.',
-        tone: 'status',
-      });
+      restoreDraft(first, rest);
     };
     restoreIfEmpty();
     return draftStore.subscribe(restoreIfEmpty);
@@ -481,16 +481,8 @@ export function HomeStartComposer({
   const clearSent = (sent: string) => {
     if (promptRef.current !== sent) return;
     const [first, ...rest] = draftStore.snapshot();
-    if (first === undefined) {
-      setPrompt('');
-      return;
-    }
-    draftStore.set(rest);
-    setPrompt(first);
-    setNotice({
-      text: 'Your draft is back from the chat dock.',
-      tone: 'status',
-    });
+    if (first === undefined) setPrompt('');
+    else restoreDraft(first, rest);
   };
 
   const noDock = () =>
@@ -673,31 +665,29 @@ export function HomeStartComposer({
     !selectedContextResolved;
   // Keep a hidden Home draft under its original authority without replacing
   // the open chat. The held-draft store can only keep verified text.
-  const takeDraftToFleet = useEffectEvent((event: Event) => {
-    if (event.defaultPrevented || !(prompt || startFiles.length)) return;
-    if (
-      composerHidden &&
-      !starting &&
-      !startFiles.length &&
-      status === 'verified' &&
-      namespace?.trim()
-    ) {
-      draftStore.hold(prompt);
-      return;
-    }
-    event.preventDefault();
-    if (composerHidden || stationChoiceDisabled) {
-      toastStore.upsert({
-        message: starting
-          ? 'Wait for this chat to start, then open Fleet.'
+  const takeDraftToFleet = useEffectEvent(
+    (event: CustomEvent<FleetRequest>) => {
+      if (event.defaultPrevented || !(prompt || startFiles.length)) return;
+      if (
+        composerHidden &&
+        !starting &&
+        !startFiles.length &&
+        status === 'verified' &&
+        namespace?.trim()
+      ) {
+        draftStore.hold(prompt);
+        return;
+      }
+      event.preventDefault();
+      if (composerHidden || stationChoiceDisabled)
+        event.detail.blocked = starting
+          ? 'starting'
           : composerHidden
-            ? 'Close the chat dock to bring your Home draft to Fleet.'
-            : 'Check the Project for this draft before opening Fleet.',
-      });
-      return;
-    }
-    handOff({ kind: 'fleet' });
-  });
+            ? 'hidden'
+            : 'project';
+      else handOff({ kind: 'fleet' });
+    },
+  );
   useEffect(() => {
     window.addEventListener(MANAGE_FLEET_EVENT, takeDraftToFleet);
     return () =>
@@ -1148,12 +1138,7 @@ export function HomeStartComposer({
             onRepair={repair}
             enablePending={enabler.inFlight}
             onChooseProject={chooseProject}
-            canCreateProject={
-              effectiveExecutionStationId(
-                agent ? start.modelChoiceFor(agent)?.environmentId : undefined,
-                viewModel.selectedProject?.defaultEnvironment,
-              ) === 'current'
-            }
+            canCreateProject={stationFor(agent) === 'current'}
             icons={icons}
             accents={accents}
           />

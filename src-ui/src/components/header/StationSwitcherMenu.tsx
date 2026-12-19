@@ -22,7 +22,7 @@ import { useStationProbes } from '../../hooks/useStationProbes';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { useThisDeviceAccess } from '../../hooks/useThisDeviceAccess';
 import { copyToClipboard } from '../../lib/clipboard';
-import { MANAGE_FLEET_EVENT } from '../../lib/newChatIntent';
+import { type FleetRequest, MANAGE_FLEET_EVENT } from '../../lib/newChatIntent';
 import { readRecentStations } from '../../lib/recentStations';
 import { reachPhrase } from '../../lib/stationReach';
 import {
@@ -77,6 +77,25 @@ function probedNotReady(probe: StationProbe | undefined): boolean {
 
 function showError(text: string) {
   toastStore.show(text, undefined, 5000, undefined, undefined, 'error');
+}
+
+function openFleet() {
+  const detail: FleetRequest = {};
+  const request = new CustomEvent(MANAGE_FLEET_EVENT, {
+    cancelable: true,
+    detail,
+  });
+  if (window.dispatchEvent(request))
+    navigationStore.navigate(STATION_FLEET_PATH);
+  else if (detail.blocked) {
+    toastStore.upsert({
+      message: {
+        starting: 'Wait for this chat to start, then open Fleet.',
+        hidden: 'Close the chat dock to bring your Home draft to Fleet.',
+        project: 'Check the Project for this draft before opening Fleet.',
+      }[detail.blocked],
+    });
+  }
 }
 
 type StationMenuProps = {
@@ -481,13 +500,7 @@ function StationMenuSurface({
               className="menu-row"
               onClick={() => {
                 onClose();
-                // Home can take a draft along using its usual setup journey.
-                if (
-                  window.dispatchEvent(
-                    new Event(MANAGE_FLEET_EVENT, { cancelable: true }),
-                  )
-                )
-                  navigationStore.navigate(STATION_FLEET_PATH);
+                openFleet();
               }}
             >
               Manage fleet

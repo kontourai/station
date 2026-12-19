@@ -601,8 +601,24 @@ test('Home yields its start surface to an open dock showing a chat and restores 
   ).toBe('Keep my Home draft');
 });
 
-const openFleet = () =>
-  fireEvent(window, new Event('station:manage-fleet', { cancelable: true }));
+const openFleet = (detail = {}) =>
+  fireEvent(
+    window,
+    new CustomEvent('station:manage-fleet', { cancelable: true, detail }),
+  );
+
+test('returning Home restores only the oldest draft and keeps the next available', () => {
+  window.sessionStorage.setItem(
+    'station-home-held-drafts-v2:"ns-1"',
+    JSON.stringify(['First draft', 'Second draft']),
+  );
+  reloadHeldHomeDraftsForTests();
+  renderHomeUnder('ns-1');
+  expect(screen.getByDisplayValue('First draft')).toBeTruthy();
+  expect(
+    screen.getByRole('group', { name: 'Earlier draft' }).textContent,
+  ).toContain('Second draft');
+});
 
 test('visiting Fleet keeps a hidden Home draft without replacing an active chat', () => {
   state.activeChat = 'chat-1';
@@ -643,7 +659,9 @@ test.each(['projectsLoading', 'projectsError'] as const)(
         target: { value: 'Run in my Project' },
       },
     );
-    expect(openFleet()).toBe(false);
+    const request = {};
+    expect(openFleet(request)).toBe(false);
+    expect(request).toEqual({ blocked: 'project' });
     expect(ui.starts).toHaveLength(0);
     expect(ui.home().getByDisplayValue('Run in my Project')).toBeTruthy();
     ui.cleanupListener();

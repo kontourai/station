@@ -16,6 +16,16 @@ export interface StartAutopilot {
 }
 
 export const MANAGE_FLEET_EVENT = 'station:manage-fleet';
+/** Home cancels ordinary Fleet navigation when it takes the draft along
+ * or needs the sender to resolve a blocker first. */
+export interface FleetRequest {
+  blocked?: 'starting' | 'hidden' | 'project';
+}
+declare global {
+  interface WindowEventMap {
+    [MANAGE_FLEET_EVENT]: CustomEvent<FleetRequest>;
+  }
+}
 export const OPEN_NEW_CHAT_EVENT = 'station:open-new-chat';
 
 /**
