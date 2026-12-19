@@ -241,6 +241,10 @@ billing totals cannot supply that evidence. Unsupported or unknown combinations
 stay unavailable. Safe-turn admission, coalescing and retained backoff prevent
 repeated summary attempts on the turn's critical path.
 
+Turning the preview off holds a request that has not started generating a
+summary and refuses a policy change still in progress. A boundary already
+reserved still applies at the next cold start.
+
 ### Reuse the prompt prefix
 
 Station Agent on VoltAgent puts stable instructions and tool definitions

@@ -1,0 +1,7 @@
+{
+  "revision": "736a301d0974bfc3105f59bbc183fa816ab5d3b7",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Inbox shelves and settlement claims re-read against conversation-work-state.ts after the added preview recheck on writes; no prose change needed: the section describes shelves and settlement, not write admission order.","inputs":["docs/design/chat-composer.md","src-server/routes/chat/conversation-work-state.ts"]}
+  ]
+}

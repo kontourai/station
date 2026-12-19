@@ -357,8 +357,8 @@ Preview adds `GET /api/conversations/work-state` and
 transport admission and require a current person/owner-device identity.
 The GET returns `{success:true,data:{settled:{[conversationId]:timestamp}}}`
 with private, no-store caching. The PUT accepts `{settled:boolean}`,
-rechecks conversation read admission and current authority before persisting,
-and returns `{success:true}`. Invalid input returns 400; missing person or stale
+rechecks conversation read admission, current authority and the preview before
+persisting, and returns `{success:true}`. Invalid input returns 400; missing person or stale
 authority returns 403; an unreadable conversation returns 404. A disabled
 preview returns 404 with `code:feature_preview_disabled` and a Settings link.
 
