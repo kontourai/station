@@ -1,8 +1,9 @@
 /*
- * archive#3213: the failure banner's one appearance, lifted verbatim from
- * `.sessions-detail__failure` (SessionDetail.css) when the chat dock became a
- * second consumer. Both surfaces render this component, so neither can drift
- * into its own error styling for the same fact.
+ * archive#3213: the failure banner's one appearance. Both the chat dock and
+ * the session detail render this component, so neither can drift into its
+ * own error styling for the same fact. Since #6208 the banner IS the shared
+ * ErrorState (compact): the alert role, danger mark and type come from the
+ * state family; this sheet keeps only the banner's clamp policy.
  *
  * Clamp policy — the cause WRAPS and is bounded to four lines of its own
  * stated line-height, then SCROLLS inside the banner:
@@ -17,48 +18,48 @@
  *     cause must stay readable on the surface reporting it. Nothing is hidden.
  *
  * Its one control is the Details disclosure a translated cause carries, and
- * that summary meets the shared 44px phone touch floor below. Everything else
- * inherits the global mobile wrap floor in index.css like every other block.
+ * that summary meets the shared 44px phone touch floor below.
  */
 .session-failure {
   margin: 0;
-  padding: 0.6rem 0.75rem;
-  border: 1px solid var(--status-error, var(--border-primary));
-  border-radius: 8px;
-  background: var(--bg-secondary);
-  color: var(--status-error, var(--text-primary));
-  font-size: var(--st-body);
   min-width: 0;
 }
 
 .session-failure__cause {
-  margin: 0;
+  display: block;
   /* Stated explicitly: the four-line bound below is expressed in this
-     line-height, and inheriting `normal` would leave the clamp policy
-     unstated and untestable. */
+     line-height, and inheriting the state family's would leave the clamp
+     policy unstated and untestable. */
   line-height: 1.4;
   max-height: 5.6em;
   overflow-y: auto;
   overflow-wrap: anywhere;
 }
 
-/* The fixed provider sentence can leave room for the link's touch area. */
-.session-failure__cause:has(> .provider-ambiguity-link) {
-  max-height: none;
-  padding-block-end: max(0px, calc((var(--touch-target-min, 0px) - 1lh) / 2));
+.session-failure__note {
+  display: block;
+  margin-top: var(--k-space-1);
+  overflow-wrap: anywhere;
 }
 
-.session-failure__note {
-  margin: 0.35rem 0 0;
-  color: var(--text-muted);
-  font-size: 0.95em;
-  line-height: 1.4;
-  overflow-wrap: anywhere;
+/* A translated cause carries its recorded text behind Details, under the
+   sentence rather than in the row's trailing action column. */
+.session-failure__state--details .empty.empty--compact {
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas:
+    "icon label"
+    "icon description"
+    ". action";
+}
+
+/* The provider sentence's link keeps room for its touch area. */
+.session-failure__state--details .empty__description {
+  padding-block-end: max(0px, calc((var(--touch-target-min, 0px) - 1lh) / 2));
 }
 
 /* The recorded text behind a translated cause: closed by default. */
 .session-failure__raw {
-  margin-top: 0.25rem;
+  margin-top: var(--k-space-1);
 }
 
 .session-failure__raw > summary {
@@ -72,6 +73,6 @@
 }
 
 .session-failure__raw > p {
-  margin: 0.25rem 0 0;
+  margin: var(--k-space-1) 0 0;
   overflow-wrap: anywhere;
 }

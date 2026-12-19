@@ -341,9 +341,10 @@ test('the paired session failure banners keep an inline touch action and closed 
     ['session-failure', 'session-detail-banner'],
   ]) {
     const banner = page.getByTestId(id);
-    const cause = banner.locator('.session-failure__cause');
-    await expectRecovery(cause, 390);
-    await expectProviderSentenceSpacing(cause);
+    // #6208: the banner is the shared ErrorState; the provider sentence is its
+    // title and the recovery link sits on the line under it.
+    await expectRecovery(banner.locator('.empty__description'), 390);
+    await expectProviderSentenceSpacing(banner.locator('.empty__label'));
     await expect(banner.locator('details')).toHaveJSProperty('open', false);
     await captureProviderEvidence(banner, info, `${name}-390`);
   }

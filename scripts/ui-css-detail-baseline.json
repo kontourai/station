@@ -588,9 +588,6 @@
     "src-ui/src/components/room/RoomThreadSummary.css": {
       "literal-spacing": 2
     },
-    "src-ui/src/components/session-failure/SessionFailureAlert.css": {
-      "literal-spacing": 1
-    },
     "src-ui/src/components/session/SessionModelPicker.css": {
       "literal-spacing": 1
     },
