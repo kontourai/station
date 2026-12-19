@@ -105,7 +105,7 @@ export function rememberSettledHeight(id: string, height: number): void {
  * whenever that changes, for `settledHeight` to answer on the next launch.
  * `undefined` records nothing (a section with no stable identity yet).
  */
-export function settledHeightRef(
+function settledHeightRef(
   id: string | undefined,
 ): (element: HTMLElement | null) => (() => void) | undefined {
   return (element) => {
