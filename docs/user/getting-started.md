@@ -2209,7 +2209,9 @@ Turn on **Browse other tools’ history** in **Settings → Advanced → Host
 options → Third-party history**, then turn on each engine Station may read
 ([details](settings.md#third-party-history)).
 Open global **History** and choose **Third-party history**. Choose an engine to
-browse older pages, or search the recent results by engine or folder. Open a conversation to read its text from the provider's local
+browse older pages, or search the recent results by engine or folder. Every
+engine is listed; one you have not turned on says where to turn it on, and
+**All engines** reads only the engines that are on. Open a conversation to read its text from the provider's local
 store. Browsing leaves its transcript with the provider. ACP entries from the
 optional external session list show metadata only.
 
