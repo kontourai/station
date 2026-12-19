@@ -1,0 +1,19 @@
+{
+  "revision": "a8da51175dcacd2e7da4467df74ba0320978441d",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Send path recognises pull request reference tokens; the approval pick request loads on use, with the pick still shown at once","inputs":["src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Send path recognises pull request reference tokens; the approval pick request loads on use, with the pick still shown at once","inputs":["src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Send path recognises pull request reference tokens; the approval pick request loads on use, with the pick still shown at once","inputs":["src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"Send path recognises pull request reference tokens; the approval pick request loads on use, with the pick still shown at once","inputs":["src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Send path recognises pull request reference tokens; the approval pick request loads on use, with the pick still shown at once","inputs":["src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"Send path recognises pull request reference tokens; the approval pick request loads on use, with the pick still shown at once","inputs":["src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Send path recognises pull request reference tokens; the approval pick request loads on use, with the pick still shown at once","inputs":["src-ui/src/hooks/useChatInput.ts"]}
+  ]
+}

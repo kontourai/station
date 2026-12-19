@@ -4,7 +4,6 @@ import {
 } from '@kontourai/station-contracts/engine-capability-matrix';
 import type { OrchestrationSessionSummary } from '@kontourai/station-contracts/orchestration';
 import { EXECUTION_MODE } from '@kontourai/station-contracts/tool';
-import { setOrchestrationApprovalMode } from '@kontourai/station-sdk';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import { CHAT_INPUT_MAX_CHARS } from '@shared/chat-input-limits';
 import {
@@ -38,15 +37,7 @@ import { isUsageCommand, usageSlashCommand } from '../slashCommands/usage';
 import type { FileAttachment } from '../types';
 import { composeQuotedReply, type DraftQuote } from '../utils/answer-quotes';
 import type { ApprovalMode } from '../utils/approvalMode';
-import {
-  approvalModeLabel,
-  approvalPickReceived,
-  approvalPickUpdate,
-  FULL_ACCESS_REFUSAL_SUMMARY,
-  fullAccessRefusalNotice,
-  isFullAccessRefusal,
-  supersededPickNote,
-} from '../utils/approvalMode';
+import { approvalModeLabel, approvalPickUpdate } from '../utils/approvalMode';
 import { conversationAwaitsFirstTurn } from '../utils/conversationFirstTurn';
 import {
   type BindingStatus,
@@ -548,7 +539,8 @@ export function useChatInput({
         text?: string;
         error?: string;
       };
-      if (canonicalDraft.includes('@[m:') || canonicalDraft.includes('@[r:')) {
+      // A file mention, conversation reference or pull request reference.
+      if (/@\[[mrp]:/u.test(canonicalDraft)) {
         const { expandComposerMentions } = await import(
           '../components/chat/composer-mention-wire'
         );
@@ -1210,50 +1202,23 @@ export function useChatInput({
         return;
       }
       // With a session the server decides now, so the note waits for it: a
-      // refused or superseded pick must not first read as set.
-      void setOrchestrationApprovalMode({
-        threadId,
-        approvalMode: mode,
-        // Compare-and-set: the decision this chat had folded when the user
-        // picked. A newer one it has not seen stands instead (#2436).
-        basedOnSequence: current?.approvalPostureSequence ?? null,
-        requestScope: connection?.requestScope,
-        apiBase,
-      })
-        .then((result) => {
-          const latest = activeChatsStore.getSnapshot()[sessionId];
-          if (!latest) return;
-          updateChat(sessionId, approvalPickReceived(latest, mode, result));
-          if (result.recorded) notePickSet();
-          else {
-            addEphemeralMessage(sessionId, {
-              role: 'system',
-              endsWhen: 'next-send',
-              content: supersededPickNote(result.approvalMode),
-            });
-          }
-        })
-        .catch((error: unknown) => {
-          if (isFullAccessRefusal(error)) {
-            // Refused, not failed: resending it could only be refused again.
-            const latest = activeChatsStore.getSnapshot()[sessionId];
-            if (latest?.queuedApprovalMode === mode)
-              updateChat(sessionId, { queuedApprovalMode: undefined });
-            addEphemeralMessage(sessionId, {
-              role: 'system',
-              endsWhen: 'dismissed',
-              content: FULL_ACCESS_REFUSAL_SUMMARY,
-              fullAccessRefusal: fullAccessRefusalNotice(
-                error,
-                'pick-not-applied',
-              ),
-            });
-            return;
-          }
-          // Otherwise still queued: the next send carries it, and the server
-          // records it on receipt.
-          notePickSet();
-        });
+      // refused or superseded pick must not first read as set. The request
+      // loads on use; if it cannot load, the pick stays queued for the send.
+      void import('./approvalModePickRequest')
+        .then(({ sendApprovalModePick }) =>
+          sendApprovalModePick({
+            mode,
+            sessionId,
+            threadId,
+            basedOnSequence: current?.approvalPostureSequence ?? null,
+            connection,
+            apiBase,
+            updateChat,
+            addEphemeralMessage,
+            notePickSet,
+          }),
+        )
+        .catch(notePickSet);
     },
     [apiBase, connection, sessionId, updateChat, addEphemeralMessage],
   );

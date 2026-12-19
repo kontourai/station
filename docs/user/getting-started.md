@@ -1705,6 +1705,20 @@ workspace changes, or you reconnect or re-pair with different access, Station
 refuses to send the stale reference until you remove it or return to its
 original scope.
 
+#### Reference a pull request
+
+With the **Pull request references** preview on (Settings → Advanced →
+Feature previews), type `#` in a project chat's reply to pick a pull request.
+The pull requests linked to this chat come first, then the repository's
+recent ones. Type words to search titles (on GitLab, only the recent list), or a number such as `#4242` to find
+an older pull request. Arrow keys move through the list; Enter or Tab
+chooses. The draft shows a chip, and the sent message links to the pull
+request's page. When the chat is not linked to that pull request yet, Station
+offers **Link** so it appears in the chat's pull requests; **Not now** leaves
+it unlinked. The menu says so when the project has no repository remote or
+no supported forge. Each search reads the repository through the host's
+`gh` or `glab` login. With the preview off, `#` is ordinary text.
+
 The composer's **+** menu groups what you can do from the message box: add to
 the message (**Reference chat…**, **Commands**), work in the chat's project
 (**Open terminal** opens a shell in the bottom dock; **Open in Coding** moves

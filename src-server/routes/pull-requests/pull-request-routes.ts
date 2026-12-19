@@ -8,6 +8,11 @@ import {
 } from '@kontourai/station-contracts/pull-request-provider';
 import { Hono } from 'hono';
 import { z } from 'zod/v3';
+import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
+import {
+  PULL_REQUEST_REFERENCE_SEARCH_MAX,
+  type PullRequestReferenceReads,
+} from '../../services/pull-requests/pull-request-reference-reads.js';
 import type { PullRequestReviewGuideService } from '../../services/pull-requests/pull-request-review-guide.js';
 import { reviewGuideFailureDetail } from '../../services/pull-requests/pull-request-review-guide-errors.js';
 import { pullRequestOps } from '../../telemetry/metrics.js';
@@ -72,6 +77,14 @@ export function createPullRequestRoutes(
       actor: string,
     ) => Promise<void>;
     isRequestPrincipalCurrent?: (request: Request) => boolean;
+    /**
+     * The composer's `#` menu (Pull request references preview). Absent:
+     * the route is not offered.
+     */
+    references?: {
+      preview: FeaturePreviewSelector;
+      reads: PullRequestReferenceReads;
+    };
   },
 ) {
   const app = new Hono();
@@ -257,6 +270,104 @@ export function createPullRequestRoutes(
       },
     });
   });
+  const references = options.references;
+  if (references)
+    app.get('/references', async (c) => {
+      const enabled = references.preview.select({
+        enabled: () => true,
+        disabled: () => false,
+      });
+      if (!enabled)
+        return c.json(
+          {
+            success: false,
+            error:
+              'Enable Pull request references in Settings → Advanced → Feature previews.',
+            code: 'feature_preview_disabled',
+            previewId: 'pull-request-references',
+            settingsPath:
+              '/settings?view=feature-previews&highlight=feature-previews',
+          },
+          404,
+        );
+      if (!current(c))
+        return c.json({ success: false, error: 'Station access changed' }, 403);
+      const ref = c.req.query('ref');
+      const search = c.req.query('q')?.trim();
+      if (ref !== undefined && !/^[1-9]\d{0,9}$/.test(ref))
+        return c.json(
+          { success: false, error: 'Invalid pull request number' },
+          400,
+        );
+      if (
+        search !== undefined &&
+        (!search || search.length > PULL_REQUEST_REFERENCE_SEARCH_MAX)
+      )
+        return c.json({ success: false, error: 'Invalid search' }, 400);
+      if (ref !== undefined && search !== undefined)
+        return c.json(
+          { success: false, error: 'Search by number or by text, not both' },
+          400,
+        );
+      const resolution = await context(c, { requireBranchState: false });
+      if (!resolution?.available)
+        return c.json({
+          success: true,
+          data: {
+            available: false,
+            reason: resolution?.reason ?? 'Pull request context is unavailable',
+            ...(resolution?.cause ? { cause: resolution.cause } : {}),
+          },
+        });
+      const provider = providers().find((candidate) =>
+        candidate.canServeHost(candidate.getHost(resolution.context)),
+      );
+      if (!provider)
+        return c.json({
+          success: true,
+          data: {
+            available: false,
+            reason: 'No pull request provider serves this repository',
+            cause: 'no-provider',
+          },
+        });
+      pullRequestOps.add(1, {
+        operation: 'references',
+        repo: `${resolution.context.repository.owner}/${resolution.context.repository.name}`,
+      });
+      const searched =
+        search === undefined
+          ? undefined
+          : references.reads.search(provider, resolution.context, search);
+      const read = await (ref !== undefined
+        ? references.reads.exact(provider, resolution.context, ref)
+        : (searched ?? references.reads.recent(provider, resolution.context)));
+      // Access may have changed while the forge answered.
+      if (!current(c))
+        return c.json({ success: false, error: 'Station access changed' }, 403);
+      if (!read.available)
+        return c.json({
+          success: true,
+          data: { available: false, reason: read.reason },
+        });
+      return c.json({
+        success: true,
+        data: {
+          available: true,
+          provider: provider.id,
+          providerLabel: provider.displayName,
+          host: provider.getHost(resolution.context).toLowerCase(),
+          repository: {
+            owner: resolution.context.repository.owner,
+            name: resolution.context.repository.name,
+          },
+          pullRequests: read.pullRequests,
+          ...(search !== undefined && !searched
+            ? { searchUnsupported: true }
+            : {}),
+        },
+      });
+    });
   app.get('/:provider/:host/:owner/:repo', async (c) => {
     const x = await resolve(c, false);
     if ('refused' in x)
