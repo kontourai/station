@@ -374,7 +374,10 @@ shell, or a home-screen web app) locks page zoom through
 swipe. With the Notification inbox preview, swiping an Undo notice minimizes
 it for the rest of the Undo window. An approval card in the approval queue
 also dismisses with a sideways swipe, or its ×, while no decision on it is in
-flight; the request stays open in its chat.
+flight; the request stays open in its chat. Its body opens that chat: when the
+phone Chats list covers the chat it names, the list closes and the request's
+card is brought into view. A tap on the queue's own trigger still opens the
+queue while the chat is covered.
 
 With **Chat workspace** on, editable chats on this Station in Chats offer **More →
 Work** and **Jump to a turn…**. Work uses the inline inspector on wide screens
