@@ -16747,6 +16747,153 @@ mod tests {
         );
     }
 
+    /// #6020 L10: a connect that fails after its first saved-Station write
+    /// leaves no `requires-auth` Station, pending handle or credential behind,
+    /// so the next attempt saves under the same name.
+    #[cfg(not(mobile))]
+    fn connect_after_failure(fail: &str) {
+        let (_directory, path, authority, pending, handle, _contents, mut host) =
+            writer_pairing_fixture();
+        host.custody.fail_metadata = fail == "commit";
+        // Custody records require a canonical environment id.
+        const ENVIRONMENT: &str = "33333333-3333-4333-8333-333333333333";
+        pending
+            .0
+            .lock()
+            .unwrap()
+            .get_mut(&handle)
+            .unwrap()
+            .environment_id = ENVIRONMENT.into();
+        let read = || parse_station_profile_store(&read_station_profile_store(&path).unwrap());
+        let store = read().unwrap();
+        let reference = pending.0.lock().unwrap()[&handle].reference.clone();
+        let profile = |reference: &NativeCredentialReference| {
+            pinned_local_service::enrolled_profile(
+                &pinned_local_service::unused_profile_name(&store),
+                "https://one.example",
+                reference,
+                ENVIRONMENT,
+                "11111111-1111-4111-8111-111111111111",
+                1.0,
+            )
+        };
+        let writes = std::sync::atomic::AtomicUsize::new(0);
+        let write = |contents: String, expected: u64, pairing: Option<String>| {
+            let count = writes.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
+            if fail == "second-write" && count == 2 {
+                return Err("injected saved Station write failure".to_string());
+            }
+            station_profile_store_write_with_host(
+                &host, &authority, &pending, contents, expected, pairing,
+            )
+        };
+        let commit = |handle: &str| {
+            credential_vault_commit_pairing_with_host(&host, &authority, &pending, handle)
+        };
+        let operations = pinned_local_service::EnrollmentStore {
+            read: &read,
+            write: &write,
+            commit: &commit,
+        };
+        let error = pinned_local_service::publish_enrolled_profile(
+            &authority,
+            &pending,
+            &store,
+            profile(&reference),
+            &handle,
+            &operations,
+        )
+        .unwrap_err();
+        if fail == "commit" {
+            assert_eq!(error.code, "credential_replacement_write_failed");
+        }
+
+        let after = read().unwrap();
+        assert!(
+            after.profiles.is_empty(),
+            "the unfinished Station is removed"
+        );
+        assert_eq!(after.revision, store.revision + 2);
+        assert!(pending.0.lock().unwrap().is_empty());
+        let key = credential_reference_key(&reference).unwrap();
+        assert!(!authority.0.lock().unwrap().transitioning.contains(&key));
+        // A credential that reached the keychain is retired with its Station.
+        native_device_custody::retry_retirements(
+            &host.custody,
+            &path,
+            &after,
+            &authority.0.lock().unwrap(),
+            None,
+        )
+        .unwrap();
+        assert!(host.custody.read_bearer(&reference).unwrap().is_none());
+
+        // The retry saves under the name the failed attempt had.
+        assert_eq!(
+            pinned_local_service::unused_profile_name(&after),
+            "this-computer"
+        );
+        host.custody.fail_metadata = false;
+        let retry_reference = NativeCredentialReference {
+            kind: "station-bearer".into(),
+            id: "test-host-allocated-retry".into(),
+        };
+        pending.0.lock().unwrap().insert(
+            "retry-handle".into(),
+            PendingPairingCredential {
+                credential: "retry-secret".into(),
+                reference: retry_reference.clone(),
+                exact_origin: "https://one.example".into(),
+                environment_id: ENVIRONMENT.into(),
+                client_instance_id: "11111111-1111-4111-8111-111111111111".into(),
+                device_id: "55555555-5555-4555-8555-555555555555".into(),
+                device_kind: "device".into(),
+                host_binding: None,
+                expires_at: SystemTime::now() + Duration::from_secs(120),
+                phase: NativePairingPhase::AwaitingRequiresAuth,
+            },
+        );
+        let succeeding = |contents: String, expected: u64, pairing: Option<String>| {
+            station_profile_store_write_with_host(
+                &host, &authority, &pending, contents, expected, pairing,
+            )
+        };
+        let commit = |handle: &str| {
+            credential_vault_commit_pairing_with_host(&host, &authority, &pending, handle)
+        };
+        let mut retry_profile = profile(&retry_reference);
+        retry_profile.name = pinned_local_service::unused_profile_name(&after);
+        pinned_local_service::publish_enrolled_profile(
+            &authority,
+            &pending,
+            &after,
+            retry_profile,
+            "retry-handle",
+            &pinned_local_service::EnrollmentStore {
+                read: &read,
+                write: &succeeding,
+                commit: &commit,
+            },
+        )
+        .unwrap();
+        let saved = read().unwrap();
+        assert_eq!(saved.profiles.len(), 1);
+        assert_eq!(saved.profiles[0].name, "this-computer");
+        assert_eq!(saved.profiles[0].configuration_state, "configured");
+    }
+
+    #[cfg(not(mobile))]
+    #[test]
+    fn a_connect_whose_credential_cannot_be_saved_leaves_nothing_and_reuses_its_name() {
+        connect_after_failure("commit");
+    }
+
+    #[cfg(not(mobile))]
+    #[test]
+    fn a_connect_whose_final_write_fails_leaves_nothing_and_reuses_its_name() {
+        connect_after_failure("second-write");
+    }
+
     #[cfg(not(mobile))]
     #[test]
     fn renderer_write_through_the_writer_cannot_add_or_promote_an_unobserved_reference() {
