@@ -611,8 +611,18 @@ test('(390 touch) with motion allowed it fades and scales in, and stays to fade 
         duration: animation.effect?.getComputedTiming().duration,
       })),
     );
+    // On the fast motion token, whatever the kit sets it to.
+    const fast = await page.evaluate(() => {
+      const probe = document.createElement('div');
+      probe.style.transitionDuration = 'var(--motion-fast)';
+      document.body.append(probe);
+      const value = getComputedStyle(probe).transitionDuration;
+      probe.remove();
+      return Number.parseFloat(value) * (value.endsWith('ms') ? 1 : 1000);
+    });
+    expect(fast).toBeGreaterThan(0);
     expect(entering).toEqual([
-      { name: 'chat-scroll-to-bottom-in', duration: 150 },
+      { name: 'chat-scroll-to-bottom-in', duration: fast },
     ]);
     await expect
       .poll(() =>

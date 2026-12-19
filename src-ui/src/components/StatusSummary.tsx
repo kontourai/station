@@ -123,7 +123,9 @@ function CompactStatusSummary({
   checkedAt?: number | null;
   action?: ReactNode;
 }) {
-  const now = useCoarseNow();
+  const checked = checkedAt && checkedAt > 0 ? checkedAt : null;
+  // Only "Checked 5 min ago" reads the clock: without a check, no timer.
+  const now = useCoarseNow(undefined, { enabled: checked !== null });
   const Title = headingId ? 'h3' : 'p';
   const transition = !!current && !!target && target !== current;
   // Two Nightlies of one day share a date; only then does the row need more.
@@ -132,7 +134,6 @@ function CompactStatusSummary({
     releaseVersionShortLabel(current) === releaseVersionShortLabel(target)
       ? releaseVersionLabel
       : releaseVersionShortLabel;
-  const checked = checkedAt && checkedAt > 0 ? checkedAt : null;
   return (
     <header className="status-summary status-summary--compact">
       <div className="status-summary__identity">

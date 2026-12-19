@@ -18,6 +18,7 @@ import {HomeRecentWorkSection} from './src-ui/src/components/home/HomeRecentWork
 import './src-ui/src/views/HomeView.css';
 import {partitionHomeWorkItems, withStableIds} from './src-ui/src/views/home/home-lane-model';
 import {buildHomeWorkItems} from './src-ui/src/views/home/home-view-model';
+import {homeTaskStatus} from './src-ui/src/views/home/home-task-status';
 import {buildWorkFacts} from './src-ui/src/views/home/work-facts';
 const NOW = Date.now();
 const DAY = 24 * 60 * 60_000;
@@ -45,7 +46,7 @@ const chatItems = [
   chat('working', 'Can you help me clean up my station chat inbox.. any outstanding work can be resumed, everything else gets settled or marked done', 'Running', 8),
   chat('idle', 'Plan the next release', 'Ready', 95),
 ];
-const items = buildHomeWorkItems({chats: {}, sessions: [], tasks, agents: [], chatItems, retainTaskChildren: true});
+const items = buildHomeWorkItems({chats: {}, sessions: [], tasks, taskStatus: homeTaskStatus, agents: [], chatItems, retainTaskChildren: true});
 const workFacts = buildWorkFacts({items, tasks});
 workFacts.set('queued', {...workFacts.get('queued'), attention: 'queued'});
 workFacts.set('working', {...workFacts.get('working'), activity: {turnStartedAt: new Date(NOW - 8 * 60_000).toISOString()}});
@@ -190,7 +191,7 @@ test.each([390, 1440] as const)(
           page.evaluate(() =>
             Promise.all(document.getAnimations().map((a) => a.finished)),
           );
-        await page.getByText('Last known: Idle').waitFor();
+        await page.getByText('Last known: Idle').first().waitFor();
         const fold = page.getByRole('button', {
           name: `${TITLE} 4 Tasks`,
         });

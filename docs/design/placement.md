@@ -151,7 +151,11 @@ grab moves the whole region. No surface reads its own placement (pinned by
 `region-surface-boundary.test.ts`).
 
 The eager region shell retains host registration and chrome while Chat's
-implementation loads through a retryable lazy boundary. Occupied collapsed
+implementation loads through a retryable lazy boundary. An open dock shows a
+**Loading Chat** placeholder meanwhile; a collapsed dock that is not being
+dragged open shows only its bar, because a placeholder there grew the bar while the module loaded and then
+shrank it, moving the page above it
+([RegionShells.tsx](../../src-ui/src/app-shell/RegionShells.tsx)). Occupied collapsed
 regions still mount their Chat pane; hiding the dock is not a reason to drop
 restored session state or defer its lifecycle.
 
@@ -2387,7 +2391,13 @@ server read beyond the pull request links Chat details already reads.
   matches the path itself.
 - **It fades; its column does not animate.** The card and its chip enter and
   leave with opacity and transform only and stay mounted for one motion beat
-  on the way out (`SESSION_CONTEXT_EXIT_MS`, paired with `--motion-base`).
+  on the way out (`SESSION_CONTEXT_EXIT`, the `--motion-base` token, which
+  `useExitTransition` reads at the close). Until the dock's first
+  measurement answers whether the card fits, neither the card nor its chip
+  shows, so a dock that opens wide enough does not paint the chip and fade
+  it straight out. While the card's chunk loads, an empty slot holds its
+  280px column, so the transcript takes its final width once; the desktop
+  inbox does the same with `ChatDockInboxSlot` at the inbox's width.
   The column itself appears and leaves in one step: the fit above is a
   measurement, and animating the column would feed it mid-flight. A regrow
   mounts the card in the same commit that starts the chip's exit (its

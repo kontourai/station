@@ -131,12 +131,12 @@ export function inboxPanelMounts({
 }
 
 /**
- * How long the inbox panel stays mounted after collapse to play its exit
- * (station#3309). Matches `--motion-base` (0.2s) in tokens.css — the CSS owns
- * the animation's duration, this owns when the element leaves the tree, and
- * the two have to agree or the panel is deleted mid-animation.
+ * The token the inbox panel's exit animates on (station#3309). The CSS owns
+ * the animation's duration; `useExitTransition` reads the same token when the
+ * panel closes to decide when it leaves the tree, so the two always agree,
+ * whatever the kit step behind `--motion-base` is.
  */
-export const CHAT_DOCK_INBOX_EXIT_MS = 200;
+export const CHAT_DOCK_INBOX_EXIT = '--motion-base' as const;
 
 /**
  * The one expression for "which model is this chat actually running"

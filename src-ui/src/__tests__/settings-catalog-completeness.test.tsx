@@ -28,7 +28,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-import { type ComponentProps, Suspense } from 'react';
+import { type ComponentProps, Profiler, Suspense } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import {
   ChatWorkspacePreviewContext,
@@ -792,8 +792,15 @@ vi.mock('../components/ModelSelector', async (importOriginal) => {
       ),
   };
 });
+// The order the page renders and commits in, for the search-echo test: the
+// Appearance section's theme control logs each render, the harness's
+// Profiler each commit.
+const renderLog = vi.hoisted(() => ({ events: [] as string[] }));
 vi.mock('../components/header/ThemeToggle', () => ({
-  ThemeToggle: () => <button type="button">theme</button>,
+  ThemeToggle: () => {
+    renderLog.events.push('page');
+    return <button type="button">theme</button>;
+  },
 }));
 vi.mock('../views/settings/CoreUpdateCheck', () => ({
   CoreUpdateCheck: ({
@@ -897,14 +904,19 @@ describe('settings catalog completeness', () => {
           <Suspense
             fallback={<div role="status" aria-label="Loading Settings page" />}
           >
-            <ChatWorkspacePreviewContext.Provider
-              value={{
-                ...DEFAULT_CHAT_WORKSPACE_PREVIEW,
-                enabled: chatWorkspaceEnabled,
-              }}
+            <Profiler
+              id="settings"
+              onRender={() => renderLog.events.push('commit')}
             >
-              <SettingsView onBack={vi.fn()} />
-            </ChatWorkspacePreviewContext.Provider>
+              <ChatWorkspacePreviewContext.Provider
+                value={{
+                  ...DEFAULT_CHAT_WORKSPACE_PREVIEW,
+                  enabled: chatWorkspaceEnabled,
+                }}
+              >
+                <SettingsView onBack={vi.fn()} />
+              </ChatWorkspacePreviewContext.Provider>
+            </Profiler>
           </Suspense>
         </AuthorityPersistenceContext.Provider>
       </QueryClientProvider>
@@ -2973,6 +2985,32 @@ describe('settings catalog completeness', () => {
     ).toBeTruthy();
     fireEvent.change(filter(), { target: { value: '' } });
     expect(document.activeElement).toBe(filter());
+  });
+
+  test('commits each Settings filter key before the page renders its results', async () => {
+    window.history.replaceState({}, '', '/settings?view=appearance');
+    await renderSettings();
+    const filter = screen.getByRole('searchbox', { name: 'Filter settings' });
+    // Opening a view moves focus to its section on the next frame; type
+    // after it.
+    await waitFor(() =>
+      expect(document.activeElement?.id).toBe('section-appearance'),
+    );
+    filter.focus();
+    for (const value of ['t', 'th', 'the', 'them', 'theme', 'them', '']) {
+      renderLog.events = [];
+      fireEvent.change(filter, { target: { value } });
+      await act(async () => {});
+      // The key's own commit comes first; the page follows it, so mounting
+      // the matching sections never holds the typed character back.
+      expect(renderLog.events.slice(0, 2), `after "${value}"`).toEqual([
+        'commit',
+        'page',
+      ]);
+      expect(filter).toHaveProperty('value', value);
+      expect(document.activeElement, `focus after "${value}"`).toBe(filter);
+    }
+    expect(screen.getByRole('button', { name: 'theme' })).toBeTruthy();
   });
 
   test('searches across topics and restores the selected topic when cleared', async () => {

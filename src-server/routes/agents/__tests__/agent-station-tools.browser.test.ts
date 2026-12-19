@@ -383,7 +383,7 @@ test.each(SIZES)(
 );
 
 test.each(SIZES)(
-  'with the Station-wide switch off the row stays, unavailable, with the reason and the way to turn it on ($width px)',
+  'with the Station-wide switch off the row stays, Off, with the reason and the way to turn it on ($width px)',
   async (viewport) => {
     const { browser, page, errors, station } = await mount(viewport);
     try {
@@ -397,7 +397,7 @@ test.each(SIZES)(
       );
       await expect
         .poll(() => stationRow.locator('.page-row__status').textContent())
-        .toBe('Unavailable');
+        .toBe('Off');
       expect(
         await stationRow.locator('.page-row__description').textContent(),
       ).toBe(

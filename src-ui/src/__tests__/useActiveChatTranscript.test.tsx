@@ -2559,6 +2559,11 @@ describe('useActiveChatTranscript', () => {
         ['transcript-marker:Context compacted during this turn'],
       ],
     ]);
+    // Read with the window, it is history like the rows around it: shown,
+    // not entering, when the chat opens.
+    expect(
+      result.current.messages.map((message) => message.historyEntry),
+    ).toEqual([true, true, true]);
   });
 
   test('station#3415: a marker inside the open turn renders nothing above the streaming turn', async () => {

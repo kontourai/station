@@ -1,4 +1,5 @@
 import { surfaceDeepLink } from '@kontourai/station-contracts/surface-deep-link';
+import { idleAfterFirstView } from '../../app-shell/after-home-paint';
 import { requestCenterChatPage } from '../../app-shell/chat-placement';
 import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview';
 import { DEVELOPER_TOOLS_FLAG } from '../../app-shell/destination-registry';
@@ -52,6 +53,8 @@ import {
 } from '../dialog-history';
 import { RefreshGlyph } from '../icons/Glyph';
 import { refreshListQueries, useListRefresh } from '../refresh/ListRefresh';
+import { createUpdatingSource } from '../refresh/updatingSource';
+import { WorkListsUpdatingProbe } from '../refresh/WorkListsUpdatingProbe';
 import { ChildChatNavigation } from './ChildChatNavigation';
 import type {
   ChildChatController,
@@ -165,10 +168,6 @@ import {
   ensureOrchestrationEventStream,
   resyncOrchestrationEventStream,
 } from '../../hooks/orchestration/ensureOrchestrationEventStream';
-import {
-  getStreamConnectionState,
-  subscribeStreamConnectionState,
-} from '../../hooks/orchestration/streamConnectionState';
 import { useConversationActivityFeed } from '../../hooks/orchestration/useConversationActivityFeed';
 import { TranscriptPrefetchTargetProvider } from '../../hooks/orchestration/useTranscriptWindowPrefetch';
 import { useACPConnections } from '../../hooks/useACPConnections';
@@ -314,6 +313,7 @@ import {
 import { ChatDockContentArea } from './ChatDockContentArea';
 import { ChatDockHeader } from './ChatDockHeader';
 import type { DockMoreAction } from './ChatDockHeaderMoreMenu';
+import { ChatDockInboxSlot } from './ChatDockInboxSlot';
 import {
   ChatPaneFileDropBoundary,
   isChatPaneFileDropEnabled,
@@ -352,7 +352,8 @@ import {
 } from './projectChatRequest';
 import { SessionContextChip } from './SessionContextChip';
 import {
-  SESSION_CONTEXT_EXIT_MS,
+  SESSION_CONTEXT_CARD_WIDTH,
+  SESSION_CONTEXT_EXIT,
   useSessionContextCardFits,
 } from './sessionContextCardModel';
 import {
@@ -675,9 +676,11 @@ const loadConversationOpenRevalidator = () =>
 /**
  * The first open after a page load otherwise waits on the revalidator chunk
  * and then its controller chunk (which carries the SDK open client) before
- * its `/open` request starts. Fetch both when the dock mounts, at idle, so
- * that request starts on the first effect. Fire-and-forget: the boundaries
- * report a failed import where they render.
+ * its `/open` request starts. Fetch both when the dock mounts, at the first
+ * idle period after the person's first view (`idleAfterFirstView`: on Home,
+ * once its composer has painted), so that request starts on the first effect
+ * without adding to what Home's first view waits on. Fire-and-forget: the
+ * boundaries report a failed import where they render.
  */
 export function preloadConversationOpenChunks(): Promise<unknown> {
   return Promise.all([
@@ -687,17 +690,10 @@ export function preloadConversationOpenChunks(): Promise<unknown> {
 }
 
 function useConversationOpenPreload() {
-  useEffect(() => {
-    const idle = globalThis.requestIdleCallback;
-    if (typeof idle === 'function') {
-      const handle = idle(() => void preloadConversationOpenChunks(), {
-        timeout: 2_000,
-      });
-      return () => globalThis.cancelIdleCallback?.(handle);
-    }
-    const timer = setTimeout(() => void preloadConversationOpenChunks(), 0);
-    return () => clearTimeout(timer);
-  }, []);
+  useEffect(
+    () => idleAfterFirstView(() => void preloadConversationOpenChunks()),
+    [],
+  );
 }
 
 /**
@@ -1063,16 +1059,21 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   // UX audit T5: the query's own state travels with its data. `data` defaults
   // to `[]` while the read is pending or failed, and the dock used to read
   // that empty array as "this session does not exist on the server".
+  // `isFetching` is read only when the view model needs it: the list is read
+  // again about once a second while any session runs, and reading the flag
+  // here re-rendered the whole dock as each of those reads started and ended.
+  const orchestrationSessionsQuery = useOrchestrationSessionsQuery();
   const {
     data: orchestrationSessions = [],
     status: orchestrationSessionsStatus,
-    isFetching: orchestrationSessionsFetching,
     isError: orchestrationSessionsFailed,
     error: orchestrationSessionsError,
     dataUpdatedAt: orchestrationSessionsUpdatedAt,
     refetch: refetchOrchestrationSessions,
     isFetchedAfterMount: orchestrationSessionsFetchedAfterMount,
-  } = useOrchestrationSessionsQuery();
+  } = orchestrationSessionsQuery;
+  const orchestrationSessionsFetching = () =>
+    orchestrationSessionsQuery.isFetching;
   // The inbox rows' hover cards resolve git facts against the row's local
   // session working directory — the one derivation Home's rows share.
   const gitLocationByThreadId = useGitLocationByThreadId();
@@ -1189,17 +1190,8 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     enabled: Boolean(requestAuthority),
     refresh: refreshInbox,
   });
-  const streamReceiving = useSyncExternalStore(
-    subscribeStreamConnectionState,
-    () => getStreamConnectionState(apiBase).phase === 'receiving',
-    () => false,
-  );
-  const inboxUpdating =
-    streamReceiving ||
-    orchestrationSessionsFetching ||
-    inventory.isFetching ||
-    durableTasks.isFetching ||
-    remoteInboxSessions.isFetching;
+  // Fed by `WorkListsUpdatingProbe` below and read only by the inbox status.
+  const [inboxUpdating] = useState(createUpdatingSource);
   // The newest answer any of the lists gave: what "From 4:52 PM" says when a
   // later refresh fails and the rows are the ones already held.
   const inboxHeldSince = Math.max(
@@ -2027,6 +2019,10 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     setActiveChat,
   ]);
   const workspaceFold = useFoldSplit(workspaceRowRef);
+  const desktopInboxMaxWidth =
+    previewInboxColumn && workspaceFold?.axis !== 'vertical'
+      ? inboxMaxWidth
+      : undefined;
   useFoldSplit(conversationSurfaceRef);
   // The dock as it was before a phone draft forced it to full height, so a
   // dismissed draft puts it back and a started one opens its chat at that
@@ -3521,15 +3517,15 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const [sessionContextCardPresent, setSessionContextCardPresent] =
     useState(false);
   const sessionContextCardShown =
-    sessionContextCardVisible && sessionContextCardPresent;
+    sessionContextCardVisible === true && sessionContextCardPresent;
   // The header chip stands in for the card while the dock is too narrow for
-  // it. Both play an exit before they unmount (`SESSION_CONTEXT_EXIT_MS`), so
+  // it. Both play an exit before they unmount (`SESSION_CONTEXT_EXIT`), so
   // trading one for the other is a crossfade, not a snap.
   const sessionContextChipPresence = useExitTransition(
     sessionContextAvailable &&
-      !sessionContextCardVisible &&
+      sessionContextCardVisible === false &&
       (isPaneOpen || isCollapsedDragPreview),
-    SESSION_CONTEXT_EXIT_MS,
+    SESSION_CONTEXT_EXIT,
   );
   // The This chat card (or, too narrow for it, its chip) is where Background
   // tasks, Chat inventory, the Copy commands and where the chat came from
@@ -5008,8 +5004,8 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   // The card stays mounted for its exit with the props it last showed: the
   // live props go to null the moment the chat stops offering a card.
   const sessionContextCardPresence = useExitTransition(
-    sessionContextCardVisible && sessionContextCardProps !== null,
-    SESSION_CONTEXT_EXIT_MS,
+    sessionContextCardVisible === true && sessionContextCardProps !== null,
+    SESSION_CONTEXT_EXIT,
   );
   const lastSessionContextCardPropsRef = useRef(sessionContextCardProps);
   if (sessionContextCardProps)
@@ -6605,6 +6601,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       : undefined;
   const pane = (
     <TranscriptPrefetchTargetProvider value={transcriptPrefetchTarget}>
+      <WorkListsUpdatingProbe source={inboxUpdating} streamApiBase={apiBase} />
       {backgroundDraftStarts.map((request) => (
         <BackgroundDraftStart
           key={request.sessionId}
@@ -7387,13 +7384,13 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                               ...desktopInboxPanelProps,
                               onNewChat: openNewChatFromDesktopInbox,
                               exiting: inboxPresence.exiting,
-                              maxWidth:
-                                previewInboxColumn &&
-                                workspaceFold?.axis !== 'vertical'
-                                  ? inboxMaxWidth
-                                  : undefined,
+                              maxWidth: desktopInboxMaxWidth,
                             }}
-                            pending={null}
+                            pending={
+                              <ChatDockInboxSlot
+                                maxWidth={desktopInboxMaxWidth}
+                              />
+                            }
                           />
                         )}
                       {workspaceShown &&
@@ -8075,7 +8072,15 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                             exiting: sessionContextCardPresence.exiting,
                             inventoryButtonRef: sessionContextInventoryRef,
                           }}
-                          pending={null}
+                          // Its column, held while the chunk loads, so the
+                          // transcript is not narrowed under the reader.
+                          pending={
+                            <div
+                              className="session-context-card-slot"
+                              aria-hidden="true"
+                              style={{ width: SESSION_CONTEXT_CARD_WIDTH }}
+                            />
+                          }
                         />
                       ) : null}
                       {workspaceShown && <LandscapeSlot />}

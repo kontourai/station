@@ -100,6 +100,28 @@ describe('useExitTransition', () => {
     expect(state()).toEqual({ mounted: 'false', exiting: 'false' });
   });
 
+  test('a token budget is read from the root when the exit starts, so it follows the token', () => {
+    function TokenProbe({ open }: { open: boolean }) {
+      const { mounted } = useExitTransition(open, '--motion-base');
+      return <div data-testid="probe" data-mounted={mounted} />;
+    }
+    const root = document.documentElement;
+    root.style.setProperty('--motion-base', '0.16s');
+    try {
+      const view = render(<TokenProbe open />);
+      // Retuned while open: the exit reads the value at close, not at mount.
+      root.style.setProperty('--motion-base', '90ms');
+      view.rerender(<TokenProbe open={false} />);
+      expect(state().mounted).toBe('true');
+      act(() => vi.advanceTimersByTime(89));
+      expect(state().mounted).toBe('true');
+      act(() => vi.advanceTimersByTime(1));
+      expect(state().mounted).toBe('false');
+    } finally {
+      root.style.removeProperty('--motion-base');
+    }
+  });
+
   test('reduced motion unmounts synchronously — no invisible element left behind', () => {
     setReducedMotion(true);
     const { rerender } = render(<Probe open={true} />);

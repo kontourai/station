@@ -7,7 +7,7 @@ import './customize-shell.css';
 
 // Lazy: the list reads every item's data, which first paint of any other
 // route does not need.
-const loadCustomizeNav = () =>
+export const loadCustomizeNav = () =>
   import('../views/customize/CustomizeNav').then((module) => ({
     default: module.CustomizeNav,
   }));

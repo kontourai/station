@@ -1,5 +1,6 @@
 import { attentionProjectCounts } from '@kontourai/station-contracts/attention';
 import {
+  type OrchestrationSessionSummary,
   useAttentionQuery,
   useOrchestrationSessionsQuery,
   useReorderProjectsMutation,
@@ -16,6 +17,7 @@ import {
   memo,
   type ReactNode,
   type RefObject,
+  useCallback,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -206,7 +208,6 @@ function ProjectSidebarImpl() {
         .join(' ')
     : appName;
   const agents = useAgents();
-  const { data: sessions = [] } = useOrchestrationSessionsQuery();
   // The one project-colour allocation every surface shares.
   const accentBySlug = useProjectAccents();
   const projectSlugs = useMemo(
@@ -272,16 +273,28 @@ function ProjectSidebarImpl() {
   const hadPins = useRef(false);
   if (hasPins) hadPins.current = true;
   const waitingOnYouBySlug = useWaitingOnYouCounts();
-  const liveLanesByProject = useMemo(
-    () =>
-      projectLiveLanesBySlug({
+  // Selected as each row's badge, not the session list: that list is read
+  // again on every turn-progress tick, and the rows are not memoized.
+  const selectLiveBadges = useCallback(
+    (sessions: OrchestrationSessionSummary[]) => {
+      const badges: Record<string, { count: number; label: string }> = {};
+      for (const [slug, lanes] of projectLiveLanesBySlug({
         sessions,
         agents,
         projectSlugs,
         now: Date.now(),
-      }),
-    [sessions, agents, projectSlugs],
+      }))
+        badges[slug] = {
+          count: projectLiveCount(lanes),
+          label: projectLiveLabel(lanes),
+        };
+      return badges;
+    },
+    [agents, projectSlugs],
   );
+  const { data: liveBadges } = useOrchestrationSessionsQuery({
+    select: selectLiveBadges,
+  });
   const {
     effectiveCollapsed: sidebarCollapsed,
     isMobile,
@@ -476,6 +489,7 @@ function ProjectSidebarImpl() {
         // blank gap until projects resolve.
         <SkeletonList
           count={3}
+          compact
           iconOnly={effectiveCollapsed}
           label="Loading projects"
         />
@@ -531,7 +545,7 @@ function ProjectSidebarImpl() {
           !showArchived
         )
           return null;
-        const liveLanes = liveLanesByProject.get(project.slug) ?? [];
+        const liveBadge = liveBadges?.[project.slug];
         return (
           <ProjectSidebarRow
             key={`${durableAuthorityNamespace ?? ''}:${isMobile}:${project.slug}`}
@@ -547,8 +561,8 @@ function ProjectSidebarImpl() {
             showProjectChats={showProjectChats}
             onNavigate={isMobile ? () => setMobileOpen(false) : undefined}
             accent={accentBySlug.get(project.slug)}
-            liveCount={projectLiveCount(liveLanes)}
-            liveLabel={projectLiveLabel(liveLanes)}
+            liveCount={liveBadge?.count ?? 0}
+            liveLabel={liveBadge?.label ?? ''}
             attentionCount={attentionByProject.get(project.slug) ?? 0}
             waitingOnYou={waitingOnYouBySlug.get(project.slug) ?? 0}
           />
@@ -666,7 +680,14 @@ function ProjectSidebarImpl() {
             <div className="sidebar__body">
               <LazyBoundary
                 load={loadQuietSidebar}
-                pending={null}
+                pending={
+                  <span
+                    className="sidebar__row-placeholder sidebar__row-placeholder--new-chat"
+                    aria-hidden="true"
+                  >
+                    <span className="sidebar__nav-icon" />
+                  </span>
+                }
                 surface={{ id: 'sidebar-new-chat', label: 'new chat' }}
                 componentProps={{ part: 'new-chat' as const, ...quietProps }}
               />
@@ -690,7 +711,11 @@ function ProjectSidebarImpl() {
               </button>
               <LazyBoundary
                 load={loadQuietSidebar}
-                pending={null}
+                pending={
+                  <span className="sidebar__row-placeholder" aria-hidden="true">
+                    <span className="sidebar__nav-icon" />
+                  </span>
+                }
                 surface={{ id: 'sidebar-places', label: 'places' }}
                 componentProps={{ part: 'places' as const, ...quietProps }}
               />

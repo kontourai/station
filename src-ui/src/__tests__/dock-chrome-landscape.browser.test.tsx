@@ -302,6 +302,15 @@ async function setDock(page: Page, next: Record<string, unknown>) {
       workspace.querySelector(':scope > .workspace-landscape svg')
     );
   });
+  // The picture that just mounted fades in; measure it settled.
+  await page.evaluate(async () => {
+    const frame = () => new Promise((done) => requestAnimationFrame(done));
+    await frame();
+    await Promise.all(
+      document.getAnimations().map((animation) => animation.finished),
+    );
+    await frame();
+  });
 }
 
 const shot = (page: Page, name: string) =>

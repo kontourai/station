@@ -742,6 +742,14 @@ function LiveConversationBody({
       ? activeSession.conversationId
       : undefined;
   const settled = useSettledConversation(settledConversationId, turnInFlight);
+  const isSettled = Boolean(settled);
+  const settledFooter = useMemo(
+    () =>
+      isSettled ? (
+        <SettledConversationFooter conversationId={settledConversationId} />
+      ) : undefined,
+    [isSettled, settledConversationId],
+  );
   const worktreeSettlement = useSessionWorktreeFacts(settledConversationId).data
     ?.settlement;
   const unavailableWorktreeNotice =
@@ -1315,34 +1323,57 @@ function LiveConversationBody({
       ),
     [transcript.events],
   );
-  const historyElisionNotice = elidedHistoryText ? (
-    <details
-      className="history-elided chat-dock__history-elided"
-      data-testid="chat-dock-history-elided"
-    >
-      <summary>Some recorded details are omitted</summary>
-      {elidedHistoryText}
-    </details>
-  ) : undefined;
+  // The notices below reach the memoized transcript as props, so each keeps
+  // its element until what it shows changes; a fresh element per render
+  // would redraw the list on every composer key.
+  const historyElisionNotice = useMemo(
+    () =>
+      elidedHistoryText ? (
+        <details
+          className="history-elided chat-dock__history-elided"
+          data-testid="chat-dock-history-elided"
+        >
+          <summary>Some recorded details are omitted</summary>
+          {elidedHistoryText}
+        </details>
+      ) : undefined,
+    [elidedHistoryText],
+  );
+  const reloadHistory = transcript.reload;
+  const historyUpgradeRequired = transcript.upgradeRequired;
+  const historyError = transcript.error;
+  const historyReloading = transcript.loading;
   // One notice for a failed history read: a row over the rows still held, or
   // the empty transcript's own state when there are none.
-  const historyFailureNotice = historyFailed ? (
-    <ErrorState
-      variant={transcriptDisplayed ? 'compact' : 'prominent'}
-      title={
-        transcriptDisplayed
-          ? "Couldn't refresh messages"
-          : "Couldn't load messages"
-      }
-      description={
-        transcript.upgradeRequired
-          ? 'Update Station to read this chat.'
-          : describeReadFailureDetail(transcript.error, station)
-      }
-      onRetry={() => void transcript.reload()}
-      retrying={transcript.loading}
-    />
-  ) : undefined;
+  const historyFailureNotice = useMemo(
+    () =>
+      historyFailed ? (
+        <ErrorState
+          variant={transcriptDisplayed ? 'compact' : 'prominent'}
+          title={
+            transcriptDisplayed
+              ? "Couldn't refresh messages"
+              : "Couldn't load messages"
+          }
+          description={
+            historyUpgradeRequired
+              ? 'Update Station to read this chat.'
+              : describeReadFailureDetail(historyError, station)
+          }
+          onRetry={() => void reloadHistory()}
+          retrying={historyReloading}
+        />
+      ) : undefined,
+    [
+      historyFailed,
+      transcriptDisplayed,
+      historyUpgradeRequired,
+      historyError,
+      station,
+      reloadHistory,
+      historyReloading,
+    ],
+  );
   // The empty filler's loading wait (the filler names the wait itself).
   const showLoadingSkeleton = conversationLoading && !historyFailureNotice;
   const loadingLabel = transcript.catchingUp ? 'Catching up' : 'Loading chat';
@@ -1561,11 +1592,19 @@ function LiveConversationBody({
   const [removingMessages, setRemovingMessages] = useState<Set<string>>(
     new Set(),
   );
-  const ephemeralMessages = activeSession.messages.filter((m) => m.ephemeral);
+  // Both feed `renderOverride`, the transcript's memoized prop, so each keeps
+  // its identity until the messages change rather than per composer key.
+  const ephemeralMessages = useMemo(
+    () => activeSession.messages.filter((m) => m.ephemeral),
+    [activeSession.messages],
+  );
   const sendFailureNotice = latestSendFailureLine(
     activeSession.messages.filter((message) => !message.deliveryNotice),
   );
-  const staleSendFailures = staleSendFailureIds(activeSession.messages);
+  const staleSendFailures = useMemo(
+    () => staleSendFailureIds(activeSession.messages),
+    [activeSession.messages],
+  );
   const queuedRetry = latestQueuedRetryNotice(
     activeSession.messages,
     activeSession.status === 'queued',
@@ -1911,6 +1950,9 @@ function LiveConversationBody({
   // review) — same pattern as `inputRef` above.
   const sendRef = useRef(chatInput.handleSend);
   sendRef.current = chatInput.handleSend;
+  // Whether there is a draft decides the terminal-session row's New chat; the
+  // text itself is read at the click, so only crossing empty redraws rows.
+  const hasDraft = chatInput.input.trim() !== '';
 
   // Dock-specific message overrides: ephemeral messages and system events
   const renderOverride = useCallback(
@@ -1939,13 +1981,13 @@ function LiveConversationBody({
             isRemoving={removingMessages.has(messageId)}
             onDismiss={() => handleDismissEphemeral(messageId)}
             msg={
-              msg.terminalSession && chatInput.input.trim() && onNewChat
+              msg.terminalSession && hasDraft && onNewChat
                 ? {
                     ...msg,
                     action: {
                       label: 'New chat',
                       handler: () =>
-                        void Promise.resolve(onNewChat(chatInput.input)).catch(
+                        void Promise.resolve(onNewChat(inputRef.current)).catch(
                           surfaceRecoveryFailure,
                         ),
                     },
@@ -1953,11 +1995,10 @@ function LiveConversationBody({
                 : msg
             }
             onAction={
-              (msg.terminalSession && chatInput.input.trim() && onNewChat) ||
-              msg.action
+              (msg.terminalSession && hasDraft && onNewChat) || msg.action
                 ? () => {
                     if (msg.terminalSession && onNewChat) {
-                      void Promise.resolve(onNewChat(chatInput.input))
+                      void Promise.resolve(onNewChat(inputRef.current))
                         .then(() => clearEphemeralMessages(activeSession.id))
                         .catch(surfaceRecoveryFailure);
                     } else {
@@ -2178,7 +2219,7 @@ function LiveConversationBody({
       activeSession.agentConnectionId,
       navigate,
       renderedSession.messages,
-      chatInput.input,
+      hasDraft,
       clearEphemeralMessages,
       handleDismissEphemeral,
       onNewChat,
@@ -2435,11 +2476,7 @@ function LiveConversationBody({
               // it claims nothing of its own.
               emptyState: historyFailureNotice ? null : undefined,
               historyNotice: historyElisionNotice,
-              transcriptFooter: settled ? (
-                <SettledConversationFooter
-                  conversationId={settledConversationId}
-                />
-              ) : undefined,
+              transcriptFooter: settledFooter,
               hasOlderMessages: transcript.enabled && transcript.hasMore,
               // #2316: the pending-approvals strip derives from the window's
               // events inside the lazily loaded list.
@@ -2496,7 +2533,9 @@ function LiveConversationBody({
           data-chat-stream-status={activeSession.id}
           title="Live updates are paused; the remote request may still be running."
         >
-          <span>{streamStatus.label}</span>
+          <span className="chat-stream-status__label">
+            {streamStatus.label}
+          </span>
           {streamStatus.blocked && (
             <button
               type="button"
