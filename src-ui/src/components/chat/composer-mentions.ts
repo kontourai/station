@@ -521,8 +521,7 @@ function restoreTokensByLabel(
   candidates: readonly ComposerToken[],
   allTokens: readonly ComposerToken[],
 ): string {
-  const visible = (token: ComposerToken) => composerTokenDisplay(token);
-  const labels = allTokens.map(visible);
+  const labels = allTokens.map(composerTokenDisplay);
   const duplicates = new Set(
     labels.filter((label, index) => labels.indexOf(label) !== index),
   );
@@ -530,7 +529,7 @@ function restoreTokensByLabel(
     [];
   let searchFrom = 0;
   for (const token of candidates) {
-    const label = visible(token);
+    const label = composerTokenDisplay(token);
     if (duplicates.has(label)) continue;
     const start = text.indexOf(label, searchFrom);
     if (start < 0 || text.indexOf(label, start + 1) >= 0) continue;
