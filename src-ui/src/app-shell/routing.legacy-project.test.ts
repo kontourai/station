@@ -31,6 +31,13 @@ test.each([
   expect(getLegacyPathRedirect(`${path}/panes/files`)).toBeNull();
 });
 
+test('the retired Coding address preserves the selected chat in Chats', () => {
+  const next = getLegacyPathRedirect(
+    '/projects/docs/layouts/coding?chat=conv%3Aone',
+  );
+  expect(next).toBe('/chats/conv%3Aone?project=docs');
+});
+
 test.each(['%2f%2fexample.test', '%2e%2e', 'one%2ftwo'])(
   'a redirect with the encoded slug %s stays under /projects/',
   (slug) => {

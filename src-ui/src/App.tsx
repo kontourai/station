@@ -503,14 +503,19 @@ function App({
     : null;
   if (dockProjectSlug === '.' || dockProjectSlug === '..')
     dockProjectSlug = null;
+  const dockChatId = chatsUnavailable ? currentView.chatId : undefined;
   useEffect(() => {
     if (dockProjectSlug)
       navigate(
         `/projects/${encodeURIComponent(dockProjectSlug)}`,
-        { dock: 'open', maximize: null },
+        {
+          dock: 'open',
+          maximize: null,
+          ...(dockChatId && { chat: dockChatId }),
+        },
         { replace: true },
       );
-  }, [dockProjectSlug, navigate]);
+  }, [dockChatId, dockProjectSlug, navigate]);
   const routePathname = renderedLocationPathname();
   const displayCurrentView: NavigationView =
     routePathname === '/'

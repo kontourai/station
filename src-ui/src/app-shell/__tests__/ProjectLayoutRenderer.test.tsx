@@ -385,6 +385,24 @@ describe('ProjectLayoutRenderer', () => {
     expect(catalogMock).not.toHaveBeenCalled();
   });
 
+  test('a saved Coding view link keeps its selected chat in the replacement entry', () => {
+    navigationMock.navigate.mockClear();
+    layoutQueryMock.mockReturnValue({ data: { type: 'coding', config: {} } });
+    window.history.replaceState(
+      {},
+      '',
+      '/projects/demo/layouts/code?chat=conv-1',
+    );
+
+    render(<ProjectLayoutRenderer projectSlug="demo" layoutSlug="code" />);
+
+    expect(navigationMock.navigate).toHaveBeenCalledWith(
+      '/chats/conv-1',
+      { project: 'demo', chat: null },
+      { replace: true },
+    );
+  });
+
   test('dispatches the session-board layout type to the SessionBoardLayout adapter', () => {
     layoutQueryMock.mockReturnValue({
       data: { type: 'session-board', config: {} },

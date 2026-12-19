@@ -1261,6 +1261,23 @@ describe('App home route resolution', () => {
     },
   );
 
+  test('an old Coding deep link opens its selected chat in the Project dock with the preview off', () => {
+    window.history.replaceState(
+      {},
+      '',
+      '/projects/demo/layouts/coding?chat=conv-1',
+    );
+    hooks.chatWorkspace = false;
+
+    render(<App />);
+
+    expect(navigate).toHaveBeenCalledWith(
+      '/projects/demo',
+      { chat: 'conv-1', dock: 'open', maximize: null },
+      { replace: true },
+    );
+  });
+
   test('scoped Chats cannot redirect out of Projects', async () => {
     window.history.replaceState({}, '', '/chats?project=%2e%2e');
     hooks.chatWorkspace = false;

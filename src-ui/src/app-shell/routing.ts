@@ -58,6 +58,12 @@ const RETIRED_REVIEW_QUEUE_PATHS = new Set(['/review-queue', '/review-queue/']);
 
 const RETIRED_INBOX_PATHS = new Set(['/notifications', '/notifications/']);
 
+export function legacyCodingChatPath(chatId: string | null): string {
+  return chatId && chatId !== '.' && chatId !== '..'
+    ? `/chats/${encodeURIComponent(chatId)}`
+    : '/chats';
+}
+
 export function getLegacyPathRedirect(path: string): string | null {
   const queryIndex = path.indexOf('?');
   const pathname = queryIndex >= 0 ? path.slice(0, queryIndex) : path;
@@ -166,7 +172,9 @@ export function getLegacyPathRedirect(path: string): string | null {
       slug && slug !== '.' && slug !== '..' ? encodeURIComponent(slug) : '';
     const base = `/projects/${project}`;
     if (destination === 'layouts/coding')
-      return project ? `/chats?project=${project}` : base;
+      return project
+        ? `${legacyCodingChatPath(legacyParams.get('chat'))}?project=${project}`
+        : base;
 
     const params = new URLSearchParams(search);
     const section = params.get('section');

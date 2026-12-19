@@ -109,6 +109,7 @@ import {
   resolveLayoutDeclaration,
   resolveProjectLayoutRendererKind,
 } from './project-layout-kind';
+import { legacyCodingChatPath } from './routing';
 
 const loadProjectBasisMcpWorkspacePane = () =>
   import('../workspace-panes/BasisMcpWorkspacePane').then(
@@ -1281,8 +1282,13 @@ export function ProjectLayoutRenderer({
   const { navigate } = useNavigationActions();
   const builtinCoding = layoutConfig && isBuiltinCodingLayout(layoutConfig);
   useEffect(() => {
-    if (builtinCoding)
-      navigate('/chats', { project: projectSlug }, { replace: true });
+    if (!builtinCoding) return;
+    const chat = new URLSearchParams(window.location.search).get('chat');
+    navigate(
+      legacyCodingChatPath(chat),
+      { project: projectSlug, ...(chat && { chat: null }) },
+      { replace: true },
+    );
   }, [builtinCoding, navigate, projectSlug]);
 
   if (builtinCoding) return null;
