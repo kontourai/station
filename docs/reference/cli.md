@@ -4063,7 +4063,9 @@ the rest. It reads them from the instance
 (`GET /api/system/core-update/running-turns`) with the credential of a Station
 saved on this device whose endpoint is the instance's server port over `http`
 on a loopback IP address (`127.x.x.x` or `[::1]`, not the name `localhost`;
-`station setup local` saves one). It never asks for confirmation. When it
+`station setup local` saves one). When that saved Station's credential came
+from the pinned local listener, the read goes over that listener instead.
+It never asks for confirmation. When it
 cannot read them (no such saved Station, a refused or unanswered read within
 three seconds, an older server) it prints nothing and restarts as before.
 
