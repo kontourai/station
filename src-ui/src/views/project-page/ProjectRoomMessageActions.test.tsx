@@ -708,3 +708,25 @@ test('a failed edit keeps its text and can be retried', async () => {
   const edited = await row('Retried edit.');
   expect(within(edited).getByText('edited')).toBeTruthy();
 });
+
+test('a loading room shows the channel header every settled room shows, so the header never arrives with the room', async () => {
+  // Hold the room's own read (everything that is not channels, events,
+  // presence or messages) so the room stays loading.
+  const answer = globalThis.fetch as unknown as (
+    input: string,
+    init?: RequestInit,
+  ) => Promise<Response>;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((input: string, init?: RequestInit) => {
+      const path = new URL(String(input)).pathname;
+      return /\/projects\/team\/room$/.test(path)
+        ? new Promise<Response>(() => {})
+        : answer(input, init);
+    }),
+  );
+  mount();
+  await screen.findByRole('status', { name: 'Loading room' });
+  const section = screen.getByRole('region', { name: 'Project room' });
+  expect(within(section).getByRole('heading', { level: 3 })).toBeTruthy();
+});

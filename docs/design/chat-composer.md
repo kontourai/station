@@ -85,7 +85,12 @@ carries the draft. A separate history failure has its own **Retry**. While the o
 stays editable for a draft but runs nothing: Send, Enter and slash commands
 wait, and with a draft Send says it can send once the chat opens
 ([stage](../../src-ui/src/components/conversation/ConversationLoadingStage.tsx),
-[body](../../src-ui/src/components/conversation/ConversationBody.tsx)). A skill
+[body](../../src-ui/src/components/conversation/ConversationBody.tsx)). Until
+the composer's own code arrives, its placeholder has the composer's frame: one
+compact skeleton row and the controls inside the same `.chat-input__capsule`,
+in the phone's one-row bar (`data-phone-compact`) wherever the composer would
+use it, so the transcript above does not move when the composer arrives
+([ConversationComposer](../../src-ui/src/components/conversation/ConversationComposer.tsx)). A skill
 shortcut follows the composer's rule: it runs a command only where the
 composer could send, and otherwise says why in a toast
 ([registrar](../../src-ui/src/components/SkillShortcutRegistrar.tsx)).
@@ -991,7 +996,13 @@ message. Anything that takes room between the transcript and the composer (a
 notice card such as "Couldn't check this chat", the pending list, a banner),
 a shorter transcript, a next-turn or composer notice, scheduled notes or
 Scroll to bottom keep the row in the composer, so the status never covers a
-card or its controls and a short dock spends no line on room for it. While the
+card or its controls and a short dock spends no line on room for it. A busy
+row above the transcript (**Reading this chat's record**, marked
+`aria-busy="true"`) counts toward the 240px, since its height goes to the
+transcript when the read answers. The decision is then the same before and
+after the read, and the status row's room does not arrive with the answer
+and lift every row (`placeStatusRow` in
+[ChatInputArea](../../src-ui/src/components/chat/ChatInputArea.tsx)). While the
 row is back in the composer, the desktop turn rail's bottom step comes down.
 The transcript keeps its end's room, so the reader leaving the end moves no row.
 The reader can leave the end by scrolling up or by opening a row that grows
