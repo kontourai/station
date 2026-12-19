@@ -11,6 +11,7 @@ import {
 import type { ProjectMetadata } from '../../contexts/ProjectsContext';
 import { getInitials } from '../../utils/layout';
 import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
+import { AnchoredMenu } from '../AnchoredMenu';
 import { ArrowDownGlyph, ArrowRightGlyph } from '../icons/Glyph';
 import { displayableProjectIcon, ProjectIcon } from '../icons/ProjectIcon';
 import { LazyBoundary } from '../LazyBoundary';
@@ -18,7 +19,6 @@ import { ErrorState, SkeletonList } from '../state';
 import { ChatSidebarSlot } from './chat-sidebar-slots';
 import type { ProjectLayoutChip } from './ProjectLayoutChips';
 import { sidebarLayoutPaneId } from './pill-region-placement';
-import { SidebarPopover } from './SidebarPopover';
 import type { ProjectRowReorderProps } from './useProjectListReorder';
 
 /**
@@ -401,7 +401,7 @@ export function ProjectSidebarRow({
         <ChatSidebarSlot name={`project:${project.slug}`} hidden={folded} />
       )}
       {showProjectViews && conversations}
-      <SidebarPopover
+      <AnchoredMenu
         className="sidebar__popover"
         role="dialog"
         placement="beside"
@@ -430,7 +430,7 @@ export function ProjectSidebarRow({
         >
           Open project
         </button>
-      </SidebarPopover>
+      </AnchoredMenu>
     </div>
   );
 }

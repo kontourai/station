@@ -5,11 +5,18 @@ import {
   nextTabStopAfter,
   tabStops,
 } from '@kontourai/station-shared/return-focus';
-import { type RefObject, useCallback, useEffect, useRef } from 'react';
+import {
+  type RefObject,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+} from 'react';
 import { FOCUSABLE_SELECTOR } from '../utils/focusable';
 
 interface MenuFocusOptions {
   returnFocusTarget?: HTMLElement | null;
+  /** Focus moving to, or a press on, this target does not dismiss. */
   retainFocus?: (target: Node) => boolean;
   anchorRef?: RefObject<HTMLElement | null>;
   retainAnchorFocus?: boolean;
@@ -146,15 +153,19 @@ export function useMenuFocusHandlers<T extends HTMLElement>(
     };
   }, [isOpen, dismissible, dismissMenuOnEscape, containerRef, focusOnOpen]);
 
-  useEffect(() => {
+  // A layout effect: a lazily loaded menu can paint before passive effects
+  // run, and the first outside press after that paint must still dismiss it.
+  // Its layer is registered in a passive effect, so until then it is newest.
+  useLayoutEffect(() => {
     if (!isOpen || !dismissible || !dismissOnOutsidePress) return;
     const onOutsidePress = (event: PointerEvent) => {
       const target = event.target;
       if (
-        !dismissLayer.current?.isTop() ||
+        (dismissLayer.current && !dismissLayer.current.isTop()) ||
         !(target instanceof Node) ||
         containerRef.current?.contains(target) ||
-        anchorRef?.current?.contains(target)
+        anchorRef?.current?.contains(target) ||
+        retainFocus?.(target)
       )
         return;
       askClose('dismiss');
@@ -169,6 +180,7 @@ export function useMenuFocusHandlers<T extends HTMLElement>(
     containerRef,
     anchorRef,
     askClose,
+    retainFocus,
   ]);
 
   useEffect(() => {

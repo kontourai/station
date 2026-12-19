@@ -28,6 +28,7 @@ export interface AnchoredMenuProps
   extends Pick<
     HTMLAttributes<HTMLDivElement>,
     | 'id'
+    | 'aria-labelledby'
     | 'className'
     | 'children'
     | 'onMouseEnter'
@@ -37,6 +38,8 @@ export interface AnchoredMenuProps
   open?: boolean;
   keepMounted?: boolean;
   retainAnchorFocus?: boolean;
+  /** Focus moving to this target (a dialog the panel opened) keeps it open. */
+  retainFocus?: (target: Node) => boolean;
   focusOnOpen?: boolean;
   onEscape?: () => void;
   dismissOnOutsidePress?: boolean;
@@ -67,6 +70,7 @@ export function AnchoredMenu({
   open = true,
   keepMounted = false,
   retainAnchorFocus = true,
+  retainFocus,
   onEscape,
   inline = false,
   externalPosition = false,
@@ -94,8 +98,9 @@ export function AnchoredMenu({
   );
   const focusHandoff = useRef<HTMLElement | null>(null);
   const retainHandoffFocus = useCallback(
-    (target: Node) => target === focusHandoff.current,
-    [],
+    (target: Node) =>
+      target === focusHandoff.current || Boolean(retainFocus?.(target)),
+    [retainFocus],
   );
   const { containerRef: menuRef, dismissOnEscape } = useMenuFocusHandlers(
     open,

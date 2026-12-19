@@ -18462,11 +18462,6 @@
         "count": 1
       }
     },
-    "src-ui/src/components/notifications/RowMenu.tsx": {
-      "complexity_moderate": {
-        "count": 1
-      }
-    },
     "src-ui/src/components/notifications/__tests__/NotificationContainer.touch-target.test.tsx": {
       "crap_moderate": {
         "count": 1
