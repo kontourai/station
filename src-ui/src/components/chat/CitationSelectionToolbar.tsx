@@ -22,7 +22,7 @@ import {
   newCitationId,
   type SavedCitation,
   type TextQuoteSelector,
-} from '../../utils/citations';
+} from '../../utils/citation-model';
 import { StationUiError } from '../../utils/StationUiError';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { AnchoredMenu } from '../AnchoredMenu';

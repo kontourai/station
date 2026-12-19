@@ -11,15 +11,9 @@ import {
   useEffect,
   useMemo,
   useRef,
+  useState,
   useSyncExternalStore,
 } from 'react';
-import {
-  citationAnchorDisplayEnd,
-  composerDisplayValue,
-  insertComposerCitationAnchor,
-  MAX_COMPOSER_CITATIONS,
-  parseComposerCitationAnchors,
-} from '../components/chat/composer-mentions';
 import {
   buildLastChosenModelBindingKey,
   isProviderManagedAgent,
@@ -42,14 +36,10 @@ import { useToast } from '../contexts/ToastContext';
 import { resolveTurnModel } from '../lib/turnModel';
 import { isUsageCommand, usageSlashCommand } from '../slashCommands/usage';
 import type { FileAttachment } from '../types';
-import { composeQuotedReply, type DraftQuote } from '../utils/answer-quotes';
+import type { DraftQuote } from '../utils/answer-quotes';
 import type { ApprovalMode } from '../utils/approvalMode';
 import { approvalModeLabel, approvalPickUpdate } from '../utils/approvalMode';
-import {
-  citationLabel,
-  type SavedCitation,
-  sentCitationsToPlainText,
-} from '../utils/citations';
+import type { SavedCitation } from '../utils/citation-model';
 import { conversationAwaitsFirstTurn } from '../utils/conversationFirstTurn';
 import {
   type BindingStatus,
@@ -377,14 +367,38 @@ export function useChatInput({
   const quotes = useSyncExternalStore(chatDraftsStore.subscribe, () =>
     chatDraftsStore.getQuotes(sessionId ?? ''),
   );
-  const quotedDraftText = useMemo(() => {
-    try {
-      return composeQuotedReply(input, quotes);
-    } catch {
-      // A damaged anchor: the send refuses it with the reason.
-      return input;
-    }
-  }, [input, quotes]);
+  // The draft as it would send, for the length check. Composition loads with
+  // the first quote rather than at startup; until then the plain text
+  // stands in.
+  const needsComposition = quotes.length > 0 || input.includes('@[q:');
+  const [composedDraft, setComposedDraft] = useState<{
+    input: string;
+    quotes: readonly DraftQuote[];
+    text: string;
+  } | null>(null);
+  useEffect(() => {
+    if (!needsComposition) return;
+    let live = true;
+    void import('../utils/quote-composition').then(({ composeQuotedReply }) => {
+      if (!live) return;
+      let text = input;
+      try {
+        text = composeQuotedReply(input, quotes);
+      } catch {
+        // A damaged anchor: the send refuses it with the reason.
+      }
+      setComposedDraft({ input, quotes, text });
+    });
+    return () => {
+      live = false;
+    };
+  }, [input, quotes, needsComposition]);
+  const quotedDraftText =
+    needsComposition &&
+    composedDraft?.input === input &&
+    composedDraft.quotes === quotes
+      ? composedDraft.text
+      : input;
   const removeQuote = useCallback(
     (index: number) => {
       if (sessionId) chatDraftsStore.removeQuote(sessionId, index);
@@ -525,33 +539,24 @@ export function useChatInput({
    * draft. `focus` puts the caret after it, for typing on.
    */
   const insertCitation = useCallback(
-    (citation: SavedCitation, options: { focus?: boolean } = {}) => {
+    async (citation: SavedCitation, options: { focus?: boolean } = {}) => {
       if (!sessionId) return;
-      const current = activeChatsStore.getSnapshot()[sessionId]?.input ?? '';
-      const anchors = parseComposerCitationAnchors(current);
-      if (anchors.length >= MAX_COMPOSER_CITATIONS)
-        throw new StationUiError(
-          `A reply can cite at most ${MAX_COMPOSER_CITATIONS} passages. Remove one to add another.`,
-        );
-      const label = citationLabel(
-        citation.text,
-        new Set(anchors.map((anchor) => anchor.label)),
+      const { insertCitationAnchor } = await import(
+        '../components/chat/composer-mention-wire'
       );
-      const display = composerDisplayValue(current);
+      const current = activeChatsStore.getSnapshot()[sessionId]?.input ?? '';
       const textarea = textareaRef.current;
-      const caret =
-        textarea && textarea.value === display
-          ? textarea.selectionEnd
-          : display.length;
-      const next = insertComposerCitationAnchor(current, caret, {
-        label,
-        citationId: citation.id,
-      });
+      const { value: next, caretAfter: end } = insertCitationAnchor(
+        current,
+        textarea
+          ? { shown: textarea.value, caret: textarea.selectionEnd }
+          : null,
+        citation,
+      );
       chatDraftsStore.addQuote(sessionId, citation);
       handleInputChange(next);
       flushDraft();
       if (options.focus && textarea) {
-        const end = citationAnchorDisplayEnd(next, citation.id);
         requestAnimationFrame(() => {
           textarea.focus({ preventScroll: true });
           if (end !== null) textarea.setSelectionRange(end, end);
@@ -622,6 +627,7 @@ export function useChatInput({
         );
       }
       if (expanded.error) return { refused: expanded.error };
+      const { composeQuotedReply } = await import('../utils/quote-composition');
       let composed: string;
       try {
         composed = composeQuotedReply(
@@ -755,7 +761,15 @@ export function useChatInput({
       if (options?.startSignal?.aborted) return;
       // History recalls words: quotes read inline, never as the model's block.
       if (text.trim())
-        addToInputHistory(sessionId, sentCitationsToPlainText(text).trim());
+        addToInputHistory(
+          sessionId,
+          (text.includes('<station_citations>')
+            ? (await import('../utils/citations')).sentCitationsToPlainText(
+                text,
+              )
+            : text
+          ).trim(),
+        );
       // The composer's text is saved before the send clears it: a debounced
       // keystroke still pending would otherwise exist only in memory until
       // the outbox row is written.

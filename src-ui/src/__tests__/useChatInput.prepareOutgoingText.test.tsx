@@ -225,7 +225,9 @@ describe('prepareOutgoingText', () => {
       start: 0,
       comment: 'shorter please',
     };
-    act(() => result.current.insertCitation(citation));
+    await act(async () => {
+      await result.current.insertCitation(citation);
+    });
     expect(activeChatsStore.getSnapshot()[CHAT]?.input).toBe(
       'Explain this @[q:the quoted answer|cite01abc] please',
     );

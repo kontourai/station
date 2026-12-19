@@ -6,7 +6,6 @@ import type {
 } from '../utils/answer-quotes';
 import {
   citationAnchorIds,
-  composeQuotedReply,
   isCitation,
   parseDraftQuote,
   parseSavedAnswerQuote,
@@ -14,7 +13,8 @@ import {
   quoteHref,
   quoteMatchesSource,
 } from '../utils/answer-quotes';
-import type { SavedCitation } from '../utils/citations';
+import type { SavedCitation } from '../utils/citation-model';
+import { composeQuotedReply } from '../utils/quote-composition';
 
 const quote: SavedAnswerQuote = {
   version: 1,

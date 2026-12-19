@@ -4,8 +4,8 @@ import {
   type CitationSource,
   MAX_CITATION_COMMENT_CHARS,
   type SavedCitation,
-  withCitationComment,
-} from '../../utils/citations';
+} from '../../utils/citation-model';
+import { withCitationComment } from '../../utils/citations';
 import { ActionRow } from '../ActionRow';
 import { Button } from '../Button';
 import { Dialog } from '../Dialog';

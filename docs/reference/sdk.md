@@ -7515,7 +7515,8 @@ visibly distinct. See [Citations](../design/chat-composer.md#33-citations).
 
 See the [SDK reader](../../packages/sdk/src/client/quote-source.ts),
 [turn-query owner](../../src-server/services/orchestration/session-query-module.ts),
-[quote serializer](../../src-ui/src/utils/answer-quotes.ts),
+[draft quotes](../../src-ui/src/utils/answer-quotes.ts),
+[reply composition](../../src-ui/src/utils/quote-composition.ts),
 [citation format](../../src-ui/src/utils/citations.ts), and
 [source-inspection UI](../../src-ui/src/components/chat/QuoteSourceLink.tsx).
 

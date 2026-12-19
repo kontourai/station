@@ -8,7 +8,7 @@ import {
   migrateLegacyDraftQuotes,
   parseDraftQuote,
 } from '../utils/answer-quotes';
-import type { SavedCitation } from '../utils/citations';
+import type { SavedCitation } from '../utils/citation-model';
 import { isRecord } from '../utils/isRecord';
 
 const CHAT_DRAFTS_STORAGE_KEY = 'station:chat-drafts:v1';

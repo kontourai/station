@@ -7,19 +7,21 @@ import {
   reconcileComposerDisplay,
 } from '../components/chat/composer-mentions';
 import {
-  composeQuotedReply,
-  expandCitationAnchors,
-} from '../utils/answer-quotes';
-import {
   citationLabel,
-  createTextQuoteSelector,
-  findTextQuote,
   parseSavedCitation,
   type SavedCitation,
+} from '../utils/citation-model';
+import {
+  createTextQuoteSelector,
+  findTextQuote,
   sentCitationsToPlainText,
   splitSentCitations,
   withCitationComment,
 } from '../utils/citations';
+import {
+  composeQuotedReply,
+  expandCitationAnchors,
+} from '../utils/quote-composition';
 
 const citation: SavedCitation = {
   version: 2,

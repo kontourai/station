@@ -1670,15 +1670,14 @@ function LiveConversationBody({
   );
   const citeMessage = useCallback(
     (citation: SavedCitation, via: CiteVia) => {
-      try {
-        // A mouse cite keeps typing in the composer; on touch the keyboard
-        // stays down until the person taps the composer.
-        insertCitation(citation, { focus: via === 'pointer' });
-        if (citationsPreview && via === 'pointer')
-          citationEditorStore.open(activeSession.id, citation.id);
-      } catch (error) {
-        surfaceRecoveryFailure(error);
-      }
+      // A mouse cite keeps typing in the composer; on touch the keyboard
+      // stays down until the person taps the composer.
+      Promise.resolve(insertCitation(citation, { focus: via === 'pointer' }))
+        .then(() => {
+          if (citationsPreview && via === 'pointer')
+            citationEditorStore.open(activeSession.id, citation.id);
+        })
+        .catch(surfaceRecoveryFailure);
     },
     [
       activeSession.id,

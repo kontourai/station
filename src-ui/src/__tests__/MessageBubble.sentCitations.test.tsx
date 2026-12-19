@@ -36,7 +36,7 @@ vi.mock('../highlight/highlight-client', () => ({
 vi.mock('../components/icons/UserIcon', () => ({ UserIcon: () => null }));
 
 const { MessageBubble } = await import('../components/chat/MessageBubble');
-const { composeQuotedReply } = await import('../utils/answer-quotes');
+const { composeQuotedReply } = await import('../utils/quote-composition');
 const { citationRevealStore } = await import(
   '../components/chat/citation-navigation'
 );

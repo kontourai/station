@@ -1,10 +1,9 @@
 import {
   type CitationSource,
-  createTextQuoteSelector,
-  findTextQuote,
   MAX_CITATION_TEXT_CHARS,
   type TextQuoteSelector,
-} from '../../utils/citations';
+} from '../../utils/citation-model';
+import { createTextQuoteSelector, findTextQuote } from '../../utils/citations';
 
 /**
  * The DOM side of citations. A citable region is marked with

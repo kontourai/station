@@ -29,14 +29,16 @@ test.beforeAll(async () => {
       import { useCitationReveal } from './src-ui/src/components/chat/citation-navigation';
       import { composerDisplayValue, parseComposerTokens, reconcileComposerDisplay, insertComposerCitationAnchor } from './src-ui/src/components/chat/composer-mentions';
       import { MarkdownRenderer } from './src-ui/src/components/chat/MarkdownRenderer';
-      import { citationLabel, splitSentCitations } from './src-ui/src/utils/citations';
+      import { citationLabel } from './src-ui/src/utils/citation-model';
+      import { splitSentCitations } from './src-ui/src/utils/citations';
       import { ToastProvider } from './src-ui/src/contexts/ToastContext';
       import { chatDraftsStore } from './src-ui/src/contexts/chat-drafts-store';
       import { KeyboardShortcutsProvider } from './src-ui/src/contexts/KeyboardShortcutsContext';
       import { NavigationProvider } from './src-ui/src/contexts/NavigationContext';
       import { RegionModelProvider, useRegionModel } from './src-ui/src/contexts/RegionModelContext';
       import { DOCK_REGION_IDS } from './src-ui/src/regions/region-model';
-      import { composeQuotedReply, isCitation, quoteHref } from './src-ui/src/utils/answer-quotes';
+      import { isCitation, quoteHref } from './src-ui/src/utils/answer-quotes';
+      import { composeQuotedReply } from './src-ui/src/utils/quote-composition';
       import { ProjectKnowledgeViewerModal } from './src-ui/src/views/project-page/ProjectKnowledgeViewerModal';
       window.quoteAuthority = true;
       setClientCredentialResolver(() => ({ origin: "http://station.test", requestAuthority: { apiBase: "http://station.test", authorityKey: "fixture", isCurrent: () => window.quoteAuthority } }));
