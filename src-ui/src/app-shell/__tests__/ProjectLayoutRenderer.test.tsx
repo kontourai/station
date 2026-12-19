@@ -1741,6 +1741,8 @@ describe('ProjectLayoutRenderer', () => {
       expect.objectContaining({
         presentation: 'chromeless',
         navigationSelection: 'explicit',
+        // Below the fold a closed drill-in names its successor, as ever.
+        closeSelection: 'successor',
       }),
     );
     // The dock's Chat, in the centre: the dock's conversation scope, and no
@@ -3094,6 +3096,14 @@ describe('ProjectLayoutRenderer past the wide fold (#3040 review M5)', () => {
       await act(async () => undefined);
       drillIntoHostPane(terminal.instanceId);
       await act(async () => undefined);
+      // Past the fold a closed tool leaves the side panel to its launcher
+      // (#3047): the host clears the URL's pane instead of a successor.
+      expect(hostMock).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          navigationSelection: 'replace',
+          closeSelection: 'clear',
+        }),
+      );
       // Past the fold the Terminal is the lower panel's: one on the page,
       // and one mount in all — the host was never handed it, not even for
       // the render before the URL's `?pane=` became the panel.
