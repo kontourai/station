@@ -1,3 +1,4 @@
+import { pullRequestWording } from '@kontourai/station-contracts/conversation-pull-request-links';
 import type { TaskPullRequestFact } from '@kontourai/station-contracts/task-lane';
 import {
   type TaskOverviewGroup,
@@ -322,7 +323,7 @@ function ProjectOverviewRow({
             className="project-overview__pull-request"
             onClick={() => onOpenPullRequest(pullRequest)}
           >
-            #{pullRequest.ref}
+            {pullRequestWording(pullRequest).reference}
             {checks ? ` · ${checks}` : ''}
           </button>
         )}

@@ -1,3 +1,5 @@
+import { pullRequestWording } from '@kontourai/station-contracts/conversation-pull-request-links';
+
 export { durableMentionAuthority } from './composer-mention-authority';
 
 export interface ComposerMention {
@@ -499,14 +501,22 @@ export function sessionReferenceReadInstruction(
 
 /**
  * How a pull request reference is sent: a Markdown link to the forge page,
- * or `owner/name#123` as text when the forge reported no page.
+ * or `owner/name#123` as text when the forge reported no page. A GitLab merge
+ * request is numbered as GitLab writes it, `!123`.
  */
 export function pullRequestReferenceMarkdown(
-  reference: Pick<ComposerPullRequestReference, 'label' | 'repository' | 'url'>,
+  reference: Pick<
+    ComposerPullRequestReference,
+    'label' | 'provider' | 'repository' | 'url'
+  >,
 ): string {
+  const number = pullRequestWording({
+    provider: reference.provider,
+    ref: reference.label,
+  }).reference;
   return reference.url
-    ? `[#${reference.label}](${reference.url.replaceAll(')', '%29').replaceAll(' ', '%20')})`
-    : `${reference.repository.owner}/${reference.repository.name}#${reference.label}`;
+    ? `[${number}](${reference.url.replaceAll(')', '%29').replaceAll(' ', '%20')})`
+    : `${reference.repository.owner}/${reference.repository.name}${number}`;
 }
 
 /**

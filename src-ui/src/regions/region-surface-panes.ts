@@ -44,6 +44,7 @@
  * `builtinWorkspacePaneRegistry.tsx` (a cross-chunk cycle fails the build).
  */
 
+import { pullRequestWording } from '@kontourai/station-contracts/conversation-pull-request-links';
 import {
   isCanonicalWorkspaceAgentsPaneInstance,
   WORKSPACE_AGENTS_PANE_DESCRIPTOR,
@@ -93,6 +94,7 @@ import {
   createWorkspacePullRequestPaneInstance,
   isCanonicalWorkspacePullRequestPaneInstance,
   parseWorkspacePullRequestPaneId,
+  pullRequestProviderForHost,
   WORKSPACE_PULL_REQUEST_PANE_DESCRIPTOR,
 } from '@kontourai/station-contracts/workspace-pull-request-pane';
 import {
@@ -396,7 +398,11 @@ function pullRequestSurfacePane(
     surfaceId,
     descriptorId: WORKSPACE_PULL_REQUEST_PANE_DESCRIPTOR.id,
     instanceId: toWorkspacePaneInstanceId(surfaceId),
-    title: `#${key.ref}`,
+    // A tab is titled by its number as the forge writes it: `!42` on GitLab.
+    title: pullRequestWording({
+      provider: pullRequestProviderForHost(key.host),
+      ref: key.ref,
+    }).reference,
     instance: ({ projectId }) =>
       projectId === null
         ? null

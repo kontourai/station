@@ -219,6 +219,25 @@ describe('ProjectOverviewSection', () => {
     expect(groupOf('Work merged')).toBe('Resolved');
   });
 
+  // #4834: a GitLab merge request's button reads `!n`.
+  test('a GitLab merge request’s row button reads !n', () => {
+    seed([task('stall')], [session('run-stall')], {
+      stall: [
+        {
+          ...pr('2', { readiness: 'clean', landing: 'not-queued' }),
+          provider: 'gitlab',
+          host: 'gitlab.com',
+        },
+      ],
+    });
+    render(<ProjectOverviewSection slug="demo" />);
+    const stall = screen.getByText('Work stall').closest('li')!;
+    expect(
+      within(stall).getByRole('button', { name: /^!2 · Checks passed/ }),
+    ).toBeTruthy();
+    expect(stall.textContent).not.toContain('#2');
+  });
+
   test('a row opens its Task; an auto-resolved row offers Reopen', async () => {
     seed(
       [task('quiet', { updatedAt: STALE })],

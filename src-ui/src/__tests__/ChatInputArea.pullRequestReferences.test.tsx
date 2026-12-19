@@ -293,6 +293,38 @@ describe('# pull request references in the reply composer', () => {
     expect(searches).toEqual(['com']);
   });
 
+  // #4834: a GitLab repository's menu, chip and link offer name merge
+  // requests `!n`.
+  test('a GitLab repository’s merge requests read !n in the menu, the chip and the offer', async () => {
+    const gitlab = {
+      provider: 'gitlab',
+      host: 'gitlab.com',
+      url: 'https://gitlab.com/kontourai/station/-/merge_requests/12',
+    };
+    sdk.getConversationPullRequestLinks.mockResolvedValue(linksWith());
+    sdk.getPullRequestReferences.mockResolvedValue({
+      ...available([pr('12', 'Recent change', gitlab)]),
+      provider: 'gitlab',
+      providerLabel: 'GitLab',
+      host: 'gitlab.com',
+    });
+    const { textarea } = renderComposer();
+    type(textarea, 'Look at #1');
+    await screen.findByRole('listbox', { name: 'Merge requests' });
+    await waitFor(() => expect(optionTexts()[0]).toMatch(/^!12 Recent change/));
+    fireEvent.keyDown(textarea, { key: 'Enter' });
+    const chip = await screen.findByRole('button', {
+      name: 'Remove merge request reference !12',
+    });
+    expect(chip.textContent).toContain('!12 Recent change');
+    expect(chip.getAttribute('title')).toBe(
+      'kontourai/station!12 Recent change',
+    );
+    expect(
+      (await screen.findByTestId('pull-request-link-offer')).textContent,
+    ).toContain('Link !12 to this chat?');
+  });
+
   test('selecting inserts a chip, sends a link and offers to link the chat', async () => {
     sdk.getConversationPullRequestLinks.mockResolvedValue(linksWith());
     sdk.getPullRequestReferences.mockResolvedValue(
@@ -442,7 +474,8 @@ describe('pull request reference tokens', () => {
       'See @[p:12|github|github.com|kontourai|station|https%3A%2F%2Fgithub.com%2Fkontourai%2Fstation%2Fpull%2F12|Recent] and @[p:3|gitlab|gitlab.com|group|repo||]';
     expect(parseComposerPullRequestReferences(value)).toHaveLength(2);
     expect(expandComposerMentions(value, null, 'station-stable')).toEqual({
-      text: 'See [#12](https://github.com/kontourai/station/pull/12) and group/repo#3',
+      // #4834: GitLab numbers its merge request `!3`, GitHub its pull `#12`.
+      text: 'See [#12](https://github.com/kontourai/station/pull/12) and group/repo!3',
     });
   });
 

@@ -585,6 +585,32 @@ describe('pull request facts that were not observed claim nothing', () => {
     expect(derived.nextAction.kind).toBe('open-pull-request');
   });
 
+  // #4834: a GitLab merge request is named `!n`, and counted as MRs.
+  test('a GitLab merge request is named !n and counted as MRs', () => {
+    const mr = (ref: string, status: Parameters<typeof pr>[1] = {}) => ({
+      ...pr(ref, status),
+      provider: 'gitlab',
+      host: 'gitlab.com',
+    });
+    expect(derive({ pullRequests: [mr('8')] }).detail).toBe('!8');
+    expect(
+      derive({
+        pullRequests: [
+          mr('7', { readiness: 'clean' }),
+          mr('8', { readiness: 'clean' }),
+        ],
+      }).detail,
+    ).toBe('2 MRs');
+    expect(
+      derive({
+        pullRequests: [
+          pr('7', { pullRequestState: 'MERGED' }),
+          mr('8', { pullRequestState: 'MERGED' }),
+        ],
+      }).detail,
+    ).toBe('2 PRs and MRs');
+  });
+
   test('the worst open PR wins and is the one named', () => {
     const derived = derive({
       pullRequests: [

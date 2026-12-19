@@ -1,6 +1,8 @@
-import type {
-  ConversationPullRequestLinkObservation,
-  PullRequestLinkIdentity,
+import {
+  type ConversationPullRequestLinkObservation,
+  type PullRequestLinkIdentity,
+  pullRequestListWording,
+  pullRequestWording,
 } from '@kontourai/station-contracts/conversation-pull-request-links';
 import type {
   PullRequestReference,
@@ -321,15 +323,24 @@ export function PullRequestReferenceMenu({
     settling ||
     (exact.isFetching && !exact.data) ||
     (searched.isFetching && !searched.data);
+  // The repository's own forge names the list ("Merge requests" on GitLab),
+  // with the linked ones from other forges beside it.
+  const list = pullRequestListWording([
+    ...(repository ? [repository] : []),
+    ...items.map(({ reference }) => reference),
+  ]);
+  const missing = numeric
+    ? pullRequestWording({ provider: repository?.provider ?? '', ref: numeric })
+    : undefined;
   let status: string | null = null;
   if (recent.isError) status = failureMessage(recent.error);
   else if (recent.data && !recent.data.available)
     status = unavailableMessage(recent.data);
   else if (recent.isLoading) status = 'Finding pull requests…';
   else if (items.length === 0 && !lookingUp)
-    status = numeric
-      ? `No pull request #${numeric}`
-      : 'No matching pull requests';
+    status = missing
+      ? `No ${missing.noun} ${missing.reference}`
+      : `No matching ${list.plural}`;
   const foreignRepository = (item: PullRequestReference) =>
     !repository ||
     item.repository.owner.toLowerCase() !==
@@ -344,7 +355,7 @@ export function PullRequestReferenceMenu({
       panelRef={panelRef}
       className="file-mention-picker"
       role="listbox"
-      label="Pull requests"
+      label={list.heading}
       onPointerDown={(event) => event.preventDefault()}
     >
       {items.map((item, index) => {
@@ -368,9 +379,8 @@ export function PullRequestReferenceMenu({
             onPointerDown={(event) => event.preventDefault()}
             onClick={() => onSelect(item)}
           >
-            <span aria-hidden="true">#</span>
             <span>
-              {reference.ref}
+              {pullRequestWording(reference).reference}
               {reference.title ? ` ${reference.title}` : ''}
               {meta.length > 0 ? (
                 <span className="pull-request-reference-menu__meta">
@@ -384,7 +394,7 @@ export function PullRequestReferenceMenu({
       })}
       {lookingUp && !recent.isError && repository ? (
         <div className="file-mention-picker__status">
-          {numeric ? `Looking up #${numeric}…` : 'Searching…'}
+          {missing ? `Looking up ${missing.reference}…` : 'Searching…'}
         </div>
       ) : null}
       {status ? (

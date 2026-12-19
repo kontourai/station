@@ -20,15 +20,83 @@ export interface PullRequestWording {
   /** The number as the forge writes it: `!42` or `#42`. */
   reference: string;
   noun: 'merge request' | 'pull request';
+  /** The noun to start a heading or sentence with. */
+  headingNoun: 'Merge request' | 'Pull request';
   abbreviation: 'MR' | 'PR';
 }
+
+const isMergeRequest = (link: Pick<PullRequestLinkIdentity, 'provider'>) =>
+  link.provider.toLowerCase() === 'gitlab';
 
 export function pullRequestWording(
   link: Pick<PullRequestLinkIdentity, 'provider' | 'ref'>,
 ): PullRequestWording {
-  return link.provider.toLowerCase() === 'gitlab'
-    ? { reference: `!${link.ref}`, noun: 'merge request', abbreviation: 'MR' }
-    : { reference: `#${link.ref}`, noun: 'pull request', abbreviation: 'PR' };
+  return isMergeRequest(link)
+    ? {
+        reference: `!${link.ref}`,
+        noun: 'merge request',
+        headingNoun: 'Merge request',
+        abbreviation: 'MR',
+      }
+    : {
+        reference: `#${link.ref}`,
+        noun: 'pull request',
+        headingNoun: 'Pull request',
+        abbreviation: 'PR',
+      };
+}
+
+/** What a list of change requests is called, as a heading and mid-sentence. */
+export interface PullRequestListWording {
+  heading: 'Pull requests' | 'Merge requests' | 'Pull and merge requests';
+  plural: 'pull requests' | 'merge requests' | 'pull and merge requests';
+  /** Any one of the list, mid-sentence: "Open a Task pull or merge request". */
+  noun: 'pull request' | 'merge request' | 'pull or merge request';
+  /** To start a heading that names the kind, as in "Pull request navigation". */
+  headingNoun: 'Pull request' | 'Merge request' | 'Pull and merge request';
+  /** For a count: "3 PRs", "3 MRs", "3 PRs and MRs". */
+  abbreviation: 'PRs' | 'MRs' | 'PRs and MRs';
+}
+
+/**
+ * The name for a list of change requests, from the providers it holds: only
+ * GitLab merge requests read "Merge requests", only pull requests (GitHub or
+ * any other provider, which `pullRequestWording` also calls pull requests)
+ * read "Pull requests", and both kinds together read "Pull and merge
+ * requests". An empty list — nothing read yet, a failed read, or a list
+ * whose provider is not known — keeps "Pull requests", the name Station used
+ * before it named GitLab's own (#4834). Pass the links the list shows, or
+ * the one repository it lists, so a GitLab checkout's empty list still reads
+ * "Merge requests".
+ */
+export function pullRequestListWording(
+  links: readonly Pick<PullRequestLinkIdentity, 'provider'>[],
+): PullRequestListWording {
+  const merge = links.some(isMergeRequest);
+  const pull = links.some((link) => !isMergeRequest(link));
+  if (merge && pull)
+    return {
+      heading: 'Pull and merge requests',
+      plural: 'pull and merge requests',
+      noun: 'pull or merge request',
+      headingNoun: 'Pull and merge request',
+      abbreviation: 'PRs and MRs',
+    };
+  return merge
+    ? {
+        heading: 'Merge requests',
+        plural: 'merge requests',
+        noun: 'merge request',
+        headingNoun: 'Merge request',
+        abbreviation: 'MRs',
+      }
+    : {
+        heading: 'Pull requests',
+        plural: 'pull requests',
+        noun: 'pull request',
+        headingNoun: 'Pull request',
+        abbreviation: 'PRs',
+      };
 }
 
 export interface ConversationPullRequestLink extends PullRequestLinkIdentity {
@@ -166,7 +234,10 @@ const CHECKS_LABEL = {
   'awaiting-approval': 'checks need approval',
 } as const;
 
-/** One spoken/tooltip line: "#5593 Pin actions · owner/repo · Open, checks failing". */
+/**
+ * One spoken/tooltip line: "#5593 Pin actions · owner/repo · Open, checks
+ * failing" (a GitLab merge request starts "!5593").
+ */
 export function linkedPullRequestDescription(
   link: ConversationPullRequestLinkObservation,
 ): string {
@@ -179,7 +250,9 @@ export function linkedPullRequestDescription(
     .filter(Boolean)
     .join(', ');
   return [
-    [`#${link.ref}`, status?.title].filter(Boolean).join(' '),
+    [pullRequestWording(link).reference, status?.title]
+      .filter(Boolean)
+      .join(' '),
     `${link.repository.owner}/${link.repository.name}`,
     state,
   ].join(' · ');

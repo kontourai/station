@@ -2395,6 +2395,9 @@ A missing fact is unknown. Unsupported and unavailable observations carry a
 reason. `PullRequest.headSha` and `baseSha` carry exact revisions when the
 provider supplies them. `pullRequestWording` names a link's number by
 provider: a GitLab merge request reads `!42`, any other pull request `#42`.
+`pullRequestListWording` names a list by the providers it holds: "Merge
+requests" for GitLab only, "Pull and merge requests" for both, and "Pull
+requests" otherwise, including an empty list.
 
 With the Pull request agent feedback preview enabled, conversation
 inventory pages carry optional linked observations and local workspace

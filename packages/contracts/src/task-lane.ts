@@ -1,7 +1,9 @@
-import type {
-  ConversationPullRequestLinkObservation,
-  LinkedPullRequestSnapshot,
-  PullRequestLinkIdentity,
+import {
+  type ConversationPullRequestLinkObservation,
+  type LinkedPullRequestSnapshot,
+  type PullRequestLinkIdentity,
+  pullRequestListWording,
+  pullRequestWording,
 } from './conversation-pull-request-links.js';
 import type { OrchestrationSessionSummary } from './orchestration.js';
 import type {
@@ -370,7 +372,8 @@ const OPEN_RUNG_TONES: Record<OpenPullRequestRung, TaskLaneTone> = {
   prOpen: 'neutral',
 };
 
-const pullRequestLabel = (fact: PullRequestLinkIdentity) => `#${fact.ref}`;
+const pullRequestLabel = (fact: PullRequestLinkIdentity) =>
+  pullRequestWording(fact).reference;
 
 /** A pull request's feedback, only while it is about the head the provider reported. */
 const feedbackOnHead = (fact: CurrentFact) =>
@@ -672,7 +675,9 @@ export function deriveTaskLane(input: TaskLaneInput): TaskLaneDerivation {
       tone: 'neutral',
       word: 'PR merged',
       detail:
-        merged.length > 1 ? `${merged.length} PRs` : pullRequestLabel(first),
+        merged.length > 1
+          ? `${merged.length} ${pullRequestListWording(merged).abbreviation}`
+          : pullRequestLabel(first),
       statusGlyph: 'pr-merged',
       factTime: first.observedAt,
       nextAction: { kind: 'mark-done', label: 'Mark done' },
@@ -702,7 +707,7 @@ export function deriveTaskLane(input: TaskLaneInput): TaskLaneDerivation {
         word: OPEN_RUNG_WORDS[worst.rung],
         detail:
           ready && open.length > 1
-            ? `${open.length} PRs`
+            ? `${open.length} ${pullRequestListWording(open).abbreviation}`
             : pullRequestLabel(worst.fact),
         ...(feedbackNote ? { feedbackNote } : {}),
         ...(worst.fact.status.title ? { reason: worst.fact.status.title } : {}),

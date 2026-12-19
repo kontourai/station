@@ -1,3 +1,4 @@
+import { pullRequestWording } from '@kontourai/station-contracts/conversation-pull-request-links';
 import {
   canTransitionTaskStatus,
   TASK_STATUSES,
@@ -373,9 +374,12 @@ export function TaskRoomResults({ task }: { task: TaskRecord }) {
         ))}
         {prs.data?.map((pr) => (
           <li key={`${pr.provider}:${pr.host}:${pr.nativeId}`}>
-            <span className="task-room-result-kind">Pull request</span>
+            <span className="task-room-result-kind">
+              {pullRequestWording(pr).headingNoun}
+            </span>
             <strong>
-              {pr.repository.owner}/{pr.repository.name} #{pr.ref}
+              {pr.repository.owner}/{pr.repository.name}{' '}
+              {pullRequestWording(pr).reference}
             </strong>
             <span>
               {task.closeOnMerge

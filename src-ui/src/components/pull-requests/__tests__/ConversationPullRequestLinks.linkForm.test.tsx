@@ -180,4 +180,43 @@ test('a linked GitLab merge request reads as !n', async () => {
     }),
   ).toBeTruthy();
   expect(screen.queryByText(/#42/)).toBeNull();
+  // One host's list uses its plain name (#4834).
+  expect(
+    screen.getByRole('region', { name: 'Linked merge requests' }),
+  ).toBeTruthy();
+  expect(
+    screen.getByRole('heading', { name: 'Linked merge requests' }),
+  ).toBeTruthy();
+});
+
+test('GitHub and GitLab links together are “Linked pull and merge requests”', async () => {
+  const link = (provider: string, ref: string) => ({
+    provider,
+    host: `${provider}.com`,
+    repository: { owner: 'team', name: 'repo' },
+    ref,
+    source: 'explicit' as const,
+    observedAt: '2026-09-29T00:00:00Z',
+    status: { state: 'unavailable' as const, reason: 'Not readable' },
+  });
+  vi.mocked(getConversationPullRequestLinks).mockResolvedValueOnce({
+    conversationId: 'c1',
+    observedAt: '2026-09-29T00:00:00Z',
+    links: [link('github', '41'), link('gitlab', '42')],
+  });
+  renderLinks();
+  expect(
+    await screen.findByRole('heading', {
+      name: 'Linked pull and merge requests',
+    }),
+  ).toBeTruthy();
+  expect(screen.getByText('github.com/team/repo #41')).toBeTruthy();
+  expect(screen.getByText('gitlab.com/team/repo !42')).toBeTruthy();
+});
+
+test('a GitHub-only list keeps “Linked pull requests”', () => {
+  renderLinks();
+  expect(
+    screen.getByRole('region', { name: 'Linked pull requests' }),
+  ).toBeTruthy();
 });
