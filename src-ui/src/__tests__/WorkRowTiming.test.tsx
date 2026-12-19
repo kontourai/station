@@ -172,7 +172,7 @@ describe('work row timing', () => {
         name: new RegExp(`Shared row title.*${status}`),
         description: '',
       });
-      expect(Boolean(within(row).queryByText('just now'))).toBe(showsRecency);
+      expect(Boolean(within(row).queryByText('now'))).toBe(showsRecency);
     },
   );
 
@@ -256,7 +256,8 @@ describe('work row timing', () => {
       const row = screen.getByRole('button', {
         name: /Shared row title.*2 sub-agents/,
       });
-      expect(within(row).getByText(/^3m(?: ago)?$/)).toBeTruthy();
+      // One compact form on both devices: never "3m ago" (#6137).
+      expect(row.querySelector('.inbox-row__time')?.textContent).toBe('3m');
     },
   );
 
