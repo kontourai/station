@@ -168,7 +168,11 @@ const BAR_CSS = [
   ':host { direction: ltr !important; unicode-bidi: normal !important; }',
   '.bar { position: relative; box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; }',
   '.bar { gap: 8px 12px; border-top: 1px solid #30363d; background: #161b22; color: #f0f3f6; }',
-  '.bar { font: 14px/20px system-ui, -apple-system, "Segoe UI", sans-serif; }',
+  // The bar cannot inherit the page font, and Linux CI's system-ui is
+  // DejaVu Sans, wide enough to clip "River valley" and wrap a 360px row.
+  // DM Sans is the face Station already ships, so the names stay whole.
+  '@font-face { font-family: "DM Sans"; font-style: normal; font-weight: 400 700; font-display: block; src: url("/fonts/dm-sans-latin.woff2") format("woff2"); }',
+  '.bar { font: 14px/20px "DM Sans", system-ui, sans-serif; }',
   '.time { position: absolute; top: -1px; left: 0; width: 100%; height: 2px; background: #f0b429; }',
   '.time[data-moving] { transition: width 1s linear; }',
   // Two lines beside the buttons: what is previewed, then the countdown or,
@@ -182,7 +186,7 @@ const BAR_CSS = [
   // Still read out; the line across the top shows the time left.
   '.text[data-blocked] .note { position: absolute; overflow: hidden; width: 1px; height: 1px; clip-path: inset(50%); white-space: nowrap; }',
   '.actions { display: flex; flex: none; gap: 8px; }',
-  'button { font: 600 14px/1 system-ui, -apple-system, "Segoe UI", sans-serif; }',
+  'button { font: 600 14px/1 "DM Sans", system-ui, sans-serif; }',
   'button { min-width: 56px; min-height: 44px; padding: 0 12px; border: 1px solid transparent; border-radius: 6px; cursor: pointer; }',
   // A mouse gets the app's desktop control height; a finger keeps 44px.
   '.bar[data-keys] button { min-height: 36px; }',

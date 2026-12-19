@@ -57,6 +57,7 @@ function Shell() {
     ? { background: { dataUrl: PHOTO, size: 'cover', position: 'center', dim: 0.4 } }
     : { landscape: dock.strength, scene: dock.scene === 'valley' ? undefined : dock.scene };
   window.setDock = (next) => setDock((current) => ({ ...current, ...next }));
+  window.scenePicture = dock.scene !== 'none' && dock.scene !== 'photo';
   const collapsed = dock.state === 'collapsed';
   const maximized = dock.state === 'maximized';
   const side = dock.region !== 'bottom';
@@ -244,6 +245,7 @@ type Theme = (typeof THEMES)[number];
 type FixtureWindow = typeof window & {
   mount(): void;
   setDock(next: Record<string, unknown>): void;
+  scenePicture: boolean;
 };
 
 async function open(width: number, height: number, theme: Theme) {
@@ -291,15 +293,24 @@ async function setDock(page: Page, next: Record<string, unknown>) {
     );
     await frame();
   }, next);
-  // An open dock mounts its own copy of the picture through a lazy boundary.
+  // A scene mounts two lazy pictures: the page's, and the open dock's. The
+  // wait used to succeed while neither had mounted yet, so a sample of the
+  // page's picture could land on the bare page colour instead.
   await page.waitForFunction(() => {
+    const pagePicture = [
+      ...document.querySelectorAll('.workspace-landscape'),
+    ].find((layer) => !layer.closest('#chat-dock'));
     const workspace = document.querySelector(
       '.chat-dock__workspace:not([hidden])',
     );
-    return (
-      !workspace ||
-      !document.querySelector('.workspace-landscape') ||
-      workspace.querySelector(':scope > .workspace-landscape svg')
+    const dockPicture = workspace?.querySelector(
+      ':scope > .workspace-landscape',
+    );
+    if (!(window as FixtureWindow).scenePicture)
+      return !pagePicture && !dockPicture;
+    return Boolean(
+      pagePicture?.querySelector('svg') &&
+        (!workspace || dockPicture?.querySelector('svg')),
     );
   });
   // The picture that just mounted fades in; measure it settled.

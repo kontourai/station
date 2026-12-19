@@ -222,8 +222,10 @@ The bar must not be hideable or spoofable by the CSS it previews:
 - It is one row at every width: two lines of text and the two buttons beside
   them, in a neutral light or dark palette chosen from `data-theme` (an
   attribute the previewed CSS cannot write; its colours stay literal). The
-  title names what the person picked, a background's own name when they
-  changed only the background, and leads with "Agent proposal" for a
+  bar draws with Station's DM Sans, not the platform `system-ui` face, so a
+  background name such as **River valley** stays whole on a Linux system
+  font. The title names what the person picked, a background's own name when
+  they changed only the background, and leads with "Agent proposal" for a
   proposal. The line under it counts down; while Keep is off it says why or
   what to do instead, and a line across the bar's top edge drains with the
   time left.

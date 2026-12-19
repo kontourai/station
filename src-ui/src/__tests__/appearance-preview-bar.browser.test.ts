@@ -1,4 +1,4 @@
-import { mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { Browser, Page } from '@playwright/test';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
@@ -104,6 +104,16 @@ async function fixture(options: Parameters<Browser['newPage']>[0]) {
       'Playwright Chromium is not installed in this worktree; install it with `npm run install:playwright`.',
     );
   const made = await scrollBrowserFixture(FIXTURE, [], options);
+  // The fixture aborts every request but its own page, so the bar's
+  // `/fonts/dm-sans-latin.woff2` never arrives. Linux CI then draws DejaVu
+  // Sans, which clips the background names this bar has to show in full.
+  const fonts = resolve(import.meta.dirname, '../../public/fonts');
+  await made.page.route('**/fonts/*', (route) => {
+    const name = new URL(route.request().url()).pathname.split('/').pop()!;
+    const file = resolve(fonts, name);
+    if (!existsSync(file)) return route.abort();
+    return route.fulfill({ path: file, contentType: 'font/woff2' });
+  });
   await made.page.addStyleTag({ content: appCss() + PAGE_CSS });
   await made.page.waitForFunction(() => 'harness' in window);
   return made;
@@ -120,7 +130,16 @@ function driver(page: () => Page) {
         ).harness[method as string]!(value),
       [name, arg] as const,
     ) as Promise<T>;
-  const view = async () => (await call<View | null>('view'))!;
+  const view = async () => {
+    await page().evaluate(async () => {
+      await document.fonts.load('600 14px "DM Sans"');
+      await document.fonts.ready;
+    });
+    expect(
+      await page().evaluate(() => document.fonts.check('600 14px "DM Sans"')),
+    ).toBe(true);
+    return (await call<View | null>('view'))!;
+  };
   return {
     call,
     view,
