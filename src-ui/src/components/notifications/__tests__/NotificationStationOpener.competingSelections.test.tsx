@@ -159,7 +159,7 @@ describe('competing Station selections', () => {
       kind: 'switch-failed',
       stationName: 'B',
     });
-    expect(screen.getByText("Couldn't switch to B")).toBeTruthy();
+    expect(await screen.findByText("Couldn't switch to B")).toBeTruthy();
   });
 
   test('a tap for the active Station overtakes an earlier switch away from it', async () => {
