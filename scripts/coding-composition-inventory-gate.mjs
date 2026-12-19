@@ -275,6 +275,8 @@ const expectedDependencies = new Map(
       'pane-contract',
     'src-ui/src/workspace-panes/builtinWorkspacePaneRegistry.tsx':
       'private-import',
+    // Gives the admitted Terminal pane a bounded frame on its own route.
+    'src-ui/src/workspace-panes/WorkspacePaneRouteView.tsx': 'direct-route',
     'src-ui/src/workspace-panes/workspacePaneDirectRoute.ts': 'direct-route',
     // #765 F4: the tile-glyph map for the workspace-pane cards. The semantic
     // scan sees it because it names the Coding pane renderer names; it is
