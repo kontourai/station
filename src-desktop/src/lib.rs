@@ -4857,12 +4857,63 @@ fn validate_native_public_handshake_url(url: &str) -> Result<url::Url, NativeCom
     Ok(parsed)
 }
 
+/// The pinned listener for the active saved Station at `origin` (#6019),
+/// when its credential is host-enrolled. The handshake is public and carries
+/// no credential, but the webview and the default agent cannot trust that
+/// listener's key, so it is read over the same pinned connection.
+fn native_public_handshake_target(
+    app: &AppHandle,
+    url: &url::Url,
+) -> Result<Option<NativePinnedTarget>, NativeCommandError> {
+    #[cfg(not(mobile))]
+    {
+        let Some(authority) = app.try_state::<NativeProfileAuthority>() else {
+            return Ok(None);
+        };
+        let Ok(origin) = exact_origin(url.as_str()) else {
+            return Ok(None);
+        };
+        let Ok(reference) = authorized_profile_for_origin(app, &authority, &origin) else {
+            return Ok(None);
+        };
+        if !pinned_local_service::is_host_enrolled(&reference) {
+            return Ok(None);
+        }
+        let credential = credential_entry(&reference)
+            .map_err(|_| NativeCommandError::new("request_binding_stale", "request_binding_stale"))?
+            .get_password()
+            .map_err(|_| {
+                NativeCommandError::new("request_binding_stale", "request_binding_stale")
+            })?;
+        native_http_pinned_target(app, &reference, &credential).map_err(|code| {
+            NativeCommandError::new(code, "the local Station could not be reached safely")
+        })
+    }
+    // Phone apps never hold a host-enrolled credential.
+    #[cfg(mobile)]
+    {
+        let _ = (app, url);
+        Ok(None)
+    }
+}
+
 fn station_native_public_handshake_blocking(
+    app: AppHandle,
     url: String,
 ) -> Result<NativePublicHandshakeResponse, NativeCommandError> {
-    validate_native_public_handshake_url(&url)?;
-    let mut response = native_http_agent()
-        .get(&url)
+    let parsed = validate_native_public_handshake_url(&url)?;
+    let pinned = native_public_handshake_target(&app, &parsed)?;
+    let (agent, target_url) = match &pinned {
+        Some(target) => (
+            target.agent(),
+            target.rebase(&url).ok_or_else(|| {
+                NativeCommandError::new("request_binding_stale", "request_binding_stale")
+            })?,
+        ),
+        None => (native_http_agent(), url.clone()),
+    };
+    let mut response = agent
+        .get(&target_url)
         .header("Accept", "application/json")
         .call()
         .map_err(|error| {
@@ -4894,9 +4945,10 @@ fn station_native_public_handshake_blocking(
 
 #[tauri::command]
 async fn station_native_public_handshake(
+    app: AppHandle,
     url: String,
 ) -> Result<NativePublicHandshakeResponse, NativeCommandError> {
-    tauri::async_runtime::spawn_blocking(move || station_native_public_handshake_blocking(url))
+    tauri::async_runtime::spawn_blocking(move || station_native_public_handshake_blocking(app, url))
         .await
         .map_err(|error| {
             NativeCommandError::from(format!("native Station handshake task failed: {error}"))

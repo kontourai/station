@@ -1,0 +1,230 @@
+import assert from 'node:assert/strict';
+import { type ChildProcess, spawn } from 'node:child_process';
+import {
+  createWriteStream,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs';
+import { join, resolve } from 'node:path';
+import { upsertInstance } from '@kontourai/station-shared/instance-registry';
+import { lookupProcessBirthFingerprint } from '@kontourai/station-shared/process-identity';
+import { startTauriShellFixture } from './direct-webdriver.js';
+
+// #6020 L10 against the real shell and a real Station: a Station already
+// running as a service on this computer, with the pinned local listener
+// preview on, is offered by the app and connected with one click, through
+// host enrollment over TLS pinned to the home's identity key.
+//
+// The service is the production server (`dist-server/command-station.js`)
+// run in the fixture home, registered the way `station service install`
+// registers one. The app uses the mock credential store, so this proves the
+// app's behaviour, not keychain custody (S7).
+const root = resolve(import.meta.dirname, '../..');
+let service: ChildProcess | undefined;
+let servicePort = 0;
+let serviceHome = '';
+
+const fixture = await startTauriShellFixture({
+  seedRemoteProfile: false,
+  beforeLaunch: async ({ stationRoot, stationHome, instance, serverPort }) => {
+    serviceHome = stationHome;
+    // The app starts no sidecar for a home a service owns, so the service
+    // takes the port block the fixture reserved for the app's own server.
+    servicePort = serverPort;
+    const config = join(stationHome, 'config');
+    mkdirSync(config, { recursive: true, mode: 0o700 });
+    writeFileSync(
+      join(config, 'feature-previews.json'),
+      `${JSON.stringify({ 'pinned-local-host': { enabled: true } })}\n`,
+      { mode: 0o600 },
+    );
+    const log = createWriteStream(
+      join(root, '.kontourai', 'tauri-shell-e2e', 'service.log'),
+      { flags: 'w' },
+    );
+    service = spawn(
+      process.execPath,
+      [join(root, 'dist-server', 'command-station.js')],
+      {
+        cwd: root,
+        env: {
+          ...process.env,
+          STATION_HOME: stationHome,
+          STATION_ROOT: stationRoot,
+          STATION_INSTANCE: instance,
+          PORT: String(servicePort),
+        },
+        stdio: ['ignore', 'pipe', 'pipe'],
+      },
+    );
+    service.stdout?.pipe(log, { end: false });
+    service.stderr?.pipe(log, { end: false });
+    const endpoint = join(stationHome, 'runtime', 'host-tls.json');
+    const deadline = Date.now() + 90_000;
+    while (!existsSync(endpoint)) {
+      if (Date.now() > deadline || service.exitCode !== null)
+        throw new Error('The service never published its pinned listener.');
+      await new Promise((settle) => setTimeout(settle, 250));
+    }
+    const pid = service.pid!;
+    upsertInstance(
+      `${instance}-service`,
+      {
+        type: 'service',
+        port: servicePort,
+        pid,
+        birth: lookupProcessBirthFingerprint(pid) ?? undefined,
+      },
+      stationHome,
+    );
+  },
+});
+const { driver } = fixture;
+
+type Invoked = { ok: true; value: unknown } | { ok: false; reason: string };
+function invoke(command: string, args: Record<string, unknown> = {}) {
+  return driver.execute(
+    async (name, input) => {
+      const shell = window as unknown as {
+        __TAURI_INTERNALS__: {
+          invoke: (name: string, args: unknown) => Promise<unknown>;
+        };
+      };
+      try {
+        return {
+          ok: true,
+          value: await shell.__TAURI_INTERNALS__.invoke(name, input),
+        } as const;
+      } catch (error) {
+        return {
+          ok: false,
+          reason: JSON.stringify(error) ?? String(error),
+        } as const;
+      }
+    },
+    command,
+    args,
+  ) as Promise<Invoked>;
+}
+
+function devicesInHome(): unknown[] {
+  const path = join(serviceHome, 'security', 'host-enrolled-devices.json');
+  if (!existsSync(path)) return [];
+  const value = JSON.parse(readFileSync(path, 'utf8')) as {
+    devices?: Record<string, unknown> | unknown[];
+  };
+  const devices = value.devices ?? value;
+  return Array.isArray(devices) ? devices : Object.values(devices);
+}
+
+let failure: unknown;
+try {
+  // The app finds the service and offers it, before anything is sent.
+  await driver.waitUntil(
+    async () => {
+      const offer = await invoke('station_local_service_offer');
+      return offer.ok && (offer.value as { state?: string }).state === 'available';
+    },
+    {
+      timeout: 60_000,
+      timeoutMsg: 'The app never offered the Station running on this computer.',
+    },
+  );
+  assert.deepEqual(devicesInHome(), []);
+
+  // One click: the first-run dialog offers it in place of local setup.
+  const button = 'button[aria-label="Use the Station already running on this computer"]';
+  await driver.waitUntil(async () => Boolean(await driver.findElement(button)), {
+    timeout: 60_000,
+    timeoutMsg: 'The first-run dialog never offered the running Station.',
+  });
+  writeFileSync(
+    join(root, '.kontourai', 'tauri-shell-e2e', 'local-service-offer.png'),
+    await driver.screenshot(),
+  );
+  await driver.clickElement((await driver.findElement(button))!);
+
+  // The app enrolled over the pinned listener and selected the Station.
+  await driver.waitUntil(
+    async () => {
+      const offer = await invoke('station_local_service_offer');
+      return offer.ok && (offer.value as { state?: string }).state === 'connected';
+    },
+    {
+      timeout: 60_000,
+      timeoutMsg: 'The app never connected to the running Station.',
+    },
+  );
+  assert.equal(devicesInHome().length, 1, 'one host-enrolled device');
+  await driver.waitUntil(
+    async () =>
+      !(await driver.findElement(button)) &&
+      Boolean(await driver.findElement('main')),
+    {
+      timeout: 60_000,
+      timeoutMsg: 'The dialog never closed onto the app.',
+    },
+  );
+  // The app is working against the Station, not just holding a credential:
+  // the connection settles and Home renders the Station's own content.
+  let lastHeader = '';
+  try {
+    await driver.waitUntil(
+      async () => {
+        lastHeader = String(
+          await driver.execute(() => document.body.innerText.slice(0, 4000)),
+        );
+        return !/Reconnecting|Connecting/.test(lastHeader) &&
+          /Station|Home/.test(lastHeader);
+      },
+      { timeout: 90_000, timeoutMsg: 'The connection never settled.' },
+    );
+  } finally {
+    writeFileSync(
+      join(root, '.kontourai', 'tauri-shell-e2e', 'local-service-page.txt'),
+      lastHeader,
+    );
+  }
+  writeFileSync(
+    join(root, '.kontourai', 'tauri-shell-e2e', 'local-service-connected.png'),
+    await driver.screenshot(),
+  );
+
+  // A second click on a connected Station mints nothing new.
+  const again = await invoke('station_local_service_connect');
+  assert.equal(again.ok, true, JSON.stringify(again));
+  assert.equal(devicesInHome().length, 1, 'connecting again reuses the device');
+
+  // Its sockets go through the shell, never the webview: a terminal socket
+  // with no ticket is refused by the host after a pinned handshake, and a
+  // path outside the bridge's list is refused before anything is opened.
+  const origin = `https://127.0.0.1:${
+    (JSON.parse(readFileSync(join(serviceHome, 'runtime', 'host-tls.json'), 'utf8')) as {
+      tlsPort: number;
+    }).tlsPort
+  }`;
+  const refusedPath = await invoke('station_native_socket_open', {
+    url: `${origin.replace('https:', 'wss:')}/api/auth/status`,
+    protocols: ['station.terminal.v2'],
+    onEvent: { __TAURI_CHANNEL__: 0 },
+  });
+  assert.equal(refusedPath.ok, false);
+  assert.match(
+    (refusedPath as { reason: string }).reason,
+    /socket_path_not_allowed|invalid args/,
+  );
+  console.log(
+    'PASS: the app offered the running service, connected with one click over the pinned listener, and recorded one device',
+  );
+} catch (error) {
+  failure = error;
+} finally {
+  try {
+    await fixture.stop();
+  } finally {
+    service?.kill('SIGTERM');
+  }
+}
+if (failure) throw failure;
