@@ -155,7 +155,7 @@ export function stationToolsReasonMessage(
     case 'agent-started':
       return 'Another agent started this chat.';
     case 'not-started-with':
-      return 'Only chats you start while it’s on get them.';
+      return 'This chat started without them.';
     case 'declined':
       return 'Turned off when this chat started.';
     case 'station-control':
