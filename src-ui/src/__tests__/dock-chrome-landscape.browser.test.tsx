@@ -1795,21 +1795,36 @@ test.each([
   [1024, 768],
   [390, 844],
 ] as const)(
-  'at %ix%i the sky’s stars stay in open sky, off the toolbar, the content column and the dock',
+  'at %ix%i the sky’s stars stay in open sky, off the sidebar, the toolbar, the content column and the dock',
   async (width, height) => {
     const { browser, page, errors } = await open(width, height, 'dark');
     try {
+      // A window's sidebar beside the page, as App.tsx places it: chrome a
+      // scene shows through (visual-css.ts), with the sky's stars behind it.
+      const sidebar = width > 768;
+      if (sidebar)
+        await page.evaluate(() => {
+          const aside = document.createElement('aside');
+          aside.dataset.surface = 'sidebar';
+          aside.dataset.testid = 'sidebar';
+          aside.style.cssText = 'flex: none; width: 216px; height: 100%';
+          document.querySelector('.app')!.prepend(aside);
+        });
       for (const scene of SCENES) {
         await setDock(page, { scene, strength: 1, state: 'collapsed' });
-        const boxes = await page.evaluate(() =>
-          Object.fromEntries(
-            ['toolbar', 'content', 'dock'].map((testId) => {
-              const rect = document
-                .querySelector(`[data-testid="${testId}"]`)!
-                .getBoundingClientRect();
-              return [testId, rect.toJSON() as DOMRect];
-            }),
-          ),
+        const boxes = await page.evaluate(
+          (names) =>
+            Object.fromEntries(
+              names.map((testId) => {
+                const rect = document
+                  .querySelector(`[data-testid="${testId}"]`)!
+                  .getBoundingClientRect();
+                return [testId, rect.toJSON() as DOMRect];
+              }),
+            ),
+          sidebar
+            ? ['sidebar', 'toolbar', 'content', 'dock']
+            : ['toolbar', 'content', 'dock'],
         );
         const shown = await starPixels(page);
         const over = Object.entries(boxes).flatMap(([name, box]) =>
