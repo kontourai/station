@@ -902,7 +902,11 @@ documentation. The WebAssembly is built from a pinned Ghostty revision by a
 reproducible Zig script, committed as a vendored asset with Ghostty's MIT
 license, and its revision is checked by a test. The engine loads only that
 vendored file, and only when its bytes match the SHA-256 recorded beside it;
-no SDK option names a different module. The adapter owns:
+no SDK option names a different module. The digest uses WebCrypto where the
+page has it and the adapter's own SHA-256 where it does not: a page served
+over plain HTTP from a network address is not a secure context and has no
+`crypto.subtle`, and before 2026-12-18 every terminal there failed to start
+with "Cannot read properties of undefined (reading 'digest')". The adapter owns:
 
 - A per-terminal handle over the C ABI and a render snapshot of rows and
   styles.
