@@ -1,0 +1,7 @@
+{
+  "revision": "a99ba5f87c09c87beadc2e8803912cd33ebae002",
+
+  "notes": [
+    {"path":"src-ui/AGENTS.md","note":"ui-copy.md changed only by rule 8 (device nouns) and the device-noun ratchet's gate row; the citing page links it for the general copy rules, which are unchanged.","inputs":["docs/guides/ui-copy.md"]}
+  ]
+}

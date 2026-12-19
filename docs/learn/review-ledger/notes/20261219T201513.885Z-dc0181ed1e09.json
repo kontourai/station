@@ -1,0 +1,11 @@
+{
+  "revision": "a99ba5f87c09c87beadc2e8803912cd33ebae002",
+
+  "notes": [
+    {"path":"docs/architecture.md","note":"Adds the ./current-device subpath export for currentDevice.ts; existing exports unchanged.","inputs":["packages/connect/package.json#/exports"]},
+
+    {"path":"docs/reference/connect.md","note":"Adds the ./current-device subpath export for currentDevice.ts; existing exports unchanged.","inputs":["packages/connect/package.json#/exports"]},
+
+    {"path":"packages/connect/README.md","note":"Adds the ./current-device subpath export for currentDevice.ts; existing exports unchanged.","inputs":["packages/connect/package.json#/exports"]}
+  ]
+}

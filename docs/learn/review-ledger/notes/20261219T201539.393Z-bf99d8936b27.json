@@ -1,0 +1,7 @@
+{
+  "revision": "a99ba5f87c09c87beadc2e8803912cd33ebae002",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Registers scripts/__tests__/current-device-noun-copy.test.ts in REPO_SCAN_SUITES because it walks UI source trees; no other selection changed.","inputs":["scripts/test-impact-manifest.mjs"]}
+  ]
+}

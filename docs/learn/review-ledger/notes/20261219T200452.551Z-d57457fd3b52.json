@@ -1,0 +1,11 @@
+{
+  "revision": "a99ba5f87c09c87beadc2e8803912cd33ebae002",
+
+  "notes": [
+    {"path":"docs/design/developer-surface.md","note":"Copy naming the current device or the Station's machine in this file now comes from currentDeviceNoun() (#6687). Browser text is unchanged; the desktop app says this computer where it said this browser; the iOS and Android apps say this device and, for the Station's machine, the computer Station runs on. Searched every page citing this file for the removed phrases: the only quotes (Found on this computer, Runs on this computer, Tailscale is sharing other apps on this computer) still match desktop and browser, and ui-copy.md states the phone wording.","inputs":["src-ui/src/views/developer/CompanionArchivePreparation.tsx"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Copy naming the current device or the Station's machine in this file now comes from currentDeviceNoun() (#6687). Browser text is unchanged; the desktop app says this computer where it said this browser; the iOS and Android apps say this device and, for the Station's machine, the computer Station runs on. Searched every page citing this file for the removed phrases: the only quotes (Found on this computer, Runs on this computer, Tailscale is sharing other apps on this computer) still match desktop and browser, and ui-copy.md states the phone wording.","inputs":["src-ui/src/views/developer/CompanionArchivePreparation.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Copy naming the current device or the Station's machine in this file now comes from currentDeviceNoun() (#6687). Browser text is unchanged; the desktop app says this computer where it said this browser; the iOS and Android apps say this device and, for the Station's machine, the computer Station runs on. Searched every page citing this file for the removed phrases: the only quotes (Found on this computer, Runs on this computer, Tailscale is sharing other apps on this computer) still match desktop and browser, and ui-copy.md states the phone wording.","inputs":["src-ui/src/views/developer/CompanionArchivePreparation.tsx"]}
+  ]
+}
