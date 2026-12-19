@@ -10,7 +10,7 @@ import {
   useQueryClient,
   useSessionRelationsQuery,
 } from '@kontourai/station-sdk';
-import { useState } from 'react';
+import { type ComponentType, type ReactNode, useState } from 'react';
 import { activeChatsStore } from '../../contexts/active-chats-store';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { useProjects } from '../../contexts/ProjectsContext';
@@ -21,8 +21,9 @@ import { Button } from '../Button';
 import { TrackerBrand } from '../icons/TrackerBrand';
 import { LazyTaskMarkdown } from '../LazyTaskMarkdown';
 import { ErrorState } from '../state';
-import { TaskProposalDetails } from './TaskProposalDetails';
+import { ProposalCard } from './ProposalCard';
 import './TaskShaping.css';
+import type { SemanticTone } from '@kontourai/ui/react';
 
 export function TaskProposalCard({
   proposal,
@@ -159,7 +160,7 @@ export function TaskProposalCard({
     }
   }
   return (
-    <TaskProposalDetails
+    <TaskProposalFrame
       proposal={proposal}
       Text={LazyTaskMarkdown}
       badge={
@@ -249,6 +250,79 @@ export function TaskProposalCard({
         conversation.
       </p>
       {failure && <p role="alert">{failure}</p>}
-    </TaskProposalDetails>
+    </TaskProposalFrame>
+  );
+}
+
+/**
+ * A Task proposal in the proposal frame: its title, its status, and its Goal,
+ * Done when and Suggested first step as facts, in that order. The card that
+ * can create the Task adds its choices and its action; a read-only or loading
+ * card shows the proposal alone.
+ */
+function TaskProposalFrame({
+  proposal,
+  Text = 'p',
+  badge,
+  children,
+  actions,
+}: {
+  proposal: TaskProposal;
+  Text?: 'p' | ComponentType<{ children: string }>;
+  badge?: { label: string; tone: SemanticTone };
+  children?: ReactNode;
+  actions?: ReactNode;
+}) {
+  return (
+    <ProposalCard
+      className="task-proposal"
+      label="Task proposal"
+      title={proposal.title}
+      badge={badge}
+      facts={[
+        { label: 'Goal', value: <Text>{proposal.goal}</Text> },
+        {
+          label: 'Done when',
+          value: (
+            <ul>
+              {proposal.doneWhen.map((item, index) => (
+                <li key={index}>
+                  <Text>{item}</Text>
+                </li>
+              ))}
+            </ul>
+          ),
+        },
+        {
+          label: 'Suggested first step',
+          value: <Text>{proposal.firstStep}</Text>,
+        },
+      ]}
+      actions={actions}
+    >
+      {children}
+    </ProposalCard>
+  );
+}
+
+/**
+ * A Task proposal this chat cannot create (a paired chat, a conversation
+ * record, a chat an automation holds): the same frame, read only, with the
+ * note that says where it can be created.
+ */
+export function ReadOnlyTaskProposal({
+  proposal,
+  note,
+}: {
+  proposal: TaskProposal;
+  note: ReactNode;
+}) {
+  return (
+    <TaskProposalFrame
+      proposal={proposal}
+      badge={{ label: 'Read only', tone: 'neutral' }}
+    >
+      <p className="task-proposal__note">{note}</p>
+    </TaskProposalFrame>
   );
 }

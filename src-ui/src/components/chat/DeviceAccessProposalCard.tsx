@@ -1,36 +1,28 @@
 import { useOptionalConversationConnection } from '../conversation/ConversationConnectionContext';
 import { LazyBoundary } from '../LazyBoundary';
 import { SkeletonBlock } from '../state';
-import { DEVICE_ACCESS_TITLE } from './device-access-proposal-result';
-import { ProposalCard } from './ProposalCard';
 
 const loadActions = () => import('./DeviceAccessProposalActions');
 
 export function DeviceAccessProposalCard({ id }: { id: string }) {
   const connection = useOptionalConversationConnection();
   const scope = connection?.requestScope;
-  if (
-    !scope?.isCurrent() ||
-    connection?.record?.readOnly ||
-    connection?.station?.isCurrent() === false
-  )
-    return (
-      <ProposalCard title={DEVICE_ACCESS_TITLE}>
-        <p>
-          Open the chat on this Station to decide the device access request.
-        </p>
-      </ProposalCard>
-    );
+  // Only the chat open on this Station decides; the lazy card says so in its
+  // frame otherwise (the frame stays out of the transcript's own chunk).
+  const decidable =
+    scope?.isCurrent() &&
+    !connection?.record?.readOnly &&
+    connection?.station?.isCurrent() !== false
+      ? scope
+      : undefined;
   return (
     <LazyBoundary
-      key={scope.authorityKey}
+      key={decidable?.authorityKey ?? 'undecidable'}
       load={loadActions}
       pending={
-        <ProposalCard title={DEVICE_ACCESS_TITLE}>
-          <SkeletonBlock label="Loading device access request" count={1} />
-        </ProposalCard>
+        <SkeletonBlock label="Loading device access request" count={1} />
       }
-      componentProps={{ scope, id }}
+      componentProps={{ scope: decidable, id }}
     />
   );
 }

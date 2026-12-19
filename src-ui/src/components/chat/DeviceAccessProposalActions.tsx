@@ -95,7 +95,29 @@ const SETTLED = {
   },
 } as const;
 
+/**
+ * The device access card. Without a `scope` the chat is not the one open on
+ * this Station, so the card only says where the request can be decided.
+ */
 export default function DeviceAccessProposalActions({
+  scope,
+  id,
+}: {
+  scope?: ApiRequestScope;
+  id: string;
+}) {
+  if (!scope)
+    return (
+      <ProposalCard title={DEVICE_ACCESS_TITLE}>
+        <p>
+          Open the chat on this Station to decide the device access request.
+        </p>
+      </ProposalCard>
+    );
+  return <DecidableProposal scope={scope} id={id} />;
+}
+
+function DecidableProposal({
   scope,
   id,
 }: {
