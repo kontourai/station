@@ -871,8 +871,8 @@ describe('UnifiedSearchService', () => {
   });
 
   test('keeps the linked pull request forge of a result and refuses an oversized one (#4834)', async () => {
-    const search = (forge: string) =>
-      new UnifiedSearchService([
+    const search = async (forge: string) => {
+      const outcome = await new UnifiedSearchService([
         provider({
           id: 'station.tasks',
           page: {
@@ -882,6 +882,10 @@ describe('UnifiedSearchService', () => {
           },
         }),
       ]).search({ version: UNIFIED_SEARCH_V1, query: 'parser' });
+      if (outcome.state === 'invalid')
+        throw new Error('unexpected invalid result');
+      return outcome;
+    };
     expect((await search('gitlab')).results[0]?.provider).toBe('gitlab');
     const oversized = await search(
       'g'.repeat(UNIFIED_SEARCH_LIMITS.providerBytes + 1),
