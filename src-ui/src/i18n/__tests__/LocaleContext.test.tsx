@@ -211,6 +211,11 @@ describe('i18n foundation', () => {
           'production',
           '--outDir',
           outputDir,
+          // One line per emitted asset (about 4,900 with the compressed
+          // copies) outgrew execFile's 1 MB stdout buffer on hosted runners;
+          // the test reads the files, not the log. Errors still fail it.
+          '--logLevel',
+          'warn',
         ],
         { cwd: resolve('.'), env: { ...process.env, NODE_ENV: 'production' } },
       );
