@@ -29,7 +29,7 @@ const renderCall = (part: ToolCallLike, index: number) => (
 const renderInterlude = (part: ToolCallLike, index: number) => (
   <ReasoningSection
     key={index}
-    content={part.content ?? ''}
+    content={typeof part.content === 'string' ? part.content : ''}
     fontSize={14}
     show
     hasAnswerText
