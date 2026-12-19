@@ -131,7 +131,6 @@
   display: grid;
   place-items: center;
   padding: 0;
-  order: 1;
 }
 
 .sidebar__project-disclosure[aria-expanded="true"] > .disclosure-toggle__caret {
