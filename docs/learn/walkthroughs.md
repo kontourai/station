@@ -114,7 +114,7 @@ does not move the detail out of reach. At narrow widths they stack vertically.
 
 ![The same record list and detail at a narrow browser width.](media/repository-knowledge-narrow.png)
 
-These captures use an actual imported snapshot: 4,344 records and 8,384 links.
+These captures use an actual imported snapshot: 4,373 records and 8,428 links.
 Those counts describe this capture, not a fixed application limit or the latest
 repository. The record identifies the snapshot and attributes its purpose text
 to the module map. No model, embedding service or vector index was used.
