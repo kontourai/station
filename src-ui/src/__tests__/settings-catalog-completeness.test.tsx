@@ -423,6 +423,15 @@ vi.mock('@kontourai/station-sdk', async () => {
           enabled: overviewPreviewEnabled,
         },
         // A host that serves Third-party history as a setting.
+        // A personal Station lists Log requests in chat as graduated, which
+        // shows its setting in Permissions and safety.
+        {
+          id: 'chat-server-log-approval',
+          label: 'Log requests in chat',
+          description: '',
+          enabled: false,
+          graduated: true,
+        },
         {
           id: 'external-session-history',
           label: 'Third-party history',
