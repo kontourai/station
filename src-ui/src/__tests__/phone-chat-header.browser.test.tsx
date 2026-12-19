@@ -424,9 +424,17 @@ function measure(page: Page) {
       backOwner: backBox
         ? Boolean(at(backBox.left + 22, backBox.middle)?.closest('.chats-back'))
         : null,
-      clearance: getComputedStyle(document.documentElement)
-        .getPropertyValue('--notice-chat-bar-clearance')
-        .trim(),
+      // What the notice's top edge adds under the toolbar, resolved: a
+      // bottom dock's rule is a step that is 0px with room above the bar.
+      clearance: (() => {
+        const probe = document.createElement('div');
+        probe.style.cssText =
+          'position: fixed; height: var(--notice-chat-bar-clearance, 0px)';
+        document.body.append(probe);
+        const height = probe.getBoundingClientRect().height;
+        probe.remove();
+        return height;
+      })(),
     };
   });
 }
@@ -787,7 +795,7 @@ test('at 390px a notice stands under a full-screen chat bar, and the bar keeps o
       expect(mini.titleStart, theme).toBe(dock.titleStart);
       expect(mini.lineType, theme).toEqual(dock.lineType);
       // No chat bar under the toolbar: the notice keeps its place there.
-      expect(mini.clearance, theme).toBe('');
+      expect(mini.clearance, theme).toBe(0);
     }
     expect(errors).toEqual([]);
   } finally {
@@ -910,7 +918,7 @@ test('at 1440px the dock bars follow the same rule and the notice keeps its plac
       await page.getByTestId('toast-card').waitFor();
       const noticed = await measure(page);
       await capture(page, `desktop-notice-1440-${theme}`);
-      expect(noticed.clearance, theme).toBe('');
+      expect(noticed.clearance, theme).toBe(0);
       expect(noticed.card!.top - noticed.toolbar!.bottom, theme).toBe(8);
       await page.getByRole('button', { name: 'Dismiss notification' }).click();
       await page.getByTestId('toast-card').waitFor({ state: 'detached' });
