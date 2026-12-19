@@ -87,7 +87,7 @@ On a phone: Switches are 44px, and sub-option indents are kept.
 
 1. **"11 previews are now ordinary features", with a link to where each went.** Two are partial: Brief graduates without Memory or Models, and Archive graduates without Pause. The examples named (Continue after a restart, Open and settled inbox, Snooze, Guided engine setup, Project overview) graduate fully. _(copy; slice 5.23)_
 2. **Ten user-visible previews in four groups, each stating its cost before you turn it on.** Examples are "Each wake is a model call" and "Your code leaves this computer". The copy is condensed from today's descriptions. _(copy; slice 5.23)_
-3. **Dependent previews are sub-options of their parent (Coordinator, then working picture and project supervision).** Today they are separate rows that say "Needs Coordinator chat". _(layout; slice 5.23)_
+3. **Dependent previews are sub-options of their parent (Coordinator, then project supervision).** The working picture became part of Coordinator chat on 2026-12-18. Today they are separate rows that say "Needs Coordinator chat". _(layout; slice 5.23)_
 4. **"Developer mode" sits at the foot of the page. It reveals the Developer group.** Developer pages are for people who ask for them. Today the switch sits in Settings › Advanced beside unrelated sections. _(layout; slice 5.23)_
 
 ### `settings-11` Developer: Logs
@@ -147,7 +147,7 @@ On a phone: As the previous screen.
 | Developer destination | Simplify | Becomes a Settings group behind Developer mode. It duplicated Advanced. |
 | Two preview systems (server and device) | Simplify | Become Feature previews and Developer previews. Same word, two scopes. |
 | Continue after restart (merged with Continue unattended work) | Turn on by default | On by default, with no toggle. |
-| Chat images from the host | Turn on by default | Already on. Becomes an ordinary feature. |
+| Chat images from the host | Turn on by default | Already on. Graduated on December 18, 2026 into a Station setting under Agent runs, still on by default; a Station whose operator turned the preview off keeps it off. |
 | Crash-durable Station Agent | Turn on by default | On by default, with no toggle. |
 | Guided engine setup | Turn on by default | Needed for setup from chat. Graduated in slice 1.10b (#5410). |
 | Open and settled inbox | Turn on by default | On by default, with no toggle. |
@@ -159,7 +159,7 @@ On a phone: As the previous screen.
 | Pause and archive Projects | Turn on by default | Only Archive graduates. Pause stays hidden. |
 | Project brief, memory and models | Turn on by default | Only the Brief graduates, as "Instructions for agents" under Project settings › General. Memory stays hidden, and "Models and effort" is removed as a section. |
 | Project schedules (inside Automations) | Hide for the first release | Owned by Projects. Stays off and hidden for the first release. Automations already supports editing and deleting these jobs. The form has no project picker, and failed runs have no Task link. |
-| Coordinator chat | Keep | Stays visible. Sub-options: working picture, project supervision, and Coordinator in #general (owned by Projects). |
+| Coordinator chat | Keep | Stays visible. Sub-options: project supervision, and Coordinator in #general (owned by Projects). The working picture graduated into it on 2026-12-18. |
 | Private memory | Keep | Stays visible, with its cost stated. |
 | Pull request agent feedback | Keep | Stays visible. Sub-option: Pull request head review. |
 | Cloud coding agents (Remote task engines) | Keep | Stays visible, with its cost stated. |
@@ -183,6 +183,7 @@ On a phone: As the previous screen.
 | Learning lifecycle review | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |
 | Paired Station chats | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |
 | Workload budget settings | Developer tools | Owners edit budgets in Host options with Developer tools on. No separate preview switch. |
+| Third-party history | Setting, off by default | Graduated 2026-12-18 by owner decision (@briananderson1222). Host options has one switch plus a consent for each engine. A saved preview choice of on carries over. |
 | Plugin recovery inventory | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |
 | Repository sign-in details | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |
 | Device developer loop | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |

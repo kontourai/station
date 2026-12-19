@@ -358,7 +358,7 @@ describe('MuseAdapter', () => {
       }
       if (!exited) throw new Error('no session.exited published');
       const capture = new HostImageTurnCapture({
-        preview: undefined,
+        enabled: undefined,
         eventStore: undefined,
         sessionCwd: () => undefined,
         publish: () => {},

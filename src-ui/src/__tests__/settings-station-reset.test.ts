@@ -181,6 +181,7 @@ describe('buildStationResetPlan', () => {
       // Permissions
       'defaultApprovalMode',
       'approvalGuardian',
+      'chatServerLogApproval',
       // Agent runs
       'region',
       'systemPrompt',
@@ -196,6 +197,7 @@ describe('buildStationResetPlan', () => {
       // #3188: resume a usage-limit stop at the provider's reset.
       'usageLimitAutoResume',
       'claudeArtifactsEnabled',
+      'chatHostImages',
       'reviewGuidesEnabled',
       'reviewGuideModel',
       'reviewGuideInstructions',

@@ -136,6 +136,7 @@ import {
   engineConnectionId,
   parseEngineId,
 } from '@kontourai/station-contracts/agent-identity';
+import { CHAT_HOST_IMAGES_PREVIEW_ID } from '@kontourai/station-contracts/chat-host-images';
 import type { AppConfig } from '@kontourai/station-contracts/config';
 import {
   type BuiltinAgentEngineBinding,
@@ -251,6 +252,7 @@ import {
   FeaturePreviewRegistry,
   type FeaturePreviewSelector,
 } from '../../services/feature-previews/feature-preview-registry.js';
+import { liftChatServerLogApprovalChoice } from '../../services/feature-previews/retired-preview-choices.js';
 import type { FeedbackService } from '../../services/feedback/feedback-service.js';
 import { OperatorPasskeyEnrollmentService } from '../../services/identity/operator-passkey-enrollment.js';
 import { LazyOperatorPasskeyRegistry } from '../../services/identity/operator-passkey-registry.js';
@@ -262,8 +264,10 @@ import type { NotificationService } from '../../services/notifications/notificat
 import type { OperationalEventPublisher } from '../../services/operational-events/operational-event-outbox.js';
 import { createRuntimeLifecycleOperationalEvent } from '../../services/operational-events/runtime-lifecycle-operational-event.js';
 import type { AttachedSessionFollowService } from '../../services/orchestration/attached-session-follow-service.js';
+import { ChatHostImagesSetting } from '../../services/orchestration/chat-host-images-setting.js';
 import { EventBus } from '../../services/orchestration/event-bus.js';
 import { EventStore } from '../../services/orchestration/event-store.js';
+import { ExternalSessionHistorySettingsStore } from '../../services/orchestration/external-session-history-settings.js';
 import { OrchestrationService } from '../../services/orchestration/orchestration-service.js';
 import { OrchestrationStreamPresence } from '../../services/orchestration/orchestration-stream-presence.js';
 import type { ProjectTaskRoomRuntime } from '../../services/orchestration/project-task-room-runtime.js';
@@ -1556,7 +1560,8 @@ export class StationRuntime {
       enabled: () => true,
       disabled: () => false,
     }) === true;
-  private chatHostImagesPreview!: FeaturePreviewSelector;
+  /** Chat images from the host (`AppConfig.chatHostImages`), graduated. */
+  private chatHostImages!: ChatHostImagesSetting;
   private memberPasskeysPreview!: FeaturePreviewSelector;
   /** #4305: gates the Settings control, not deployment configuration. */
   private accountSharingSettingPreview!: FeaturePreviewSelector;
@@ -2411,7 +2416,7 @@ export class StationRuntime {
             'Try another Model Connection after an explicit availability refusal. The next connection receives the request and may incur charges.',
         });
       }
-      this.bindChatHostImagesPreview();
+      this.composeChatHostImagesSetting();
       this.bindMemberPasskeysPreview();
       this.bindAccountSharingSettingPreview();
       this.bindCoordinatorSessionPreview();
@@ -5041,6 +5046,18 @@ export class StationRuntime {
         },
       );
     }
+    // Chat images from the host graduated while on by default: carry a saved
+    // off choice into the setting before anything reads it for Settings. A
+    // failed write keeps the choice anyway (the setting reads the saved
+    // choice while its key is absent) and is tried again next start.
+    try {
+      await this.chatHostImages.migrateSavedPreviewChoice();
+    } catch (error) {
+      this.logger?.warn?.(
+        'Chat images from the host: the saved choice was not written to Settings',
+        { error },
+      );
+    }
     if (nativeProofEnabled && !this.nativeDeviceProofPilot) {
       this.nativeDeviceProofPilot = createNativeDeviceProofRuntime({
         flag: nativeProofFlag,
@@ -5191,17 +5208,29 @@ export class StationRuntime {
       await this.connectionService.migrateLegacyCredentialApplicationsAtStartup();
       // Compatibility writes are a configuration phase, not part of the
       // revision-fenced agent-construction phase inside initializeRuntime.
+      // Third-party history is an ordinary setting (graduated 2026-12-18);
+      // hosted Stations serve none of it. The retired preview's saved choice
+      // is carried over once, before any route can read the setting.
+      const externalSessionHistorySettings = isHostedTenantExecutionRequired()
+        ? undefined
+        : new ExternalSessionHistorySettingsStore({
+            homeDir: this.configLoader.getProjectHomeDir(),
+            logger: this.logger,
+          });
+      try {
+        await externalSessionHistorySettings?.migrateFromPreview();
+      } catch (error) {
+        // The setting stays unwritten, so it reads as off; the next start
+        // tries again.
+        this.logger.warn(
+          'Third-party history settings could not be carried over',
+          { error: error instanceof Error ? error.message : String(error) },
+        );
+      }
       initialized = await initializeRuntime(
         createRuntimeInitializationDeps({
           stationAgentPromptPolicy: this.stationAgentPromptPolicy,
-          externalSessionHistoryPreview: isHostedTenantExecutionRequired()
-            ? undefined
-            : this.featurePreviews.bind({
-                id: 'external-session-history',
-                label: 'Third-party history',
-                description:
-                  'Browse older conversations in History and import them individually.',
-              }),
+          externalSessionHistorySettings,
           attachedSessionSources: [
             this.claudeTranscriptSource,
             this.codexRolloutSource,
@@ -5276,7 +5305,7 @@ export class StationRuntime {
           // failed-safe on Station's native engine until another config write.
           onACPConnectionsReady: () => this.reloadDefaultAgent(),
           orchestrationEventStore: this.orchestrationEventStore,
-          hostImagesPreview: this.chatHostImagesPreview,
+          hostImagesEnabled: () => this.chatHostImages.enabled(),
           coordinatorSessionPreview: this.coordinatorSessionPreview,
           chatStationToolsPreview: this.chatStationToolsPreview,
           projectSessionContext: this.projectCoordination?.sessionContext,
@@ -5384,6 +5413,18 @@ export class StationRuntime {
               '../../domain/migration.js'
             );
             await runStartupMigrations(projectHomeDir);
+            // The Server log approvals in chat preview became the
+            // `chatServerLogApproval` setting. An unreadable preview file
+            // leaves the setting off.
+            await liftChatServerLogApprovalChoice(
+              projectHomeDir,
+              this.configLoader,
+            ).catch((error: unknown) => {
+              this.logger.warn(
+                'Could not carry the server log approval preview choice into its setting.',
+                { error },
+              );
+            });
           },
           startHealthChecks: () => this.startHealthChecks(),
           // archive#208: assign appConfig/framework/modelCatalog as soon as they're
@@ -6866,11 +6907,6 @@ export class StationRuntime {
   }
 
   /**
-   * The chat-host-images preview: one selector for every consumer — turn
-   * capture and the agent instruction (orchestration), and the per-session
-   * engine TMPDIR, decided when an engine starts (`session-tmpdir.ts`).
-   */
-  /**
    * #3628: the person's coordinator chat. Bound here rather than with the
    * routes because the Session tool grant (the agent resolver and the Claude
    * adapter) is composed in this constructor. Hosted Stations have none.
@@ -6980,18 +7016,33 @@ export class StationRuntime {
     return projectCoordination;
   }
 
-  private bindChatHostImagesPreview(): void {
-    this.chatHostImagesPreview = this.featurePreviews.bind({
-      id: 'chat-host-images',
-      label: 'Chat images from the host',
-      defaultEnabled: true,
-      description:
-        "Show images an agent saves on this Station and names in its reply, on any device. Station copies each one (PNG, JPEG, GIF or WebP, up to 512 KiB, from the chat's working folder or its own temporary folder) into the chat's attachment storage when the reply finishes.",
+  /**
+   * Chat images from the host, graduated from the `chat-host-images`
+   * preview: one setting for every consumer — turn capture and the agent
+   * instruction (orchestration), the per-session engine TMPDIR, decided when
+   * an engine starts (`session-tmpdir.ts`), and the catalog entry clients
+   * released before the graduation, and a chat on this Station seen from
+   * another, still read to show stored copies.
+   */
+  private composeChatHostImagesSetting(): void {
+    const setting = new ChatHostImagesSetting({
+      readAppConfig: () => this.configLoader.readAppConfigSync(),
+      savedPreviewChoice: () =>
+        this.featurePreviews.savedChoice(CHAT_HOST_IMAGES_PREVIEW_ID),
+      forgetSavedPreviewChoice: () =>
+        this.featurePreviews.forgetGraduatedChoice(CHAT_HOST_IMAGES_PREVIEW_ID),
+      mutateAppConfig: (mutate) => this.configLoader.mutateAppConfig(mutate),
+      logger: this.logger,
     });
-    const preview = this.chatHostImagesPreview;
-    installSessionTmpDirPolicy(() =>
-      preview.select({ enabled: () => true, disabled: () => false }),
-    );
+    this.chatHostImages = setting;
+    this.featurePreviews.keepGraduated({
+      id: CHAT_HOST_IMAGES_PREVIEW_ID,
+      label: 'Chat images from the host',
+      description:
+        'Now a Station setting in Settings → Agent runs. This switch can no longer be changed.',
+      enabled: () => setting.enabled(),
+    });
+    installSessionTmpDirPolicy(() => setting.enabled());
   }
 
   /**

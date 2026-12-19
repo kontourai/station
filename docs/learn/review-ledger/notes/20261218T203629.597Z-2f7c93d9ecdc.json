@@ -1,0 +1,19 @@
+{
+  "revision": "cb565088bd2990378ca25d884f113f1cae410b9e",
+
+  "notes": [
+    {"path":"docs/learn/media/inspect-request.png","note":"Capture unaffected: the screen shows the request inspection view, which does not render or depend on server log approvals. orchestration-service.ts changes only the revokeServerLogReads comment.","inputs":["docs/learn/media/inspect-request.png","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Capture unaffected: the screen shows the request inspection flow, which does not render or depend on server log approvals. orchestration-service.ts changes only the revokeServerLogReads comment.","inputs":["docs/learn/media/inspect-request.webm","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Capture unaffected: the screen shows the operator sign-in step, which does not render or depend on server log approvals. runtime-routes.ts changes only the chat log approval gate (setting instead of preview).","inputs":["docs/learn/media/operator-s4-before-sign-in.png","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Capture unaffected: the screen shows the operator after sign-in, which does not render or depend on server log approvals. runtime-routes.ts changes only the chat log approval gate (setting instead of preview).","inputs":["docs/learn/media/operator-s4-after-sign-in.png","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Capture unaffected: the screen shows the step-up review, which does not render or depend on server log approvals. runtime-routes.ts changes only the chat log approval gate (setting instead of preview).","inputs":["docs/learn/media/operator-s4-step-up-review.png","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Capture unaffected: the screen shows the operator after step-up, which does not render or depend on server log approvals. runtime-routes.ts changes only the chat log approval gate (setting instead of preview).","inputs":["docs/learn/media/operator-s4-after-step-up.png","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Re-reviewed after switching the unattended grants link to its public GitHub URL, as Pages hygiene requires; the Log requests in chat paragraph is otherwise unchanged from the earlier note.","inputs":["docs/user/settings.md"]}
+  ]
+}

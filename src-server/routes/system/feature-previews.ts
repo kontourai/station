@@ -1,3 +1,4 @@
+import { EXTERNAL_SESSION_HISTORY_PREVIEW } from '@kontourai/station-contracts/orchestration';
 import { Hono } from 'hono';
 import {
   FeaturePreviewDisabledError,
@@ -7,6 +8,7 @@ import {
   FeaturePreviewNotOfferedError,
   type FeaturePreviewRegistry,
 } from '../../services/feature-previews/feature-preview-registry.js';
+import type { ExternalSessionHistorySettingsStore } from '../../services/orchestration/external-session-history-settings.js';
 import type { Logger } from '../../utils/logger.js';
 import {
   errorMessage,
@@ -66,24 +68,72 @@ const TRANSITIONAL_PREVIEWS = [
 export function createFeaturePreviewRoutes(
   previews: FeaturePreviewRegistry,
   logger: Logger,
-  { hostSettings = false }: { hostSettings?: boolean } = {},
+  {
+    hostSettings = false,
+    coordinatorNotes = false,
+    externalSessionHistory,
+  }: {
+    hostSettings?: boolean;
+    /** This Station keeps coordinator notes (not hosted, durable store). */
+    coordinatorNotes?: boolean;
+    /**
+     * Third-party history graduated to a setting on 2026-12-18. Older
+     * clients open History's third-party browser only while this preview
+     * reads as on, so the entry mirrors the setting's master switch. Absent
+     * where the routes are not served (hosted Stations).
+     */
+    externalSessionHistory?: Pick<
+      ExternalSessionHistorySettingsStore,
+      'enabled'
+    >;
+  } = {},
 ) {
   const app = new Hono();
-  // Clients that already filter "transitional" still need this entry to
-  // open the editor. Hosted Stations have no workload settings routes.
-  const compatibilityEntries = hostSettings
-    ? [
-        ...TRANSITIONAL_PREVIEWS,
-        {
-          id: 'workload-budget-settings',
-          label: 'Workload budget settings',
-          description:
-            'Now part of Host options. This switch can no longer be changed.',
-          enabled: true,
-          graduated: true,
-        },
-      ]
-    : TRANSITIONAL_PREVIEWS;
+  const externalHistoryEntry = () =>
+    externalSessionHistory
+      ? [
+          {
+            id: EXTERNAL_SESSION_HISTORY_PREVIEW,
+            label: 'Third-party history',
+            description:
+              'Now a setting in Host options, with a choice for each engine. This switch can no longer be changed.',
+            enabled: externalSessionHistory.enabled(),
+            graduated: true,
+          },
+        ]
+      : [];
+  // Clients that already filter "transitional" still need these entries to
+  // open the feature. Hosted Stations have no workload settings routes and no
+  // coordinator.
+  const compatibilityEntries = [
+    ...TRANSITIONAL_PREVIEWS,
+    ...(hostSettings
+      ? [
+          {
+            id: 'workload-budget-settings',
+            label: 'Workload budget settings',
+            description:
+              'Now part of Host options. This switch can no longer be changed.',
+            enabled: true,
+            graduated: true,
+          },
+        ]
+      : []),
+    // Graduated 2026-12-18: older Home pages show the coordinator's notes
+    // only while this entry reads as on.
+    ...(coordinatorNotes
+      ? [
+          {
+            id: 'coordinator-picture',
+            label: 'Coordinator working picture',
+            description:
+              'Now part of Coordinator chat. This switch can no longer be changed.',
+            enabled: true,
+            graduated: true,
+          },
+        ]
+      : []),
+  ];
   previews.bind({
     id: 'hidden-warnings',
     label: 'Hide warnings until they change',
@@ -119,9 +169,17 @@ export function createFeaturePreviewRoutes(
 
   app.get('/', (c) => {
     try {
+      // `previews.graduated()`: entries composition keeps for a preview
+      // whose setting can still be off (Chat images from the host), read
+      // from that setting on every answer.
       return c.json({
         success: true,
-        data: [...previews.list(), ...compatibilityEntries],
+        data: [
+          ...previews.list(),
+          ...compatibilityEntries,
+          ...previews.graduated(),
+          ...externalHistoryEntry(),
+        ],
       });
     } catch (error) {
       logger.error('Failed to load feature previews', { error });
