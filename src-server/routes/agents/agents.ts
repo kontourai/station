@@ -28,6 +28,7 @@ import {
 import type { SkillService } from '../../services/agents/skill-service.js';
 import {
   acceptSubmittedStationTools,
+  STATION_TOOLS_PERSON_REQUIRED_MESSAGE,
   StationToolsPersonRequired,
   stationToolsWriteNotByPerson,
 } from '../../services/agents/station-tools-server.js';
@@ -936,7 +937,7 @@ export function createAgentRoutes(
                 success: false,
                 persisted: false,
                 code: error.code,
-                error: error.message,
+                error: STATION_TOOLS_PERSON_REQUIRED_MESSAGE,
               },
               403,
             );

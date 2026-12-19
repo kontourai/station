@@ -7,7 +7,6 @@
  * ones, so each test reads what the engine was actually handed. Nothing here
  * spawns a process.
  */
-import { readFileSync } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { ProviderSessionStartInput } from '@kontourai/station-contracts/provider';
@@ -22,6 +21,9 @@ import {
   museServeSchemaSessionMcpGaps,
 } from '../adapters/muse-serve-schema.js';
 import type { StationDefaultToolsMcpOptions } from '../adapters/station-default-tools-mcp.js';
+import museStableSchema from './fixtures/muse-msp-1.4.20-stable.schema.json' with {
+  type: 'json',
+};
 import {
   FakeMuseServeHost,
   loadMuseServeCapture,
@@ -41,14 +43,9 @@ import {
 const MUSE_SESSION = '00000000-0000-7000-8000-0000000000a1';
 const makeTempDir = trackTempDirs();
 
-/** Muse Code 1.4.20's own stable schema export, as checked into the repo. */
-const stableSchema = (): any =>
-  JSON.parse(
-    readFileSync(
-      new URL('./fixtures/muse-msp-1.4.20-stable.schema.json', import.meta.url),
-      'utf8',
-    ),
-  );
+/** Muse Code 1.4.20's own stable schema export, as checked into the repo.
+ * Each call returns a fresh copy, since tests edit what they get. */
+const stableSchema = (): any => structuredClone(museStableSchema);
 /** A host on a schema fingerprint nobody verified, of this version. */
 const UNVERIFIED = {
   schema: { version: 1, fingerprint: 'sha256:not-a-verified-one' },
