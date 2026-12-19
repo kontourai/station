@@ -8,6 +8,8 @@ import {
   projectCreationRecoveryIdentity,
 } from './project-onboarding-recovery';
 
+export { projectCreationRecoveryIdentity };
+
 /**
  * #5071: Continue a chat in a Project. Everything here is a draft the person
  * reviews: a new Project opens the New project form prefilled, and an

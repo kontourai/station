@@ -134,7 +134,9 @@
 
     "src-ui/src/hooks/useServerEventsListener.ts",
 
-    "src-ui/src/__tests__/useServerEvents-envelope-toast-fallback.test.ts"
+    "src-ui/src/__tests__/useServerEvents-envelope-toast-fallback.test.ts",
+
+    "src-ui/src/components/notifications/NotificationOpenFailure.tsx"
   ],
 
   "checks": [
