@@ -1075,10 +1075,11 @@ test.each(
   THEMES.flatMap((theme) => [
     [390, 844, theme] as const,
     [360, 740, theme] as const,
+    [1024, 768, theme] as const,
     [1440, 900, theme] as const,
   ]),
 )(
-  'at %ix%i %s a phone page’s content stands on a veil over a scene, and its rows stay readable wherever they scroll',
+  'at %ix%i %s a page’s content stands on a veil over a scene, and its rows stay readable wherever they scroll',
   async (width, height, theme) => {
     const { browser, page, errors } = await open(width, height, theme);
     try {
@@ -1088,16 +1089,69 @@ test.each(
         expect((await pageContent(page)).veil, scene).toBe('none');
       }
       if (width > 768) {
-        // A wide window shows the scene as drawn, and the page as it was:
-        // the veil there is clear, so the page is the picture's own pixels.
-        await setDock(page, { scene: 'valley', strength: 1 });
-        const wide = await pageContent(page);
-        expect(wide.share, 'wide').toBe(0);
-        const picture = await pixels(page, PICTURE_ONLY);
-        const drawn = await pixels(page, NO_PAGE_INK);
-        expect(drawn(wide.gutter, wide.bottom - 4), 'wide').toEqual(
-          picture(wide.gutter, wide.bottom - 4),
-        );
+        // A wide window stands its content column on the page colour itself,
+        // whole at any strength, and shows the scene as drawn beside it.
+        const ground = (await token(page, '--k-bg')) as Rgb;
+        for (const scene of SCENES) {
+          for (const strength of [0.65, 1]) {
+            await setDock(page, { scene, strength, state: 'collapsed' });
+            const found = await pageContent(page);
+            expect(found.share, `${scene} at ${strength}`).toBe(1);
+            expect(found.scroller, `${scene}: scroller`).toBe('none');
+            expect(found.route, `${scene}: route frame`).toBe('none');
+          }
+          const picture = await pixels(page, PICTURE_ONLY);
+          const names = new Set<string>();
+          for (const step of [0, 1, 2, 3]) {
+            await page.evaluate((part) => {
+              const scroller = document.querySelector(
+                '[data-testid="scroller"]',
+              )!;
+              scroller.scrollTop =
+                ((scroller.scrollHeight - scroller.clientHeight) * part) / 3;
+            }, step);
+            const found = await pageContent(page);
+            const behind = await pixels(page, NO_PAGE_INK);
+            // Beside the column the picture is its own; in the column's
+            // gutter it is the page colour.
+            const beside = found.gutter - 8;
+            expect(beside, 'the column leaves room beside it').toBeGreaterThan(
+              0,
+            );
+            for (const y of [found.top + 40, found.bottom - 4]) {
+              expect(behind(beside, y), `${scene}: beside at ${y}`).toEqual(
+                picture(beside, y),
+              );
+              for (const channel of [0, 1, 2])
+                expect(
+                  Math.abs(behind(found.gutter, y)[channel] - ground[channel]),
+                  `${scene}: (${found.gutter}, ${y}) is rgb(${behind(found.gutter, y)})`,
+                ).toBeLessThanOrEqual(3);
+            }
+            for (const ink of found.inks) {
+              names.add(ink.name);
+              let least = Number.POSITIVE_INFINITY;
+              for (let y = ink.top; y < ink.bottom; y += 1)
+                for (let x = ink.left; x < ink.right; x += 1)
+                  least = Math.min(
+                    least,
+                    contrast(ink.colour as Rgb, behind(x, y)),
+                  );
+              expect(
+                least,
+                `${scene}: ${ink.name} as drawn at (${ink.left}, ${ink.top})`,
+              ).toBeGreaterThanOrEqual(4.5);
+            }
+          }
+          expect([...names].sort(), scene).toEqual([
+            'project',
+            'status',
+            'time',
+            'title',
+          ]);
+          await setDock(page, { strength: 0.65 });
+          await shot(page, `page-veil-${scene}-${width}x${height}-${theme}`);
+        }
         expect(errors).toEqual([]);
         return;
       }
