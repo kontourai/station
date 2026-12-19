@@ -1,7 +1,4 @@
-import {
-  EXTERNAL_SESSION_HISTORY_PROVIDERS,
-  type ExternalSessionHistoryProvider,
-} from '@kontourai/station-contracts/orchestration';
+import type { ExternalSessionHistoryProvider } from '@kontourai/station-contracts/orchestration';
 import {
   useExternalSessionHistorySettingsQuery,
   useUpdateExternalSessionHistorySettings,
@@ -20,6 +17,12 @@ const PROVIDER_NAMES: Record<ExternalSessionHistoryProvider, string> = {
   grok: 'Grok',
   acp: 'Custom engines',
 };
+
+// Listed from this table, not the contracts constant: importing a value from
+// the orchestration contracts keeps it in the startup bundle Home loads.
+const PROVIDERS = Object.keys(
+  PROVIDER_NAMES,
+) as ExternalSessionHistoryProvider[];
 
 /** Shown under an engine whose sessions also need a startup opt-in. */
 const STARTUP_OPT_IN: Partial<Record<ExternalSessionHistoryProvider, string>> =
@@ -87,7 +90,7 @@ export function ExternalSessionHistorySettings() {
             engine on.
           </p>
           <ul className="content-stack" aria-label="Engines">
-            {EXTERNAL_SESSION_HISTORY_PROVIDERS.map((provider) => {
+            {PROVIDERS.map((provider) => {
               const name = PROVIDER_NAMES[provider];
               const optIn = data.acpListing
                 ? undefined

@@ -26,20 +26,22 @@ import { HomeCoordinatorCard } from '../components/home/HomeCoordinatorCard';
 import { COORDINATOR_PRODUCT_NAME } from '../lib/productNames';
 
 const sessionPreview = vi.hoisted(() => ({ enabled: true }));
-vi.mock('../hooks/useSurfaceVisibilityFlags', () => ({
-  useSurfaceVisibilityFlags: () =>
-    new Set(sessionPreview.enabled ? ['coordinator-session'] : []),
-}));
 /**
  * The host's preview catalog as Home reads it. A current host lists the
- * graduated notes entry as on; an older host lists its own notes switch.
+ * graduated notes entry as on; an older host lists its own notes switch, and
+ * a host from before the notes lists none.
  */
 const hostCatalog = vi.hoisted(() => ({
   entries: [] as Array<{ id: string; enabled: boolean; graduated?: boolean }>,
 }));
-vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@kontourai/station-sdk')>()),
-  useFeaturePreviewsQuery: () => ({ data: hostCatalog.entries }),
+vi.mock('../hooks/useSurfaceVisibilityFlags', () => ({
+  useSurfaceVisibilityFlags: () =>
+    new Set([
+      ...(sessionPreview.enabled ? ['coordinator-session'] : []),
+      ...hostCatalog.entries
+        .filter(({ id, enabled }) => id === 'coordinator-picture' && enabled)
+        .map(({ id }) => id),
+    ]),
 }));
 const CURRENT_HOST_CATALOG = [
   { id: 'coordinator-session', enabled: true },
@@ -267,7 +269,7 @@ describe('Home coordinator card', () => {
     ).toBeNull();
   });
 
-  test('a host from before the notes answers 404: Home hides them instead of showing an error', async () => {
+  test('a host from before the notes lists no notes entry: Home reads none and shows no error', async () => {
     hostCatalog.entries = [{ id: 'coordinator-session', enabled: true }];
     pictureStatus = 404;
     designation = {
@@ -275,12 +277,16 @@ describe('Home coordinator card', () => {
       designatedAt: '2026-10-28T09:00:00.000Z',
     };
     render(<HomeCoordinatorCard />, { wrapper: wrapper() });
-    await waitFor(() => expect(pictureReads).toBe(1));
-    await waitFor(() =>
-      expect(
-        screen.queryByRole('heading', { name: 'Working picture' }),
-      ).toBeNull(),
-    );
+    expect(
+      await screen.findByRole('button', {
+        name: `Talk to ${COORDINATOR_PRODUCT_NAME}`,
+      }),
+    ).toBeTruthy();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(pictureReads).toBe(0);
+    expect(
+      screen.queryByRole('heading', { name: 'Working picture' }),
+    ).toBeNull();
     expect(screen.queryByText('Working picture unavailable')).toBeNull();
     expect(
       screen.getByRole('button', {
