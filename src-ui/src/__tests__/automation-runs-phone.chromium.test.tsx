@@ -235,6 +235,27 @@ describe.skipIf(!chromiumAvailable)('the Runs card, measured', () => {
                 const hit = (x: number, y: number) =>
                   document.elementFromPoint(x, y)?.closest('button') === target;
                 const chevronBox = chevron?.getBoundingClientRect();
+                // Everything the row shows, other than the chevron itself:
+                // none of it may sit under the chevron.
+                const overlaps = chevronBox
+                  ? [
+                      ...row.querySelectorAll<HTMLElement>(
+                        '.automation-page__run-glyph, .automation-page__run-when, .automation-page__run-what, .automation-page__run-what *, .automation-page__run-length',
+                      ),
+                    ]
+                      .filter((element) => {
+                        const box = element.getBoundingClientRect();
+                        return (
+                          box.width > 0 &&
+                          box.height > 0 &&
+                          box.left < chevronBox.right &&
+                          box.right > chevronBox.left &&
+                          box.top < chevronBox.bottom &&
+                          box.bottom > chevronBox.top
+                        );
+                      })
+                      .map((element) => element.className)
+                  : [];
                 return {
                   linked: Boolean(target),
                   height: box.height,
@@ -244,6 +265,7 @@ describe.skipIf(!chromiumAvailable)('the Runs card, measured', () => {
                   chevronRight: chevronBox?.right ?? 0,
                   chevronWidth: chevronBox?.width ?? 0,
                   chevronColour: chevron ? getComputedStyle(chevron).color : '',
+                  overlaps,
                   labelWidth: label?.getBoundingClientRect().width ?? 0,
                   name: target?.getAttribute('aria-label') ?? null,
                   glyphOpens: hit(
@@ -279,6 +301,8 @@ describe.skipIf(!chromiumAvailable)('the Runs card, measured', () => {
             // Trailing: the chevron ends at the row's own end.
             expect(Math.abs(row.rowRight - row.chevronRight)).toBeLessThan(1);
             expect(row.chevronColour).toBe(muted);
+            // The chevron covers none of the row's own content.
+            expect(row.overlaps).toEqual([]);
             // No separate link words on the line, and the link keeps its name.
             expect(row.labelWidth).toBeLessThanOrEqual(1);
             expect(row.name).toMatch(/open in chat$/);
