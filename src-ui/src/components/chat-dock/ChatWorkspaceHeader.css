@@ -206,3 +206,12 @@
 .chat-workspace-header__title-zone[data-fold-split="vertical"] > * {
   max-inline-size: var(--fold-split-start);
 }
+
+/* The header's loading bar (ChatDock's pending mobile header, empty; this
+   sheet loads with ChatDock) holds
+   the height its 44px controls give the real header, so the dock's content
+   does not drop 44px when the header's chunk arrives. */
+.chat-dock__mobile-header:empty::before {
+  content: "";
+  block-size: var(--touch-target-min, 44px);
+}

@@ -54,7 +54,9 @@
 
     "src-ui/src/lib/component-motion-exit.ts",
 
-    "src-ui/src/app-shell/route-view-transition-start.ts"
+    "src-ui/src/app-shell/route-view-transition-start.ts",
+
+    "tests/boot-stability.spec.ts"
   ],
 
   "checks": [
