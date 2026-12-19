@@ -1,5 +1,104 @@
 # @kontourai/station-shared
 
+## 0.16.0
+
+### Minor Changes
+
+- 885be9b: Keep a Project room writable while a paired Station catches up. Review the destination before moving the room, and follow a confirmed move from a signed-in device. The transfer API also supports separately approved Task activation.
+
+  Paired chat handoffs can include a reviewed patch as context. Checkpoint commands now recognize Session IDs containing colons.
+- 8728ba3: Add native Windows support for private Station room copies, planned moves and transfer controller storage. The Station Fleet preview uses the same room controls on Windows, macOS and Linux.
+
+### Patch Changes
+
+- 125d4f7: A tool call whose approval was denied, cancelled or retired by its turn's end
+  now records when that happened as its `completedAt`, so a settled tool group
+  that includes it shows its duration again.
+- 125d4f7: Add `ensureStationHomeSchemaAsync`, which waits for the Station home schema lock without blocking the event loop and stops waiting when its abort signal fires.
+- a4140b8: Share the SDK picker and authentication dialog frame with Connect. Dialogs keep keyboard focus inside the active frame, return focus on dismissal and fit the visible viewport when the keyboard opens.
+- 125d4f7: Show untrusted text the same way on every approval and label surface. The new
+  `@kontourai/station-contracts/display-text` subpath owns `displayText` and the
+  line, join, bound and truncation helpers, and
+  `@kontourai/station-shared/display-text` re-exports it unchanged.
+  `sanitizeUntrustedDisplayText` now bounds `displayText`: it keeps the joiner
+  inside an emoji sequence, turns control characters into spaces so words no
+  longer merge, and still removes bidi and invisible characters. `displayText`
+  also removes a joiner at the edge of a word, where it joins nothing, and now
+  removes every format character except ZWJ and ZWNJ, including the shorthand
+  and musical format controls and interlinear annotation marks it used to let
+  through.
+- 7d03f16: Add `createWorkloadOwnedStdioTransport` to `@kontourai/station-shared/mcp`. It
+  starts a stdio tool server with the same secure-argument handling as the
+  managed launch, for a caller that owns the child's workload itself. A
+  `${NAME}` argument resolves from the given secure fields only at spawn time,
+  and the transport's parameters keep the placeholder. These refusals throw
+  before any workload is prepared or child started:
+
+  - `UnsavedToolServerSecureFieldError`: an argument names a field the
+    definition lists in `requiredEnvNames` but never saved.
+  - `ToolServerArgumentClassificationError`: the argument list cannot be
+    verified.
+  - `MissingToolServerArgumentValueError`: a secure field has no value.
+
+  A failed spawn's error carries no argv. The returned `launch` is the prepared
+  workload, which the caller retires with `ownWorkloadTransport`.
+
+  The managed stdio launch now throws `UnsavedToolServerSecureFieldError` for
+  the unsaved required field case, with the same message as before.
+  `@kontourai/station-contracts/tool-server-arguments` exports that message as
+  `UNSAVED_TOOL_SERVER_SECURE_FIELD`.
+- Updated dependencies [1cff242]
+- Updated dependencies [d7275ca]
+- Updated dependencies [aaf6158]
+- Updated dependencies [53f5679]
+- Updated dependencies [f6195b6]
+- Updated dependencies [c9f3c7a]
+- Updated dependencies [dd9ab0a]
+- Updated dependencies [dd9ab0a]
+- Updated dependencies [dd9ab0a]
+- Updated dependencies [6a8a510]
+- Updated dependencies [f372f03]
+- Updated dependencies [aaf6158]
+- Updated dependencies [6aadfa1]
+- Updated dependencies [125d4f7]
+- Updated dependencies [c9f3c7a]
+- Updated dependencies [6aadfa1]
+- Updated dependencies [b20b9c8]
+- Updated dependencies [0c97966]
+- Updated dependencies [a1337c1]
+- Updated dependencies [9a46bcc]
+- Updated dependencies [d058c11]
+- Updated dependencies [20b1f87]
+- Updated dependencies [49fcf6f]
+- Updated dependencies [1da29f6]
+- Updated dependencies [e2cf441]
+- Updated dependencies [885be9b]
+- Updated dependencies [a2e23c8]
+- Updated dependencies [90f7336]
+- Updated dependencies [13301c7]
+- Updated dependencies [257d72e]
+- Updated dependencies [4f72aaf]
+- Updated dependencies [b024256]
+- Updated dependencies [01370f2]
+- Updated dependencies [30d68aa]
+- Updated dependencies [01370f2]
+- Updated dependencies [7c80cab]
+- Updated dependencies [8034e13]
+- Updated dependencies [8dc09b5]
+- Updated dependencies [e5838bb]
+- Updated dependencies [e025164]
+- Updated dependencies [ea22f75]
+- Updated dependencies [12ee6f0]
+- Updated dependencies [c191fb9]
+- Updated dependencies [c9f3c7a]
+- Updated dependencies [70a16c7]
+- Updated dependencies [125d4f7]
+- Updated dependencies [2b68495]
+- Updated dependencies [68d66bc]
+- Updated dependencies [7d03f16]
+- Updated dependencies [441b367]
+  - @kontourai/station-contracts@0.16.0
+
 ## 0.15.0
 
 ### Minor Changes
