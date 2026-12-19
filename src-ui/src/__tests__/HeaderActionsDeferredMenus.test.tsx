@@ -28,10 +28,16 @@ vi.mock('@kontourai/station-sdk', () => ({
   telemetry: { track: stubs.telemetryTrack },
   useEngineConnectionsQuery: () => ({ data: [] }),
   useManagedPolicyStatusQuery: () => ({ data: { state: 'none' } }),
+  useNotificationsQuery: () => ({ isLoading: false }),
   useAttentionQuery: () => ({ data: { items: [], pendingCount: 0 } }),
 }));
 
 vi.mock('../contexts/ApiBaseContext', () => ({
+  useHostRequestAuthorityScope: () => ({
+    apiBase: 'http://station.test',
+    authorityKey: 'header-fixture',
+    isCurrent: () => true,
+  }),
   useApiBase: () => ({ apiBase: 'http://station.test' }),
 }));
 

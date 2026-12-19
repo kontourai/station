@@ -36,6 +36,31 @@ export function removeProjectCreationRecovery(
   localStorage.removeItem(projectCreationRecoveryIdentity(scope));
 }
 
+function projectCloneRecoveryIdentity(scope: ProjectRecoveryScope): string {
+  return JSON.stringify([
+    'new-project-clone',
+    scope.apiBase,
+    scope.draftRecoveryKey ?? scope.authorityKey,
+  ]);
+}
+
+export function readProjectCloneRecovery(
+  scope: ProjectRecoveryScope,
+): string | null {
+  return localStorage.getItem(projectCloneRecoveryIdentity(scope));
+}
+
+export function writeProjectCloneRecovery(
+  scope: ProjectRecoveryScope,
+  serialized: string,
+): void {
+  localStorage.setItem(projectCloneRecoveryIdentity(scope), serialized);
+}
+
+export function removeProjectCloneRecovery(scope: ProjectRecoveryScope): void {
+  localStorage.removeItem(projectCloneRecoveryIdentity(scope));
+}
+
 function documentImportRecoveryIdentity(
   scope: ProjectRecoveryScope,
   projectId: string,

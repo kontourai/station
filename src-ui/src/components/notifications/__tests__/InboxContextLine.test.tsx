@@ -6,7 +6,7 @@ import { InboxContextLine, useInboxContext } from '../inboxContext';
 
 vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@kontourai/station-sdk')>()),
-  useDevicePresentation: () => ({ hostName: 'Anderson' }),
+  useDevicePresentation: () => ({ hostName: 'Fixture Station' }),
   useOrchestrationSessionsQuery: () => ({
     data: [
       {
@@ -18,9 +18,18 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
     ],
   }),
 }));
-vi.mock('../../../contexts/ApiBaseContext', () => ({
-  useApiBase: () => ({ apiBase: 'http://station.test' }),
-}));
+vi.mock('../../../contexts/ApiBaseContext', () => {
+  const apiBase = 'http://station.test';
+  const authority = {
+    apiBase,
+    authorityKey: 'fixture-authority',
+    isCurrent: () => true,
+  };
+  return {
+    useApiBase: () => ({ apiBase }),
+    useHostRequestAuthorityScope: () => authority,
+  };
+});
 vi.mock('../../../contexts/AgentsContext', () => ({
   useAgents: () => [{ slug: 'reviewer', name: 'Build reviewer' }],
 }));
@@ -48,7 +57,7 @@ test('bell puts the project, local machine and agent on the context line', () =>
   const parts = within(screen.getByRole('list')).getAllByRole('listitem');
   expect(parts.map((part) => part.textContent)).toEqual([
     'Project: Station',
-    'Station: Anderson',
+    'Station: Fixture Station',
     'Agent: Build reviewer',
     'Engine: Codex',
   ]);

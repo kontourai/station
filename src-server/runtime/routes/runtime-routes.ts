@@ -1124,6 +1124,7 @@ import type { ProjectService } from '../../services/projects/project-service.js'
 import { resolveProjectWorkspacePath } from '../../services/projects/project-workspace-path.js';
 import { createProjectWorktreeSizer } from '../../services/projects/project-worktree-sizes.js';
 import type { ProposedChangeService } from '../../services/projects/proposed-change-service.js';
+import type { RepositoryAcquisitionService } from '../../services/projects/repository-acquisition-service.js';
 import { orchestrationSessionWorkspaceDirectory } from '../../services/projects/session-workspace-directory.js';
 import { createSharedTaskPresence } from '../../services/projects/shared-task-presence.js';
 import { createTaskBasisAppReadModule } from '../../services/projects/task-basis-app-read-module.js';
@@ -1363,6 +1364,7 @@ import {
 } from '../mcp/station-control-caller.js';
 import { createStationControlDispatchScope } from '../mcp/station-control-dispatch-scope.js';
 import {
+  createStationEngineAvailabilityDiagnosisReader,
   createStationEngineAvailabilityReader,
   resolveBedrockConnectionAuth,
 } from '../plugins/runtime-provider-resolution.js';
@@ -1637,6 +1639,7 @@ export interface ConfigureRuntimeRoutesContext {
   providerService: ProviderService;
   proposedChangeService: ProposedChangeService;
   projectService: ProjectService;
+  repositoryAcquisitions?: RepositoryAcquisitionService;
   agentService: AgentService;
   connectionService: ConnectionService;
   sshEnvironmentService: SshEnvironmentService;
@@ -6407,9 +6410,12 @@ export function configureRuntimeRoutes(
       }),
     );
   }
+  context.app.use('/api/search', primeRoomRequestPrincipal);
+  context.app.use('/api/search/*', primeRoomRequestPrincipal);
   context.app.route(
     '/api/search',
     createSearchRoutes(context.runtimeSearch, {
+      listProjects: () => context.projectService.listProjects(),
       linkedPullRequests: () => {
         const feedback = pullRequestFeedback;
         const history = context.orchestrationEventStore;
@@ -6422,7 +6428,27 @@ export function configureRuntimeRoutes(
       },
       readAuthorityForRequest: conversationReadAuthorityForRequest,
       isRequestPrincipalCurrent,
-      projects: context.projectService,
+      usesOperatorProjectRules: async (request) =>
+        !(await memberCallerForRequest(request)),
+      async readableProjects(request) {
+        try {
+          const admissions = await readableProjectAdmissions(request);
+          const projects = context.projectService.listProjects();
+          if (!admissions) return projects;
+          const admittedSlugs = new Map(
+            admissions.map(({ scope }) => [
+              scope.localProjectId,
+              scope.localProjectSlug,
+            ]),
+          );
+          return projects.filter(
+            ({ id, slug }) => admittedSlugs.get(id) === slug,
+          );
+        } catch (error) {
+          if (error instanceof ProjectMembershipRefusal) return [];
+          throw error;
+        }
+      },
       ...(automationChatHold ? { automationChatHold } : {}),
     }),
   );
@@ -10511,7 +10537,8 @@ export function configureRuntimeRoutes(
     getAgentConfigurationRevision: context.getAgentConfigurationRevision,
     logger: context.logger,
     // Home's recommendation and the Agents list read this reason.
-    resolveAvailability: createStationEngineAvailabilityReader(context),
+    resolveAvailability:
+      createStationEngineAvailabilityDiagnosisReader(context),
     // §3.3 orphan visibility (station#1004, unification slice 7): known
     // project slugs, used to mark a persisted agent's `project` as an
     // orphan finding when it names a project that no longer exists.
@@ -11852,6 +11879,12 @@ export function configureRuntimeRoutes(
       throw new ProjectMembershipRefusal('forbidden');
     return projectMembershipAuthority(request);
   };
+  const readableProjectAdmissions = async (request: Request) => {
+    const authority = await authenticatedProjectMember(request);
+    return authority
+      ? context.projectMembership!.readableProjectAdmissions(authority)
+      : undefined;
+  };
   // #5065: Project memory, the owner's until multiplayer Projects decide
   // its audience. Every leaf requires the Station operator.
   if (context.projectCoordination) {
@@ -12936,11 +12969,8 @@ export function configureRuntimeRoutes(
         c.req.raw,
         resolveOrchestrationRequestPrincipal(c),
       );
-      const authority = await authenticatedProjectMember(c.req.raw);
-      if (!authority) return undefined;
-      return (
-        await context.projectMembership!.readableProjectAdmissions(authority)
-      ).map(({ scope, member }) => ({
+      const admissions = await readableProjectAdmissions(c.req.raw);
+      return admissions?.map(({ scope, member }) => ({
         scope,
         actions: member.actions.filter((action) => action === 'view'),
       }));
@@ -13331,6 +13361,7 @@ export function configureRuntimeRoutes(
       context.storageAdapter,
       context.configLoader.getProjectHomeDir(),
       {
+        repositoryAcquisitions: context.repositoryAcquisitions,
         checkoutFreshness: {
           preview: checkoutFreshnessPreview,
           read: async (project) =>

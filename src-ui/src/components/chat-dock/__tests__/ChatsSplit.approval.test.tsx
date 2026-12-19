@@ -145,7 +145,8 @@ test('a chat waiting on approval is answered from the column beside the open cha
   );
   fireEvent.click(allow);
 
-  expect(await column.findByText(/Decision sent\./)).toBeTruthy();
+  // The receipt names the scoped decision that was sent.
+  expect(await column.findByText(/Allowed once\./)).toBeTruthy();
   const writes = fetch.mock.calls.filter(([, init]) => init?.method === 'POST');
   expect(writes).toHaveLength(1);
   expect(JSON.parse(String(writes[0]?.[1]?.body))).toMatchObject({

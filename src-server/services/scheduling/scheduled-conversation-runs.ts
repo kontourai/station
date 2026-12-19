@@ -20,11 +20,13 @@
  * inbox's existing entry back, so a run never yields a second turn.
  */
 import type { ConversationAutomation } from '@kontourai/station-contracts/agent-schedule';
+import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/model-provider-ambiguous';
 import type {
   ConversationInboxEntry,
   ConversationOwningAutomation,
 } from '@kontourai/station-contracts/orchestration';
 import { isDeferredRetriableTurnError } from '@kontourai/station-contracts/runtime-events';
+import type { SchedulerLogEntry } from '@kontourai/station-contracts/scheduler';
 import {
   AUTOMATION_RUN_POLICY,
   automationRunClientTurnId,
@@ -34,6 +36,7 @@ import {
   type SchedulerJob,
 } from '@kontourai/station-contracts/scheduler';
 import { errorMessage } from '../../utils/error-message.js';
+import { UnavailableAgentProviderAmbiguousError } from '../execution-target/execution-target-resolver.js';
 import {
   type StationFramedTurnSubmit,
   submitStationFramedTurn,
@@ -41,8 +44,17 @@ import {
 
 export type ScheduledConversationRunOutcome =
   | { kind: 'completed'; output: string; conversationId: string }
-  | { kind: 'failed'; error: string; conversationId: string }
-  | { kind: 'definitely-not-invoked'; error: string }
+  | {
+      kind: 'failed';
+      error: string;
+      conversationId: string;
+      failureCode?: SchedulerLogEntry['failureCode'];
+    }
+  | {
+      kind: 'definitely-not-invoked';
+      error: string;
+      failureCode?: SchedulerLogEntry['failureCode'];
+    }
   | { kind: 'indeterminate'; error: string; conversationId?: string };
 
 export interface ScheduledConversationRunInput {
@@ -78,7 +90,11 @@ export interface ScheduledConversationRunner {
 /** How a turn ended, read from its terminal event. */
 export type ScheduledTurnTerminal =
   | { kind: 'completed'; summary?: string }
-  | { kind: 'failed'; reason: string };
+  | {
+      kind: 'failed';
+      reason: string;
+      failureCode?: SchedulerLogEntry['failureCode'];
+    };
 
 export interface ScheduledConversationRunsPorts {
   submit: StationFramedTurnSubmit;
@@ -326,6 +342,9 @@ export class ScheduledConversationRuns implements ScheduledConversationRunner {
       return {
         kind: 'definitely-not-invoked',
         error: `Could not start the automation’s conversation: ${errorText(error)}`,
+        ...(error instanceof UnavailableAgentProviderAmbiguousError
+          ? { failureCode: error.code }
+          : {}),
       };
     }
     if (started.conversationId !== conversationId)
@@ -406,7 +425,12 @@ export class ScheduledConversationRuns implements ScheduledConversationRunner {
       if (terminal?.kind === 'completed')
         return { kind: 'completed', output, conversationId };
       if (terminal?.kind === 'failed')
-        return { kind: 'failed', error: terminal.reason, conversationId };
+        return {
+          kind: 'failed',
+          error: terminal.reason,
+          conversationId,
+          failureCode: terminal.failureCode,
+        };
       const waited = await this.wait(input.signal, deadline);
       if (waited !== 'again')
         return {
@@ -503,6 +527,7 @@ type TurnTerminalEvent = {
   message?: string;
   provider?: string;
   retriable?: boolean;
+  code?: string;
 };
 
 /**
@@ -533,6 +558,9 @@ export function readScheduledTurnTerminal(
       return {
         kind: 'failed',
         reason: `The engine reported an error: ${event.message ?? 'unknown error'}`,
+        ...(event.code === MODEL_PROVIDER_AMBIGUOUS_CODE
+          ? { failureCode: event.code }
+          : {}),
       };
   }
   return undefined;

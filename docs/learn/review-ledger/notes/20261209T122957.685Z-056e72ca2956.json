@@ -1,0 +1,149 @@
+{
+  "revision": "e2d7f99460d201337a5a4dfd3c583ecbea3f5e24",
+
+  "notes": [
+    {"path":"docs/reference/contracts.md","note":"Reviewed the published Attention request-instance helper subpath and package ownership. The new subpath exposes pure key builders used by the projection and Inbox.","inputs":["packages/contracts/package.json"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed the optional stable request-instance field, older-Station compatibility, and the existing current-viewer pending count contract.","inputs":["packages/contracts/src/attention.ts"]},
+
+    {"path":"docs/adr/0012-decorate-session-summaries-with-read-time-answerability.md","note":"Reviewed the delegated execution contract. The locally recorded opening ID identifies a peer observation and the existing Session, event, and Station authority still bind decisions.","inputs":["packages/contracts/src/orchestration.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the delegated execution contract. The locally recorded opening ID identifies a peer observation and the existing Session, event, and Station authority still bind decisions.","inputs":["packages/contracts/src/orchestration.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Reviewed the delegated execution contract. The locally recorded opening ID identifies a peer observation and the existing Session, event, and Station authority still bind decisions.","inputs":["packages/contracts/src/orchestration.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Reviewed the delegated execution contract. The locally recorded opening ID identifies a peer observation and the existing Session, event, and Station authority still bind decisions.","inputs":["packages/contracts/src/orchestration.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed the delegated execution contract. The locally recorded opening ID identifies a peer observation and the existing Session, event, and Station authority still bind decisions.","inputs":["packages/contracts/src/orchestration.ts"]},
+
+    {"path":"docs/adr/0012-decorate-session-summaries-with-read-time-answerability.md","note":"Reviewed delegation recording, replay, and connection scope. A peer observation keeps its opening ID through enrichment, adopts the documented fallback for old records, and mints an ID for a new opening.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture.md","note":"Reviewed delegation recording, replay, and connection scope. A peer observation keeps its opening ID through enrichment, adopts the documented fallback for old records, and mints an ID for a new opening.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Reviewed delegation recording, replay, and connection scope. A peer observation keeps its opening ID through enrichment, adopts the documented fallback for old records, and mints an ID for a new opening.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed delegation recording, replay, and connection scope. A peer observation keeps its opening ID through enrichment, adopts the documented fallback for old records, and mints an ID for a new opening.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"Reviewed delegation recording, replay, and connection scope. A peer observation keeps its opening ID through enrichment, adopts the documented fallback for old records, and mints an ID for a new opening.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/approval-posture-server-ordered.md","note":"Reviewed delegation recording, replay, and connection scope. A peer observation keeps its opening ID through enrichment, adopts the documented fallback for old records, and mints an ID for a new opening.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Reviewed delegation recording, replay, and connection scope. A peer observation keeps its opening ID through enrichment, adopts the documented fallback for old records, and mints an ID for a new opening.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Reviewed delegation recording, replay, and connection scope. A peer observation keeps its opening ID through enrichment, adopts the documented fallback for old records, and mints an ID for a new opening.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Reviewed delegation recording, replay, and connection scope. A peer observation keeps its opening ID through enrichment, adopts the documented fallback for old records, and mints an ID for a new opening.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/orchestration-decomposition-map.md","note":"Reviewed delegation recording, replay, and connection scope. A peer observation keeps its opening ID through enrichment, adopts the documented fallback for old records, and mints an ID for a new opening.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/portable-project-identity.md","note":"Reviewed delegation recording, replay, and connection scope. A peer observation keeps its opening ID through enrichment, adopts the documented fallback for old records, and mints an ID for a new opening.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Reviewed delegation recording, replay, and connection scope. A peer observation keeps its opening ID through enrichment, adopts the documented fallback for old records, and mints an ID for a new opening.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed delegation recording, replay, and connection scope. A peer observation keeps its opening ID through enrichment, adopts the documented fallback for old records, and mints an ID for a new opening.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Reviewed delegation recording, replay, and connection scope. A peer observation keeps its opening ID through enrichment, adopts the documented fallback for old records, and mints an ID for a new opening.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Reviewed delegation recording, replay, and connection scope. A peer observation keeps its opening ID through enrichment, adopts the documented fallback for old records, and mints an ID for a new opening.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Reviewed delegation recording, replay, and connection scope. A peer observation keeps its opening ID through enrichment, adopts the documented fallback for old records, and mints an ID for a new opening.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Reviewed delegation recording, replay, and connection scope. A peer observation keeps its opening ID through enrichment, adopts the documented fallback for old records, and mints an ID for a new opening.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Reviewed delegation recording, replay, and connection scope. A peer observation keeps its opening ID through enrichment, adopts the documented fallback for old records, and mints an ID for a new opening.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed delegation recording, replay, and connection scope. A peer observation keeps its opening ID through enrichment, adopts the documented fallback for old records, and mints an ID for a new opening.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed delegation recording, replay, and connection scope. A peer observation keeps its opening ID through enrichment, adopts the documented fallback for old records, and mints an ID for a new opening.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed delegation recording, replay, and connection scope. A peer observation keeps its opening ID through enrichment, adopts the documented fallback for old records, and mints an ID for a new opening.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Reviewed delegation recording, replay, and connection scope. A peer observation keeps its opening ID through enrichment, adopts the documented fallback for old records, and mints an ID for a new opening.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed delegation recording, replay, and connection scope. A peer observation keeps its opening ID through enrichment, adopts the documented fallback for old records, and mints an ID for a new opening.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Reviewed delegation recording, replay, and connection scope. A peer observation keeps its opening ID through enrichment, adopts the documented fallback for old records, and mints an ID for a new opening.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Reviewed delegation recording, replay, and connection scope. A peer observation keeps its opening ID through enrichment, adopts the documented fallback for old records, and mints an ID for a new opening.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Reviewed delegation recording, replay, and connection scope. A peer observation keeps its opening ID through enrichment, adopts the documented fallback for old records, and mints an ID for a new opening.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed delegation recording, replay, and connection scope. A peer observation keeps its opening ID through enrichment, adopts the documented fallback for old records, and mints an ID for a new opening.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Reviewed delegation recording, replay, and connection scope. A peer observation keeps its opening ID through enrichment, adopts the documented fallback for old records, and mints an ID for a new opening.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the durable peer observation decoder and session reducer. Old events still load; newly recorded opening IDs project without affecting authorization or answerability.","inputs":["src-server/services/orchestration/orchestration-session-state.ts"]},
+
+    {"path":"docs/guides/development.md","note":"Reviewed the durable peer observation decoder and session reducer. Old events still load; newly recorded opening IDs project without affecting authorization or answerability.","inputs":["src-server/services/orchestration/orchestration-session-state.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Reviewed the durable peer observation decoder and session reducer. Old events still load; newly recorded opening IDs project without affecting authorization or answerability.","inputs":["src-server/services/orchestration/orchestration-session-state.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the durable peer observation decoder and session reducer. Old events still load; newly recorded opening IDs project without affecting authorization or answerability.","inputs":["src-server/services/orchestration/orchestration-session-state.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed the durable peer observation decoder and session reducer. Old events still load; newly recorded opening IDs project without affecting authorization or answerability.","inputs":["src-server/services/orchestration/orchestration-session-state.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the durable peer observation decoder and session reducer. Old events still load; newly recorded opening IDs project without affecting authorization or answerability.","inputs":["src-server/services/orchestration/orchestration-session-state.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Reviewed the durable peer observation decoder and session reducer. Old events still load; newly recorded opening IDs project without affecting authorization or answerability.","inputs":["src-server/services/orchestration/orchestration-session-state.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Reviewed the durable peer observation decoder and session reducer. Old events still load; newly recorded opening IDs project without affecting authorization or answerability.","inputs":["src-server/services/orchestration/orchestration-session-state.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Reviewed the scoped Attention response for local, peer, registry, pairing and other request sources. Event identities are shared by the exact approval and lifecycle rows, and existing counts still come from the viewer's projection.","inputs":["src-server/services/projects/attention-projection.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Reviewed the scoped Attention response for local, peer, registry, pairing and other request sources. Event identities are shared by the exact approval and lifecycle rows, and existing counts still come from the viewer's projection.","inputs":["src-server/services/projects/attention-projection.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Reviewed the scoped Attention response for local, peer, registry, pairing and other request sources. Event identities are shared by the exact approval and lifecycle rows, and existing counts still come from the viewer's projection.","inputs":["src-server/services/projects/attention-projection.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Reviewed the card decision and review paths. Same-tab accepted decisions preserve the card and replace action controls, and exact inspection and scoped reply behavior remain part of the flow.","inputs":["src-ui/src/components/attention/AttentionCard.tsx"]},
+
+    {"path":"docs/reference/session-api.md","note":"Reviewed the card decision and review paths. Same-tab accepted decisions preserve the card and replace action controls, and exact inspection and scoped reply behavior remain part of the flow.","inputs":["src-ui/src/components/attention/AttentionCard.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the exact scoped input path and accepted-answer result. The receipt is associated with the displayed request opening.","inputs":["src-ui/src/components/attention/NeedsInputReply.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed fresh inspection, the guarded decision write, and accepted receipt publication. A settled read retires the accepted Inbox receipt; uncertain requests still use the existing guarded retry.","inputs":["src-ui/src/components/attention/RequestInspectionDialog.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Reviewed fresh inspection, the guarded decision write, and accepted receipt publication. A settled read retires the accepted Inbox receipt; uncertain requests still use the existing guarded retry.","inputs":["src-ui/src/components/attention/RequestInspectionDialog.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Reviewed fresh inspection, the guarded decision write, and accepted receipt publication. A settled read retires the accepted Inbox receipt; uncertain requests still use the existing guarded retry.","inputs":["src-ui/src/components/attention/RequestInspectionDialog.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Reviewed fresh inspection, the guarded decision write, and accepted receipt publication. A settled read retires the accepted Inbox receipt; uncertain requests still use the existing guarded retry.","inputs":["src-ui/src/components/attention/RequestInspectionDialog.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed fresh inspection, the guarded decision write, and accepted receipt publication. A settled read retires the accepted Inbox receipt; uncertain requests still use the existing guarded retry.","inputs":["src-ui/src/components/attention/RequestInspectionDialog.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed local and paired request dispatch. Same-tab acceptance uses the scoped instance key, with the original exact command and credential checks.","inputs":["src-ui/src/components/conversation/useApprovalAnswering.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed local and paired request dispatch. Same-tab acceptance uses the scoped instance key, with the original exact command and credential checks.","inputs":["src-ui/src/components/conversation/useApprovalAnswering.ts"]},
+
+    {"path":"docs/design/station-connection.md","note":"Reviewed local and paired request dispatch. Same-tab acceptance uses the scoped instance key, with the original exact command and credential checks.","inputs":["src-ui/src/components/conversation/useApprovalAnswering.ts"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Reviewed local and paired request dispatch. Same-tab acceptance uses the scoped instance key, with the original exact command and credential checks.","inputs":["src-ui/src/components/conversation/useApprovalAnswering.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the shell badge against the documented viewer scope. It follows the attention count and does not issue an Inbox notifications read.","inputs":["src-ui/src/components/header/HeaderActions.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed the shell badge against the documented viewer scope. It follows the attention count and does not issue an Inbox notifications read.","inputs":["src-ui/src/components/header/HeaderActions.tsx"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","note":"Reviewed the shell badge against the documented viewer scope. It follows the attention count and does not issue an Inbox notifications read.","inputs":["src-ui/src/components/header/HeaderActions.tsx"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Reviewed the Inbox popover against the attention workflow and exact decision evidence. Pending requests follow Attention and an open bell retains confirmed slots by opening identity.","inputs":["src-ui/src/components/notifications/NotificationHistory.tsx"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Reviewed tool-access acceptance and decline against the existing setup workflow. Receipt publication uses the same request-opening identity as the projection.","inputs":["src-ui/src/components/profile/ToolRequestsPanel.tsx"]},
+
+    {"path":"docs/reference/session-api.md","note":"Reviewed tool-access acceptance and decline against the existing setup workflow. Receipt publication uses the same request-opening identity as the projection.","inputs":["src-ui/src/components/profile/ToolRequestsPanel.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed bulk proposed-change outcomes. Returned accepted decisions are associated with their exact request identities in the active viewer scope.","inputs":["src-ui/src/components/review/ReviewLayout.tsx"]},
+
+    {"path":"docs/contexts/evidence-governance/CONTEXT.md","note":"Reviewed bulk proposed-change outcomes. Returned accepted decisions are associated with their exact request identities in the active viewer scope.","inputs":["src-ui/src/components/review/ReviewLayout.tsx"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Reviewed bulk proposed-change outcomes. Returned accepted decisions are associated with their exact request identities in the active viewer scope.","inputs":["src-ui/src/components/review/ReviewLayout.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed the Inbox page, tabs, linked request focus, and empty and partial states. Each request and its decision receipt depend on scoped Attention; Updates keep their independent read and completion behavior.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Reviewed the Inbox page, tabs, linked request focus, and empty and partial states. Each request and its decision receipt depend on scoped Attention; Updates keep their independent read and completion behavior.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Reviewed the Inbox page, tabs, linked request focus, and empty and partial states. Each request and its decision receipt depend on scoped Attention; Updates keep their independent read and completion behavior.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Reviewed the Inbox page, tabs, linked request focus, and empty and partial states. Each request and its decision receipt depend on scoped Attention; Updates keep their independent read and completion behavior.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the Inbox page, tabs, linked request focus, and empty and partial states. Each request and its decision receipt depend on scoped Attention; Updates keep their independent read and completion behavior.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]}
+  ]
+}

@@ -13,7 +13,7 @@ export function ProjectSearch({ slug }: { slug: string }) {
   const [trigger, setTrigger] = useState<HTMLElement | null>(null);
   const [query, setQuery] = useState('');
   const dialog = {
-    title: 'Search Project',
+    title: 'Search project',
     closeLabel: 'Close search',
     onClose: () => setTrigger(null),
     returnFocusTarget: trigger,

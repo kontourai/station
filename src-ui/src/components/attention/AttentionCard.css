@@ -249,16 +249,8 @@
   min-width: 0;
 }
 
-@media (max-width: 768px), (max-height: 540px) and (pointer: coarse) {
-  /* An approval card's way out becomes a text link, so it and the two
-     decisions keep one line in the narrow column. */
-  .attention-item .exact-request__actions > .attention-open-link {
-    padding: 0;
-    border: none;
-    background: none;
-    color: var(--k-action);
-    font-size: var(--k-text-sm);
-  }
+.attention-item__footer > .exact-request__link {
+  margin-right: auto;
 }
 
 /*

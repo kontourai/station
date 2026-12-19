@@ -7,9 +7,11 @@ import {
   useNotificationsQuery,
 } from '@kontourai/station-sdk';
 import { useEffect, useRef } from 'react';
+import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 import { startOpenedNotificationCapture } from './orchestration/openedNotificationRead';
 import { subscribeToTurnInput } from './orchestration/turnNotificationInput';
 import type {
+  OpenedNotificationRead,
   startTurnNotificationReads,
   TurnNotificationReader,
 } from './orchestration/turnNotificationReads';
@@ -19,9 +21,12 @@ export function useTurnNotificationReads(): void {
   const { data } = useNotificationsQuery({
     status: LIVE_NOTIFICATION_STATUSES,
   });
+  const scope = useHostRequestAuthorityScope();
+  const currentScope = useRef(scope);
+  currentScope.current = scope;
   const update = useRef<TurnNotificationReader['update'] | null>(null);
   // The URL is consumed once, even when Strict Mode restarts the effect.
-  const pendingOpens = useRef<string[]>([]);
+  const pendingOpens = useRef<OpenedNotificationRead[]>([]);
   useEffect(() => {
     let reader: ReturnType<typeof startTurnNotificationReads> | undefined;
     let latest: readonly Notification[] = [];
@@ -42,7 +47,7 @@ export function useTurnNotificationReads(): void {
           if (unmounted) return;
           stopInput();
           reader = module.startTurnNotificationReads(lastInputAt);
-          for (const id of opened.splice(0)) reader.markOpened(id);
+          for (const target of opened.splice(0)) reader.markOpened(target);
           reader.update(latest);
         })
         .catch(() => {
@@ -54,9 +59,12 @@ export function useTurnNotificationReads(): void {
     };
     if (opened.length) load();
     const stopCapture = startOpenedNotificationCapture((id) => {
-      if (reader) reader.markOpened(id);
+      const authority = currentScope.current;
+      if (!authority?.isCurrent()) return;
+      const target = { id, authority };
+      if (reader) reader.markOpened(target);
       else {
-        opened.push(id);
+        opened.push(target);
         load();
       }
     });

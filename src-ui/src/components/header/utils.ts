@@ -56,7 +56,7 @@ function sectionLabel(
     case 'profile':
       return accountPreview ? ACCOUNT_TITLES.account : 'Profile';
     case 'notifications':
-      return 'Notifications';
+      return 'Inbox';
     default:
       return null;
   }

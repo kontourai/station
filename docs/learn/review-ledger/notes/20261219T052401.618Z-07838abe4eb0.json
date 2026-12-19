@@ -1,0 +1,7 @@
+{
+  "revision": "ce6fce865638765bc1a578f2e566de9e6bc99a42",
+
+  "notes": [
+    {"path":"docs/guides/visual-assistance.md","note":"Checked: ComposerActionsMenu still opens Ask about a screen from +; only the Reference chat row became Mention a file or chat.","inputs":["docs/guides/visual-assistance.md","src-ui/src/components/chat-dock/ComposerActionsMenu.tsx","tests/mobile-chat-composer.spec.ts"]}
+  ]
+}

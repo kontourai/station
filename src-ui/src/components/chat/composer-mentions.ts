@@ -74,9 +74,22 @@ export function isPullRequestReferenceToken(
   return 'repository' in token;
 }
 
-/** What the draft shows for a token: `#123` for a pull request, else `@label`. */
+/** The glyph a chat reference shows in the draft and its chip (#6606). */
+export const CHAT_REFERENCE_GLYPH = '↗';
+
+/**
+ * The one character a token shows before its label in the draft: `#` for a
+ * pull request, `@` for a file or folder, `↗` for a chat, so each reads
+ * differently while the canonical tokens and the sent text stay as they were.
+ */
+function composerTokenGlyph(token: ComposerToken): string {
+  if (isPullRequestReferenceToken(token)) return '#';
+  return 'path' in token ? '@' : CHAT_REFERENCE_GLYPH;
+}
+
+/** What the draft shows for a token: its glyph, then its label. */
 function composerTokenDisplay(token: ComposerToken): string {
-  return `${isPullRequestReferenceToken(token) ? '#' : '@'}${token.label.replaceAll(/\s/gu, ' ')}`;
+  return `${composerTokenGlyph(token)}${token.label.replaceAll(/\s/gu, ' ')}`;
 }
 
 function safeHttpUrl(value: string): string | undefined {
@@ -530,4 +543,26 @@ export function insertComposerMention(
   const start = displayToCanonical(displayStart, false, tokens);
   const end = displayToCanonical(displayEnd, true, tokens);
   return `${value.slice(0, start)}${mentionToken(mention)} ${value.slice(end)}`;
+}
+
+/**
+ * Replaces the `@query` the caret is in with a chat reference chosen from
+ * the `@` menu. The caller has already checked `sessionReferenceBlockReason`;
+ * a draft at the reference limit is returned unchanged.
+ */
+export function insertComposerSessionReference(
+  value: string,
+  displayStart: number,
+  displayEnd: number,
+  reference: Parameters<typeof sessionReferenceToken>[0],
+): string {
+  const tokens = parseComposerTokens(value);
+  if (
+    tokens.filter((token) => 'conversationId' in token).length >=
+    MAX_SESSION_REFERENCES
+  )
+    return value;
+  const start = displayToCanonical(displayStart, false, tokens);
+  const end = displayToCanonical(displayEnd, true, tokens);
+  return `${value.slice(0, start)}${sessionReferenceToken(reference)} ${value.slice(end)}`;
 }

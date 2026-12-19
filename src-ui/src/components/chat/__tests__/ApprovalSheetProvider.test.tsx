@@ -35,7 +35,6 @@ import type { PendingApprovalRequest } from '../../../hooks/orchestration/pendin
 import { unansweredApprovalRequests } from '../../../hooks/orchestration/pendingRequestRows';
 import { AttentionCard } from '../../attention/AttentionCard';
 import { AutomationChatHeldContext } from '../../conversation/ConversationConnectionContext';
-import { NotificationHistoryItem } from '../../notifications/NotificationHistoryItem';
 import { REVEAL_APPROVAL_EVENT } from '../../status/approvalReveal';
 import { ApprovalSheetProvider } from '../ApprovalSheetProvider';
 import { ToolCallDisplay } from '../ToolCallDisplay';
@@ -53,6 +52,7 @@ vi.mock('../../../contexts/ApiBaseContext', async (importOriginal) => ({
     typeof import('../../../contexts/ApiBaseContext')
   >()),
   useApiBase: () => ({ apiBase: 'http://station.test' }),
+  useHostRequestAuthorityScope: () => undefined,
 }));
 vi.mock('../../../hooks/useIsMobile', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../../hooks/useIsMobile')>()),
@@ -1215,7 +1215,6 @@ const approvalSurfaces = [
   'terminal prompt',
   'station operate',
   'inbox',
-  'bell',
 ] as const;
 
 // Expected response behavior, independent of the declaration lookup.
@@ -1525,8 +1524,7 @@ test.each(
         );
         break;
       }
-      case 'inbox':
-      case 'bell': {
+      case 'inbox': {
         const notification: Notification = {
           id: 'matrix-notification',
           source: 'approval-inbox',
@@ -1543,7 +1541,7 @@ test.each(
           },
         };
         render(
-          surface === 'inbox' ? (
+          <QueryClientProvider client={new QueryClient()}>
             <AttentionCard
               item={{
                 id: 'matrix-approval',
@@ -1560,16 +1558,7 @@ test.each(
                 openHref: '/?chat=matrix-thread',
               }}
             />
-          ) : (
-            <NotificationHistoryItem
-              notification={notification}
-              isActionPending={false}
-              isDismissPending={false}
-              onAction={vi.fn()}
-              onDismiss={vi.fn()}
-              onOpen={vi.fn()}
-            />
-          ),
+          </QueryClientProvider>,
         );
         offered = screen
           .queryAllByRole('button', { name: /^(Allow|Deny)/ })

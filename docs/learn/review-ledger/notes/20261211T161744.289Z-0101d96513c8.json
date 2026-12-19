@@ -1,0 +1,7 @@
+{
+  "revision": "4b00b0c12be4cce3c3802a4c93dc007ac1fd884b",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the phone toolbar guidance against the merged Header Actions and its Chromium fixture. The Inbox badge uses the shared Count pill, shows 9+ above nine, and carries the exact count in the button name. The fixture now locates the badge by the Inbox name and still checks its visible value, bounded width, and exact accessible count.","inputs":["docs/guides/responsive-ui.md","src-ui/src/__tests__/HeaderActions.connection-reflow.test.tsx"]}
+  ]
+}

@@ -48,6 +48,7 @@ import {
   type ContextMenuAction,
   contextMenuAnchor,
 } from '../ContextMenu';
+import { LAST_MESSAGE_UNCONFIRMED_LABEL } from '../chat/deliveryLabels';
 import {
   comparisonModelEffort,
   comparisonModelLabel,
@@ -80,7 +81,6 @@ import {
 } from '../inbox-row/inbox-row-actions';
 import { inboxRowChips } from '../inbox-row/inbox-row-chips';
 import { useRowArrival } from '../inbox-row/RowArrival';
-import { UnconfirmedDeliveryFlag } from '../inbox-row/UnconfirmedDeliveryFlag';
 import { useInboxRowIdentityActions } from '../inbox-row/useInboxRowIdentityActions';
 import { WorkRunDuration } from '../inbox-row/WorkRunDuration';
 import { LazyBoundary } from '../LazyBoundary';
@@ -296,6 +296,8 @@ function useInboxRowHoverCard() {
 }
 
 const loadInboxRowApproval = () => import('./InboxRowApproval');
+const loadUnconfirmedDeliveryFlag = () =>
+  import('../inbox-row/UnconfirmedDeliveryFlag');
 
 const loadChatInboxHoverCard = () =>
   import('./ChatInboxHoverCard').then((module) => ({
@@ -1547,11 +1549,20 @@ export function InboxRow({
         </div>
       )}
       {!chatList && facts?.unconfirmedDelivery && (
-        <UnconfirmedDeliveryFlag
-          turns={facts.unconfirmedDelivery}
-          checkable={!remoteProject && facts.hostDetails !== false}
-          title={item.title}
-          id={flagId}
+        <LazyBoundary
+          load={loadUnconfirmedDeliveryFlag}
+          shareAcrossMounts
+          pending={
+            <span className="inbox-row__flag-text" id={flagId}>
+              {LAST_MESSAGE_UNCONFIRMED_LABEL}
+            </span>
+          }
+          componentProps={{
+            turns: facts.unconfirmedDelivery,
+            checkable: !remoteProject && facts.hostDetails !== false,
+            title: item.title,
+            id: flagId,
+          }}
         />
       )}
       {inlineApproval &&

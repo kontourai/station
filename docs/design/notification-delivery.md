@@ -75,30 +75,30 @@ the record stays in history without a toast or chime. After the reader clears
 the silence check, a failure to load the alert renderer falls back to plain
 text. A Station change cancels pending feedback for the previous Station.
 
-The bell groups **Needs attention** and **Activity** in equal-width tabs.
-Tap a notification to open its destination. A session failure leads with its
-next step: the cause's own recovery when Station knows one, otherwise
-**Open session**. **Mark done**, in the row menu and the swipe actions, clears
-it from Needs attention. On phones, drag the shared handle to resize the
-panel; with the **Swipe actions** preview, swipe a row to reveal the
-available management actions. The row menu offers the same snooze choices and
-dismiss action. Snoozing or dismissing a row leaves the panel open. Activity
-dismissals offer **Undo** before Station saves them.
+The bell shows up to three **Needs you** rows and five **Updates**.
+**Open inbox** opens the full list, where the person can filter by Project or
+search. The bell and the Inbox use the same viewer-scoped count and context
+line. Each row can include the Agent, Project and chat that Station recorded.
+A failed chat offers its known recovery step or **Open chat**. **Mark done**
+and bulk completion are held behind **Undo** and only save eligible
+updates at the displayed revision. The row menu includes the available
+snooze choices. On phones, drag the shared handle to resize the bell sheet.
+The **Swipe actions** preview exposes available management actions by swipe.
 
-When a chat fails across several Sessions, the bell and Notifications page
+When a chat fails across several Sessions, the bell and Inbox
 show one failure row for its current Session and count the failures together.
-If the chat moves on successfully, the earlier failures leave Needs attention.
+If the chat moves on successfully, the earlier failures leave the Inbox.
 When the provider reports a quota or rate limit with a reset time, the row
 shows that time in the reader's time zone. **Mark done** also dismisses the
 matching failed-turn notifications for the Sessions the row represents.
 
-The bell and the Notifications page share the same context line. It names
+The bell and the Inbox share the same context line. It names
 the agent, Project and chat when Station has them, using the Agent and Project
 icons when available. A title that already names the chat appears once.
 Approvals keep the projected, redacted tool summary beside the request, with
 full request information available through **Details** when Station has it.
 
-Server-backed silent notifications remain in History and do not play a
+Server-backed silent notifications remain in the Inbox and do not play a
 browser sound or show a transient toast. An otherwise audible turn completion
 keeps its category sound. The existing foreground check suppresses the toast
 for the chat the person is reading.
@@ -329,20 +329,15 @@ decision buttons. Other viewers and notifications get Open.
 
 The in-app approval toast sends the selected decision and answers in place:
 the request settles in its chat without taking the person there. The card's
-body opens the originating conversation, as does its **Review** (or
-**Open**) action, which stands in for Allow once when the request can be
-allowed only from its chat card. An approval action in notification history or
-Attention answers in place too; a link action in notification history (such
-as **View scheduler**) still opens its destination, converting a runtime
-Activity link to the chat dock. An Attention row's own Open session link is that
-dock href (`notificationSessionHref`) for a session on this Station, a failed
-one included, so the row and its alert open the same chat. A stored Activity
-link still opens the session reader in Chat. These client actions do not add
-approval buttons to native push or change background delivery guarantees. A
-request answered with a form (a harness question) carries no decision actions
-in notification history or Attention: an Allow or Deny there names no answer
-and no exact request event, so the command route would refuse it. Its Open
-session link leads to the form.
+body, or its **Review** (or **Open**) action, opens the originating
+conversation. Inbox and bell rows bind a decision to the current viewer and the
+inspected request event, and offer the session grants the engine and the viewer
+allow beside **Allow once** and **Deny**. A confirmed decision stays in the row
+with an **Open chat** link. A positive decision requires the complete command or
+tool arguments to be visible. Forms and requests without complete, safely
+displayable evidence use their existing chat review path. A stored Activity
+link still opens the session reader in Chat. Native push carries links to
+Station surfaces and uses the existing background delivery rules.
 A request whose content, or the content of a call it gates, was stored out of
 line carries only Deny there: allowing it needs the whole request loaded,
 which the conversation's card does ([event content spill](event-content-spill.md)).
@@ -1211,9 +1206,9 @@ wake-from-cold can be verified without a sender — see
 ## Native status indicators
 
 The [native status previews](../../src-ui/src/platform/native/NativeShellPreviews.tsx)
-run only in the main shell. On iOS, the app icon mirrors the bell's pending
-total including the Undo window. It needs existing badge permission and a
-running client. It adds no background delivery or permission prompt. On Linux,
+run only in the main shell. On iOS, the app icon mirrors the bell's Needs you
+count. It clears when the Station scope expires or the feed is unavailable.
+It needs existing badge permission and a running client. It adds no background delivery or permission prompt. On Linux,
 tray activation opens Station and the tooltip shows the local access request
 count. Neither preview sends notification content to the tray or icon.
 

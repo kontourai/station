@@ -83,12 +83,14 @@ const mocks = vi.hoisted(() => ({
   toast: null as null | { showToast: ReturnType<typeof vi.fn> },
 }));
 
-vi.mock('@tanstack/react-query', () => ({
+vi.mock('@tanstack/react-query', async (original) => ({
+  ...(await original<typeof import('@tanstack/react-query')>()),
   useQueryClient: () => mocks.queryClient,
 }));
 
 vi.mock('../contexts/ApiBaseContext', () => ({
   useApiBase: () => ({ apiBase: 'http://api.test' }),
+  useHostRequestAuthorityScope: () => undefined,
 }));
 
 vi.mock('../contexts/NavigationContext', () => ({
@@ -140,7 +142,8 @@ vi.mock('@kontourai/station-sdk', () => ({
   usePluginChangelogQuery: () => ({ data: null }),
   usePluginInstallMutation: () => ({
     isPending: false,
-    mutate: mocks.installMutate,
+    mutateAsync: async (...args: unknown[]) =>
+      mocks.installMutate(...args) ?? {},
   }),
   usePluginPreviewMutation: () => ({
     isPending: false,
@@ -148,7 +151,10 @@ vi.mock('@kontourai/station-sdk', () => ({
   }),
   usePluginProvidersQuery: () => ({ data: undefined, isLoading: false }),
   usePluginProviderToggleMutation: () => ({ mutate: vi.fn() }),
-  usePluginRemoveMutation: () => ({ mutate: mocks.removeMutate }),
+  usePluginRemoveMutation: () => ({
+    mutateAsync: async (...args: unknown[]) =>
+      mocks.removeMutate(...args) ?? {},
+  }),
   useRemovePluginPaneAppsMutation: () => ({ mutate: mocks.removeAppsMutate }),
   usePluginLifecycleProposalQuery: (id: string | null | undefined) => {
     mocks.proposalQueryIds.push(id);
@@ -168,7 +174,10 @@ vi.mock('@kontourai/station-sdk', () => ({
     isLoading: false,
     refetch: mocks.refetchPlugins,
   }),
-  usePluginUpdateMutation: () => ({ mutate: mocks.updateMutate }),
+  usePluginUpdateMutation: () => ({
+    mutateAsync: async (...args: unknown[]) =>
+      mocks.updateMutate(...args) ?? {},
+  }),
   usePluginUpdateCheckQuery: () => ({
     data: { status: 'complete', updates: [] },
   }),

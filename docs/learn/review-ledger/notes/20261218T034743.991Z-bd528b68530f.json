@@ -1,0 +1,11 @@
+{
+  "revision": "6c5036e9170a44cb21294766e6f2c3144a97a47e",
+
+  "notes": [
+    {"path":"docs/design/notification-delivery.md","note":"Checked the viewer-scoped bell and revision-bound Inbox completion alongside grouped and quiet alerts, provider recovery, motion, and the scoped Project mute write that immediately refreshes alert preferences. Focused Inbox, toast and mute suites and Chromium notification fixtures passed. Native delivery and the live Station journey were outside this review.","inputs":["docs/design/notification-delivery.md","src-ui/src/hooks/useTurnNotificationReads.ts","src-ui/src/components/notifications/toast-plan.ts","src-ui/src/components/notifications/ToastSettings.tsx","src-ui/src/components/notifications/NotificationEnvelopeControls.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the Inbox labels, grouping and pending Undo against the merged Inbox and toast owners. Confirmed the sample alert targets the canonical Inbox and quiet activity stays reviewable from Recent app messages. Focused and Chromium fixture tests passed. The alert-to-Inbox product journey was typechecked only on Windows.","inputs":["docs/user/getting-started.md","src-ui/src/components/notifications/ToastSettings.tsx","src-ui/src/components/notifications/toast-plan.ts","tests/notifications-attention.spec.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked that Notification inbox gates the split Inbox and alert grouping, that Show alerts uses device settings, and that the Appearance motion setting controls feedback while honoring device reduced motion. Settings and toast Chromium fixtures passed.","inputs":["docs/user/settings.md","src-ui/src/components/notifications/ToastSettings.tsx"]}
+  ]
+}

@@ -3,28 +3,47 @@ import type {
   AttentionRequestReference,
 } from '@kontourai/station-contracts/attention';
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
-import { type ReactNode, useId, useState } from 'react';
+import type { InputRequestDecisionBody } from '@kontourai/station-contracts/input-request';
+import {
+  type ReactNode,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useBackgroundStatusReconciliation } from '../../hooks/useBackgroundStatusReconciliation';
+import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
 import { userFacingErrorMessage } from '../../utils/errorText';
 import { Button } from '../Button';
+import { DecisionActionRow } from '../chat/message-bubble/MessageContent';
 import { useApprovalAnswering } from '../conversation/useApprovalAnswering';
 import { ArrowDownGlyph } from '../icons/Glyph';
-import { describeReadFailure, ErrorState, SkeletonBlock } from '../state';
+import {
+  describeReadFailure,
+  ErrorState,
+  readFailureRetryable,
+  SkeletonBlock,
+} from '../state';
 import { GuardianApprovalReason } from './GuardianApprovalReason';
+import { InboxOpenChat } from './InboxOpenChat';
 import {
   AutomationRequestMarker,
-  ExactDecisionActions,
+  type ExactDecisionChoice,
+  type ExactRequestDecision,
+  exactDecisionReceipt,
   useExactRequestDecision,
 } from './RequestInspectionDialog';
 import { useAttentionDraft } from './useAttentionDraft';
 import './ExactRequestInline.css';
-import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
 
 type CapturedAuthority = NonNullable<
   ReturnType<typeof useHostRequestAuthorityScope>
 >;
 type OpenInspection = Extract<AttentionRequestInspection, { state: 'open' }>;
+type ApprovalAction = Parameters<
+  Parameters<typeof DecisionActionRow>[0]['onChoose']
+>[0];
 
 /**
  * One line that names the request whatever its size: the tool, the first
@@ -47,53 +66,41 @@ function exactRequestSummary(result: OpenInspection): string | undefined {
   return tool || text || undefined;
 }
 
-/**
- * An approval answered from the inbox row itself. On a conversation row it is
- * one fixed-height line (the request's summary and Review); Review unfolds the
- * body, the full request and the decisions. Elsewhere the decisions sit on the
- * row and the full request is one "Details" away, inline. A decision acts in
- * place: the row stays where it is and offers the way to the chat.
- *
- * It answers through `useExactRequestDecision`, the SAME guarded path the
- * inspection dialog uses — never the generic notification action — so a
- * decision from the tray is still bound to the exact request version this
- * row read, sent at most once, and refused while an earlier attempt is
- * unconfirmed. Every state that is not "open and answerable here" says why,
- * on this row, with the way forward.
- */
+const DENY = {
+  id: 'deny',
+  label: 'Deny',
+  effect: 'deny',
+  scope: 'once',
+} as const;
+const ALLOW_ONCE = {
+  id: 'once',
+  label: 'Allow once',
+  effect: 'allow',
+  scope: 'once',
+} as const;
+
 export function ExactRequestInline({
   conversationRow = false,
   reference,
   openHref,
   onOpen,
-  quiet,
-  open,
+  onConfirmed,
+  instanceKey,
 }: {
   conversationRow?: boolean;
   reference: AttentionRequestReference;
   openHref?: string;
-  /** Runs before following `openHref` (the tray closes itself). */
   onOpen?: () => void;
-  /** The row's quiet controls (snooze, dismiss), at the bar's left edge. */
-  quiet?: ReactNode;
-  /** The row's way out (open the chat), just before the decision. */
-  open?: ReactNode;
+  onConfirmed?: (decision: ExactRequestDecision) => void;
+  instanceKey?: string;
 }) {
   const authority = useHostRequestAuthorityScope();
   if (!authority?.isCurrent())
     return conversationRow ? null : (
-      <div className="exact-request">
-        <p className="exact-request__note" role="status">
-          Reconnect to this Station to answer this request.
-        </p>
-        <div className="exact-request__bar">
-          {quiet}
-          <div className="exact-request__actions">{open}</div>
-        </div>
-      </div>
+      <p className="exact-request__note" role="status">
+        Reconnect to this Station to answer this request.
+      </p>
     );
-  // A new authority is a new inspection: remount rather than carry a read or
-  // an attempt across it.
   return (
     <>
       <AutomationRequestMarker
@@ -101,16 +108,19 @@ export function ExactRequestInline({
         authority={authority}
       />
       <ExactRequestDecisionRow
-        // A new authority or a new exact request is a new inspection: remount
-        // rather than carry a read or an attempt latch across it.
-        key={`${authority.authorityKey}|${reference.threadId}|${reference.requestId}|${reference.requestEventId}`}
+        key={JSON.stringify([
+          authority.authorityKey,
+          reference.threadId,
+          reference.requestId,
+          reference.requestEventId,
+        ])}
         authority={authority}
         conversationRow={conversationRow}
         reference={reference}
         openHref={openHref}
         onOpen={onOpen}
-        quiet={quiet}
-        open={open}
+        onConfirmed={onConfirmed}
+        instanceKey={instanceKey}
       />
     </>
   );
@@ -122,242 +132,372 @@ function ExactRequestDecisionRow({
   reference,
   openHref,
   onOpen,
-  quiet,
-  open,
+  onConfirmed,
+  instanceKey,
 }: {
   conversationRow: boolean;
   authority: CapturedAuthority;
   reference: AttentionRequestReference;
   openHref?: string;
   onOpen?: () => void;
-  quiet?: ReactNode;
-  open?: ReactNode;
+  onConfirmed?: (decision: ExactRequestDecision) => void;
+  instanceKey?: string;
 }) {
-  // Registered for as long as the row is mounted, folded or not: the
-  // decisions are one tap away (over-suspending is the safe side).
   useDecisionSurface('exact-request-decision');
+  const rowRef = useRef<HTMLDivElement>(null);
+  // A conversation row folds to one fixed-height line; Review unfolds it.
+  const [reviewing, setReviewing] = useState(false);
+  const reviewId = useId();
   const answer = useApprovalAnswering(authority.apiBase);
-  const decision = useExactRequestDecision(reference, authority, answer);
-  // A decision acts in place: the row stays, says it was sent and offers
-  // the chat ("Open chat") rather than navigating there itself.
+  const decision = useExactRequestDecision(
+    reference,
+    authority,
+    answer,
+    !conversationRow,
+    onConfirmed,
+    instanceKey,
+  );
   const { query, response, result } = decision;
   useAttentionDraft(false, response.isPending);
-  const responseReconcile = useBackgroundStatusReconciliation({
+  const reconcile = useBackgroundStatusReconciliation({
     active: response.isError && decision.current,
-    resetKey: `${authority.authorityKey}:${reference.threadId}:${reference.requestId}:${reference.requestEventId}`,
+    resetKey: JSON.stringify([
+      authority.authorityKey,
+      reference.threadId,
+      reference.requestId,
+      reference.requestEventId,
+    ]),
     check: decision.recheck,
     initialDelayMs: 1_500,
     intervalsMs: [2_500, 5_000],
   });
-  const [expanded, setExpanded] = useState(false);
-  const detailsId = useId();
-  const reviewId = useId();
-  const openLink = openHref ? (
-    <a className="exact-request__link" href={openHref} onClick={onOpen}>
-      {result?.state === 'open' && result.allowedDecisions === undefined
-        ? 'Open'
-        : 'Open chat'}
-    </a>
-  ) : null;
-
-  let note: ReactNode = null;
-  let failure: ReactNode = null;
-  if (query.isError) {
-    failure = (
+  const openLink = <InboxOpenChat href={openHref} onOpen={onOpen} />;
+  let state: ReactNode;
+  if (response.isError) {
+    state = (
+      <ErrorState
+        variant="compact"
+        title="Couldn't confirm the decision"
+        description={`${userFacingErrorMessage(response.error)} Check the chat before answering again.`}
+        action={
+          reconcile.exhausted ? (
+            <Button
+              size="sm"
+              disabled={decision.checking}
+              onClick={() => void decision.recheck()}
+            >
+              Check again
+            </Button>
+          ) : undefined
+        }
+      />
+    );
+  } else if (query.isError) {
+    state = (
       <ErrorState
         variant="compact"
         title="Couldn't load this request"
         description={describeReadFailure(query.error)}
-        action={
-          <Button size="sm" onClick={() => void query.refetch()}>
-            Retry
-          </Button>
+        onRetry={
+          readFailureRetryable(query.error)
+            ? () => void query.refetch()
+            : undefined
         }
       />
     );
-  } else if (response.isSuccess) {
-    note = <>Decision sent. {openLink}</>;
-  } else if (response.isError) {
-    failure = (
-      <ErrorState
-        variant="compact"
-        title="Couldn't confirm the decision"
-        description={`${userFacingErrorMessage(response.error)} It may have gone through; check the chat first.`}
-        action={
-          <>
-            {responseReconcile.exhausted ? (
-              <Button
-                size="sm"
-                disabled={decision.checking}
-                onClick={() => void decision.recheck()}
-              >
-                Check again
-              </Button>
-            ) : null}
-            {openLink}
-          </>
-        }
-      />
-    );
+  } else if (query.isLoading) {
+    state = <SkeletonBlock label="Loading request" />;
   } else if (result && result.state !== 'open') {
-    note = (
-      <>
-        {result.message} {openLink}
-      </>
+    state = (
+      <p className="exact-request__note" role="status">
+        {result.message}
+      </p>
     );
   } else if (result?.state === 'open') {
-    if (result.requiresAnswers)
-      note = <>Answer the agent's questions in the chat. {openLink}</>;
-    else if (!result.canRespond)
-      note = <>This chat can’t answer the request right now. {openLink}</>;
-    else if (decision.capacityReached)
-      note = (
-        <>
-          Too many decisions are still unconfirmed. Check them in their chats
-          first. {openLink}
-        </>
+    if (result.requiresAnswers) {
+      state = (
+        <p className="exact-request__note">
+          Respond to this request in the chat.
+        </p>
       );
-    else if (decision.attempted)
-      note = (
-        <>
-          A decision was already tried. Check its outcome in the chat.{' '}
-          {openLink}
-        </>
+    } else if (!result.canRespond || !answer.answerAllowed) {
+      state = (
+        <p className="exact-request__note">
+          This chat can’t answer the request right now.
+        </p>
       );
+    } else if (decision.capacityReached || decision.attempted) {
+      state = (
+        <p className="exact-request__note" role="status">
+          Check the decision's outcome in the chat.
+        </p>
+      );
+    }
   }
-
-  const approvalContent = decision.contentPreview ? (
-    <section
-      className="request-inspection-full-content"
-      aria-label="Full request content"
+  if (conversationRow && !result?.state) return null;
+  const openRequest = result?.state === 'open' ? result : undefined;
+  const evidence = conversationRow
+    ? openRequest?.body
+    : (decision.contentPreview ?? openRequest?.decisionBody);
+  const command =
+    typeof evidence === 'string' && evidence.trim() ? evidence : undefined;
+  const canShowDecision =
+    openRequest?.canRespond &&
+    !!openRequest.allowedDecisions?.length &&
+    !openRequest.requiresAnswers &&
+    answer.answerAllowed;
+  const confirmed = response.isSuccess && authority.isCurrent();
+  const controls = confirmed ? (
+    <ExactRequestConfirmation
+      decision={response.variables.decision}
+      openLink={openLink}
+    />
+  ) : openRequest ? (
+    <ExactDecisionControls
+      key={command}
+      command={command}
+      openLink={openLink}
+      state={state}
+      detail={openRequest}
+      canShowDecision={!!canShowDecision}
+      decision={decision}
+      choiceAllowed={answer.choiceAllowed}
+      onDecision={(choice) => {
+        rowRef.current?.focus({ preventScroll: true });
+        decision.decide(choice);
+      }}
+    />
+  ) : (
+    <>
+      {state}
+      {openLink}
+    </>
+  );
+  // On a conversation row the request is one line, whatever it holds: the
+  // row keeps its height until the person chooses to Review it.
+  const summary =
+    conversationRow && openRequest && !confirmed
+      ? exactRequestSummary(openRequest)
+      : undefined;
+  return (
+    <div
+      className={`exact-request${conversationRow ? ' exact-request--row inbox-row__approval' : ''}`}
+      data-testid="exact-request-inline"
+      data-expanded={(summary && reviewing) || undefined}
+      tabIndex={-1}
+      ref={rowRef}
     >
-      <pre>{decision.contentPreview}</pre>
-    </section>
-  ) : result?.state === 'open' &&
-    result.approvalContentDigest &&
-    !decision.canApprove ? (
-    <p className="exact-request__note" role="status">
-      {decision.contentUnavailable
-        ? 'Open the chat to load the full request.'
-        : 'Loading the full request…'}
-    </p>
-  ) : null;
-  const loading = query.isLoading;
-  if (result?.state === 'open' && result.allowedDecisions === undefined)
-    return openLink;
-  const actions = (
-    <div className="exact-request__actions">
-      {open}
-      <ExactDecisionActions decision={decision} answer={answer} size="sm" />
+      {summary ? (
+        <>
+          <div className="exact-request__summary">
+            <span className="exact-request__glyph" aria-hidden="true">
+              !
+            </span>
+            <code className="exact-request__preview" title={summary}>
+              {summary}
+            </code>
+            <button
+              type="button"
+              className="exact-request__review"
+              aria-expanded={reviewing}
+              aria-controls={reviewId}
+              onClick={() => setReviewing((value) => !value)}
+            >
+              Review
+              <ArrowDownGlyph className="exact-request__caret" />
+            </button>
+          </div>
+          {reviewing ? (
+            <div id={reviewId} className="exact-request__review-panel">
+              {controls}
+            </div>
+          ) : null}
+        </>
+      ) : (
+        controls
+      )}
     </div>
   );
-  if (conversationRow) {
-    const sent = response.isSuccess;
-    if (
-      !sent &&
-      (result?.state !== 'open' ||
-        !result.canRespond ||
-        result.requiresAnswers ||
-        !decision.current ||
-        !answer.answerAllowed ||
-        query.isError)
-    )
-      return null;
-    const summary =
-      result?.state === 'open' ? exactRequestSummary(result) : undefined;
-    if (!summary && !sent) return null;
-    return (
-      <div
-        className="exact-request exact-request--row inbox-row__approval"
-        data-expanded={expanded || undefined}
-      >
-        <div className="exact-request__summary">
-          <span className="exact-request__glyph" aria-hidden="true">
-            !
-          </span>
-          <code className="exact-request__preview" title={summary}>
-            {summary ?? 'Decision sent.'}
-          </code>
-          <button
-            type="button"
-            className="exact-request__review"
-            aria-expanded={expanded}
-            aria-controls={reviewId}
-            onClick={() => setExpanded((value) => !value)}
-          >
-            Review
-            <ArrowDownGlyph className="exact-request__caret" />
-          </button>
-        </div>
-        {expanded ? (
-          <div id={reviewId} className="exact-request__review-panel">
-            {result?.state === 'open' && result.body?.trim() ? (
-              <p className="exact-request__body">{result.body}</p>
-            ) : null}
-            {approvalContent}
-            {failure ??
-              (note ? (
-                <p className="exact-request__note" role="status">
-                  {note}
-                </p>
-              ) : (
-                actions
-              ))}
-          </div>
-        ) : null}
-      </div>
-    );
-  }
+}
+
+function ExactRequestConfirmation({
+  decision,
+  openLink,
+}: {
+  decision: ExactRequestDecision;
+  openLink: ReactNode;
+}) {
   return (
-    <div className="exact-request" data-testid="exact-request-inline">
-      {result?.state === 'open' && (
-        <GuardianApprovalReason reason={result.guardianReason} />
-      )}
-      {expanded && (
-        <div id={detailsId} className="exact-request__details">
-          {result?.state === 'open' ? (
-            <>
-              {result.body ? (
-                <p className="exact-request__body">{result.body}</p>
-              ) : null}
-              <p className="exact-request__meta">
-                Asked by{' '}
-                {engineDisplayLabel(result.provider) ?? result.provider} ·{' '}
-                {new Date(result.openedAt).toLocaleString([], {
-                  dateStyle: 'medium',
-                  timeStyle: 'short',
-                })}
-              </p>
-            </>
-          ) : loading ? (
-            <SkeletonBlock label="Loading request" />
-          ) : (
-            <p className="exact-request__body">
-              No request details are available.
-            </p>
-          )}
+    <p className="exact-request__note" role="status">
+      {exactDecisionReceipt(decision)} {openLink}
+    </p>
+  );
+}
+
+function ExactDecisionControls({
+  command,
+  openLink,
+  state,
+  detail,
+  canShowDecision,
+  decision,
+  onDecision,
+  choiceAllowed,
+}: {
+  command?: string;
+  openLink: ReactNode;
+  state: ReactNode;
+  detail: Extract<
+    NonNullable<ReturnType<typeof useExactRequestDecision>['result']>,
+    { state: 'open' }
+  >;
+  canShowDecision: boolean;
+  decision: ReturnType<typeof useExactRequestDecision>;
+  onDecision: (choice: ExactDecisionChoice) => void;
+  /** Whether this connection may send a choice (a session grant needs trust). */
+  choiceAllowed: (choice: ExactDecisionChoice) => boolean;
+}) {
+  const commandRef = useRef<HTMLPreElement>(null);
+  const [expanded, setExpanded] = useState(false);
+  const [clamped, setClamped] = useState(false);
+  const [details, setDetails] = useState(false);
+  const detailsId = useId();
+  const commandId = useId();
+  useLayoutEffect(() => {
+    const node = commandRef.current;
+    if (!node || expanded) return;
+    const measure = () => setClamped(node.scrollHeight > node.clientHeight);
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [expanded]);
+  // Deny, Allow once and every session grant this viewer may send (chat-14,
+  // `approvalDecisionLayout`): the grants sit in one "Allow for this session"
+  // menu. Every allow waits until the whole request has been shown.
+  const choices = (detail.allowedDecisions ?? []).filter(
+    (choice): choice is ExactDecisionChoice =>
+      choice.decision !== 'cancel' &&
+      (choice.decision === 'decline' || choiceAllowed(choice)),
+  );
+  const body: InputRequestDecisionBody = {
+    kind: 'decision',
+    options: choices.flatMap((choice): InputRequestDecisionBody['options'] => {
+      if (choice.decision === 'decline')
+        return [{ ...DENY, label: choice.label }];
+      if (!command) return [];
+      if (choice.decision === 'accept')
+        return [{ ...ALLOW_ONCE, label: choice.label }];
+      return [
+        {
+          id: choice.id,
+          label: choice.label,
+          effect: 'allow',
+          scope: 'session',
+          ...(choice.sessionGrantScope
+            ? { sessionGrantScope: choice.sessionGrantScope }
+            : {}),
+        },
+      ];
+    }),
+  };
+  /** The published choice a row action stands for. */
+  const choiceFor = (action: ApprovalAction) =>
+    choices.find((choice) =>
+      action === 'deny'
+        ? choice.decision === 'decline'
+        : action === 'once'
+          ? choice.decision === 'accept'
+          : choice.decision === 'acceptForSession' &&
+            choice.sessionGrantScope ===
+              (action === 'trust-all'
+                ? 'all'
+                : action === 'trust-rule'
+                  ? 'rule'
+                  : action === 'trust-server'
+                    ? 'server'
+                    : undefined),
+    );
+  return (
+    <>
+      {command ? (
+        <pre
+          className={`exact-request__command${expanded ? '' : ' exact-request__command--clamped'}`}
+          id={commandId}
+          ref={commandRef}
+        >
+          {command}
+        </pre>
+      ) : detail.body ? (
+        <p className="exact-request__body">{detail.body}</p>
+      ) : null}
+      {state}
+      <GuardianApprovalReason reason={detail.guardianReason} />
+      {details && (
+        <div className="exact-request__details" id={detailsId}>
+          <p className="exact-request__meta">
+            Asked by {engineDisplayLabel(detail.provider) ?? detail.provider} ·{' '}
+            {new Date(detail.openedAt).toLocaleString([], {
+              dateStyle: 'medium',
+              timeStyle: 'short',
+            })}
+          </p>
         </div>
       )}
-      {approvalContent}
-      {failure}
-      {note ? (
-        <p className="exact-request__note" role="status">
-          {note}
-        </p>
-      ) : null}
       <div className="exact-request__bar">
-        {quiet}
-        <button
-          type="button"
-          className="exact-request__toggle"
-          aria-expanded={expanded}
-          aria-controls={detailsId}
-          onClick={() => setExpanded((value) => !value)}
-        >
-          {expanded ? 'Hide details' : 'Details'}
-        </button>
-        {actions}
+        <div className="exact-request__links">
+          <button
+            className="exact-request__toggle"
+            type="button"
+            aria-expanded={details}
+            aria-controls={detailsId}
+            onClick={() => setDetails(!details)}
+          >
+            {details ? 'Hide details' : 'Details'}
+          </button>
+          {(clamped || expanded) && (
+            <button
+              className="exact-request__toggle"
+              type="button"
+              aria-controls={commandId}
+              aria-expanded={expanded}
+              onClick={() => setExpanded(!expanded)}
+            >
+              {expanded ? 'Show less' : 'Show all'}
+            </button>
+          )}
+          {openLink}
+        </div>
+        {canShowDecision && !state && (
+          <div className="exact-request__actions">
+            <DecisionActionRow
+              body={body}
+              busy={!decision.canDecide}
+              inFlight={decision.response.isPending}
+              chosen={
+                decision.response.variables?.decision === 'decline'
+                  ? 'deny'
+                  : 'once'
+              }
+              allowOnceDisabled={!decision.canApprove || (clamped && !expanded)}
+              onChoose={(action) => {
+                const choice = choiceFor(action);
+                if (!choice) return;
+                if (choice.decision === 'decline') return onDecision(choice);
+                const shown = commandRef.current;
+                if (
+                  decision.canApprove &&
+                  command &&
+                  shown &&
+                  (expanded || shown.scrollHeight <= shown.clientHeight)
+                )
+                  onDecision(choice);
+              }}
+            />
+          </div>
+        )}
       </div>
-    </div>
+    </>
   );
 }

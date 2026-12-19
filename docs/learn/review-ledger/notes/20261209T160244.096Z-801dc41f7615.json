@@ -1,0 +1,17 @@
+{
+  "revision": "a1da78371b1e3be92bffc09fcdbaa7a2aa5c8adb",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Traced the removed conversation failure registration to the Project recovery hook and its dialog owner. The hook reads project receipts, while the Project UI owns its fixed recovery text. The existing conversation module boundaries still govern the registered publishers.","inputs":["docs/architecture/module-map.md","scripts/conversation-surfaces.json"]},
+
+    {"path":"docs/design/station-connection.md","note":"Checked the conversation surface registration against Project creation recovery and its retained Station and account scope. Removing a retired recovery failure publisher does not alter the connected Station authority boundaries documented here.","inputs":["docs/design/station-connection.md","scripts/conversation-surfaces.json"]},
+
+    {"path":"docs/guides/testing.md","note":"Reviewed explicit resource classification for the Windows stop command fixture, whose execFile boundary is mocked, and the lane's Playwright screenshot outputs through testInfo.outputPath. Confirmed the conversation gate continues to scan registered publishers.","inputs":["docs/guides/testing.md","scripts/conversation-surfaces.json","scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the repository and document import references against their source guide headings. The links use the same absolute GitHub form as the existing public guide, matching Pages admission.","inputs":["docs/user/getting-started.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Checked that the mocked Windows command fixture has the explicit classification required for direct child-process imports. The existing resource and verification route still applies.","inputs":["scripts/AGENTS.md","scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Traced visible recovery failures from the Project dialog and confirmed the recovery hook is no longer a conversation failure publisher. The shared translator requirement still governs the registered conversation surfaces.","inputs":["src-ui/AGENTS.md","scripts/conversation-surfaces.json"]}
+  ]
+}

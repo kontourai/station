@@ -1,7 +1,6 @@
 import { attentionProjectCounts } from '@kontourai/station-contracts/attention';
 import {
   type OrchestrationSessionSummary,
-  useAttentionQuery,
   useOrchestrationSessionsQuery,
   useReorderProjectsMutation,
 } from '@kontourai/station-sdk';
@@ -45,6 +44,7 @@ import { useBranding } from '../../hooks/useBranding';
 import { useOnline, useOnReconnect } from '../../hooks/useOnline';
 import { usePanelWidthSetting } from '../../hooks/usePanelWidthSetting';
 import { useProjectAccents } from '../../hooks/useProjectAccents';
+import { useScopedAttention } from '../../hooks/useScopedAttention';
 import { usePlatformProfile } from '../../platform/PlatformProfileContext';
 import { FOCUSABLE_SELECTOR, wrapTabFocus } from '../../utils/focusable';
 import { useSidebarPins } from '../../views/customize/useSidebarPins';
@@ -224,14 +224,16 @@ function ProjectSidebarImpl() {
   // optimistic write/rollback/settle target THIS authority's list cache and
   // never another home's.
   const hostRequestAuthority = useHostRequestAuthorityScope();
-  const canReadAttention = !!hostRequestAuthority?.isCurrent();
-  const { data: attention } = useAttentionQuery(hostRequestAuthority, {
-    enabled: canReadAttention && projects.length > 0,
-  });
-  const attentionItems = canReadAttention ? attention?.items : undefined;
+  const { attention } = useScopedAttention(
+    hostRequestAuthority,
+    projects.length > 0,
+  );
   const attentionByProject = useMemo(
-    () => attentionProjectCounts(attentionItems ?? []),
-    [attentionItems],
+    () =>
+      attention?.needsYouCountByProject
+        ? new Map(Object.entries(attention.needsYouCountByProject))
+        : attentionProjectCounts(attention?.items ?? []),
+    [attention],
   );
   const { namespace: durableAuthorityNamespace } = useAuthorityPersistence();
   const reorderProjectsMutation = useReorderProjectsMutation();
@@ -278,16 +280,19 @@ function ProjectSidebarImpl() {
   const selectLiveBadges = useCallback(
     (sessions: OrchestrationSessionSummary[]) => {
       const badges: Record<string, { count: number; label: string }> = {};
-      for (const [slug, lanes] of projectLiveLanesBySlug({
+      for (const [slug, allLanes] of projectLiveLanesBySlug({
         sessions,
         agents,
         projectSlugs,
         now: Date.now(),
-      }))
+      })) {
+        // Needs you is counted by the attention badge, never as live work.
+        const lanes = allLanes.filter((lane) => lane.id !== 'needsYou');
         badges[slug] = {
           count: projectLiveCount(lanes),
           label: projectLiveLabel(lanes),
         };
+      }
       return badges;
     },
     [agents, projectSlugs],

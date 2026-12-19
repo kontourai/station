@@ -224,7 +224,10 @@ function rungFor(item: HomeWorkItem, facts: WorkFacts | undefined): Rung {
         lane: 'finished',
         tone: 'broken',
         word: WORK_STATUS_WORDS.failed,
-        detail: item.failureNotice,
+        detail:
+          typeof item.failureNotice === 'string'
+            ? item.failureNotice
+            : item.failureNotice?.body,
       };
     case 'Stopped':
       return {
@@ -232,7 +235,10 @@ function rungFor(item: HomeWorkItem, facts: WorkFacts | undefined): Rung {
         lane: 'finished',
         tone: 'neutral',
         word: WORK_STATUS_WORDS.canceled,
-        reason: item.failureNotice,
+        reason:
+          typeof item.failureNotice === 'string'
+            ? item.failureNotice
+            : item.failureNotice?.body,
       };
     case 'Unanswerable':
       return {

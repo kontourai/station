@@ -1,6 +1,7 @@
-import type {
-  AttentionRequestInspection,
-  AttentionRequestReference,
+import {
+  ATTENTION_DECISION_BODY_MAX_CHARS,
+  type AttentionRequestInspection,
+  type AttentionRequestReference,
 } from '@kontourai/station-contracts/attention';
 import { readAllowedApprovalDecisions } from '@kontourai/station-contracts/input-request';
 import { normalizeRequestAnswerability } from '@kontourai/station-contracts/orchestration';
@@ -85,6 +86,11 @@ export function parseAttentionRequestInspection(
       ...(data.body ? { body: data.body as string } : {}),
       ...(data.toolName ? { toolName: data.toolName as string } : {}),
       ...(data.preview ? { preview: data.preview as string } : {}),
+      ...(typeof data.decisionBody === 'string' &&
+      data.decisionBody.length <= ATTENTION_DECISION_BODY_MAX_CHARS &&
+      data.decisionBody.trim()
+        ? { decisionBody: data.decisionBody }
+        : {}),
       ...(typeof data.guardianReason === 'string' &&
       data.guardianReason.length <= 512
         ? { guardianReason: data.guardianReason }

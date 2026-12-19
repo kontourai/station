@@ -1,3 +1,4 @@
+import { INBOX_PATH } from '@kontourai/station-contracts/surface-deep-link';
 import type { STTProvider, TTSProvider } from '@kontourai/station-sdk';
 import { Select } from '@kontourai/ui/react';
 import { MicGlyph } from '../../components/icons/Glyph';
@@ -225,7 +226,7 @@ export function NotificationsSection() {
         <button
           type="button"
           className="button button--link settings__notifications-inbox-link"
-          onClick={() => navigate('/notifications')}
+          onClick={() => navigate(INBOX_PATH)}
         >
           View the notifications inbox
         </button>

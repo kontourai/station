@@ -24,7 +24,10 @@ import {
 } from '../conversation/ConversationConnectionContext';
 import { ErrorState, SkeletonBlock } from '../state';
 import { useApprovalSheet } from './ApprovalSheetContext';
-import { DecisionActionRow, DecisionButtons } from './InputRequestDecision';
+import {
+  DecisionActionRow,
+  DecisionButtons,
+} from './message-bubble/MessageContent';
 import {
   RequestSheet,
   RequestSheetTrigger,
