@@ -1,0 +1,7 @@
+{
+  "revision": "57ffc5e6723c2ad5f8120f11223a2021b1e52b4d",
+
+  "notes": [
+    {"path":"docs/guides/self-configuring-agent.md","note":"get_agent still lists with list_agents as a station-control read. For an operator Agent it still adds stationTools from the stored tools, Station's default included. A Project member's listing is station.member-agent/v1, so get_agent now returns that view unchanged and does not attach Station tools. The page's tool list and Station tools in chats section do not claim a member sees operator configuration.","inputs":["docs/guides/self-configuring-agent.md","src-server/tools/station-control-agent-tools.ts"]}
+  ]
+}
