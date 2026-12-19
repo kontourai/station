@@ -2946,7 +2946,12 @@ function ChatInputAreaContent({
                   mentionQuery !== null ||
                   pullRequestQuery !== null)
               ) {
+                // The composer consumed this Escape by closing its menu; an
+                // outer handler (a dock that closes on Escape) must not also
+                // act on it. The menu's own listener does the same once it is
+                // attached, which can be after the first render (#6692).
                 e.preventDefault();
+                e.stopPropagation();
                 closeAll?.();
                 setMentionQuery(null);
                 setPullRequestQuery(null);
