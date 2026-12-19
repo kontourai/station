@@ -17,6 +17,10 @@ export function SourceQuoteDrafts({
       {quotes.map((quote, index) => {
         // Citations show as chips in the composer, not here.
         if (isCitation(quote)) return null;
+        // Numbered among what this list shows, not the draft's citations.
+        const position =
+          quotes.slice(0, index).filter((saved) => !isCitation(saved)).length +
+          1;
         const elsewhere = quote.origin !== origin;
         if ('kind' in quote && quote.kind === 'patch-comment') {
           return (
@@ -27,7 +31,7 @@ export function SourceQuoteDrafts({
               <Button
                 variant="ghost"
                 onClick={() => onRemove(index)}
-                aria-label={`Remove patch comment ${index + 1}`}
+                aria-label={`Remove patch comment ${position}`}
               >
                 Remove
               </Button>
@@ -53,7 +57,7 @@ export function SourceQuoteDrafts({
               <Button
                 variant="ghost"
                 onClick={() => onRemove(index)}
-                aria-label={`Remove terminal output ${index + 1}`}
+                aria-label={`Remove terminal output ${position}`}
               >
                 Remove
               </Button>
@@ -73,7 +77,7 @@ export function SourceQuoteDrafts({
             <Button
               variant="ghost"
               onClick={() => onRemove(index)}
-              aria-label={`Remove quote ${index + 1}`}
+              aria-label={`Remove quote ${position}`}
             >
               Remove
             </Button>

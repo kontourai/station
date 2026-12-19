@@ -23,7 +23,11 @@ import { useContextMenuGesture } from '../../hooks/useContextMenuGesture';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { useMessageDeliveryState } from '../../hooks/useMessageDeliveryState';
 import type { ChatMessage } from '../../types';
-import { type SentCitation, splitSentCitations } from '../../utils/citations';
+import {
+  type SentCitation,
+  sentCitationsToPlainText,
+  splitSentCitations,
+} from '../../utils/citations';
 import { modelIdentityLabel } from '../../utils/modelCapabilities';
 import type { OwnerAttribution } from '../../utils/ownerAttribution';
 import { absoluteTime, messageTime } from '../../utils/relativeTime';
@@ -338,14 +342,20 @@ function MessageBubbleComponent({
   const automationChatHeld = useContext(AutomationChatHeldContext);
   const canExportContent = hostAnswerActions && !automationChatHeld;
   const textContent = typeof msg.content === 'string' ? msg.content : '';
-  // A reply that cited passages ends with their block: shown as cards.
+  // The person's own reply that cited passages ends with their block:
+  // shown as cards. Another agent's message cannot claim to quote anyone.
+  const ownReply = msg.role === 'user' && !msg.sender;
   const { body: sentCitationBody, citations: sentCitations } = useMemo(
     () =>
-      msg.role === 'user'
+      ownReply
         ? splitSentCitations(textContent)
         : { body: textContent, citations: NO_SENT_CITATIONS },
-    [msg.role, textContent],
+    [ownReply, textContent],
   );
+  // Copy gives the words with each quote inline, not the model's block.
+  const copyText = sentCitations.length
+    ? sentCitationsToPlainText(textContent)
+    : textContent;
   // The user's own message until the agent has it (`messageDeliveryState`).
   // Hoisted above the early returns below: hooks run unconditionally.
   const observedDeliveryState = useMessageDeliveryState(activeSession.id, msg);
@@ -750,7 +760,7 @@ function MessageBubbleComponent({
     !isMobile && textContent ? (
       <button
         type="button"
-        onClick={() => onCopy(textContent)}
+        onClick={() => onCopy(copyText)}
         className="message__copy-btn"
         title={copyLabel}
         aria-label={copyLabel}
@@ -1252,7 +1262,7 @@ function MessageBubbleComponent({
       <button
         type="button"
         className="message-details__copy"
-        onClick={() => onCopy(textContent)}
+        onClick={() => onCopy(copyText)}
         title={copyLabel}
         aria-label={copyLabel}
       >

@@ -249,6 +249,25 @@ describe('composer anchors', () => {
     expect(parseComposerCitationAnchors(removed)).toEqual([]);
   });
 
+  test('deleting one of two chips whose labels share a prefix keeps the other', () => {
+    const value = 'See @[q:foo|aaaaaa1] @[q:foo (2)|bbbbbb1] now';
+    expect(composerDisplayValue(value)).toBe('See “foo “foo (2) now');
+    // Select “foo␠ and delete it: the caret ends where the selection began.
+    const afterFirst = reconcileComposerDisplay(value, 'See “foo (2) now', 4);
+    expect(afterFirst).toBe('See @[q:foo (2)|bbbbbb1] now');
+    // Without a caret, the shorter label cannot claim the longer one's place.
+    expect(reconcileComposerDisplay(value, 'See “foo (2) now')).toBe(
+      'See @[q:foo (2)|bbbbbb1] now',
+    );
+    // Deleting the second instead keeps the first.
+    const afterSecond = reconcileComposerDisplay(value, 'See “foo now', 9);
+    expect(afterSecond).toBe('See @[q:foo|aaaaaa1] now');
+    // Typing inside a label breaks that chip into plain text only.
+    expect(reconcileComposerDisplay(value, 'See “fxoo “foo (2) now', 6)).toBe(
+      'See “fxoo @[q:foo (2)|bbbbbb1] now',
+    );
+  });
+
   test('a draft holds at most sixteen anchors', () => {
     let value = '';
     for (let n = 0; n < 17; n++)

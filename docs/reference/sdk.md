@@ -7501,8 +7501,8 @@ and a SHA-256 text revision. Reads recheck current access and do not load the
 whole Session. Missing and denied answers are indistinguishable; an oversized
 answer is refused. A text revision detects changes, not evidence standing.
 
-The Station composer cites an answer by reading it back here first, so the
-citation records its revision. A draft holds up to 16 citations, each at most
+The Station composer cites an answer by reading it back here first, which
+rechecks access and records the answer's revision at that moment. A draft holds up to 16 citations, each at most
 4,096 UTF-16 code units with 32 characters of context on each side. Sending
 serializes them into the ordinary user message as `[quote N]` links and a
 trailing `<station_citations>` JSON block; it creates no capability or trust

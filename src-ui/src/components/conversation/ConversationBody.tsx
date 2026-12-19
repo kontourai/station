@@ -2544,6 +2544,7 @@ function LiveConversationBody({
               owner,
               onCite: citeMessage,
               citationSources,
+              citationPhoneOffers: citationsPreview,
               onForkFromTurn: forkFromTurn,
               onNewChatFromMessage: onNewChat ? newChatFromMessage : undefined,
               onResendFromMessage: resendFromMessage,
@@ -3487,7 +3488,7 @@ function LiveConversationBody({
               unavailable={() => null}
             />
           ) : null}
-          <CitationPill />
+          {citationsPreview && <CitationPill />}
           {chatInput.quotes.some(isAttachedQuote) && (
             <LazyBoundary
               load={loadSourceQuoteDrafts}

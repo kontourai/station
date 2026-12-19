@@ -509,43 +509,109 @@ function displayToCanonical(
   return offset - hidden;
 }
 
+/**
+ * Puts back the tokens among `candidates` whose visible label appears in
+ * `text` exactly once and unambiguously: not a duplicate of another token's
+ * label, and not the start of a longer label found at the same place (so
+ * `foo` cannot take the place of `foo (2)`).
+ */
+function restoreTokensByLabel(
+  previous: string,
+  text: string,
+  candidates: readonly ComposerToken[],
+  allTokens: readonly ComposerToken[],
+): string {
+  const visible = (token: ComposerToken) => composerTokenDisplay(token);
+  const labels = allTokens.map(visible);
+  const duplicates = new Set(
+    labels.filter((label, index) => labels.indexOf(label) !== index),
+  );
+  const placed: Array<{ token: ComposerToken; start: number; end: number }> =
+    [];
+  let searchFrom = 0;
+  for (const token of candidates) {
+    const label = visible(token);
+    if (duplicates.has(label)) continue;
+    const start = text.indexOf(label, searchFrom);
+    if (start < 0 || text.indexOf(label, start + 1) >= 0) continue;
+    const longer = labels.some(
+      (other) =>
+        other !== label &&
+        other.startsWith(label) &&
+        text.startsWith(other, start),
+    );
+    if (longer) continue;
+    placed.push({ token, start, end: start + label.length });
+    searchFrom = start + label.length;
+  }
+  let out = text;
+  for (const { token, start, end } of placed.reverse())
+    out =
+      out.slice(0, start) +
+      previous.slice(token.canonicalStart, token.canonicalEnd) +
+      out.slice(end);
+  return out;
+}
+
+/**
+ * The canonical draft after the person edited its display text.
+ *
+ * With the caret known (every composer edit), the edit is located by
+ * position: the text before it is the shared prefix and the text after it is
+ * what follows the caret. Tokens wholly outside that span keep their
+ * identity by position, and a token the edit touched is dropped unless its
+ * label reappears, unambiguously, in the new text (a paste of the same
+ * chip). Without a caret, tokens are matched by label. Either way a label
+ * that is a duplicate or a prefix of another (`foo`, `foo (2)`, two
+ * `index.ts` files) cannot hand one token's identity to another.
+ */
 export function reconcileComposerDisplay(
   previous: string,
   nextDisplay: string,
+  caret?: number,
 ): string {
   if (!hasComposerTokens(previous)) return nextDisplay;
   const tokens = parseComposerTokens(previous);
-  const visibleLabels = tokens.map(composerTokenDisplay);
-  const duplicateLabels = new Set(
-    visibleLabels.filter(
-      (label, index) => visibleLabels.indexOf(label) !== index,
-    ),
+  const previousDisplay = composerDisplayValue(previous, tokens);
+  if (previousDisplay === nextDisplay) return previous;
+  if (
+    caret === undefined ||
+    caret < 0 ||
+    caret > nextDisplay.length ||
+    nextDisplay.length - caret > previousDisplay.length ||
+    !previousDisplay.endsWith(nextDisplay.slice(caret))
+  )
+    return restoreTokensByLabel(previous, nextDisplay, tokens, tokens);
+  const suffix = nextDisplay.length - caret;
+  let prefix = 0;
+  const limit = Math.min(caret, previousDisplay.length - suffix);
+  while (prefix < limit && previousDisplay[prefix] === nextDisplay[prefix])
+    prefix += 1;
+  const editEnd = previousDisplay.length - suffix;
+  // The canonical text for an untouched display range: tokens wholly inside
+  // it keep their encoding, the characters of one cut by the edit become
+  // plain text. Text between tokens reads the same in both forms.
+  const canonicalFor = (from: number, to: number) => {
+    let out = '';
+    let cursor = from;
+    for (const token of tokens) {
+      if (token.displayStart < from || token.displayEnd > to) continue;
+      out += previousDisplay.slice(cursor, token.displayStart);
+      out += previous.slice(token.canonicalStart, token.canonicalEnd);
+      cursor = token.displayEnd;
+    }
+    return out + previousDisplay.slice(cursor, to);
+  };
+  const touched = tokens.filter(
+    (token) => token.displayEnd > prefix && token.displayStart < editEnd,
   );
-  let searchFrom = 0;
-  const retained: Array<{ token: ComposerToken; start: number }> = [];
-  for (const [index, token] of tokens.entries()) {
-    const visible = visibleLabels[index];
-    // Two canonical tokens can render the same label (for example two
-    // `index.ts` mentions from different folders). Once display editing has
-    // collapsed those occurrences, ordered matching cannot prove which
-    // identity remains. Drop the ambiguous tokens rather than silently send
-    // the wrong file to the model; the user can stage the intended token
-    // again from the picker.
-    if (duplicateLabels.has(visible)) continue;
-    const start = nextDisplay.indexOf(visible, searchFrom);
-    if (start < 0) continue;
-    retained.push({ token, start });
-    searchFrom = start + visible.length;
-  }
-  let preserved = nextDisplay;
-  for (const { token, start } of retained.reverse()) {
-    const end = start + token.label.replaceAll(/\s/gu, ' ').length + 1;
-    preserved =
-      preserved.slice(0, start) +
-      previous.slice(token.canonicalStart, token.canonicalEnd) +
-      preserved.slice(end);
-  }
-  return preserved;
+  const middle = restoreTokensByLabel(
+    previous,
+    nextDisplay.slice(prefix, caret),
+    touched,
+    tokens,
+  );
+  return `${canonicalFor(0, prefix)}${middle}${canonicalFor(editEnd, previousDisplay.length)}`;
 }
 
 export function composerMentionWireLength(

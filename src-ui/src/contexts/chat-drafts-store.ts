@@ -54,6 +54,17 @@ function liveQuoteCount(
   ).length;
 }
 
+/**
+ * A draft's text within the saved length. A composer token the cap would
+ * cut is left out whole, so a reload never finds half an anchor.
+ */
+function capDraftText(text: string): string {
+  if (text.length <= CHAT_DRAFT_MAX_CHARS) return text;
+  const capped = text.slice(0, CHAT_DRAFT_MAX_CHARS);
+  const open = capped.lastIndexOf('@[');
+  return open > capped.lastIndexOf(']') ? capped.slice(0, open) : capped;
+}
+
 function draftsWithText(
   drafts: StoredDrafts,
   key: string,
@@ -69,7 +80,7 @@ function draftsWithText(
       ...drafts,
       [key]: {
         quotes: drafts[key]?.quotes,
-        text: text.slice(0, CHAT_DRAFT_MAX_CHARS),
+        text: capDraftText(text),
         updatedAt: Date.now(),
       },
     })
@@ -103,7 +114,8 @@ function readSessionDrafts(value: unknown): StoredDrafts {
       typeof candidateValue.updatedAt !== 'number'
     )
       continue;
-    // Anchors for migrated quotes go after the capped text, never cut off.
+    // Anchors for migrated quotes go after the capped text, so migration
+    // itself never cuts one off.
     const restored = migrateLegacyDraftQuotes(
       candidateValue.text.slice(0, CHAT_DRAFT_MAX_CHARS),
       Array.isArray(candidateValue.quotes)
@@ -247,17 +259,20 @@ export const chatDraftsStore = {
         [sessionId]: {
           text: current?.text ?? '',
           updatedAt: Date.now(),
-          quotes: boundDraftQuotes([
-            ...quotes.filter(
-              (saved) =>
-                !(
-                  isCitation(saved) &&
-                  isCitation(quote) &&
-                  saved.id === quote.id
-                ),
-            ),
-            quote,
-          ]),
+          quotes: boundDraftQuotes(
+            [
+              ...quotes.filter(
+                (saved) =>
+                  !(
+                    isCitation(saved) &&
+                    isCitation(quote) &&
+                    saved.id === quote.id
+                  ),
+              ),
+              quote,
+            ],
+            current?.text,
+          ),
         },
       },
     };

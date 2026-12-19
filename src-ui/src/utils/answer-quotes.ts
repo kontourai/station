@@ -301,15 +301,27 @@ const MAX_STORED_CITATIONS = 32;
 
 /**
  * A draft's quotes within their limits: the first three terminal outputs or
- * patch comments, and the most recent citations.
+ * patch comments, and up to 32 citations. Citations the draft's text still
+ * anchors are kept first; unanchored ones (removed chips an undo could
+ * bring back) give way oldest first.
  */
-export function boundDraftQuotes(quotes: readonly DraftQuote[]): DraftQuote[] {
+export function boundDraftQuotes(
+  quotes: readonly DraftQuote[],
+  text?: string,
+): DraftQuote[] {
   const attached = new Set<DraftQuote>(
     quotes.filter((quote) => !isCitation(quote)).slice(0, MAX_DRAFT_QUOTES),
   );
-  const citations = new Set<DraftQuote>(
-    quotes.filter(isCitation).slice(-MAX_STORED_CITATIONS),
-  );
+  const anchored = new Set(text === undefined ? [] : citationAnchorIds(text));
+  const all = quotes.filter(isCitation);
+  const kept = all.filter((citation) => anchored.has(citation.id));
+  const spare = all.filter((citation) => !anchored.has(citation.id));
+  const citations = new Set<DraftQuote>([
+    ...kept,
+    ...spare.slice(
+      Math.max(0, spare.length - (MAX_STORED_CITATIONS - kept.length)),
+    ),
+  ]);
   return quotes.filter((quote) => attached.has(quote) || citations.has(quote));
 }
 

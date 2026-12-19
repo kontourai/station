@@ -121,11 +121,15 @@ describe('CitationEditor', () => {
     expect(props.onClose).not.toHaveBeenCalled();
     fireEvent.change(comment, { target: { value: 'x'.repeat(2001) } });
     expect(
-      screen.getByText('Shorten the comment to 2,000 characters.'),
+      screen.getByText('Shorten the comment to 2,000 characters to save it.'),
     ).toBeTruthy();
     fireEvent.keyDown(comment, { key: 'Enter' });
     expect(props.onSave).not.toHaveBeenCalled();
     expect(props.onClose).not.toHaveBeenCalled();
+    // Closing still works, and does not save what cannot be saved.
+    fireEvent.click(screen.getByRole('button', { name: 'Close quote' }));
+    expect(props.onClose).toHaveBeenCalled();
+    expect(props.onSave).not.toHaveBeenCalled();
   });
 
   test('Go to source opens the cited tool output with its selector', () => {

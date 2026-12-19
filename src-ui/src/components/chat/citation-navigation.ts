@@ -120,6 +120,12 @@ export function useCitationReveal({
   useEffect(() => {
     const root = container.current;
     if (!target || !root) return;
+    // A request no transcript took up in time (its chat never opened) must
+    // not be picked up later by an unrelated one.
+    if (Date.now() - target.requestedAt > GIVE_UP_MS) {
+      citationRevealStore.clear(target);
+      return;
+    }
     let done = false;
     const controller = new AbortController();
     const timers: number[] = [];
@@ -202,17 +208,20 @@ export function useCitationReveal({
         },
       );
     timers.push(
-      window.setTimeout(() => {
-        if (done) return;
-        finish();
-        showToast(
-          'Couldn’t find the message this quote came from.',
-          undefined,
-          undefined,
-          undefined,
-          'warning',
-        );
-      }, GIVE_UP_MS),
+      window.setTimeout(
+        () => {
+          if (done) return;
+          finish();
+          showToast(
+            'Couldn’t find the message this quote came from.',
+            undefined,
+            undefined,
+            undefined,
+            'warning',
+          );
+        },
+        Math.max(0, target.requestedAt + GIVE_UP_MS - Date.now()),
+      ),
     );
     return () => {
       done = true;

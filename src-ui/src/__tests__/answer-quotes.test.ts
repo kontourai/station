@@ -232,3 +232,32 @@ test('a terminal chip survives reload beside a citation', async () => {
   );
   expect(restored.getQuotes('reply-t')).toEqual([citation, terminalQuote]);
 });
+
+test('removed citations give way before one the draft still anchors', async () => {
+  const { chatDraftsStore: store } = await import(
+    '../contexts/chat-drafts-store'
+  );
+  store.set('reply-e', `keep @[q:Selected text|${citation.id}] `);
+  store.addQuote('reply-e', citation);
+  // Forty more cites whose chips were removed again.
+  for (let n = 0; n < 40; n++)
+    store.addQuote('reply-e', {
+      ...citation,
+      id: `gone${String(n).padStart(2, '0')}x`,
+    });
+  const kept = store.getQuotes('reply-e').filter(isCitation);
+  expect(kept).toHaveLength(32);
+  expect(kept.some((saved) => saved.id === citation.id)).toBe(true);
+  expect(() =>
+    composeQuotedReply(store.get('reply-e'), store.getQuotes('reply-e')),
+  ).not.toThrow();
+});
+
+test('the saved draft leaves out an anchor the length cap would cut, never half of one', async () => {
+  const { chatDraftsStore: store } = await import(
+    '../contexts/chat-drafts-store'
+  );
+  const words = 'x'.repeat(19_990);
+  store.set('reply-c', `${words} @[q:Selected text|${citation.id}] tail`);
+  expect(store.get('reply-c')).toBe(`${words} `);
+});

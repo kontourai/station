@@ -266,6 +266,8 @@ interface ChatMessageListProps {
   onCite?: (citation: SavedCitation, via: CiteVia) => void;
   /** Which kinds of text can be cited (answers only without the Citations preview). */
   citationSources?: readonly CitationSource[];
+  /** Offer Cite in the native selection menu and the phone pill (Citations preview). */
+  citationPhoneOffers?: boolean;
 
   /**
    * #2316: the transcript window's runtime events. Open approvals no rendered
@@ -558,6 +560,7 @@ function ChatMessageListComponent({
   onResendFromMessage,
   onCite,
   citationSources = ANSWER_CITATIONS,
+  citationPhoneOffers = false,
   approvalEvents,
   approvalEventsSettled,
   approvalsHeld = false,
@@ -3346,6 +3349,7 @@ function ChatMessageListComponent({
                 <CitationSelectionToolbar
                   container={messagesContainerRef}
                   sources={citationSources}
+                  phoneOffers={citationPhoneOffers}
                   onCite={onCite}
                 />
               )}

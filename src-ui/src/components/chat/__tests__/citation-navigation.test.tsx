@@ -140,4 +140,18 @@ describe('useCitationReveal', () => {
     );
     expect(citationRevealStore.get()).toBeNull();
   });
+
+  test('a request no transcript took up in time is dropped, not shown in the next chat', async () => {
+    const now = Date.now();
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(now);
+    citationRevealStore.request(target);
+    clock.mockReturnValue(now + 16_000);
+    const view = render(<Transcript loaded />);
+    await waitFor(() => expect(citationRevealStore.get()).toBeNull());
+    const source = view.container.querySelector<HTMLElement>(
+      '[data-citation-message]',
+    )!;
+    expect(source.classList.contains('citation-target')).toBe(false);
+    clock.mockRestore();
+  });
 });

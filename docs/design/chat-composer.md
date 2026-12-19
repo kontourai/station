@@ -2057,6 +2057,9 @@ citable with it off). Selecting text in the transcript offers **Cite**. The
 [selection toolbar](../../src-ui/src/components/chat/CitationSelectionToolbar.tsx)
 chooses one of three offers:
 
+The native item and the pill are part of the preview; without it every
+device gets the floating toolbar.
+
 - **Mouse or trackpad.** A toolbar floats above the selection, or below it
   when the top of the viewport leaves no room, positioned against the visual
   viewport. The first Tab after selecting focuses it. It appears only while
@@ -2082,7 +2085,8 @@ whitespace-collapsed context on each side, and an offset hint
 ([citations](../../src-ui/src/utils/citations.ts)). Finding it again tries
 the offset, then the single occurrence whose context matches, then the only
 occurrence; otherwise nothing is guessed. An answer is read back through the
-quote-source route before it is cited, so the citation records the revision.
+quote-source route before it is cited, which rechecks access and records
+the answer's revision at that moment.
 
 In the draft a citation is an anchor token, `@[q:label|id]`, shown as
 `“label` in the textarea and as a chip in the composer's reference row; the

@@ -45,7 +45,11 @@ import type { FileAttachment } from '../types';
 import { composeQuotedReply, type DraftQuote } from '../utils/answer-quotes';
 import type { ApprovalMode } from '../utils/approvalMode';
 import { approvalModeLabel, approvalPickUpdate } from '../utils/approvalMode';
-import { citationLabel, type SavedCitation } from '../utils/citations';
+import {
+  citationLabel,
+  type SavedCitation,
+  sentCitationsToPlainText,
+} from '../utils/citations';
 import { conversationAwaitsFirstTurn } from '../utils/conversationFirstTurn';
 import {
   type BindingStatus,
@@ -749,7 +753,9 @@ export function useChatInput({
       }
 
       if (options?.startSignal?.aborted) return;
-      if (text.trim()) addToInputHistory(sessionId, text.trim());
+      // History recalls words: quotes read inline, never as the model's block.
+      if (text.trim())
+        addToInputHistory(sessionId, sentCitationsToPlainText(text).trim());
       // The composer's text is saved before the send clears it: a debounced
       // keystroke still pending would otherwise exist only in memory until
       // the outbox row is written.

@@ -1,4 +1,5 @@
 import { useId, useRef, useState } from 'react';
+import { useCoarsePointer } from '../../hooks/useCoarsePointer';
 import {
   type CitationSource,
   MAX_CITATION_COMMENT_CHARS,
@@ -20,8 +21,8 @@ const SOURCE_LABEL: Record<CitationSource, string> = {
 /**
  * One citation in the draft: the cited words in context, an optional
  * comment for the agent, and a way back to where they came from. A bottom
- * sheet on a phone, a dialog elsewhere. Closing keeps a changed comment;
- * only Cancel discards it.
+ * sheet on a phone, a dialog elsewhere. Closing keeps a changed comment
+ * unless it is too long to save.
  */
 export function CitationEditor({
   citation,
@@ -40,6 +41,8 @@ export function CitationEditor({
   const commentId = useId();
   const textarea = useRef<HTMLTextAreaElement>(null);
   const openSource = useOpenCitationSource();
+  // A phone keyboard's return key is not a shortcut worth explaining.
+  const coarse = useCoarsePointer();
   const tooLong = draft.trim().length > MAX_CITATION_COMMENT_CHARS;
   const changed = draft.trim() !== (citation.comment ?? '');
   const save = () => {
@@ -47,8 +50,11 @@ export function CitationEditor({
     if (changed) onSave(withCitationComment(citation, draft));
     return true;
   };
+  // Closing keeps a changed comment; one too long to save is discarded,
+  // so Escape and the close button always work.
   const close = () => {
-    if (!commentsEnabled || save()) onClose();
+    if (commentsEnabled && !tooLong) save();
+    onClose();
   };
   const goToSource = () => {
     if (commentsEnabled && !save()) return;
@@ -106,21 +112,26 @@ export function CitationEditor({
             rows={3}
             placeholder="What should the agent do with this?"
             aria-invalid={tooLong || undefined}
-            aria-describedby={`${commentId}-hint`}
+            aria-describedby={
+              tooLong || !coarse ? `${commentId}-hint` : undefined
+            }
             onChange={(event) => setDraft(event.target.value)}
             onKeyDown={(event) => {
               if (event.nativeEvent.isComposing) return;
               if (event.key === 'Enter' && !event.shiftKey && !event.altKey) {
                 event.preventDefault();
-                close();
+                // Enter saves; it never discards a comment too long to save.
+                if (!tooLong) close();
               }
             }}
           />
-          <p id={`${commentId}-hint`} className="citation-editor__hint">
-            {tooLong
-              ? `Shorten the comment to ${MAX_CITATION_COMMENT_CHARS.toLocaleString()} characters.`
-              : 'Enter saves. Shift+Enter adds a line.'}
-          </p>
+          {(tooLong || !coarse) && (
+            <p id={`${commentId}-hint`} className="citation-editor__hint">
+              {tooLong
+                ? `Shorten the comment to ${MAX_CITATION_COMMENT_CHARS.toLocaleString()} characters to save it.`
+                : 'Enter saves. Shift+Enter adds a line.'}
+            </p>
+          )}
         </div>
       )}
     </Dialog>

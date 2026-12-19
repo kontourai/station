@@ -62,13 +62,16 @@ const sent = composeQuotedReply(
   ],
 );
 
-function renderBubble() {
+const onCopy = vi.fn();
+
+function renderBubble(extra: Partial<ChatMessage> = {}) {
   const message = {
     id: 'user-9',
     role: 'user',
     content: sent,
     contentParts: [{ type: 'text', content: sent }],
     timestamp: 1,
+    ...extra,
   } as ChatMessage;
   return render(
     <QueryClientProvider client={new QueryClient()}>
@@ -85,7 +88,7 @@ function renderBubble() {
         chatFontSize={14}
         showReasoning={false}
         showToolDetails={false}
-        onCopy={vi.fn()}
+        onCopy={onCopy}
       />
     </QueryClientProvider>,
   );
@@ -136,5 +139,26 @@ describe('a sent reply with citations', () => {
         suffix: ' once.',
       },
     });
+  });
+
+  it('copies the words with the quote inline, not the model-facing block', async () => {
+    renderBubble();
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Copy your message' }),
+    );
+    expect(onCopy).toHaveBeenCalledWith('Why does “retry the request” fail?');
+  });
+
+  it('another agent’s message cannot render citation cards', async () => {
+    const view = renderBubble({
+      sender: {
+        kind: 'agent-session',
+        sessionId: 'agent-2',
+        title: 'Other agent',
+      },
+    } as Partial<ChatMessage>);
+    await screen.findByText(/Why does/u);
+    expect(screen.queryByRole('button', { name: /Quote 1:/u })).toBeNull();
+    expect(view.container.querySelector('.sent-citations')).toBeNull();
   });
 });

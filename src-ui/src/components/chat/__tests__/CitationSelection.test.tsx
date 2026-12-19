@@ -1,6 +1,7 @@
 /** @vitest-environment jsdom */
 import {
   act,
+  cleanup,
   fireEvent,
   render,
   screen,
@@ -130,6 +131,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  // Unmount first: a portalled toolbar must leave before the page is reset.
+  cleanup();
   window.getSelection()?.removeAllRanges();
   document.body.innerHTML = '';
 });
@@ -280,6 +283,7 @@ describe('CitationSelectionToolbar', () => {
         <CitationSelectionToolbar
           container={{ current: list }}
           sources={['answer', 'message', 'tool']}
+          phoneOffers
           onCite={onCite}
         />
         <CitationPill />
@@ -314,6 +318,7 @@ describe('CitationSelectionToolbar', () => {
       <CitationSelectionToolbar
         container={{ current: list }}
         sources={['answer', 'message', 'tool']}
+        phoneOffers
         onCite={onCite}
       />,
       { container: document.body.appendChild(document.createElement('div')) },
@@ -338,5 +343,36 @@ describe('CitationSelectionToolbar', () => {
       document.dispatchEvent(new Event('selectionchange'));
     });
     expect(native.available.at(-1)).toBe(false);
+  });
+
+  test('without the preview, a phone or native app gets the floating button, not the pill or OS menu item', async () => {
+    native.has = true;
+    pointer.coarse = true;
+    const list = transcript();
+    const slot = document.body.appendChild(document.createElement('div'));
+    render(
+      <>
+        <CitationSelectionToolbar
+          container={{ current: list }}
+          sources={['answer']}
+          onCite={vi.fn()}
+        />
+        <CitationPill />
+      </>,
+      { container: slot },
+    );
+    const first = document.querySelector('#answer p') as HTMLElement;
+    act(() => {
+      select(
+        first.firstChild as Text,
+        0,
+        first.firstChild as Text,
+        'First'.length,
+      );
+    });
+    expect(await screen.findByRole('button', { name: 'Cite' })).toBeTruthy();
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(screen.queryByRole('button', { name: 'Cite selection' })).toBeNull();
+    expect(native.available).not.toContain(true);
   });
 });

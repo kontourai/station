@@ -77,15 +77,21 @@ function viewportBox() {
 export function CitationSelectionToolbar({
   container,
   sources,
+  phoneOffers = false,
   onCite,
 }: {
   container: RefObject<HTMLDivElement | null>;
+  /**
+   * Offer Cite in the native selection menu and the phone-browser pill
+   * (Citations preview). Off, every device gets the floating button.
+   */
+  phoneOffers?: boolean;
   /** Which kinds of text can be cited; answers only unless the preview is on. */
   sources: readonly CitationSource[];
   onCite: (citation: SavedCitation, via: CiteVia) => void;
 }) {
   const coarse = useCoarsePointer();
-  const native = hasNativeCiteMenu();
+  const native = phoneOffers && hasNativeCiteMenu();
   const pillHost = useSyncExternalStore(
     citationPillStore.subscribe,
     citationPillStore.hasHost,
@@ -93,7 +99,7 @@ export function CitationSelectionToolbar({
   );
   const mode: CiteVia = native
     ? 'native'
-    : coarse && pillHost
+    : phoneOffers && coarse && pillHost
       ? 'touch'
       : 'pointer';
   const [candidate, setCandidate] = useState<Candidate | null>(null);

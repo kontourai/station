@@ -1672,8 +1672,8 @@ function ChatInputAreaContent({
     const before = displayInput.slice(0, caret);
     const separator = before.length === 0 || /\s$/u.test(before) ? '' : ' ';
     const nextDisplay = `${before}${separator}@${displayInput.slice(caret)}`;
-    const next = reconcileComposerDisplay(input, nextDisplay);
     const nextCaret = caret + separator.length + 1;
+    const next = reconcileComposerDisplay(input, nextDisplay, nextCaret);
     onInputChange(next);
     requestAnimationFrame(() => {
       textarea.focus();
@@ -2885,7 +2885,11 @@ function ChatInputAreaContent({
               mentionGeneration.current += 1;
               const next = childReply
                 ? e.target.value
-                : reconcileComposerDisplay(input, e.target.value);
+                : reconcileComposerDisplay(
+                    input,
+                    e.target.value,
+                    e.target.selectionEnd ?? undefined,
+                  );
               onInputChange(next);
               const caret = e.target.selectionStart ?? e.target.value.length;
               lastSyncedCaret.current = { value: next, caret };
