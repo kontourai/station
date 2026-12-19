@@ -6,7 +6,6 @@ import { Select } from '@kontourai/ui/react';
 import {
   type ReactNode,
   type RefObject,
-  useEffect,
   useId,
   useLayoutEffect,
   useRef,
@@ -14,7 +13,6 @@ import {
 } from 'react';
 import type { AgentData } from '../../contexts/AgentsContext';
 import { useDeviceSettings } from '../../contexts/DeviceSettingsContext';
-import { useOptionalPreview } from '../../contexts/PreviewContext';
 import { useAgentModelLabel } from '../../hooks/useAgentModelLabel';
 import { useChatPaneFileDrop } from '../../hooks/useChatPaneFileDrop';
 import { useFileAttachment } from '../../hooks/useFileAttachment';
@@ -96,43 +94,7 @@ export interface StartComposerFiles {
   onRemove: (index: number) => void;
 }
 
-/** An image file's thumbnail; it opens the transcript's previewer. */
-function StartFileThumbnail({ file }: { file: File }) {
-  const [preview, setPreview] = useState<string>();
-  const previewer = useOptionalPreview();
-  useEffect(() => {
-    if (!file.type.startsWith('image/')) return;
-    const url = URL.createObjectURL(file);
-    setPreview(url);
-    return () => URL.revokeObjectURL(url);
-  }, [file]);
-  if (!preview) return null;
-  const image = (
-    <img
-      className="start-composer__file-thumbnail"
-      src={preview}
-      alt={previewer ? '' : file.name}
-    />
-  );
-  if (!previewer) return image;
-  return (
-    <button
-      type="button"
-      className="start-composer__file-preview"
-      aria-label={`Preview ${file.name}`}
-      title={`Preview ${file.name}`}
-      onClick={() =>
-        previewer.openPreview({
-          url: preview,
-          mediaType: file.type,
-          name: file.name,
-        })
-      }
-    >
-      {image}
-    </button>
-  );
-}
+const loadStartFileThumbnail = () => import('./StartFileThumbnail');
 
 /** Dictation into the prompt; the same control the chat composer offers. */
 export interface StartComposerVoice {
@@ -776,7 +738,14 @@ export function StartComposer({
                 key={`${index}:${file.name}`}
                 className="start-composer__file"
               >
-                <StartFileThumbnail file={file} />
+                {file.type.startsWith('image/') && (
+                  <LazyBoundary
+                    load={loadStartFileThumbnail}
+                    shareAcrossMounts
+                    pending={null}
+                    componentProps={{ file }}
+                  />
+                )}
                 <span className="start-composer__file-name">{file.name}</span>
                 <button
                   type="button"

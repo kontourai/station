@@ -1,0 +1,17 @@
+{
+  "revision": "011a1b5638e9866beb345f63642d86126c646eb6",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the Fleet request detail in newChatIntent. It carries only the reason Home held navigation, without draft or credential data.","inputs":["docs/architecture/module-map.md","src-ui/src/lib/newChatIntent.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Compared the Home handoff and draft store to the return flow. Restore now consumes only the oldest draft, and the header displays the reason a request was blocked.","inputs":["docs/design/chat-composer.md","src-ui/src/__tests__/StartComposerParity.test.tsx","src-ui/src/components/home/HomeStartComposer.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the Station menu against Fleet entry and paired destination guidance. Navigation still uses the current Station while a blocked draft stays in place.","inputs":["docs/guides/connections.md","src-ui/src/components/header/StationSwitcherMenu.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked Runs on, draft return, and Project selection. The shared restore path leaves later drafts available, without changing the setup steps.","inputs":["docs/user/getting-started.md","src-ui/src/__tests__/StartComposerParity.test.tsx","src-ui/src/components/home/HomeStartComposer.tsx","src-ui/src/lib/newChatIntent.ts"]},
+
+    {"path":"docs/learn/media/project-start-before.png","note":"The historical Project view predates inline start. Changes to draft state and blocked navigation do not affect the comparison.","inputs":["docs/learn/media/project-start-before.png","src-ui/src/components/home/HomeStartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-after.png","note":"The established inline Project composer remains visually identical with a closed Station menu and no held message.","inputs":["docs/learn/media/project-start-after.png","src-ui/src/components/home/HomeStartComposer.tsx"]}
+  ]
+}

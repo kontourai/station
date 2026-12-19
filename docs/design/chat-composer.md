@@ -656,9 +656,9 @@ The list uses one shared rule set: a verified SSH environment when no
 Project is selected (a Project is never placed over SSH), or a paired Station
 the caller may list whose credential holds `orchestration:operate`. An
 offered Station that cannot take work right now stays listed but disabled,
-with its reason in place of its kind: a paired Station whose public handshake
-is not `online` (**Recovering · server down or restarting**, **Unreachable**,
-**Unconfirmed · not answering as a Station**, or an identity mismatch). An
+with a status chip and the reason when available. A paired Station shows
+**Online** for a matching public handshake, **Recovering**, **Unreachable**,
+**Unconfirmed** or **Identity changed**. An
 SSH environment whose last connection failed stays choosable and reads
 **Disconnected · reconnects when used**, because launching work
 there reconnects it. The
@@ -667,7 +667,8 @@ server keeps each paired Station's last handshake answer and returns it with
 ([peer readiness](../../src-server/services/peers/peer-readiness-service.ts));
 each read refreshes stale answers in the background, and the open list re-reads
 every 5 seconds. A stale or future-dated success is omitted during refresh.
-Missing readiness is unknown and the peer stays choosable. The task launcher
+While refreshing an old success the list shows **Checking…**. Missing
+readiness shows **Not checked** and the peer stays choosable. The task launcher
 offers **Connect a Station for this task** only when the sender confirms that
 this sign-in can request access. The current choice is never hidden. A caller
 whose authority observation reports a grant without `orchestration:operate`
@@ -693,10 +694,16 @@ refreshes discovery and still requires an explicit **Run task** action.
 Editing the task message updates the originating draft, so Cancel retains
 those edits. A successful launch clears only the text submitted; newly typed
 text stays. Remote task submission and Escape do not submit or dismiss the
-underlying foreground composer. With nothing else to choose, before the Station
-reads answer, or when a read is refused (a scoped Device without
-`access:manage` cannot list paired Stations), the control is plain text with
-no caret. Prepared visual skills and coding-context drafts keep their
+underlying foreground composer. Before the Station reads answer, the
+control is plain text. With the **Station Fleet** preview enabled, the
+chooser opens even with only the current Station. **Manage fleet** opens
+**Fleet** with a **Return to New Chat** action that restores the draft.
+The Station menu uses the same handoff for a visible Home draft once its
+Project is known. If an open chat hides Home, Station keeps the draft text
+under the same verified sign-in without replacing that chat. For a hidden
+draft with attachments, close the dock first.
+Without the preview, a successful read with no alternatives leaves the
+control as plain text. Prepared visual skills and coding-context drafts keep their
 existing chat-only path.
 
 ### Paired Station foreground chats
