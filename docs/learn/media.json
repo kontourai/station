@@ -549,12 +549,12 @@
     {
       "path": "docs/learn/media/agent-efficiency-learning-390-light.png",
       "kind": "image",
-      "digest": "3669d9ea4f4569f917fad426bc5dbbd6aac4a131e9d182b16175f2e568202410",
+      "digest": "82ac4874bafd90d533167daf0f85ba063e5d3de84c2da1ddb1c70e0858721dd1",
       "alt": "Source inspector and copied learning proposal before and after a protected read refusal.",
       "caption": "Captured component access-state comparison; source content closes on refusal.",
       "scenario": "Bounded agent work review",
-      "evidence": "Local-file Chromium render of the captured components/CSS with controlled canonical owner DTOs; source bytes match committed 4e6e41b700af7bcfd1c6bf78b2b42b7b7bcf8514. Inspected 390/1440 widths and both themes without horizontal overflow/page errors. Learning comparison panels compose granted/refused states of the SAME component, not code-revision comparisons. Hono/SDK tests separately establish authorization/cache behavior. No live account, provider, installed/native or Windows acceptance. See agent-efficiency-captures.json for hashes and scope.",
-      "capturedRevision": "4e6e41b700af7bcfd1c6bf78b2b42b7b7bcf8514",
+      "evidence": "Chromium render from a temporary Playwright harness run on committed code at 73175be942 (a detached worktree of the branch head; the harness is not in the repository). It bundles the real LearningReviewPanel and LearningRecordReviewButton with index.css and their own stylesheets using esbuild, with useSurfaceVisibilityFlags stubbed so the learning-lifecycle-review preview is on, and mounts the panel above one Task standing decision record. The real SDK client's requests are answered in the test process by the real Project learning-review routes and LearningReviewService over the component tests' owner fixture (src-server/__test-utils__/learning-review-fixture.ts) and a fixed source text. Each row is one page. Left: the dialog open (Inspect source on the Keep evidence learning in row one, Review as learning on the record in row two). Right: the same page after the route's authorize refuses and every query is refetched, which closes the dialog. The four frames (390x844 with touch, or 1440x1100) are composed two by two under plain labels. UTC clock, reduced motion, bundled fonts loaded, no horizontal overflow or page errors. The panels compose granted and refused states of the SAME components, not code-revision comparisons. Hono/SDK tests separately establish authorization/cache behavior. No live account, provider, installed/native or Windows acceptance. See agent-efficiency-captures.json for hashes and scope.",
+      "capturedRevision": "73175be9428a3b4c81d95a83c748fb301516f959",
       "documents": [
         "docs/guides/agent-efficiency.md"
       ]
@@ -562,12 +562,12 @@
     {
       "path": "docs/learn/media/agent-efficiency-learning-390-dark.png",
       "kind": "image",
-      "digest": "4a9e2c5bebdcfa6befb44f25db5fca80ae366296535d2c39b1ae7082cafff6c3",
+      "digest": "e6804ebaeb4b48896e0c634e028c0455a5f10cb755f0901caa425f8b590481d1",
       "alt": "Source inspector and copied learning proposal before and after a protected read refusal.",
       "caption": "Captured component access-state comparison; source content closes on refusal.",
       "scenario": "Bounded agent work review",
-      "evidence": "Local-file Chromium render of the captured components/CSS with controlled canonical owner DTOs; source bytes match committed 4e6e41b700af7bcfd1c6bf78b2b42b7b7bcf8514. Inspected 390/1440 widths and both themes without horizontal overflow/page errors. Learning comparison panels compose granted/refused states of the SAME component, not code-revision comparisons. Hono/SDK tests separately establish authorization/cache behavior. No live account, provider, installed/native or Windows acceptance. See agent-efficiency-captures.json for hashes and scope.",
-      "capturedRevision": "4e6e41b700af7bcfd1c6bf78b2b42b7b7bcf8514",
+      "evidence": "Chromium render from a temporary Playwright harness run on committed code at 73175be942 (a detached worktree of the branch head; the harness is not in the repository). It bundles the real LearningReviewPanel and LearningRecordReviewButton with index.css and their own stylesheets using esbuild, with useSurfaceVisibilityFlags stubbed so the learning-lifecycle-review preview is on, and mounts the panel above one Task standing decision record. The real SDK client's requests are answered in the test process by the real Project learning-review routes and LearningReviewService over the component tests' owner fixture (src-server/__test-utils__/learning-review-fixture.ts) and a fixed source text. Each row is one page. Left: the dialog open (Inspect source on the Keep evidence learning in row one, Review as learning on the record in row two). Right: the same page after the route's authorize refuses and every query is refetched, which closes the dialog. The four frames (390x844 with touch, or 1440x1100) are composed two by two under plain labels. UTC clock, reduced motion, bundled fonts loaded, no horizontal overflow or page errors. The panels compose granted and refused states of the SAME components, not code-revision comparisons. Hono/SDK tests separately establish authorization/cache behavior. No live account, provider, installed/native or Windows acceptance. See agent-efficiency-captures.json for hashes and scope.",
+      "capturedRevision": "73175be9428a3b4c81d95a83c748fb301516f959",
       "documents": [
         "docs/guides/agent-efficiency.md"
       ]
@@ -575,12 +575,12 @@
     {
       "path": "docs/learn/media/agent-efficiency-learning-1440-light.png",
       "kind": "image",
-      "digest": "67ee0c9b9c8f5c0fc071e8675c380718e455c5ad5bd63cbe29838f5e1b434d5f",
+      "digest": "970d51e35aaf07b7a37f9f6cca11818fa1f1504cc7ddfe945e7b259ddb06d0e5",
       "alt": "Source inspector and copied learning proposal before and after a protected read refusal.",
       "caption": "Captured component access-state comparison; source content closes on refusal.",
       "scenario": "Bounded agent work review",
-      "evidence": "Local-file Chromium render of the captured components/CSS with controlled canonical owner DTOs; source bytes match committed 4e6e41b700af7bcfd1c6bf78b2b42b7b7bcf8514. Inspected 390/1440 widths and both themes without horizontal overflow/page errors. Learning comparison panels compose granted/refused states of the SAME component, not code-revision comparisons. Hono/SDK tests separately establish authorization/cache behavior. No live account, provider, installed/native or Windows acceptance. See agent-efficiency-captures.json for hashes and scope.",
-      "capturedRevision": "4e6e41b700af7bcfd1c6bf78b2b42b7b7bcf8514",
+      "evidence": "Chromium render from a temporary Playwright harness run on committed code at 73175be942 (a detached worktree of the branch head; the harness is not in the repository). It bundles the real LearningReviewPanel and LearningRecordReviewButton with index.css and their own stylesheets using esbuild, with useSurfaceVisibilityFlags stubbed so the learning-lifecycle-review preview is on, and mounts the panel above one Task standing decision record. The real SDK client's requests are answered in the test process by the real Project learning-review routes and LearningReviewService over the component tests' owner fixture (src-server/__test-utils__/learning-review-fixture.ts) and a fixed source text. Each row is one page. Left: the dialog open (Inspect source on the Keep evidence learning in row one, Review as learning on the record in row two). Right: the same page after the route's authorize refuses and every query is refetched, which closes the dialog. The four frames (390x844 with touch, or 1440x1100) are composed two by two under plain labels. UTC clock, reduced motion, bundled fonts loaded, no horizontal overflow or page errors. The panels compose granted and refused states of the SAME components, not code-revision comparisons. Hono/SDK tests separately establish authorization/cache behavior. No live account, provider, installed/native or Windows acceptance. See agent-efficiency-captures.json for hashes and scope.",
+      "capturedRevision": "73175be9428a3b4c81d95a83c748fb301516f959",
       "documents": [
         "docs/guides/agent-efficiency.md"
       ]
@@ -588,12 +588,12 @@
     {
       "path": "docs/learn/media/agent-efficiency-learning-1440-dark.png",
       "kind": "image",
-      "digest": "c953aa47dff4dce4f52cec25e34e68c123c67bd917b507e4f3a224e4ebe576cf",
+      "digest": "58e8d1d5ef787c2ce5f7e9d3e90635db966200d0ee182fbdde21c1bd64691635",
       "alt": "Source inspector and copied learning proposal before and after a protected read refusal.",
       "caption": "Captured component access-state comparison; source content closes on refusal.",
       "scenario": "Bounded agent work review",
-      "evidence": "Local-file Chromium render of the captured components/CSS with controlled canonical owner DTOs; source bytes match committed 4e6e41b700af7bcfd1c6bf78b2b42b7b7bcf8514. Inspected 390/1440 widths and both themes without horizontal overflow/page errors. Learning comparison panels compose granted/refused states of the SAME component, not code-revision comparisons. Hono/SDK tests separately establish authorization/cache behavior. No live account, provider, installed/native or Windows acceptance. See agent-efficiency-captures.json for hashes and scope.",
-      "capturedRevision": "4e6e41b700af7bcfd1c6bf78b2b42b7b7bcf8514",
+      "evidence": "Chromium render from a temporary Playwright harness run on committed code at 73175be942 (a detached worktree of the branch head; the harness is not in the repository). It bundles the real LearningReviewPanel and LearningRecordReviewButton with index.css and their own stylesheets using esbuild, with useSurfaceVisibilityFlags stubbed so the learning-lifecycle-review preview is on, and mounts the panel above one Task standing decision record. The real SDK client's requests are answered in the test process by the real Project learning-review routes and LearningReviewService over the component tests' owner fixture (src-server/__test-utils__/learning-review-fixture.ts) and a fixed source text. Each row is one page. Left: the dialog open (Inspect source on the Keep evidence learning in row one, Review as learning on the record in row two). Right: the same page after the route's authorize refuses and every query is refetched, which closes the dialog. The four frames (390x844 with touch, or 1440x1100) are composed two by two under plain labels. UTC clock, reduced motion, bundled fonts loaded, no horizontal overflow or page errors. The panels compose granted and refused states of the SAME components, not code-revision comparisons. Hono/SDK tests separately establish authorization/cache behavior. No live account, provider, installed/native or Windows acceptance. See agent-efficiency-captures.json for hashes and scope.",
+      "capturedRevision": "73175be9428a3b4c81d95a83c748fb301516f959",
       "documents": [
         "docs/guides/agent-efficiency.md"
       ]
