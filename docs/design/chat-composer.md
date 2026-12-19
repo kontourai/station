@@ -1146,7 +1146,8 @@ limit is accepted.
 
 The pill uses compact state labels such as Sending, Starting, Thinking, and
 Reconnecting. The **Chat workspace** preview shows **Working** with the active
-tool name and the elapsed turn time when available.
+tool in words ("Updating the plan", or the tool's name when no phrase applies)
+and the elapsed turn time when available.
 **Sending** covers the chat's own send until Station's delivery lookup says it
 has the message; from then until the agent has its turn (no turn open on the
 server yet) the pill says **Starting**, and its detail uses the same words as
