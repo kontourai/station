@@ -51,12 +51,6 @@
   clip-path: var(--station-open-sky, inset(100%));
 }
 
-@media (max-width: 768px), (max-height: 540px) and (pointer: coarse) {
-  .workspace-landscape .station-sky__stars {
-    display: none;
-  }
-}
-
 /* The scene is a 1440 by 400 drawing standing on the bottom edge. On a wide
    box it spans the width, as drawn. On a tall, narrow one (a phone) that
    would leave it a thin strip, so it is drawn larger at the same proportions

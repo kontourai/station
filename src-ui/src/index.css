@@ -6720,6 +6720,11 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
     );
   }
 
+  /* The same floor, for the notices above the dock (ChatDockHeader.css). */
+  :root {
+    --dock-page-floor: min(35dvh, 160px);
+  }
+
   .app__main:has(> [data-region="left"].is-collapsed) {
     --region-left-track: 0;
   }
