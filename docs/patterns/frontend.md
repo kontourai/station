@@ -206,6 +206,12 @@ with its feature. A new rule should have real consumers and one style owner.
   words; wider screens show the words. The Automation page's run log uses it
   ([AutomationRunsSection](../../src-ui/src/views/schedule/AutomationRunsSection.tsx)).
   A page never adds its own phone breakpoint for this.
+- A table whose secondary columns would be cut off in a narrow room is a
+  stacking table: `.page-table-wrap` on its scroll wrapper,
+  `.page-table__secondary` on those headers and cells, and the same facts in
+  `.page-table__stacked` in the first cell (page-layout.css). A narrow table
+  shows them under the first cell instead of in columns. The Automation run
+  table uses it ([JobDetail](../../src-ui/src/components/scheduler/JobDetail.tsx)).
 - Something an agent proposes in chat (an automation, an appearance, a Task,
   device access) uses [ProposalCard](../../src-ui/src/components/chat/ProposalCard.tsx):
   title and status, then facts, then the card's own text, then one `ActionRow`.
