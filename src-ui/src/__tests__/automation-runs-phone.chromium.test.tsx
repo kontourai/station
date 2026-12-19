@@ -297,6 +297,29 @@ describe.skipIf(!chromiumAvailable)('the Runs card, measured', () => {
             ),
           ).toBe(true);
 
+          // Keyboard focus rings the whole row, not the hidden link words.
+          await page.locator('.page-link-row__target').first().focus();
+          const ring = await page.evaluate(() => {
+            const target = document.querySelector(
+              '.page-link-row__target',
+            ) as HTMLElement;
+            const row = target
+              .closest('.page-link-row')!
+              .getBoundingClientRect();
+            const after = getComputedStyle(target, '::after');
+            return {
+              focusVisible: target.matches(':focus-visible'),
+              link: getComputedStyle(target).outlineStyle,
+              row: after.outlineStyle,
+              afterWidth: Number.parseFloat(after.width),
+              rowWidth: row.width,
+            };
+          });
+          expect(ring.focusVisible).toBe(true);
+          expect(ring.link).toBe('none');
+          expect(ring.row).not.toBe('none');
+          expect(Math.abs(ring.afterWidth - ring.rowWidth)).toBeLessThan(1);
+
           // A tap on the row's date follows the link.
           await page.evaluate(() =>
             document.addEventListener('click', (event) => {
