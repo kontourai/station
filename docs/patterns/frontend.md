@@ -185,6 +185,14 @@ with its feature. A new rule should have real consumers and one style owner.
   and [PageRow](../../src-ui/src/components/PageRow.tsx). The row owns its
   label, density-sensitive description and internal spacing. Compare the
   description at both densities before adding a feature override.
+- A row with one way onward at its end (a run's "Open in chat") is a link row:
+  `.page-link-row` on the row, `.page-link-row__target` on its link, the link's
+  words in `.page-link-row__label` and an `ArrowRightGlyph` in
+  `.page-link-row__chevron` ([page-layout.css](../../src-ui/src/views/page-layout.css)).
+  On a phone the whole row is the link, with a trailing chevron and no link
+  words; wider screens show the words. The Automation page's run log uses it
+  ([AutomationRunsSection](../../src-ui/src/views/schedule/AutomationRunsSection.tsx)).
+  A page never adds its own phone breakpoint for this.
 - Pass one compact button or link directly to the `PageSection` actions slot.
   It shares the title line whenever it fits, with the description underneath.
   Larger groups wrap at the available section width. Keep phone targets at

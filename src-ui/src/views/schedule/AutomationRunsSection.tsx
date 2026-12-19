@@ -1,7 +1,11 @@
 import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
 import { useMemo, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
-import { CheckGlyph, WarningGlyph } from '../../components/icons/Glyph';
+import {
+  ArrowRightGlyph,
+  CheckGlyph,
+  WarningGlyph,
+} from '../../components/icons/Glyph';
 import { HideableHeldReadNote } from '../../components/notifications/HideableHeldReadNote';
 import { PageSection } from '../../components/PageSection';
 import { JobDetail } from '../../components/scheduler/JobDetail';
@@ -90,7 +94,9 @@ function RunRow({
     <li
       ref={focused ? focusRef : undefined}
       tabIndex={focused ? -1 : undefined}
-      className={`automation-page__run automation-page__run--${row.outcome}`}
+      // A run with somewhere to go is a link row: on a phone the whole row
+      // is its link, with a trailing chevron (page-layout.css).
+      className={`automation-page__run automation-page__run--${row.outcome}${destination ? ' page-link-row' : ''}`}
       data-run-id={row.id}
     >
       <span className="automation-page__run-glyph">
@@ -117,6 +123,7 @@ function RunRow({
           <Button
             variant="ghost"
             tone="link"
+            className="page-link-row__target"
             aria-label={`${when}, ${OUTCOME_WORDS[row.outcome].toLowerCase()}, ${destination.label.toLowerCase()}`}
             onClick={() =>
               destination.kind === 'chat'
@@ -124,7 +131,10 @@ function RunRow({
                 : void destinations.openTask(row)
             }
           >
-            {destination.label}
+            <span className="page-link-row__label">{destination.label}</span>
+            <span className="page-link-row__chevron" aria-hidden="true">
+              <ArrowRightGlyph />
+            </span>
           </Button>
         ) : null}
       </span>
