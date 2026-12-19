@@ -1,0 +1,7 @@
+{
+  "revision": "32476f2c8215d98c142f4ab930ea8f5c24b7c669",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"Rechecked the activation context section after desktop activation moved into the Tauri adapter. activate still receives apiBase, optional audioActivity and deviceNotifications, returns a synchronous disposer, and the ports close on unload or connection change.","inputs":["docs/reference/sdk.md","src-ui/src/core/desktopPluginActivation.ts","src-ui/src/platform/native/tauriPluginActivation.ts"]}
+  ]
+}

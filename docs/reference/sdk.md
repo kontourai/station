@@ -299,6 +299,36 @@ goes to the program. `terminalViewShortcuts(mac?)` returns these keys as
 `{key, modifiers}` in Station's shortcut vocabulary, where `cmd` is Control
 off a Mac) for a host's shortcut list.
 
+## Desktop input activity preview
+
+An installed bundle can export `activate(context: PluginActivationContext)` and
+return a synchronous disposer. Keep the context local to that activation. Both
+`audioActivity` and `deviceNotifications` are optional. On a supported local
+Station Desktop connection, call `watch` from an explicit user action. For
+example, a dictation tool can offer to pause when another app uses the input.
+
+```ts
+import type { PluginActivationContext } from '@kontourai/station-sdk';
+
+export function watchInput(context: PluginActivationContext, signal: AbortSignal) {
+  return context.audioActivity?.watch(signal, ({ browser, communication }) => {
+    showPauseSuggestion(browser || communication);
+  });
+}
+```
+
+`showPauseSuggestion` represents your own UI. The promise resolves to `denied`,
+`unavailable` or `stopped`. Abort the signal to stop. Station closes the watch on
+unload or connection change. Treat a failure as unknown activity. Each sample
+contains two booleans. Voice search may look like a call, and muted calls may
+have no signal. Do not infer consent to record or a participant's identity.
+
+For a separate notification switch, await `deviceNotifications.requestPermission()`
+and check its result before calling `send({ title, body })`. Use at most 100
+characters for the title and 240 for the body. Delivery is best effort while
+Station runs. Keep an in-app action available even if the OS accepts a banner.
+See the [native boundary](../design/native-capabilities.md#desktop-input-activity).
+
 ## Local speech and media tools
 
 The React-free `@kontourai/station-sdk/client` exports
@@ -1813,6 +1843,10 @@ Returns the navigation a plugin may read and drive: `pathname`,
 `activeConversation`, `activeChat`, `activeTab`, `isDockOpen` and
 `isDockMaximized`, plus `navigate`, `setProject`, `setLayout`, `setLayoutTab`,
 `setConversation`, `setActiveChat` and `setDockState`.
+
+For a personal Board, `navigate('/boards/my-board', { tab: 'review' })`
+selects the matching declared tab, even if that Board is already open. A missing
+or unrecognized tab opens the first tab. Project layouts use `setLayoutTab`.
 
 #### `useDockState(): { isOpen: boolean; setOpen: (v: boolean) => void; toggle: () => void }`
 

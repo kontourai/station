@@ -1248,11 +1248,25 @@ label.
 
 ## Meeting notes: capture and recall
 
-**Meeting Notes** (`examples/meeting-notes/`) is the first real app built on the store/index model
-above — Knowledge K5 (issue #203). It is an installable plugin, not core: everything it does goes
-through the two layers this guide already describes (Kit records in a knowledge store, a
-retrieval index for search) plus one optional addition, a Neo4j-backed graph view. Read this section
-as a worked example of the store/index model, not a third layer.
+For the [Kontour AI app](./plugins.md#kontour-ai), install **Meeting Notes**
+from **Apps → Discover**. In **Library → Graph view**, choose a knowledge
+store. **Station (built in)** shows the store's records and links. An empty
+store shows how to add the first transcript in **Capture**. Select a record
+by title to open it. The first two records show a connector only if they
+are linked. Larger graphs also support selection directly on the graph.
+
+**Graph source → Neo4j® database (optional)** reads a separate copy.
+If the database is disconnected, choose **Use Station graph** to return to
+current records. With a connection, **Sync to database** copies record IDs,
+titles, types, categories and links for the selected store. Titles can be
+private. Switching stores returns to Station. See the
+[versioned app guide](https://github.com/kontourai/station-plugins/blob/meeting-notes-v1.2.0/README.md#graph-view)
+for recording, the browser companion and sharing choices.
+
+The rest of this section walks through the older **Meeting Notes** developer
+example in `examples/meeting-notes/`. It uses the same plugin ID as the
+catalog app. Use a separate development instance to try it. Its text capture
+and graph controls differ from the catalog app.
 
 ### Install it
 

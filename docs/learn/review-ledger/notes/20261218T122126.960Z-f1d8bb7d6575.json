@@ -1,0 +1,7 @@
+{
+  "revision": "8af672bfb16de7fc9dc462e1a209e400e0d021b3",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"plugins.md changed only its Kontour AI catalog pin and Meeting Notes 1.2.0 setup text; getting-started describes no catalog app, call detection or companion; no change.","inputs":["docs/user/getting-started.md","docs/guides/plugins.md"]}
+  ]
+}
