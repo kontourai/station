@@ -79,7 +79,7 @@ async function renderUnderBootstrap() {
         onDismiss={() => {}}
       />
       <IntegrationEnvironment
-        form={{ id: 'probe', env: {}, secretEnvKeys: [] }}
+        form={{ id: 'probe', kind: 'mcp', env: {}, secretEnvKeys: [] }}
         locked
         onUpdate={() => {}}
       />
