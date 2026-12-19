@@ -341,10 +341,6 @@ vi.mock('../components/chat-dock/ChatDockContentArea', () => ({
     <div className="chat-dock__content-area" data-testid="transcript" />
   ),
 }));
-vi.mock('../components/conversation-stats/ConversationStats', () => ({
-  ContextPercentage: () => null,
-}));
-
 // The inventory's lazily loaded entry, reduced to the one decision under test:
 // which presentation the REAL resolver picks from the props the dock's host
 // handed it. The chunk itself is another lane's surface.

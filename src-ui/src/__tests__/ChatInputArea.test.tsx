@@ -72,10 +72,6 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   fetchConversationInventory,
 }));
 
-vi.mock('../components/conversation-stats/ConversationStats', () => ({
-  ContextPercentage: () => null,
-}));
-
 vi.mock('../components/chat/FileAttachmentInput', () => ({
   FileAttachmentInput: () => null,
 }));

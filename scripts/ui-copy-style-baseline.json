@@ -388,9 +388,6 @@
       "jargon:receipt": 1,
       "jargon:canonical": 1
     },
-    "src-ui/src/components/conversation-stats/ConversationStatsModal.tsx": {
-      "title-case": 10
-    },
     "src-ui/src/components/conversation-stats/utils.ts": {
       "title-case": 4
     },

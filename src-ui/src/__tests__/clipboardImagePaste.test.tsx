@@ -33,9 +33,6 @@ import type {
   NativeImageList,
 } from '../platform/native/types';
 
-vi.mock('../components/conversation-stats/ConversationStats', () => ({
-  ContextPercentage: () => null,
-}));
 vi.mock('../components/chat/FileAttachmentInput', () => ({
   FileAttachmentInput: () => null,
 }));

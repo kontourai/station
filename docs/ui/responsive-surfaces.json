@@ -100,12 +100,6 @@
       "evidence": "tests/coding-layout-plan-panel.spec.ts"
     },
     {
-      "path": "src-ui/src/components/conversation-stats/ConversationStatsModal.tsx",
-      "strategy": "covered",
-      "contract": "ResponsiveDialogSurface",
-      "evidence": "src-ui/src/__tests__/responsive-dialog-contract.test.ts"
-    },
-    {
       "path": "src-ui/src/components/engine-sign-in/EngineAccountSignInSheet.tsx",
       "strategy": "covered",
       "contract": "Dialog",
