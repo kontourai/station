@@ -1,0 +1,7 @@
+{
+  "revision": "1843c432c7eaca4d84b21e8155f900af37cc9a86",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Isolated GitHub repairs: turning the preview off ends unused publication grants and turning it back on needs a new grant, checked against IsolatedRepairController grant generation fence and tick revocation and the repair controller tests.","inputs":["docs/user/settings.md"]}
+  ]
+}
