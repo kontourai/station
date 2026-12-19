@@ -1179,21 +1179,17 @@ export function reconcileBackgroundTasksSnapshot(
         ? session.activeTurnSequence
         : session.lastTurnTerminalSequence;
       // A process-level error names no turn but still carries its sequence.
-      const identified =
-        identity || sequence !== undefined
-          ? {
-              ...entry,
-              ...(identity
-                ? {
-                    turnId: identity.turnId,
-                    invocationId: identity.invocationId,
-                  }
-                : {}),
-              ...(sequence !== undefined
-                ? { sequence, sequenceEpoch: next.streamEpoch }
-                : {}),
-            }
-          : entry;
+      const identified = {
+        ...entry,
+        ...(identity && {
+          turnId: identity.turnId,
+          invocationId: identity.invocationId,
+        }),
+        ...(sequence !== undefined && {
+          sequence,
+          sequenceEpoch: next.streamEpoch,
+        }),
+      };
       const settled =
         !isActive && child.endedAt
           ? {
