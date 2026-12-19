@@ -104,6 +104,9 @@ function setup() {
     enable: () => {
       enabled = true;
     },
+    disable: () => {
+      enabled = false;
+    },
     expire: () => {
       current = false;
     },
@@ -121,6 +124,44 @@ describe('personal conversation resolution through its routes', () => {
     expect(h.canReadSession).not.toHaveBeenCalled();
     expect((await h.app.request('/unrelated')).status).toBe(200);
   });
+  test('turning the preview off while a write checks access refuses the settlement, snooze or hide with nothing written', async () => {
+    const h = setup();
+    h.enable();
+    const snoozeWrite = vi.spyOn(h.store, 'setSnooze');
+    h.canRead.mockImplementation(async (id: string) => {
+      h.disable();
+      return id === 'conversation';
+    });
+    h.canReadSession.mockImplementation((id: string) => {
+      h.disable();
+      return id === 'external-thread';
+    });
+    for (const write of [
+      () => h.put(true),
+      () => h.snooze(Date.now() + 60_000, 0),
+      () => h.putHidden(true),
+    ]) {
+      h.enable();
+      const response = await write();
+      expect(response.status).toBe(404);
+      expect(await response.json()).toMatchObject({
+        code: 'feature_preview_disabled',
+        previewId: 'conversation-resolution',
+      });
+    }
+    expect(h.canRead).toHaveBeenCalledTimes(2);
+    expect(h.canReadSession).toHaveBeenCalledOnce();
+    expect(h.write).not.toHaveBeenCalled();
+    expect(snoozeWrite).not.toHaveBeenCalled();
+    expect(h.hide).not.toHaveBeenCalled();
+    h.enable();
+    h.canRead.mockImplementation(async (id: string) => id === 'conversation');
+    const after = await h.app.request('/work-state');
+    expect(await after.json()).toMatchObject({
+      data: { settled: {}, hidden: {}, snoozes: {} },
+    });
+  });
+
   test('snoozing and waking survive restarts and reject stale changes across owner devices', async () => {
     const h = setup();
     const until = Date.now() + 60_000;
