@@ -44,7 +44,7 @@ createRoot(document.getElementById('root')).render(<QueryClientProvider client={
     await build({
       stdin: {
         contents:
-          '@import "./src-ui/src/index.css";@import "./src-ui/src/components/chat/chat.css";@import "./src-ui/src/components/control-surfaces.css";main{margin-top:280px}',
+          '@import "./src-ui/src/index.css";@import "./src-ui/src/components/chat/chat.css";@import "./src-ui/src/components/control-surfaces.css";@import "./src-ui/src/components/chat/MentionAutocomplete.css";@import "./src-ui/src/components/chat/ComposerMentionChips.css";main{margin-top:280px}',
         resolveDir: ROOT,
         loader: 'css',
       },
