@@ -258,6 +258,20 @@ export function TranscriptParts({
       </LazyMarkdown>
     );
 
+  // The one run at the live edge of a streaming row: nothing but reasoning
+  // after it. Only that batch keeps the latest thought on screen; an earlier
+  // batch, or one the answer already follows, is history.
+  const liveRunKey = streaming
+    ? (() => {
+        for (let index = blocks.length - 1; index >= 0; index -= 1) {
+          const block = blocks[index]!;
+          if (block.type === 'tool-call-run') return block.key;
+          if (block.type !== 'content-part' || block.part.type !== 'reasoning')
+            return undefined;
+        }
+        return undefined;
+      })()
+    : undefined;
   if (blocks.length) {
     return (
       <>
@@ -326,10 +340,9 @@ export function TranscriptParts({
             return [
               <ToolCallBatchBoundary
                 key={block.key}
-                // The streaming row's runs belong to the turn in progress:
-                // their collapsed batch keeps the latest thought on screen
-                // between calls, not only while a call runs.
-                live={Boolean(streaming)}
+                // The streaming row's live-edge run keeps the latest thought
+                // on screen between calls, not only while a call runs.
+                live={block.key === liveRunKey}
                 run={run}
                 renderCall={renderToolCall}
                 renderInterlude={renderInterlude}

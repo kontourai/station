@@ -1870,6 +1870,39 @@ describe('engine built-ins and other servers read the same on every engine', () 
       'a',
       'b',
     ]);
+    // So is one a person denied, one cancelled, and one with no outcome.
+    for (const outcome of [
+      { approvalStatus: 'user-denied' },
+      { cancelled: true },
+      { state: 'unresolved' },
+    ]) {
+      const shown = classifyFirstRun([
+        call('a', { toolName: 'Bash', args: { command: 'ls' } }),
+        call('b', { toolName: 'ToolSearch', args: {}, ...outcome }),
+      ]);
+      expect(shown.calls.map((entry) => entry.part.toolCallId)).toEqual([
+        'a',
+        'b',
+      ]);
+    }
+  });
+
+  test('an http request that changes something never reads as a page fetch', () => {
+    const group = classifyFirstRun([
+      call('a', {
+        toolName: 'http_request',
+        args: { method: 'DELETE', url: 'https://api.example.com/users/42' },
+      }),
+      call('b', {
+        toolName: 'http_request',
+        args: { url: 'https://example.com/page' },
+      }),
+    ]);
+    expect(group.calls.map((entry) => entry.label)).toEqual([
+      'Used http request',
+      'Fetched example.com',
+    ]);
+    expect(group.aggregateSummary).toBe('Fetched 1 page, used 1 tool');
   });
 
   test("another server's tool uses the engine's own names when it sent them", () => {

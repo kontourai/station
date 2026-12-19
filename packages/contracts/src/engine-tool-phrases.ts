@@ -135,6 +135,9 @@ function firstQuestion(args: Args): string | undefined {
 interface EngineEntry {
   readonly activity: EngineToolActivity;
   readonly phrase: (phase: ToolPhrasePhase, args: Args) => string;
+  /** When present, the entry words only calls it returns true for; any other
+   * call keeps the generic wording ("Used http request"). */
+  readonly applies?: (args: Args) => boolean;
 }
 
 const fixed =
@@ -271,7 +274,16 @@ const ENGINE_TOOLS: Readonly<Record<string, EngineEntry>> = {
   tasklist: entry('plan', ['Checked', 'Checking', 'Check'], 'the to-do list'),
   taskget: entry('plan', ['Read', 'Reading', 'Read'], 'a to-do'),
   webfetch: WEB_FETCH,
-  httprequest: WEB_FETCH,
+  // Strands' http_request also sends POST, PUT and DELETE: only a read is a
+  // fetch. Anything else keeps the generic wording, never "Fetched".
+  httprequest: {
+    ...WEB_FETCH,
+    applies: (args) => {
+      const method =
+        typeof args.method === 'string' ? args.method.trim().toUpperCase() : '';
+      return method === '' || method === 'GET' || method === 'HEAD';
+    },
+  },
   websearch: WEB_SEARCH,
   googlewebsearch: WEB_SEARCH,
   skill: SKILL,
@@ -360,10 +372,9 @@ export function engineToolPhrase(
 ): EngineToolPhrase | undefined {
   if (!isEngineBuiltinTool(toolName, input.server)) return undefined;
   const found = ENGINE_TOOLS[normalizedName(toolName!.trim())]!;
-  return {
-    text: found.phrase(phase, record(input.args)),
-    activity: found.activity,
-  };
+  const args = record(input.args);
+  if (found.applies && !found.applies(args)) return undefined;
+  return { text: found.phrase(phase, args), activity: found.activity };
 }
 
 /** A batch's inventory segment for one activity, per tense. */
@@ -486,10 +497,14 @@ export function externalToolOf(
     stationToolOf(name, typeof server === 'string' ? server : undefined)
   )
     return undefined;
-  for (const pattern of QUALIFIED) {
-    const match = pattern.exec(name);
-    if (match?.[1] && match[2]) return { server: match[1], tool: match[2] };
-  }
+  const mcp = QUALIFIED[0]!.exec(name);
+  if (mcp?.[1] && mcp[2]) return { server: mcp[1], tool: mcp[2] };
+  // `server/tool` is also how a bare directory path looks (an ACP title such
+  // as `src/components`), so the tool half must read as a programmatic name:
+  // several words joined by `_`, `-` or camel case.
+  const slash = QUALIFIED[1]!.exec(name);
+  if (slash?.[1] && slash[2] && /[_-]|[a-z][A-Z]/u.test(slash[2]))
+    return { server: slash[1], tool: slash[2] };
   if (typeof server === 'string' && server.trim() && BARE_TOOL.test(name)) {
     return { server: server.trim(), tool: name };
   }

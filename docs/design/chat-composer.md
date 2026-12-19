@@ -1233,8 +1233,12 @@ Tool rows read the same on every engine (`engine-tool-phrases`): an engine
 built-in such as Claude's `TodoWrite` or Codex's `update_plan` reads "Updated
 the plan · 3 of 6 done", another MCP server's tool reads as its own verb
 ("Created pull request · Fix labels") beside a tag naming the server
-("GitHub"), and a batch summary names those activities and servers ("updated
-the plan, used GitHub") instead of counting "tools". When a reader opens a transcript mid-turn, Station's activity record identifies
+("GitHub", or the engine's own name for it when Claude Code sends one), and a
+batch summary names those activities and servers ("updated the plan, used
+GitHub") instead of counting "tools". Claude Code's ToolSearch, which only
+loads tool definitions, takes no row unless it failed. A command the engine
+described reads as its description followed by the command in a quieter
+colour. The live caption stays while the turn runs, including between calls. When a reader opens a transcript mid-turn, Station's activity record identifies
 which calls in that turn are running, even before the reader gets another tool
 event. A call without terminal or per-call running evidence in that open turn
 shows **Outcome unknown**. Batches and inline rows can also read the Station's

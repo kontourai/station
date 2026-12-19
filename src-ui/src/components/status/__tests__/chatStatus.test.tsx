@@ -18,6 +18,7 @@ vi.mock('../LiveStatusGlyph', async (importOriginal) => {
   };
 });
 
+import { loadToolNameWords } from '../../../utils/tool-name-words';
 import { CHAT_STATUS_CELEBRATE_MS, ChatStatusPill } from '../ChatStatusPill';
 import { type ChatStatusInput, deriveChatStatus } from '../chatStatus';
 
@@ -413,7 +414,9 @@ describe('ChatStatusPill', () => {
     },
   );
 
-  test('a running engine built-in or other-server tool is named in words', () => {
+  test('a running engine built-in or other-server tool is named in words', async () => {
+    // The phrase tables load after first paint.
+    await loadToolNameWords();
     const pill = (name: string) => {
       const view = render(
         <ChatStatusPill

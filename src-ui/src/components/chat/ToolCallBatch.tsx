@@ -423,6 +423,7 @@ function LiveCallRow({
         activity={engineToolActivityOf(
           toolDisplayView(call.part).toolName,
           call.part.server,
+          toolDisplayView(call.part).args,
         )}
         className="tool-call__glyph"
       />

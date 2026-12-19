@@ -1290,7 +1290,13 @@ another MCP server's tool from any engine's spelling (`mcp__server__tool`,
 that carry only a name. Phrases read only the call's own arguments, in their
 `displayText` form, and show a URL's host, never its path or query. Transcript
 rows, batch summaries (`ENGINE_ACTIVITY_SUMMARY`), the live progress line,
-the chat status pill and the Session digest's `label` read it.
+the chat status pill and the Session digest's `label` read it. Claude Code's own
+display names for a claude.ai connector's call (`tool_use_meta`) ride
+`ToolStartedEvent` as optional `toolTitle` and `toolServerTitle`: bounded,
+display-only engine text. The row's server tag prefers `toolServerTitle`, and a
+tool whose name has no known verb reads "Used <toolTitle>". Claude Code's
+ToolSearch calls take no transcript row or summary place unless they failed or
+wait on a person.
 
 `@kontourai/station-contracts/claude-artifact` owns `ClaudeArtifactLink`
 (the claude.ai page a Claude Code `Artifact` publish produced, and its

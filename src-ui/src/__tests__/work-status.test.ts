@@ -15,6 +15,7 @@ import {
   createDefaultChatState,
 } from '../contexts/active-chats-state';
 import { formatDuration } from '../utils/relativeTime';
+import { loadToolNameWords } from '../utils/tool-name-words';
 import { partitionHomeWorkItems } from '../views/home/home-lane-model';
 import { loadHomeTaskStatus } from '../views/home/home-task-status-loader';
 import {
@@ -196,7 +197,9 @@ describe('the status ladder, from real server summaries', () => {
     });
   });
 
-  it('names an engine built-in or another server’s running tool in words', () => {
+  it('names an engine built-in or another server’s running tool in words', async () => {
+    // The phrase tables load after first paint.
+    await loadToolNameWords();
     const running = (name: string) => {
       const activity = RUNNING_TOOL.conversationActivity!;
       return statusOf({

@@ -130,6 +130,23 @@ describe('engineToolPhrase', () => {
     ).toBe(`Used skill “${'x'.repeat(47)}…”`);
   });
 
+  test('an http request is a fetch only when it reads', () => {
+    const url = 'https://api.example.com/v1/users/42';
+    expect(
+      engineToolPhrase('http_request', 'done', { args: { url } })?.text,
+    ).toBe('Fetched api.example.com');
+    expect(
+      engineToolPhrase('http_request', 'done', {
+        args: { url, method: 'get' },
+      })?.text,
+    ).toBe('Fetched api.example.com');
+    for (const method of ['DELETE', 'POST', 'put', 'PATCH']) {
+      expect(
+        engineToolPhrase('http_request', 'pending', { args: { url, method } }),
+      ).toBeUndefined();
+    }
+  });
+
   test('claims only bare engine names, never another server\u2019s tool', () => {
     expect(isEngineBuiltinTool('Task')).toBe(true);
     expect(isEngineBuiltinTool('task', 'linear')).toBe(false);
@@ -178,6 +195,13 @@ describe('externalToolOf', () => {
     expect(externalToolOf('list_agents', 'station-control')).toBeUndefined();
     expect(externalToolOf('create_issue')).toBeUndefined();
     expect(externalToolOf('cd /tmp && ls')).toBeUndefined();
+    // A bare directory path is not `server/tool`.
+    expect(externalToolOf('src/components')).toBeUndefined();
+    expect(externalToolOf('docs/guides')).toBeUndefined();
+    expect(externalToolOf('github/listIssues')).toEqual({
+      server: 'github',
+      tool: 'listIssues',
+    });
   });
 });
 

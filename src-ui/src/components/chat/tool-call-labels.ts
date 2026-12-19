@@ -172,6 +172,7 @@ type ToolContentPart = ToolCallPhaseInput & {
   toolName?: string;
   toolKind?: unknown;
   server?: unknown;
+  toolTitle?: unknown;
   args?: unknown;
   input?: unknown;
   progressMessage?: string;
@@ -239,6 +240,7 @@ export function deriveToolProgressSummary(
         'running',
         {
           server: latest.server,
+          title: latest.toolTitle,
         },
       )
     : `${WORK_STATUS_WORDS.working} · ${toolName}`;
@@ -1215,6 +1217,9 @@ export function toolCallServerLabel(
 export function engineToolActivityOf(
   toolName: string | undefined,
   server?: unknown,
+  /** The call's arguments: some built-ins are worded only for some calls
+   * (an `http_request` that reads, not one that deletes). */
+  args?: unknown,
 ): EngineToolActivity | undefined {
-  return engineToolPhrase(toolName, 'done', { server })?.activity;
+  return engineToolPhrase(toolName, 'done', { server, args })?.activity;
 }

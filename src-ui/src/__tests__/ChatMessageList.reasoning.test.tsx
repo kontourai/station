@@ -194,4 +194,58 @@ describe('the streaming row renders reasoning through ReasoningSection', () => {
       ).toBe('Checking the output.'),
     );
   });
+
+  test('only the batch at the live edge keeps the thought; an earlier one does not', async () => {
+    await preloadToolCallBatch();
+    const call = (id: string): ChatContentPart =>
+      ({
+        type: 'tool-invocation',
+        toolCallId: id,
+        toolName: 'Bash',
+        args: { command: `step ${id}` },
+        state: 'completed',
+        result: 'ok',
+      }) as ChatContentPart;
+    renderStreamingRow({
+      parts: [
+        { type: 'reasoning', content: 'Looking around first.' },
+        call('a'),
+        { type: 'text', content: 'Found it.' },
+        { type: 'reasoning', content: 'Now checking the fix.' },
+        call('b'),
+      ] as ChatContentPart[],
+      showReasoning: true,
+    });
+    await waitFor(() =>
+      expect(
+        [...document.querySelectorAll('.tool-call-batch__thought')].map(
+          (caption) => caption.textContent,
+        ),
+      ).toEqual(['Now checking the fix.']),
+    );
+  });
+
+  test('a batch the answer already follows shows no thought', async () => {
+    await preloadToolCallBatch();
+    renderStreamingRow({
+      parts: [
+        { type: 'reasoning', content: 'Looking around first.' },
+        {
+          type: 'tool-invocation',
+          toolCallId: 'a',
+          toolName: 'Bash',
+          args: { command: 'ls' },
+          state: 'completed',
+          result: 'ok',
+        },
+        { type: 'text', content: 'Here is the answer.' },
+      ] as ChatContentPart[],
+      showReasoning: true,
+    });
+    await waitFor(() =>
+      expect(screen.getByText('Here is the answer.')).toBeTruthy(),
+    );
+    expect(document.querySelector('.tool-call-batch__summary')).not.toBeNull();
+    expect(document.querySelector('.tool-call-batch__thought')).toBeNull();
+  });
 });

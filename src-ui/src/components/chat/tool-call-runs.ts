@@ -1,4 +1,3 @@
-import { engineToolPhrase } from '@kontourai/station-contracts/engine-tool-phrases';
 import {
   HTML_REPLY_PUBLICATION_ID_PREFIX,
   type HtmlReplyReference,
@@ -109,13 +108,32 @@ export function isToolCallPart(
  */
 export function isHousekeepingToolCall(part: ToolCallLike): boolean {
   if (!isToolCallPart(part)) return false;
-  if (part.needsApproval === true) return false;
-  if (part.error || part.errorText || part.state === 'error') return false;
+  // Only a load that ran, or is running, without trouble is hidden: a
+  // failed, denied, cancelled, unresolved or proposed one keeps its row.
+  // (Inline rather than `toolCallPhase`: this module stays out of the
+  // labeler so the eager bundle stays small.)
+  if (part.needsApproval === true || part.cancelled === true) return false;
+  if (part.error || part.errorText) return false;
+  if (
+    part.approvalStatus === 'user-denied' ||
+    part.approvalStatus === 'policy-denied'
+  )
+    return false;
+  if (
+    typeof part.state === 'string' &&
+    !['call', 'running', 'result', 'completed'].includes(part.state)
+  )
+    return false;
+  // By name, not through the phrase contract, which stays out of this eager
+  // module. A ToolSearch of another server is that server's tool.
   const name = part.toolName ?? part.name;
   return (
-    engineToolPhrase(typeof name === 'string' ? name : undefined, 'done', {
-      server: part.server,
-    })?.activity === 'tool-load'
+    typeof name === 'string' &&
+    name
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]/gu, '') === 'toolsearch' &&
+    !part.server
   );
 }
 

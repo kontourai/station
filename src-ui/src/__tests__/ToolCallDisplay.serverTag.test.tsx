@@ -76,6 +76,25 @@ describe('ToolCallDisplay — another server’s tool', () => {
   });
 });
 
+describe('ToolCallDisplay — a path-shaped title', () => {
+  test('a read titled like a directory path carries no server tag', () => {
+    render(
+      <ToolCallDisplay
+        toolCall={{
+          type: 'tool-invocation',
+          toolCallId: 'ls',
+          toolName: 'src/components',
+          toolKind: 'read',
+          args: { path: 'src/components' },
+          state: 'completed',
+          result: 'a.ts',
+        }}
+      />,
+    );
+    expect(serverTag()).toBeNull();
+  });
+});
+
 describe('ToolCallDisplay — a described command', () => {
   test('shows the command after its description, one step quieter', () => {
     render(

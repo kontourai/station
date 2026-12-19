@@ -2,9 +2,9 @@ import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display'
 import type { ConversationTurnActivity } from '@kontourai/station-contracts/orchestration';
 import type { StationToolPhase } from '@kontourai/station-contracts/station-tool-phrases';
 import { useElapsedClock } from '../../hooks/useElapsedClock';
-import { toolNameWords } from '../../utils/chat-progress';
 import { parseEpochMs } from '../../utils/parseEpochMs';
 import { formatDuration } from '../../utils/relativeTime';
+import { toolNameWords } from '../../utils/tool-name-phrases';
 
 const OUTCOME_WORDS: Record<
   NonNullable<ConversationTurnActivity['lastTool']>['outcome'],

@@ -369,12 +369,14 @@ function ToolCallRow({
     [kind, toolName, args, phase, server, sessionTitle, toolTitle],
   );
   const describedCommand = describedCommandParts(kind, args, label);
-  const serverLabel = toolCallServerLabel(
-    toolName,
-    server,
-    toolCall.toolServerTitle,
-  );
-  const activity = engineToolActivityOf(toolName, server);
+  // The server tag needs a name that cannot be a path: Claude's `mcp__`
+  // form, an ACP `Tool:` title, a reported `server`, or a call no file,
+  // command or search verb describes. A bare `a/b` title on a read is a path.
+  const serverLabel =
+    kind === 'other' || server || /^(?:mcp__|Tool: )/u.test(toolName)
+      ? toolCallServerLabel(toolName, server, toolCall.toolServerTitle)
+      : undefined;
+  const activity = engineToolActivityOf(toolName, server, args);
 
   const hasArgs =
     typeof args === 'string'

@@ -265,7 +265,7 @@ function classifyCall<P extends ToolCallLike>(
   });
   const activity =
     kind === 'other'
-      ? otherActivity(toolName, part.server, part.toolServerTitle)
+      ? otherActivity(toolName, part.server, part.toolServerTitle, args)
       : '';
   return {
     part,
@@ -289,8 +289,9 @@ function otherActivity(
   toolName: string,
   server: unknown,
   serverTitle: unknown,
+  args: unknown,
 ): string {
-  const builtin = engineToolActivityOf(toolName, server);
+  const builtin = engineToolActivityOf(toolName, server, args);
   if (builtin) return builtin;
   const label = toolCallServerLabel(toolName, server, serverTitle);
   return label ? `${SERVER_ACTIVITY}${label}` : '';

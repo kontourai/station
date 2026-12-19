@@ -6,9 +6,9 @@ import {
   backgroundWorkRunningLabel,
 } from '../../utils/background-work-label';
 import { retryActivityLabel } from '../../utils/chat-activity';
-import { toolNameWords } from '../../utils/chat-progress';
 import { openTurnStartedAtMs } from '../../utils/conversation-activity';
 import { parseEpochMs } from '../../utils/parseEpochMs';
+import { toolNameWordsIfLoaded } from '../../utils/tool-name-words';
 import { turnToolsRunning } from '../../utils/turn-tools-running';
 import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 import { receivedDeliveryLabel } from '../chat/deliveryLabels';
@@ -227,7 +227,8 @@ export function deriveChatStatus(
     input.showRunningTool && running
       ? activity?.runningTools?.at(-1)
       : undefined;
-  const words = runningTool && toolNameWords(runningTool.name, 'running');
+  const words =
+    runningTool && toolNameWordsIfLoaded(runningTool.name, 'running');
   const tool = words && (words.phrase ? words.text : capitalize(words.text));
   let label = running
     ? runningLabel

@@ -14,12 +14,12 @@ import {
   conversationStateKey,
 } from '../../connections/station-state';
 import type { ChatUIState } from '../../contexts/active-chats-state';
-import { toolNameWords } from '../../utils/chat-progress';
 import { serverWorkLive } from '../../utils/conversation-activity';
 import {
   orchestrationLifecycleLabel,
   sessionAttentionKind,
 } from '../../utils/session-state';
+import { toolNameWordsIfLoaded } from '../../utils/tool-name-words';
 import { requestAttentionKind } from '../../utils/waiting-approvals';
 import { groupDelegatedSessionRuns } from '../sessions/run-groups';
 import {
@@ -206,7 +206,7 @@ function workActivityFrom(
     ? activity.runningTools?.at(-1)?.name
     : undefined;
   const toolName = runningName
-    ? toolNameWords(runningName, 'running').text
+    ? toolNameWordsIfLoaded(runningName, 'running').text
     : undefined;
   const childWorkCount =
     threadId === undefined || activity.currentThreadId === threadId

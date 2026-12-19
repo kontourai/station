@@ -25,7 +25,6 @@ import type { OrchestrationEvent } from '../../hooks/orchestration/types';
 import type { useMobileVisualViewport } from '../../hooks/useMobileVisualViewport';
 import { useMutableSessionDetailState } from '../../hooks/useMutableSessionDetailState';
 import { requestTaskShaping } from '../../lib/task-shaping';
-import { toolNameWords } from '../../utils/chat-progress';
 import {
   clientOriginDetail,
   clientOriginSummary,
@@ -40,6 +39,7 @@ import {
   sessionProjectLabel,
   sidecarWriteProvenance,
 } from '../../utils/sessionDisplay';
+import { toolNameWords } from '../../utils/tool-name-phrases';
 import { Button } from '../Button';
 import { DelegationLauncher } from '../chat-dock/DelegationLauncher';
 import { ConversationBody } from '../conversation/ConversationBody';

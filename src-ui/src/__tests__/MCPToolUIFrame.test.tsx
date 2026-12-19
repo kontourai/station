@@ -591,13 +591,8 @@ describe('MCPToolUIFrame', () => {
           },
         ]);
       });
-      // Another server's tool: its server as a tag, its own verb as the label.
-      expect(document.querySelector('.tool-call__server')?.textContent).toBe(
-        'Engine Only',
-      );
-      expect(document.querySelector('.tool-call__label')?.textContent).toBe(
-        'Read',
-      );
+      // A one-word tool half could be a path, so it is shown as written.
+      expect(screen.getByText('Used engine-only/read')).toBeTruthy();
       expect(
         screen.queryByText(
           /MCP UI unsupported|MCP server unavailable|Couldn't load the MCP UI/,
