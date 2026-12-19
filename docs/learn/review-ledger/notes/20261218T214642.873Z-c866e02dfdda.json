@@ -1,0 +1,7 @@
+{
+  "revision": "80a1e636f5f0d397634507d62a26b0d1cb9f525c",
+
+  "notes": [
+    {"path":"docs/reference/contracts.md","note":"Checked the typing presence command (typing boolean and increasing sequence per visit) and optional canType/typing roster fields against shared-task-presence.ts and project-shared-task.ts. Presence and typing still stay out of durable Task room records.","inputs":["docs/reference/contracts.md"]}
+  ]
+}

@@ -1,5 +1,6 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { Button } from '../../components/Button';
+import { Checkbox } from '../../components/Checkbox';
 import { Dialog } from '../../components/Dialog';
 import { CheckGlyph, PeopleGlyph } from '../../components/icons/Glyph';
 import { RoomAvatar } from '../../components/room/RoomAvatar';
@@ -8,14 +9,43 @@ import { useIsMobile } from '../../hooks/useIsMobile';
 import type { GuestPresenceView } from './guest-task-presence';
 import './GuestTaskPresence.css';
 
+/** Same wording as Project rooms. Kept local so the guest view does not split
+ * room mention parsing into a separate chunk loaded before Home paints. */
+function typingLabel(names: readonly string[]) {
+  if (!names.length) return '';
+  if (names.length === 1) return `${names[0]} is typing…`;
+  if (names.length === 2) return `${names[0]} and ${names[1]} are typing…`;
+  return 'Several people are typing…';
+}
+
+export function GuestTypingStatus({ view }: { view?: GuestPresenceView }) {
+  const people = view?.roster.people;
+  if (!people?.length) return null;
+  return (
+    <p
+      role="status"
+      aria-label="Typing activity"
+      className="guest-presence__typing"
+    >
+      {typingLabel(
+        people.filter((person) => person.typing).map((person) => person.label),
+      )}
+    </p>
+  );
+}
+
 export function GuestTaskPresence({ view }: { view: GuestPresenceView }) {
   const description = useId();
   const [open, setOpen] = useState(false);
+  const [typing, setTyping] = useState(false);
   const {
-    roster: { people, canPublish, selfLabel },
+    roster: { people, canPublish, selfLabel, canType },
     visible,
     pending,
   } = view;
+  useEffect(() => {
+    if (!open || visible || !canType) setTyping(false);
+  }, [open, visible, canType]);
   const count = people.length;
   const compact = useIsMobile();
   const label = count
@@ -69,7 +99,7 @@ export function GuestTaskPresence({ view }: { view: GuestPresenceView }) {
                 pending={!!pending}
                 pendingLabel={pending === 'hide' ? 'Hiding…' : 'Showing…'}
                 disabled={!!pending}
-                onClick={visible ? view.hide : view.show}
+                onClick={visible ? view.hide : () => view.show(typing)}
               >
                 {visible ? 'Hide me' : 'Show me here'}
               </Button>
@@ -101,6 +131,17 @@ export function GuestTaskPresence({ view }: { view: GuestPresenceView }) {
                 >
                   {visible ? 'Visible here' : 'Hidden'}
                 </StatusChip>
+              </div>
+            )}
+            {canType && (
+              <div className="guest-presence__choice">
+                <Checkbox
+                  checked={visible ? !!view.onTyping : typing}
+                  disabled={!!pending}
+                  onChange={visible ? view.setTyping : setTyping}
+                >
+                  Show when I’m typing
+                </Checkbox>
               </div>
             )}
           </div>

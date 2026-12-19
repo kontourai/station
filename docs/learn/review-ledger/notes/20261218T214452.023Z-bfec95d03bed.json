@@ -1,0 +1,7 @@
+{
+  "revision": "80a1e636f5f0d397634507d62a26b0d1cb9f525c",
+
+  "notes": [
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked against shared-task-presence.ts (typing command, five-second expiry, discuss check) and GuestTaskPresence.tsx (Show when I’m typing, Here now, Visible here). The typing table, discussion link and Past answers guidance match; Check access and Retry access exist in GuestTaskReply.tsx.","inputs":["docs/guides/deployment-authentication.md","src-ui/src/views/account/GuestTaskPresence.tsx","src-server/routes/projects/shared-task-presence.ts"]}
+  ]
+}

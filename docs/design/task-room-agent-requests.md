@@ -19,7 +19,11 @@ choice. **Plan** starts in preview; editing remains an explicit action.
 The [personal host](../../src-server/services/projects/task-room-shared-host.ts)
 binds the preview to the [shared routes](../reference/api.md#shared-task-agent-requests).
 The guest composer offers **Ask agent** only after a successful capability
-check for this publication. An absent or disabled host leaves **Reply** alone.
+check for this publication. With no eligible model, a current reader who has
+published answers available can open **Past answers**. That view omits
+request and editing controls. The host checks the original publication
+and current access on reads, including [discussion links](../guides/deployment-authentication.md).
+An absent or disabled host leaves **Reply** alone.
 In **Ask agent**, Enter adds a line. Only the send button submits an
 agent request. **Refine** attaches the selected answer to the draft.
 The [SDK](../reference/sdk.md#shared-task-agent-request-negotiation) keeps
@@ -601,8 +605,14 @@ Authorized history resolves human labels from the durable pairing registry and
 Agent names and run identities from the Agent/Session owners. Shared guest history
 keeps the pre-room anonymized Participant labels and excludes standalone status
 and thread-reply fragments. A returning guest can withdraw a waiting
-shared request from **Ask agent** without restoring its prompt. Shared
-answers are available through the checked publication reader. Losing
+shared request from **Ask agent** without restoring its prompt. Each row
+shows the original Agent and model. A short code distinguishes requests
+but only the full operation and checked selection authorize withdrawal.
+A follow-up names a numbered answer only when its entire reference matches
+a visible publication. Once Station reports an uncertain dispatch, even
+an empty refresh keeps retry unavailable for that operation.
+
+Shared answers are available through the checked publication reader. Losing
 execute access removes them from the member view, including room history.
 Publication side-effect failures are logged and do
 not turn an acknowledged dispatch or saved status into a client error. An answer

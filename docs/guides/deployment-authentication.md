@@ -65,14 +65,19 @@ requires direct sign-in and a matching approved browser. The account provider
 must support current session checks and session references. A personal token
 or an application continuation cannot substitute for that sign-in.
 
-- A guest with Project **View** and a read-only browser can open **Here now**
-  when another guest is visible.
-- With **Participate in shared Projects**, the guest can open **Show me here**
-  or **Here now**, review the label next to **You**, then choose **Show me here**
-  inside the dialog. A Viewer still cannot reply.
-- **Hide me** ends that visit. Hiding the tab or going offline stops renewals.
-  A disconnected visit can remain visible for up to 30 seconds. Reopening
-  starts hidden. Turning the preview off clears visits and leaves the Task shared.
+| To | What you need | What to do |
+| --- | --- | --- |
+| See other guests | Project **View** and an approved browser, even read-only | Open **Here now** when someone is visible. You can stay hidden. |
+| Show your label | Also **Participate in shared Projects** on this browser | Open **Show me here** or **Here now**. Check the label next to **You** and confirm **Show me here**. |
+| Show when you type | Also permission to reply (Commenter or higher) | Check **Show when I’m typing** before confirming, or open **Visible here** or **Here now** to change it later. |
+
+Typing starts off each visit. Others can see **Participant 123 is typing…**
+while you edit a reply. They never see the draft. Uncheck the box to keep
+your label visible without sharing typing.
+
+**Hide me** ends this visit. Hiding the tab or going offline stops renewals.
+A disconnected visit can remain visible for up to 30 seconds. Reopening
+starts hidden. Turning the preview off clears visits and leaves the Task shared.
 
 This preview is separate from the Task workspace's **Task collaboration**
 display setting. Neither choice changes Project roles or Device grants.
@@ -857,10 +862,10 @@ below. Account sign-in and Project membership alone do not approve a Device.
 
 Use **Project members** to change roles or revoke membership, and **Invitations**
 to inspect acceptance or cancel a pending link. Account recovery and session
-revocation remain in **Settings → System**. Guest administrators can manage only
-their permitted Project and Device scope; the operator-only setup and browser
-review shortcuts are not mounted in the guest entry. These controls preserve
-the independent account, Device, membership and compute grants.
+revocation remain in **Settings → System**. A guest Project admin needs
+**Participate in shared Projects** on their browser to change members or
+invitations. Only the Station operator can approve that browser. Account
+access, Device permissions, Project roles and shared compute stay separate.
 
 ## Browser invitation entry
 
@@ -908,8 +913,22 @@ Choose **Chat** to read the discussion. Your own replies are marked **You**.
 When replies are enabled, you can send one from either tab.
 If the [presence preview](#let-a-guest-show-who-is-here) is available, open
 **Here now** to see other guests who chose to appear. You start hidden.
+Sharing your label and showing when you type are separate choices each visit.
 
-Choose **Shared Tasks** to go back to this Project, then **Projects**
+If the last shared model is turned off, Contributors can open **Past answers**
+to read published answers and existing comments. Shared Task agents must
+stay enabled. Comments also need Task review. Switch to **Reply** to keep
+talking with teammates.
+
+To bring another Contributor to an [answer discussion](agent-configuration.md#comment-on-a-shared-answer),
+open **Comments** on a published answer in **Ask agent** or **Past answers**.
+Choose the thread’s link icon. Send the link yourself. It uses the address
+of the Station you opened, so both browsers must be able to reach it.
+The recipient signs in and needs access to that Task, shared answers and
+comments. Station checks the exact publication and focuses the linked thread.
+The link grants no access and opening it sends no message or Agent request.
+
+Choose **Tasks** to go back to this Project, then **Projects**
 to switch Projects. Select a name to open it. The Task always
 opens on Brief, including when you return from the list. When a Task
 becomes unavailable, Station checks access again. Choose **Browse shared
@@ -944,10 +963,10 @@ still cannot open a terminal. Choose **Cancel** to discard an edit or
 reopen **Change access** to confirm the saved choice.
 
 A Commenter waiting on the open Task sees **Can reply** when the room
-confirms the change. Choose **Check reply access** to check immediately.
+confirms the change. Choose **Check access** to check immediately.
 The role comes from **My access**. Only the current Task room can enable replies.
 **Still read-only** means replies remain unavailable. If Station couldn't
-check, choose **Retry reply access**.
+check, choose **Retry access**.
 
 Bookmarking the open Task preserves its destination. Reopening checks the
 current Project and exact publication again. A saved Brief edit appears

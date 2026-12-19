@@ -84,6 +84,12 @@
 
     "src-ui/src/views/account/guest-task-presence.ts",
 
+    "src-ui/src/views/account/GuestTaskReply.tsx",
+
+    "src-ui/src/views/account/guest-account-authority.ts",
+
+    "src-ui/src/views/account/GuestTaskPresence.css",
+
     "src-ui/src/app-shell/route-view-transition.ts",
 
     "src-ui/src/app-shell/route-view-transition-start.ts",

@@ -64,6 +64,7 @@ import {
   requiredExternalSurfaceCapability,
   setGrantedPairingScope,
 } from '../../security/pairing-route-scopes.js';
+import { isHostEnrolledMintKind } from '../../security/pinned-host-scope.js';
 import {
   attestedProxyPeerAddress,
   bindRuntimeLocalOperator,
@@ -122,7 +123,6 @@ import {
   INTERNAL_PROXY_CALLER_HEADER,
 } from '../../utils/internal-api-token.js';
 import type { Logger } from '../../utils/logger.js';
-import { outwardTransportError } from '../../utils/outward-error.js';
 import { isRouteError, type RouteError } from '../../utils/route-error.js';
 import {
   codexToolRequestIsBound,
@@ -460,25 +460,6 @@ export function configureRuntimeHttp({
       outsideProtocolOwnsAdmission(c) ? next() : ordinaryCors(c, next),
     );
   }
-
-  // Framework handlers catch provider exceptions themselves, bypassing onError.
-  app.use('/agents/:slug/chat', async (c, next) => {
-    await next();
-    if (c.req.method !== 'POST' || c.res.status < 500) return;
-    const correlationId = randomUUID();
-    logger.error('Framework chat request failed', {
-      correlationId,
-      status: c.res.status,
-    });
-    const message = outwardTransportError('sse');
-    c.res = new Response(
-      JSON.stringify({ error: message, message, correlationId }),
-      {
-        status: c.res.status,
-        headers: { 'Content-Type': 'application/json' },
-      },
-    );
-  });
 
   app.use('*', async (c, next) => {
     await next();
@@ -1639,6 +1620,12 @@ function configureRuntimeSecurity(
       const pairingSource = security.resolvePairingSource?.(credential!);
       const locality = security.resolveCredentialLocality?.(credential!);
       const mintKind = security.resolveCredentialMintKind?.(credential!);
+      // #6019: a host-enrolled credential lives in the native client's
+      // keychain and travels only as a bearer. One presented as a browser
+      // session did not come from there.
+      if (cookieCredential !== undefined && isHostEnrolledMintKind(mintKind)) {
+        return c.json({ error: { code: 'authentication_required' } }, 401);
+      }
       // The pairing store owns which devices qualify; see
       // `DevicePairingService.credentialHasOwnerStanding`.
       const ownerStanding =

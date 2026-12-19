@@ -64,21 +64,7 @@ async function stations(storeOptions?: PeerCredentialStoreOptions) {
     environmentId,
     now: () => receiverNow,
   });
-  const [
-    { createVoltAgentApp },
-    { AgentRegistry, WorkflowRegistry, TriggerRegistry },
-  ] = await Promise.all([
-    import('@voltagent/server-hono'),
-    import('@voltagent/core'),
-  ]);
-  const { app: receiver } = await createVoltAgentApp(
-    {
-      agentRegistry: AgentRegistry.getInstance(),
-      workflowRegistry: WorkflowRegistry.getInstance(),
-      triggerRegistry: TriggerRegistry.getInstance(),
-    },
-    { cors: false, configureFullApp: () => {} },
-  );
+  const receiver = new Hono();
   let exchangeMode: 'normal' | 'lost-response' | 'wrong-kind' | 'wrong-scope' =
     'normal';
   let redirectHandshake = false;

@@ -1,0 +1,19 @@
+{
+  "revision": "7db1e0444290c397534fc3c31cfa00701f7a146f",
+
+  "notes": [
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"streamMessage restates its chat body builder and refusal parser and rejects a refused request with StationHttpError; no claim on these pages describes those internals or that error type","inputs":["packages/sdk/src/api-agent-runtime.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"streamMessage restates its chat body builder and refusal parser and rejects a refused request with StationHttpError; no claim on these pages describes those internals or that error type","inputs":["packages/sdk/src/api-agent-runtime.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"streamMessage restates its chat body builder and refusal parser and rejects a refused request with StationHttpError; no claim on these pages describes those internals or that error type","inputs":["packages/sdk/src/api-agent-runtime.ts"]},
+
+    {"path":"examples/enterprise-layout/README.md","note":"streamMessage restates its chat body builder and refusal parser and rejects a refused request with StationHttpError; no claim on these pages describes those internals or that error type","inputs":["packages/sdk/src/api-agent-runtime.ts"]},
+
+    {"path":"examples/knowledge-docs-starter/README.md","note":"streamMessage restates its chat body builder and refusal parser and rejects a refused request with StationHttpError; no claim on these pages describes those internals or that error type","inputs":["packages/sdk/src/api-agent-runtime.ts"]},
+
+    {"path":"examples/meeting-notes/README.md","note":"streamMessage restates its chat body builder and refusal parser and rejects a refused request with StationHttpError; no claim on these pages describes those internals or that error type","inputs":["packages/sdk/src/api-agent-runtime.ts"]},
+
+    {"path":"packages/sdk/README.md","note":"streamMessage restates its chat body builder and refusal parser and rejects a refused request with StationHttpError; no claim on these pages describes those internals or that error type","inputs":["packages/sdk/src/api-agent-runtime.ts"]}
+  ]
+}

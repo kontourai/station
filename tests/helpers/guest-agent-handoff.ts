@@ -1,4 +1,7 @@
-import { isSharedResultRef } from '@kontourai/station-contracts/task-room-work';
+import {
+  isSharedResultRef,
+  TASK_ROOM_SHARED_WORK_VERSION,
+} from '@kontourai/station-contracts/task-room-work';
 import {
   changeProjectAccess,
   getProjectAccess,
@@ -198,6 +201,7 @@ export async function exerciseGuestAgentHandoff(input: {
     body: { data: { canApprove: false, accepted: [] } },
   });
   expect(first).not.toEqual(second);
+  const reviewedDefinitions = new Map<Page, string>();
   const ask = (page: Page) =>
     page.getByRole('button', { name: 'Ask agent', exact: true });
   for (const page of [guest, viewer]) {
@@ -212,6 +216,9 @@ export async function exerciseGuestAgentHandoff(input: {
         },
       },
     });
+    const fingerprint = allowed.body.data.agents[0].definitionFingerprint;
+    expect(fingerprint).toMatch(/^sha256:[0-9a-f]{64}$/);
+    reviewedDefinitions.set(page, fingerprint);
     await page.reload();
     await ask(page).click({ timeout: 20000 });
     expect(throttled).toEqual([]);
@@ -273,8 +280,11 @@ export async function exerciseGuestAgentHandoff(input: {
     );
     await sendButton.click();
     const response = await submitted;
+    const input = response.request().postDataJSON();
+    expect(input.expectedDefinitionFingerprint).toBe(
+      reviewedDefinitions.get(page),
+    );
     if (review) {
-      const input = response.request().postDataJSON();
       expect(input.review).toEqual([
         {
           threadId: expect.any(String),
@@ -399,6 +409,20 @@ export async function exerciseGuestAgentHandoff(input: {
     await expect(
       page.getByRole('region', { name: 'Published answer' }),
     ).toContainText(/Support confirmed/i);
+    const back = page.getByRole('button', {
+      name: 'Back to comments on answer 1',
+    });
+    await expect(back).toBeVisible();
+    await capture(`review-return-${author}.png`, page);
+    if (page === viewer) await back.tap();
+    else await back.press('Enter');
+    await expect(thread).toBeFocused();
+    await expect(thread).toContainText(
+      'Begin with the exact words Support confirmed.',
+    );
+    await expect(link).toBeVisible();
+    await expect(back).toHaveCount(0);
+    await link.click();
   };
   await followRevision(viewer, 'you');
   const revision = await inspect(viewer, 2);
@@ -501,8 +525,47 @@ export async function exerciseGuestAgentHandoff(input: {
   await operator
     .getByRole('tab', { name: 'Conversation', exact: true })
     .click();
-  await viewer.getByRole('button', { name: 'Answer 1 · Teammate' }).tap();
-  await viewer.getByRole('button', { name: 'Comments · 1' }).tap();
+  // The other account must land on the quoted thread, even after a newer
+  // answer arrives. Follow the same URL again after losing execute access.
+  await guest.bringToFront();
+  await guest
+    .context()
+    .grantPermissions(['clipboard-read', 'clipboard-write'], {
+      origin: new URL(guest.url()).origin,
+    });
+  await guest.getByRole('button', { name: 'Answer 1 · You' }).click();
+  await guest.getByRole('button', { name: /^Comments/ }).click();
+  await guest.getByRole('button', { name: 'Copy link to thread 1' }).click();
+  await expect(
+    guest.getByText(/^(Copied · This computer only|Link copied)$/),
+  ).toBeVisible();
+  const copied = new URL(
+    await guest.evaluate(() => navigator.clipboard.readText()),
+  );
+  expect(copied.origin).toBe(new URL(viewer.url()).origin);
+  expect(copied.pathname).toBe('/account');
+  expect(copied.search).toBe('');
+  const fragment = new URLSearchParams(copied.hash.slice(1));
+  expect([...fragment.keys()]).toEqual(['project', 'share', 'discussion']);
+  expect(fragment.get('share')).toBe(shareId);
+  expect(fragment.get('discussion')).toMatch(/^[a-f0-9]{64}$/);
+  const taskBookmark = viewer.url();
+  await viewer.bringToFront();
+  await viewer.goto('about:blank');
+  await viewer.goto(copied.href);
+  const linked = viewer.getByRole('article', { name: 'Thread 1 · open' });
+  await expect(linked).toBeFocused({ timeout: 20000 });
+  await expect(linked).toContainText(
+    'Begin with the exact words Support confirmed.',
+  );
+  await expect(
+    linked.getByRole('button', { name: 'View answer 2' }),
+  ).toBeVisible();
+  await expect(
+    viewer.getByRole('region', { name: 'Published answer' }),
+  ).toContainText(/Friday/i);
+  await expect(linked).toBeFocused();
+  await capture('discussion-link.png', viewer);
   const otherVersion = viewer.getByText('Another version was accepted', {
     exact: true,
   });
@@ -531,11 +594,128 @@ export async function exerciseGuestAgentHandoff(input: {
       exact: true,
     }),
   ).toHaveCount(0);
+  await viewer.goto('about:blank');
+  await viewer.goto(copied.href);
+  await expect(
+    viewer.getByText('This discussion is unavailable.', { exact: true }),
+  ).toBeVisible({ timeout: 20000 });
+  await expect(linked).toHaveCount(0);
+  await expect(ask(viewer)).toHaveCount(0);
   await expect(ask(guest)).toBeVisible();
   const history = await read(viewer, `${room}/history`);
   expect(history.status).toBe(200);
   expect(history.body.data.kind).toBe('available');
   expect(JSON.stringify(history.body.data)).not.toContain('Support confirmed');
+  // Return through the guest navigation. The withdrawal check below uses
+  // the Task bookmark independently of the denied discussion link.
+  await viewer
+    .getByRole('button', { name: 'Shared Tasks', exact: true })
+    .click();
+  await viewer
+    .getByRole('button', { name: /Review the launch checklist/ })
+    .click();
+  await expect(viewer).toHaveURL(taskBookmark);
+  // Only the operator can stop offering this Agent. Check a still-authorized
+  // Contributor before any preview, account or role is changed.
+  const settings = await operator.context().newPage();
+  try {
+    await settings.goto(
+      new URL(
+        `/projects/${encodeURIComponent(slug)}/edit?section=agents`,
+        operator.url(),
+      ).href,
+    );
+    await settings
+      .getByRole('button', { name: 'Manage models' })
+      .click({ timeout: 20000 });
+    const dialog = settings.getByRole('dialog', { name: 'Shared Task models' });
+    await expect(
+      dialog.getByRole('checkbox', { name: modelId, exact: true }),
+    ).toBeChecked();
+    for (const width of [390, 1440]) {
+      await settings.setViewportSize({ width, height: 900 });
+      expect(
+        await dialog.evaluate((node) => node.scrollWidth <= node.clientWidth),
+      ).toBe(true);
+      await capture(`shared-models-${width}.png`, settings);
+    }
+    await dialog.getByRole('button', { name: 'Turn off…' }).click();
+    const confirm = settings.getByRole('alertdialog');
+    await expect(confirm).toBeVisible();
+    expect((await read(guest, capability)).status).toBe(200);
+    const saved = settings.waitForResponse(
+      (response) =>
+        response.request().method() === 'PUT' &&
+        new URL(response.url()).pathname === `/agents/${agentId}`,
+    );
+    await confirm
+      .getByRole('button', { name: 'Turn off', exact: true })
+      .click();
+    const response = await saved;
+    const result = await response.json();
+    expect(result.success).toBe(true);
+    // A persisted edit can defer runtime activation. Check the effective
+    // guest capability below even when the operator save was accepted.
+    if (response.status() === 202) {
+      expect(result.configurationActivation?.status).toBe('pending');
+    } else {
+      expect(response.status()).toBe(200);
+    }
+    expect(result.data.execution).toMatchObject({
+      modelId,
+      modelConnectionId: provider.id,
+    });
+    expect(result.data.execution).not.toHaveProperty('sharedTurns');
+    await expect(
+      settings.getByRole('button', { name: 'Set up', exact: true }),
+    ).toBeVisible();
+    const past = await read(guest, capability);
+    expect(past.status).toBe(200);
+    expect(past.body.data).toEqual({
+      version: TASK_ROOM_SHARED_WORK_VERSION,
+      kind: 'unavailable',
+      reason: 'agent',
+    });
+    const retained = await read(guest, publications);
+    expect(retained.status).toBe(200);
+    expect(
+      retained.body.data.map((row: { reference: unknown }) => row.reference),
+    ).toEqual([original.reference, revision.reference]);
+    await guest.reload();
+    await expect(
+      guest.getByRole('textbox', { name: 'Reply to this Task' }),
+    ).toBeVisible();
+    await expect(ask(guest)).toHaveCount(0);
+    const archive = guest.getByRole('button', { name: 'Past answers' });
+    await archive.press('Enter');
+    await guest.getByRole('button', { name: 'Answer 2 · Teammate' }).click();
+    const published = guest.getByRole('region', { name: 'Published answer' });
+    await expect(published).toContainText(/Support confirmed/i);
+    await expect(
+      guest.getByRole('button', { name: 'Refine', exact: true }),
+    ).toHaveCount(0);
+    await expect(
+      guest.getByRole('textbox', { name: 'Ask about this Task' }),
+    ).toHaveCount(0);
+    await guest.getByRole('button', { name: 'Answer 1 · You' }).click();
+    await guest.getByRole('button', { name: 'Comments · 1' }).click();
+    await expect(published).toContainText(/Friday/i);
+    await expect(
+      guest.getByRole('article', { name: 'Thread 1 · open' }),
+    ).toContainText('Unselected note: Pineapple.');
+    await expect(
+      guest.getByRole('button', {
+        name: /Add comment|Select feedback|Resolve/,
+      }),
+    ).toHaveCount(0);
+    await capture('past-answers.png', guest);
+    await guest.getByRole('button', { name: 'Reply', exact: true }).click();
+    await expect(
+      guest.getByRole('textbox', { name: 'Reply to this Task' }),
+    ).toBeEditable();
+  } finally {
+    await settings.close();
+  }
   expect(throttled).toEqual([]);
   await role(guest, 'commenter');
   await configure('/api/feature-previews/task-review', 'PUT', {
@@ -585,6 +765,9 @@ export async function exerciseGuestAgentHandoff(input: {
         .getByText(brief, { exact: true }),
     ).toBeVisible();
     await expect(ask(page)).toHaveCount(0);
+    await expect(
+      page.getByRole('button', { name: 'Past answers' }),
+    ).toHaveCount(0);
   }
   expect(throttled).toEqual([]);
   return metrics;

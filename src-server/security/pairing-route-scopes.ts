@@ -86,6 +86,7 @@ import {
   PUBLIC_DEVICE_PAIRING_REQUEST_PATH,
   PUBLIC_DEVICE_PAIRING_UI_BOOTSTRAP_MINT_PATH,
   PUBLIC_DEVICE_PAIRING_UI_BOOTSTRAP_PATH,
+  PUBLIC_HOST_ENROLLMENT_REQUESTS_PATH,
   PUBLIC_STATION_HANDSHAKE_PATH,
   PUBLIC_STATION_PROOF_PATH,
 } from '@kontourai/station-contracts/environment-security';
@@ -518,19 +519,8 @@ const PAIRING_SCOPE_DOMAIN_PREFIXES: readonly string[] = [
   '/api/feedback',
   '/api/insights',
   '/api/voice',
-  // VoltAgent's framework-owned HTTP/RPC surface. These mount after
-  // Station's routes during full-app composition, so they are classified by
-  // the same table before the runtime enumeration guard accepts startup.
-  '/tools',
-  '/workflows',
-  '/api/logs',
-  '/updates',
-  '/api/memory',
-  '/observability',
-  '/setup-observability',
-  '/triggers',
-  '/mcp',
-  '/a2a',
+  // Station's API reference (`openapi/runtime.ts`). #6654 removed the agent
+  // framework's own route groups; their paths are unmapped and refused.
   '/doc',
   '/ui',
 ];
@@ -1051,9 +1041,9 @@ export const PAIRING_SCOPE_ROUTE_TABLE: readonly PairingScopeRouteRule[] = [
       }),
     ),
   ]),
-  // VoltAgent's landing document is a concrete root endpoint, not a catch-all
-  // family. Keep it method-specific so an added root mutation remains
-  // unclassified until deliberately reviewed.
+  // Station's landing document (`station-landing-route.ts`) is a concrete
+  // root endpoint, not a catch-all family. Keep it method-specific so an
+  // added root mutation remains unclassified until deliberately reviewed.
   {
     id: '/:landing-read',
     method: 'GET',
@@ -3511,6 +3501,26 @@ export const EXTERNAL_SURFACE_CAPABILITY_TABLE: readonly ExternalSurfaceCapabili
       capability: 'public',
       reason:
         'direct-loopback launcher page carrying no credential; the capability arrives in its URL fragment',
+    },
+    {
+      id: 'public:host-enrollment-request',
+      transport: 'http',
+      method: 'POST',
+      prefix: PUBLIC_HOST_ENROLLMENT_REQUESTS_PATH,
+      match: 'exact',
+      capability: 'public',
+      reason:
+        'pinned-listener host enrollment: proves a single-use nonce in the owner-only Station home',
+    },
+    {
+      id: 'public:host-enrollment-complete',
+      transport: 'http',
+      method: 'POST',
+      prefix: `${PUBLIC_HOST_ENROLLMENT_REQUESTS_PATH}/:id/complete`,
+      match: 'exact',
+      capability: 'public',
+      reason:
+        'pinned-listener host enrollment: completes a reserved request against its challenge',
     },
     {
       id: 'public:pairing-ui-bootstrap-mint',

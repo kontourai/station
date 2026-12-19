@@ -1,0 +1,7 @@
+{
+  "revision": "ea3f77f6f756ea0f996207814a7e60911577092a",
+
+  "notes": [
+    {"path":"docs/guides/deployment-authentication.md","note":"Compared GuestTaskReply and the presence controller with the guest access table. Check access re-reads the room, Retry access handles a failed read, and the role alone never enables replies. Only an opted-in visible visit reports a typing boolean on focused edits. Blur, send and access loss clear the signal. Discussion links require the current shared task and do not send a message.","inputs":["docs/guides/deployment-authentication.md","src-ui/src/views/account/GuestTaskReply.tsx"]}
+  ]
+}

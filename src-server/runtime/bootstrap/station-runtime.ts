@@ -22,6 +22,7 @@ import type { HostConfiguredChatChannelAdapter } from '../../services/chat-apps/
 import { lanDiscoveryFor } from '../../services/connections/lan-discovery.js';
 import { lanListenersFor } from '../../services/connections/lan-listener.js';
 import { NativeSurfaceRegistry } from '../../services/connections/native-surface-registry.js';
+import { pinnedHostListenerFor } from '../../services/connections/pinned-host-listener.js';
 import type { RelayInvitationOwner } from '../../services/connections/relay-invitation-owner.js';
 import {
   commitAccountSharingAtBoot,
@@ -168,7 +169,7 @@ import {
   acquireStationHomeRuntimeLease,
   type StationHomeRuntimeLease,
 } from '@kontourai/station-shared/station-home-lifecycle';
-import { Agent, AgentRegistry, type Tool, VoltAgent } from '@voltagent/core';
+import { Agent, AgentRegistry, VoltAgent } from '@voltagent/core';
 import packageJson from '../../../package.json' with { type: 'json' };
 import { FileMemoryAdapter } from '../../adapters/file/memory-adapter.js';
 import type { UsageAggregator } from '../../analytics/usage-aggregator.js';
@@ -372,6 +373,7 @@ import { externalMcpWildcardRequiresConsent } from '../tools/tool-approval.js';
 import { isAutoApprovedExternalTool } from '../tools/tool-executor.js';
 import { composeLocalMedia } from './local-media-runtime.js';
 import type { StationHttpApp } from './station-http-app.js';
+import type { StationHttpServer } from './station-http-server.js';
 
 /**
  * The recovery Adapter accepts only Station runtime connection identities.
@@ -598,6 +600,7 @@ import { guardRuntimeGenerationTools } from '../tools/runtime-generation-tools.j
 import type {
   DispatchEvidenceSource,
   DispatchFleetRouting,
+  ITool,
   RuntimeContext,
 } from '../types.js';
 import {
@@ -777,6 +780,8 @@ export class StationRuntime {
     AgentHooksDeps['resolveUnattendedGrant']
   >;
   private voltAgent?: VoltAgent;
+  /** #6654: Station's API server; Station, not VoltAgent, stops it. */
+  private httpServer?: StationHttpServer;
   private mcpConfigs: Map<string, MCPConnection> = new Map();
   private readonly mcpCustody = new MCPLocalConnectionCustody();
   private mcpConnectionStatus: Map<
@@ -792,8 +797,8 @@ export class StationRuntime {
   private agentMetadataMap: Map<string, any> = new Map();
   private agentSpecs: Map<string, AgentSpec> = new Map(); // Cache agent specs
   private memoryAdapters: Map<string, FileMemoryAdapter> = new Map();
-  private agentTools: Map<string, Tool<any>[]> = new Map(); // Cache loaded tools per agent
-  private globalToolRegistry: Map<string, Tool<any>> = new Map(); // All unique tools by name
+  private agentTools: Map<string, ITool[]> = new Map(); // Cache loaded tools per agent
+  private globalToolRegistry: Map<string, ITool> = new Map(); // All unique tools by name
   private agentFixedTokens: Map<
     string,
     { systemPromptTokens: number; mcpServerTokens: number }
@@ -2365,6 +2370,24 @@ export class StationRuntime {
         });
         lanListenersFor(this.configLoader).setPreview(() =>
           lanListenerPreview.select({
+            enabled: () => true,
+            disabled: () => false,
+          }),
+        );
+        // #6019: the listener reads this at every check (every 5 s) and on
+        // every request, so turning the preview off closes it within one.
+        const pinnedLocalHostPreview = this.featurePreviews.bind({
+          id: 'pinned-local-host',
+          label: 'Private connection for the Station app',
+          description:
+            'Let the Station app and CLI on this computer connect over an encrypted local listener that proves it is this Station, and sign in by proving access to your Station home.',
+        });
+        const pinnedHostListener = pinnedHostListenerFor(this.configLoader);
+        pinnedHostListener.bindLog((message, detail) =>
+          this.logger.warn(message, detail),
+        );
+        pinnedHostListener.setPreview(() =>
+          pinnedLocalHostPreview.select({
             enabled: () => true,
             disabled: () => false,
           }),
@@ -5680,6 +5703,9 @@ export class StationRuntime {
           onVoltAgentCreated: (voltAgent) => {
             this.voltAgent = voltAgent;
           },
+          onHttpServerCreated: (server) => {
+            this.httpServer = server;
+          },
         }),
       );
       await this.kitLifecycleReady;
@@ -5873,6 +5899,10 @@ export class StationRuntime {
     ) {
       if (this.notificationService === notifications)
         this.notificationService = undefined;
+    }
+    const httpServer = this.httpServer;
+    if (await attempt(httpServer ? () => httpServer.stop() : undefined)) {
+      if (this.httpServer === httpServer) this.httpServer = undefined;
     }
     const voltAgent = this.voltAgent;
     await attempt(voltAgent ? () => voltAgent.shutdown() : undefined);
@@ -7080,6 +7110,20 @@ export class StationRuntime {
     return this.activeAgents.get(slug);
   }
 
+  /**
+   * #6019: where the pinned local listener is and which identity it proves,
+   * for the readiness line a supervising desktop app reads. Absent while the
+   * `pinned-local-host` preview is off or the listener is not up.
+   */
+  pinnedLocalHostEndpoint(): { tlsPort: number; pin: string } | undefined {
+    const listener = pinnedHostListenerFor(this.configLoader);
+    const tlsPort = listener.port();
+    const pin = listener.pin();
+    return tlsPort !== undefined && pin !== undefined
+      ? { tlsPort, pin }
+      : undefined;
+  }
+
   connectDesktopRestart(drain: () => void): void {
     if (!this.shutdownPromise) this.serverUpdate?.connectDesktop(drain);
   }
@@ -7417,6 +7461,7 @@ export class StationRuntime {
         },
         attachedSessionFollowService: this.attachedSessionFollowService,
         consoleBridgeService: this.consoleBridgeService,
+        httpServer: this.httpServer,
         voltAgent: this.voltAgent,
         mcpConfigs: this.mcpConfigs,
         retiredMcpConfigs: this.retiredMcpConfigs,
