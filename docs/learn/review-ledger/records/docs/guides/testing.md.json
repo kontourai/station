@@ -360,7 +360,9 @@
 
     "tests/helpers/journey-profile.ts",
 
-    "tests/helpers/station-shell-fixtures.ts"
+    "tests/helpers/station-shell-fixtures.ts",
+
+    "tests/helpers/layout-shift-summary.ts"
   ],
 
   "checks": [
