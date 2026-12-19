@@ -1024,7 +1024,7 @@ test.each([
   [390, 844],
 ] as const)(
   'at %ix%i a stack of notices never covers a dock bar’s controls, in any placement or height',
-  async (width) => {
+  async (width, _height) => {
     const { browser, page, errors } = await mount(width);
     try {
       await page.evaluate(() => window.raiseMany(8));
