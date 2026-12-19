@@ -347,7 +347,8 @@ catalog and hardened frame path remain authoritative. Local rendering is not
 app qualification.
 
 [ToolCallDisplay](../../src-ui/src/components/chat/ToolCallDisplay.tsx) mounts
-[TranscriptMCPApp](../../src-ui/src/components/chat/TranscriptMCPApp.tsx) beside a
+[TranscriptMCPApp](../../src-ui/src/components/chat/TranscriptMCPApp.tsx) through
+its [row](../../src-ui/src/components/chat/ToolCallRow.tsx) beside a
 completed, non-error MCP result with a stable tool-call ID. The
 [reference reader](../../src-ui/src/components/chat/mcp-app-tool-ref.ts) accepts
 canonical `server/tool` or explicit `server`/`originalName` identity, without
