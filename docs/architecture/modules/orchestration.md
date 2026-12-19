@@ -860,7 +860,9 @@ Sessions on removal or replacement. A process-local generation fences a late
 provider start; an independently Agent- or Project-authored server retains its
 separate credential. A Claude Session with an earlier coordinator credential
 starts a successor after re-designation.
-An engine that declares tool servers unsupported remains selectable and the
+An engine that cannot carry a coordinator's tool server (it declares tool
+servers unsupported, or takes only a chat's default Station tools:
+`deliversAuthoredToolServers`) remains selectable and the
 card and chat show the limitation; no host-wide Codex reload is used.
 
 **Composition and evidence.** The runtime mounts the routes and the wake in

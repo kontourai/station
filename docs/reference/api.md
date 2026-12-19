@@ -8635,7 +8635,9 @@ With a designation, GET and PUT also answer `delivery` (`CoordinatorDelivery`):
 turn boundary is still held, so the inbox would hold a wake indefinitely
 (#4051),
 `toolsPending` while the live Session started without the Station tools,
-`toolsUnavailable` when its engine declares tool servers unsupported,
+`toolsUnavailable` when its engine cannot carry a coordinator's tool server
+(it declares tool servers unsupported, or takes only a chat's default Station
+tools),
 `toolsRestarted` when the current Session was started to acquire them, and
 `engine` names its provider. A designation whose conversation the person can
 no longer read reads as none, and PUT replaces it without `replace`. Replacing
