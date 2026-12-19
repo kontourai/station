@@ -40,7 +40,9 @@ on a scene, which is dimmed behind them in dark mode. On a phone the scene is
 drawn taller and cropped around its subject, so it is not a thin strip along
 the bottom; a page’s rows there stand on a veil of the page color, lighter
 for a fainter scene, and the scene shows clear below them and on the new chat
-screen.
+screen. On a computer a page’s content column stands on the page color and
+the scene shows beside it. A dark scene’s stars show only in open sky, never
+behind the sidebar, the toolbar, a page’s content or the chat.
 With your own picture, Station puts your theme’s colors behind replies,
 inbox rows and chat details so a bright or dark patch stays clear of the
 text. You can still see the image between rows. Menus and sheets keep
