@@ -1,0 +1,7 @@
+{
+  "revision": "3e3c8fe87762e5060d079930bc7a2610e55287a7",
+
+  "notes": [
+    {"path":"docs/decisions/custom-appearance.md","note":"Checked the preview-bar section against keep-bar.ts: the bar now loads Station's DM Sans in its shadow root and draws the title and buttons with it, so River valley, Beacon coast, Moonlit dunes and an agent proposal stay whole at 390px and the 360px row stays one line. appearance-preview-bar.browser.test.ts serves that font and waits for it. The isolation claims (closed shadow root, literal colours, one row) are unchanged.","inputs":["docs/decisions/custom-appearance.md"]}
+  ]
+}
