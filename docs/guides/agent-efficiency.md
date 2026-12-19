@@ -415,7 +415,8 @@ Review. `POST /<run>/review` takes bindingDigest, resultDigest, verdict
 (`approve`/`reject`) and rationale. Approval completes the Task. Read the artifact again to obtain `review.id`. It still cannot
 publish: `POST /<run>/grant` separately pins bindingDigest, resultDigest, reviewId
 and publisherId for fifteen minutes. `POST /<run>/publish` consumes that grantId
-once. The trusted publisher opens a draft PR; ordinary checks, human review and
+once. Turning the preview off ends an unused grant, so grant again after turning
+it back on. The trusted publisher opens a draft PR; ordinary checks, human review and
 the normal landing policy still apply. Main moving requires new reviewable
 source; publication never silently rebases or overwrites a different branch.
 

@@ -11829,7 +11829,9 @@ requires the current operator in person and rejects agent/MCP and hosted calls.
 An operator read may inspect retained audit state after disabling the preview.
 Disabling, revoking, canceling, resolving and archiving remain maintenance;
 creation, enabling, review, grants and publication require the preview again
-inside their mutation authority. Responses are private/no-store.
+inside their mutation authority. A grant given before the preview was last
+turned off is refused, and the next scheduler tick revokes it. Responses are
+private/no-store.
 
 | Method | Suffix under `/api/isolated-repairs` | Behavior |
 | --- | --- | --- |

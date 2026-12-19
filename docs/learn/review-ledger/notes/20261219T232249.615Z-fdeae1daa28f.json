@@ -1,0 +1,7 @@
+{
+  "revision": "1843c432c7eaca4d84b21e8155f900af37cc9a86",
+
+  "notes": [
+    {"path":"docs/guides/agent-efficiency.md","note":"Repair publication: turning the preview off ends an unused grant; checked against the controller's grantCurrent fence and the off/on publication test.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md","src-server/services/automation/__tests__/repair-controller.test.ts","src-server/services/automation/repair-controller.ts"]}
+  ]
+}

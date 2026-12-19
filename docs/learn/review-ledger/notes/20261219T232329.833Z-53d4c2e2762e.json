@@ -1,0 +1,11 @@
+{
+  "revision": "1843c432c7eaca4d84b21e8155f900af37cc9a86",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Fixture now uses the real FeaturePreviewRegistry; two new tests cover a grant held across preview off/on. Existing citations of the caller fixture remain accurate.","inputs":["src-server/services/automation/__tests__/repair-controller.test.ts"]},
+
+    {"path":"docs/design/automations.md","note":"Fixture now uses the real FeaturePreviewRegistry; two new tests cover a grant held across preview off/on. Existing citations of the caller fixture remain accurate.","inputs":["src-server/services/automation/__tests__/repair-controller.test.ts"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Fixture now uses the real FeaturePreviewRegistry; two new tests cover a grant held across preview off/on. Existing citations of the caller fixture remain accurate.","inputs":["src-server/services/automation/__tests__/repair-controller.test.ts"]}
+  ]
+}

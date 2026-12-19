@@ -550,6 +550,149 @@ from January 15 to January 18. Still owed: a live off, on and off comparison
 of review and capture, frozen historical snapshots, and an owner decision on
 whether this becomes an operator setting.
 
+## GitHub automation Tasks stays in preview
+
+The December 19 review found no defect. With nothing running, a tick while the
+preview is off reads no ledger and starts nothing, and pending intents wait.
+With work in flight, the next tick interrupts a
+running Task's turn, records a `preview-disabled` revocation and ends a run
+that is waiting for an answer. Turn admission checks the rule's authority again
+before each automation turn, so a turn being prepared when the switch goes off
+is refused. The last fix on the action runtime was #6409 on December 13, so the
+earliest qualification date is January 12. The January 15 review stands.
+
+The [runtime tests](../../src-server/services/automation/__tests__/automation-actions-runtime.test.ts)
+“turning the actions preview off ends a waiting run on the next tick”,
+“actual engine-start capacity refusal retains one pending intent/Task and
+consumes no attempt until admitted” and “controller recovery enforces retained
+Automation authority before polling or tick even with the preview disabled”
+cover the disabled path. No test names an ordinary running Task, without steps,
+being interrupted when the switch goes off, and no live off, on and off
+comparison is recorded. The proposal is still a setting, because starting a
+Task spends provider credits beyond observing a source. That needs the owner's
+choice.
+
+## Isolated GitHub repairs stays in preview
+
+The December 19 review found that turning the preview off did not end a
+publication grant the operator had already given. A grant lasts 15 minutes, so
+turning the preview off and back on within that time let the operator publish
+the draft without granting again. Each grant is now tied to the preview choice
+it was given under. Publication refuses a grant from an earlier choice, and
+every tick revokes an unused grant the current choice no longer covers. The
+run goes back to review. A running repair already stopped within a second of
+the switch going off. The [next review](../../config/feature-previews/isolated-github-repairs.json)
+moves from January 15 to January 18.
+
+The [controller tests](../../src-server/services/automation/__tests__/repair-controller.test.ts)
+now use the real preview switch. “turning the preview off ends an unconsumed
+publication grant; turning it back on publishes nothing until the operator
+grants again” and “a grant held while the preview is off is revoked by the next
+tick, before it is turned back on” cover the change. “refuses authority result
+before a proposal or publication credential can exist” covers the switch going
+off during a run. Revocation, cancellation and audit stay available while the
+preview is off. The proposal is still a setting, with consent to publish kept separate.
+A live comparison with Docker and a real repository is still owed.
+
+## Project sharing setting stays in preview
+
+The December 19 review found no defect. While the preview is off, the operator
+routes refuse to read or change the setting and stage nothing. Approving a
+review opened before the switch went off is also refused. A choice that is
+already committed, or one set by deployment variables, keeps working, so
+turning the preview off signs no one out. The Settings section disappears
+while the preview is off.
+
+#6391 fixed the section on December 14 so that it waits for sign-in setup to
+finish saving after the restart. That makes January 13 the earliest
+qualification date, so the preview cannot graduate today. The January 15
+review stands. If no further fix lands, it can graduate then, with an enabled,
+graduated catalog entry so older clients keep showing the section.
+
+The [route tests](../../src-server/routes/system/__tests__/account-sharing-routes.test.ts)
+“with the Feature Preview off, both routes refuse with the preview envelope and
+nothing is staged” and “turning the Feature Preview off after review was
+requested refuses approval” cover the off path. The same file covers refusing
+members, deployment locks, supervised handoff and rollback. The
+[section tests](../../src-ui/src/views/settings/__tests__/AccountSharingSection.test.tsx)
+cover the hidden section and the server's refusal. A live supervised apply and
+rollback on an isolated Station is still owed.
+
+## Project supervision stays in preview
+
+The December 19 review found no defect. Supervision needs both this preview
+and Coordinator chat. With either off, the route refuses and reconciliation
+observes nothing. A wake already waiting in the coordinator's inbox is
+checked again when the inbox places it, so turning the preview off refuses it
+and nothing is sent. Turning the preview back on resumes active supervisions
+within their saved wake and stop limits. No fix has landed on supervision
+since it was introduced. The last change was #5932, a feature, on December 6.
+The January 15 review stands.
+
+The [runtime test](../../src-server/runtime/__tests__/context-efficiency-runtime.test.ts)
+“project supervision also needs the coordinator-session preview, and its route
+names that preview” covers the route and reconciliation with the preview off.
+The [controls test](../../src-ui/src/__tests__/ContextEfficiencyControls.test.tsx)
+“supervision is not offered while the coordinator-session preview is off”
+covers the interface. No test covers the inbox refusing a queued wake after
+the switch goes off. The proposal is still a separate opt-in under Coordinator
+chat, because each wake can spend credits. That needs the owner's choice.
+
+## Task collaboration stays in preview
+
+The December 19 review found no defect. The preview has no server gate. It
+controls audience review before sharing, member names, Agent profiles and team
+invitations in the interface. With it off, a member's name shows as Teammate
+and the invitation choice disappears. An invitation already open closes when
+the switch goes off. The sharing dialog then shares with one **Share Task**
+click, without the separate audience review. #6358 last fixed the gated sharing control on December 14.
+The January 15 review stands.
+
+The [composer test](../../src-ui/src/__tests__/TaskRoomComposer.test.tsx)
+“only the preview in a readable, writable Task offers team invitations” and the
+[conversation test](../../src-ui/src/__tests__/ProjectTaskRoomConversation.test.tsx)
+“reveals a member author name when Task collaboration is enabled” cover both
+states. Sharing across two devices and losing membership with the preview off
+are still owed.
+
+## Delegation grants stays in preview
+
+The December 19 review found no defect. While the preview is off, Station
+reads no grants. A new child inherits nothing, and a running child's next turn
+is refused with “Delegation grant expired or was revoked”. A turn already
+running finishes under the access it started with, as it does after an
+operator revokes the grant. The grants stay saved, so turning the preview back
+on restores them, including for children that are still running. #6652 changed
+the Codex sandbox that applies a grant's Git paths on December 18, which makes
+January 17 the earliest qualification date. The January 13 review stands.
+
+The [route test](../../src-server/routes/system/__tests__/delegation-grants.test.ts)
+“an operator can create and revoke a grant only with the preview enabled”
+covers the settings. The [confinement test](../../src-server/services/orchestration/__tests__/confinement-start.test.ts)
+“a standing full-access child cannot inherit again or send another turn after
+%s” covers revocation and a corrupt file, but not turning the preview off. No
+test drives a running child through that switch. The proposal is still an
+explicit setting, which needs the owner's choice.
+
+## Member passkeys stays in preview
+
+The December 19 review found no defect. Every passkey request checks the
+preview. While it is off, the sign-in page offers no passkey operations, each
+passkey route refuses, and saved passkeys stay stored but cannot sign in. A
+session that began with a passkey is an ordinary account session and lasts
+until it ends or is revoked. The last fix on this path was #4555 on November
+5. #4779 and #6358 later changed only button labels. The January 15 review
+stands.
+
+The [passkey test](../../src-server/services/identity/__tests__/local-account-passkeys.test.ts)
+“with the member-passkeys preview off nothing is offered or answered; the
+choice applies without a restart” covers off, on and off again. The
+[startup test](../../src-server/runtime/__tests__/runtime-cold-start-custom-agent.test.ts)
+“stored sharing passes the live member-passkey preview into the actual account
+provider” covers the live switch. The proposal is still a setting, because
+changing the sign-in hostname orphans passkeys. Enrollment and recovery on real
+platforms are still owed.
+
 ## Original December 16 assessment
 
 The tables below preserve the original January dates and proposals for
@@ -611,7 +754,7 @@ comparison. Use the current records linked above when scheduling reviews.
 | `pull-request-workspace` | 10 | Qualify | The pane adds search, side-by-side review and linking. #6422 changed check navigation. | Check phone and desktop layouts with feedback disabled and confirm old linked PRs reopen. |
 | `task-resume` | 12 | Qualify | Live missing-Task probe returned 404 off and 403 on, also after restart. It did not exercise an eligible Task. | Verify the 14-day boundary, refusal of canceled Tasks and operator-only access. |
 | `github-automation-actions` | 15 | Setting | Starting durable Tasks spends credits beyond the permission to observe a source. | Keep execution grants separate and verify that disabling dispatch stops matching rules. |
-| `isolated-github-repairs` | 15 | Setting | Docker repair runs and draft publication require distinct permissions. | Validate independent publication consent and audit, cleanup and cancellation after disablement. |
+| `isolated-github-repairs` | 18 (was 15) | Setting | Docker repair runs and draft publication require distinct permissions. | Validate independent publication consent and audit, cleanup and cancellation after disablement. |
 | `project-sharing-setting` | 15 | Qualify | Live operator read and update were refused off. On, the control exposed disabled sharing, rejected an unoffered origin and kept sharing disabled after restart. | Verify supervised apply and rollback, environment overrides and member refusal before removing the extra switch. |
 | `project-supervision` | 15 | Setting | Supervision requires Coordinator chat and can queue paid turns for Task checkpoints. | Keep a separate opt-in under Coordinator chat and verify wake limits and replay deduplication. |
 | `stale-project-checkout` | 15 | Qualify | Live Git comparison returned typed 404 off, 200 at 51 commits behind on and after restart, then 404 off. Local refs stayed unchanged. | Review #6258’s December 12 upstream pinning and warning changes, then verify shared-member refusal and older clients. |
