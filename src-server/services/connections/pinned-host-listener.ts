@@ -147,8 +147,12 @@ function carriesRefusedHeader(has: (name: string) => boolean): boolean {
   return REFUSED_HEADERS.some(has);
 }
 
+/** The voice socket path the pinned listener serves (#6019). */
+const PINNED_VOICE_SOCKET_PATH = '/api/voice/socket';
+
 export class PinnedHostListener {
   private previewSelected: () => boolean = () => false;
+  private voiceUpgrade?: TerminalUpgradeListener;
   private app?: PinnedHostApp;
   private identity?: HostIdentity;
   private requests?: HostEnrollmentRequests;
@@ -178,6 +182,14 @@ export class PinnedHostListener {
   }
 
   /** The preview's selector, read at every check and every request. */
+  /**
+   * Serves voice upgrades at {@link PINNED_VOICE_SOCKET_PATH}, so the Station
+   * app reaches voice over this listener too. Without one, that path is 404.
+   */
+  setVoiceUpgrade(upgrade: TerminalUpgradeListener | undefined): void {
+    this.voiceUpgrade = upgrade;
+  }
+
   setPreview(selected: () => boolean): void {
     this.previewSelected = selected;
     void this.reconcile();
@@ -385,7 +397,17 @@ export class PinnedHostListener {
         }
         const pinned = openPinnedHostScope(pin);
         socket.once('close', pinned.end);
+        const path = new URL(request.url ?? '/', 'https://127.0.0.1').pathname;
+        const voice = this.voiceUpgrade;
         pinned.run(() => {
+          // Voice has its own sessions; every other upgrade is the
+          // terminal gateway's to admit or refuse.
+          if (path === PINNED_VOICE_SOCKET_PATH) {
+            if (voice) voice(request, socket, head);
+            else
+              socket.end('HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n');
+            return;
+          }
           for (const listener of gateway) listener(request, socket, head);
         });
       };

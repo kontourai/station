@@ -7,6 +7,17 @@ export async function invokeTauri<T>(
   return invoke<T>(command, args);
 }
 
+/**
+ * The shell's IPC channel class, for the shell-owned socket relay
+ * (`pinnedSocket.ts`). `new` gives a channel a command can send messages on.
+ * It carries no authority: each command still decides what it admits.
+ */
+export function loadTauriChannel(): Promise<
+  typeof import('@tauri-apps/api/core').Channel
+> {
+  return import('@tauri-apps/api/core').then((core) => core.Channel);
+}
+
 /** Listen for a Tauri event; resolves to its unlisten function. */
 export async function listenTauri<T>(
   event: string,
