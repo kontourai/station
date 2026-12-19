@@ -38,6 +38,7 @@ import type { Logger } from '../utils/logger.js';
 
 /** An authenticated route that reports what the middleware decided. */
 export const PINNED_HOST_PROBE_PATH = '/api/auth/status';
+const RUNNING_TURNS_PATH = '/api/system/core-update/running-turns';
 
 const quiet = () => undefined;
 const logger: Logger = {
@@ -153,6 +154,15 @@ export async function startPinnedHostStation(options: {
           locality: principal?.locality ?? null,
           localOperator: isBoundRuntimeLocalOperator(c.req.raw),
           mayApprove: isBoundLocalGrantMintedOperator(c.req.raw),
+        });
+      });
+      // A stand-in for the running-turns read a restart makes, naming the
+      // credential that reached it in place of a turn's title.
+      (app as unknown as ProbeApp).get(RUNNING_TURNS_PATH, (c) => {
+        const principal = getRuntimeAuthenticatedRequestPrincipal(c.req.raw);
+        return c.json({
+          turns: [{ title: principal?.mintKind ?? null, engine: 'probe' }],
+          hiddenCount: 0,
         });
       });
       // The startup guard production runs: an unclassified route stops boot.

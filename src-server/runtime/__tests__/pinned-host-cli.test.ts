@@ -29,6 +29,8 @@ import {
   parseCoreArgs,
   resolveApiBaseDetailed,
 } from '../../../packages/cli/src/commands/core-api.js';
+import { pairSavedStation } from '../../../packages/cli/src/commands/environment.js';
+import { readRunningTurns } from '../../../packages/cli/src/commands/lifecycle.js';
 import { runOpenCommand } from '../../../packages/cli/src/commands/local-browser.js';
 import {
   getProfileCredentialStore,
@@ -256,6 +258,35 @@ describe('#6019 the CLI over the pinned local listener', () => {
       headers: { authorization: `Bearer ${custody.credential}` },
     });
     expect(plain.status).toBe(401);
+  });
+
+  test('a restart reads its running turns over the pinned listener with the CLI host credential', async () => {
+    const station = await startStation();
+    saveLocalStation(station);
+    expect((await probe(configureCli())).body?.mintKind).toBe('cli-host');
+
+    const report = await readRunningTurns({
+      serverPort: Number(new URL(station.plain).port),
+    });
+    expect(report?.turns).toEqual([{ title: 'cli-host', engine: 'probe' }]);
+  });
+
+  test('pairing again finds the CLI host enrollment without reading it', async () => {
+    const station = await startStation();
+    saveLocalStation(station);
+    expect((await probe(configureCli())).body?.mintKind).toBe('cli-host');
+    const lines: string[] = [];
+    const outcome = await pairSavedStation(
+      { endpoint: station.plain, name: 'kontour' },
+      {
+        stdout: (line) => void lines.push(line),
+        requestAccess: async () => {
+          throw new Error('pairing must not start');
+        },
+      },
+    );
+    expect(outcome).toMatchObject({ alreadyPaired: true });
+    expect(lines.join('\n')).toContain('Re-pair with --force');
   });
 
   test('re-authorizing replaces its own device instead of adding one', async () => {
