@@ -86,6 +86,7 @@ import {
   PUBLIC_DEVICE_PAIRING_REQUEST_PATH,
   PUBLIC_DEVICE_PAIRING_UI_BOOTSTRAP_MINT_PATH,
   PUBLIC_DEVICE_PAIRING_UI_BOOTSTRAP_PATH,
+  PUBLIC_HOST_ENROLLMENT_REQUESTS_PATH,
   PUBLIC_STATION_HANDSHAKE_PATH,
   PUBLIC_STATION_PROOF_PATH,
 } from '@kontourai/station-contracts/environment-security';
@@ -3500,6 +3501,26 @@ export const EXTERNAL_SURFACE_CAPABILITY_TABLE: readonly ExternalSurfaceCapabili
       capability: 'public',
       reason:
         'direct-loopback launcher page carrying no credential; the capability arrives in its URL fragment',
+    },
+    {
+      id: 'public:host-enrollment-request',
+      transport: 'http',
+      method: 'POST',
+      prefix: PUBLIC_HOST_ENROLLMENT_REQUESTS_PATH,
+      match: 'exact',
+      capability: 'public',
+      reason:
+        'pinned-listener host enrollment: proves a single-use nonce in the owner-only Station home',
+    },
+    {
+      id: 'public:host-enrollment-complete',
+      transport: 'http',
+      method: 'POST',
+      prefix: `${PUBLIC_HOST_ENROLLMENT_REQUESTS_PATH}/:id/complete`,
+      match: 'exact',
+      capability: 'public',
+      reason:
+        'pinned-listener host enrollment: completes a reserved request against its challenge',
     },
     {
       id: 'public:pairing-ui-bootstrap-mint',

@@ -16,10 +16,14 @@ import {
   type ChatUsageAccountBinding,
 } from './ChatUsageAccount';
 import { ChatContextMeter } from './ChatUsageContext';
-import { ContextCacheInspector } from './ContextCacheInspector';
 import { ConversationUsage } from './ConversationUsage';
 import { formatReportedCost, getContextWindowColor } from './utils';
 import './ContextPercentage.css';
+
+const loadContextCache = () =>
+  import('./ContextCacheInspector').then((module) => ({
+    default: module.ContextCacheInspector,
+  }));
 
 const loadUsageInventory = () =>
   import('./ChatUsageInventory').then((module) => ({
@@ -273,10 +277,11 @@ export function ChatDetailsUsage() {
         />
       )}
       {usage.source.showContextCache && scope && (
-        <ContextCacheInspector
-          apiBase={apiBase}
-          conversationId={conversationId}
-          requestScope={scope}
+        <LazyBoundary
+          load={loadContextCache}
+          componentProps={{ apiBase, conversationId, requestScope: scope }}
+          surface={{ id: 'context-cache', label: 'context and cache' }}
+          pending={<SkeletonList count={1} label="Reading context and cache" />}
         />
       )}
     </div>

@@ -28,6 +28,10 @@ vi.mock('@kontourai/station-sdk', () => ({
     data: [{ id: 'scoped-recall', enabled: scopedRecall }],
   }),
   useKnowledgeRootsQuery: () => rootsQuery,
+  useKnowledgeSourceCapabilitiesQuery: () => ({
+    data: { canManageSources: false },
+  }),
+  useCreateKnowledgeRootMutation: () => ({}),
   useConnectionsQuery: () => ({
     data: connectionsQueryData,
     refetch: vi.fn(),

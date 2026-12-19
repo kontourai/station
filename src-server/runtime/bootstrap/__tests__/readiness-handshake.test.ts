@@ -34,6 +34,26 @@ describe('readiness handshake', () => {
     });
   });
 
+  it('adds the pinned listener’s port and identity pin when there is one, and nothing otherwise', () => {
+    const pinned = { tlsPort: 51299, pin: 'p'.repeat(43) };
+    expect(
+      JSON.parse(formatReadinessHandshake(51234, '127.0.0.1', pinned)),
+    ).toEqual({
+      event: 'listening',
+      port: 51234,
+      host: '127.0.0.1',
+      tlsPort: 51299,
+      pin: pinned.pin,
+    });
+    const { chunks, stream } = captureStream();
+    writeReadinessHandshake(stream, 61000, '127.0.0.1', true, pinned);
+    expect(JSON.parse(chunks[0])).toMatchObject(pinned);
+    // A supervisor that compares the whole line keeps seeing three fields.
+    expect(
+      Object.keys(JSON.parse(formatReadinessHandshake(51234, '127.0.0.1'))),
+    ).toEqual(['event', 'port', 'host']);
+  });
+
   it('writes exactly one handshake line when enabled, echoing the bound port', () => {
     const { chunks, stream } = captureStream();
     writeReadinessHandshake(stream, 61000, '0.0.0.0', true);

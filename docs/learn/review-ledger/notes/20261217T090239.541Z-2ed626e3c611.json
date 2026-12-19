@@ -1,0 +1,147 @@
+{
+  "revision": "238e89f06f638700705ddbdbbee09c6f657f6803",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Added an inline Couldn't load Station chat settings error with Retry where the Station chat rows are hidden after a failed read; checked citing pages, none describe that row's offline state.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Added an inline Couldn't load Station chat settings error with Retry where the Station chat rows are hidden after a failed read; checked citing pages, none describe that row's offline state.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Added an inline Couldn't load Station chat settings error with Retry where the Station chat rows are hidden after a failed read; checked citing pages, none describe that row's offline state.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/reference/settings-deep-links.md","note":"Added an inline Couldn't load Station chat settings error with Retry where the Station chat rows are hidden after a failed read; checked citing pages, none describe that row's offline state.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Added an inline Couldn't load Station chat settings error with Retry where the Station chat rows are hidden after a failed read; checked citing pages, none describe that row's offline state.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"The Chat loading placeholder also reserves the chat header's place in the region bar; checked placement.md and other citing pages, their region-host claims still hold.","inputs":["src-ui/src/app-shell/RegionShells.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Added .chat-dock__header-reserve (the bar's reserved header height while Chat loads); checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/design/motion.md","note":"Added .chat-dock__header-reserve (the bar's reserved header height while Chat loads); checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/design/placement.md","note":"Added .chat-dock__header-reserve (the bar's reserved header height while Chat loads); checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/design/session-tape-replay.md","note":"Added .chat-dock__header-reserve (the bar's reserved header height while Chat loads); checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Added .chat-dock__header-reserve (the bar's reserved header height while Chat loads); checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/guides/connections.md","note":"Added .chat-dock__header-reserve (the bar's reserved header height while Chat loads); checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Added .chat-dock__header-reserve (the bar's reserved header height while Chat loads); checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Added .chat-dock__header-reserve (the bar's reserved header height while Chat loads); checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Added .chat-dock__header-reserve (the bar's reserved header height while Chat loads); checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/guides/theming.md","note":"Added .chat-dock__header-reserve (the bar's reserved header height while Chat loads); checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-compaction.png","note":"Added .chat-dock__header-reserve (the bar's reserved header height while Chat loads); checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-1440-dark.png","note":"Added .chat-dock__header-reserve (the bar's reserved header height while Chat loads); checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-1440-light.png","note":"Added .chat-dock__header-reserve (the bar's reserved header height while Chat loads); checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-390-dark.png","note":"Added .chat-dock__header-reserve (the bar's reserved header height while Chat loads); checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-390-light.png","note":"Added .chat-dock__header-reserve (the bar's reserved header height while Chat loads); checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-supervision.png","note":"Added .chat-dock__header-reserve (the bar's reserved header height while Chat loads); checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-usage.png","note":"Added .chat-dock__header-reserve (the bar's reserved header height while Chat loads); checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-working-configuration.png","note":"Added .chat-dock__header-reserve (the bar's reserved header height while Chat loads); checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-after-1440-light.png","note":"Added .chat-dock__header-reserve (the bar's reserved header height while Chat loads); checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-after-390-dark.png","note":"Added .chat-dock__header-reserve (the bar's reserved header height while Chat loads); checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-before-1440-light.png","note":"Added .chat-dock__header-reserve (the bar's reserved header height while Chat loads); checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-before-390-dark.png","note":"Added .chat-dock__header-reserve (the bar's reserved header height while Chat loads); checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"Added .chat-dock__header-reserve (the bar's reserved header height while Chat loads); checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"Added .chat-dock__header-reserve (the bar's reserved header height while Chat loads); checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Added .chat-dock__header-reserve (the bar's reserved header height while Chat loads); checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Added .chat-dock__header-reserve (the bar's reserved header height while Chat loads); checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/oauth-mcp-picker-comparison.png","note":"Added .chat-dock__header-reserve (the bar's reserved header height while Chat loads); checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/oauth-mcp-sign-in-comparison.png","note":"Added .chat-dock__header-reserve (the bar's reserved header height while Chat loads); checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-consent-sign-in.png","note":"Added .chat-dock__header-reserve (the bar's reserved header height while Chat loads); checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-other-browser-refused.png","note":"Added .chat-dock__header-reserve (the bar's reserved header height while Chat loads); checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-paired-after-sign-in.png","note":"Added .chat-dock__header-reserve (the bar's reserved header height while Chat loads); checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-paired-before-sign-in.png","note":"Added .chat-dock__header-reserve (the bar's reserved header height while Chat loads); checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Added .chat-dock__header-reserve (the bar's reserved header height while Chat loads); checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Added .chat-dock__header-reserve (the bar's reserved header height while Chat loads); checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Added .chat-dock__header-reserve (the bar's reserved header height while Chat loads); checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Added .chat-dock__header-reserve (the bar's reserved header height while Chat loads); checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/project-with-task.png","note":"Added .chat-dock__header-reserve (the bar's reserved header height while Chat loads); checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge-narrow.png","note":"Added .chat-dock__header-reserve (the bar's reserved header height while Chat loads); checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge.png","note":"Added .chat-dock__header-reserve (the bar's reserved header height while Chat loads); checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-1440-dark.png","note":"Added .chat-dock__header-reserve (the bar's reserved header height while Chat loads); checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-1440-light.png","note":"Added .chat-dock__header-reserve (the bar's reserved header height while Chat loads); checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-390-dark.png","note":"Added .chat-dock__header-reserve (the bar's reserved header height while Chat loads); checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-390-light.png","note":"Added .chat-dock__header-reserve (the bar's reserved header height while Chat loads); checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-1440-dark.png","note":"Added .chat-dock__header-reserve (the bar's reserved header height while Chat loads); checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-1440-light.png","note":"Added .chat-dock__header-reserve (the bar's reserved header height while Chat loads); checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-390-dark.png","note":"Added .chat-dock__header-reserve (the bar's reserved header height while Chat loads); checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-390-light.png","note":"Added .chat-dock__header-reserve (the bar's reserved header height while Chat loads); checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Added .chat-dock__header-reserve (the bar's reserved header height while Chat loads); checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-after-1440-light.png","note":"Added .chat-dock__header-reserve (the bar's reserved header height while Chat loads); checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-after-390-dark.png","note":"Added .chat-dock__header-reserve (the bar's reserved header height while Chat loads); checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-before-1440-light.png","note":"Added .chat-dock__header-reserve (the bar's reserved header height while Chat loads); checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-before-390-dark.png","note":"Added .chat-dock__header-reserve (the bar's reserved header height while Chat loads); checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-history-after-390-dark.png","note":"Added .chat-dock__header-reserve (the bar's reserved header height while Chat loads); checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-notes-after-390-light.png","note":"Added .chat-dock__header-reserve (the bar's reserved header height while Chat loads); checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Added .chat-dock__header-reserve (the bar's reserved header height while Chat loads); checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/patterns/backend.md","note":"Added .chat-dock__header-reserve (the bar's reserved header height while Chat loads); checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Added .chat-dock__header-reserve (the bar's reserved header height while Chat loads); checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Added .chat-dock__header-reserve (the bar's reserved header height while Chat loads); checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Added .chat-dock__header-reserve (the bar's reserved header height while Chat loads); checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/user/getting-started.md","note":"Added .chat-dock__header-reserve (the bar's reserved header height while Chat loads); checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"examples/knowledge-library/README.md","note":"Added .chat-dock__header-reserve (the bar's reserved header height while Chat loads); checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"src-desktop/icons/README.md","note":"Added .chat-dock__header-reserve (the bar's reserved header height while Chat loads); checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Offline Chat tests now assert the inline Station chat settings error and Retry; no citing page claim changes.","inputs":["src-ui/src/__tests__/settings-catalog-completeness.test.tsx"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Reworded the offline Settings sentence; agent-efficiency.md and feature-previews.md citations of settings.md still hold.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Reworded the offline Settings sentence; agent-efficiency.md and feature-previews.md citations of settings.md still hold.","inputs":["docs/user/settings.md"]}
+  ]
+}

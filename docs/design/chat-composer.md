@@ -142,7 +142,8 @@ word at the caret anywhere in the draft, including after an opening bracket or
 quote, but not inside a word such as an email address. `/` opens only for the
 message's first word, because a command runs as the whole message; with text
 after that word, choosing a command replaces the word and keeps the text.
-`#` is detected for pull request references but opens no menu yet. Moving the
+`#` opens a pull request menu only while the Pull request references
+preview is on (otherwise it stays text). Moving the
 caret out of the word closes its list, and a word longer than 256 characters
 is treated as pasted text. One
 [ranking rule](../../src-ui/src/components/AutocompleteSelector.tsx) orders commands and
@@ -154,6 +155,20 @@ take Arrow keys, Enter and Tab from the textarea (Enter that ends an IME
 composition stays with the IME), name the highlighted row through
 `aria-activedescendant`, keep it on the same item while results refresh and
 scroll it into view. A pointer press selects without moving focus.
+
+The [`#` menu](../../src-ui/src/components/chat/PullRequestReferenceMenu.tsx)
+belongs to the reply composer of a host chat in a Project. It lists the chat's
+linked pull requests first, then the repository's recent ones, each group
+ranked by the shared rule, at most 12 rows. 180 ms after typing stops, a
+number neither list has is looked up and other text of two or more
+characters is searched through the
+[references route](../../src-server/routes/pull-requests/pull-request-routes.ts).
+No repository, no provider, a refused read and the preview being off each
+show a sentence instead of an empty list. A choice becomes a `#123` chip
+whose token keeps the provider, host, repository, URL and title; sending
+expands it to a Markdown link. Choosing a pull request the chat does not link
+offers **Link** through the conversation link store, which the pull requests
+pane and Details read too.
 
 Child transcripts use the chat pane. Its title becomes an ancestor breadcrumb while the dock controls stay visible. Back, Escape and system Back return to the parent; each child keeps its own reader. Engine tool results join their recorded call IDs in the shared tool rows. Live child-work state refreshes the reader and stops polling when the child settles.
 A child reader names its parent above the transcript. A running engine child

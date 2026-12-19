@@ -5285,6 +5285,102 @@ describe('CodexAdapter', () => {
     ).rejects.toThrow(/codex session not found/i);
   });
 
+  test.each([
+    {
+      door: 'process exit',
+      tearDown: (handle: FakeCodexProcess) => handle.emit('exit', 1, null),
+      // Not asserted: this fixture's reap re-emits `exit` with code 0.
+      reason: undefined,
+    },
+    {
+      door: 'process error',
+      tearDown: (handle: FakeCodexProcess) =>
+        handle.emit('error', new Error('kill EPERM')),
+      reason: 'process-error',
+    },
+    {
+      door: 'stdin error',
+      tearDown: (handle: FakeCodexProcess) =>
+        handle.stdin.emit('error', new Error('write EPIPE')),
+      reason: 'process-error',
+    },
+  ])(
+    'unexpected teardown ($door) settles a pending approval with request.resolved before session.exited (#776)',
+    async ({ tearDown, reason }) => {
+      const handle = new FakeCodexProcess();
+      processHandle = handle;
+      const adapter = new CodexAdapter({
+        processFactory: () => handle,
+      });
+      const iterator = adapter.streamEvents()[Symbol.asyncIterator]();
+      const threadId = 'thread-teardown-approval';
+
+      const sessionPromise = adapter.startSession({
+        provider: 'codex',
+        threadId,
+        cwd: '/tmp/project',
+      });
+      await flushIo();
+      writeServerMessage(adapter, threadId, {
+        id: '1',
+        result: {
+          userAgent: 'test',
+          codexHome: '/tmp/.codex',
+          platformFamily: 'unix',
+          platformOs: 'linux',
+        },
+      });
+      await flushIo();
+      writeServerMessage(adapter, threadId, {
+        id: '2',
+        result: { thread: { id: 'codex-thread-teardown-approval' } },
+      });
+      await withTimeout(sessionPromise, 'startSession teardown-approval');
+      await nextEvent(iterator, 'session.started');
+      await nextEvent(iterator, 'session.configured');
+
+      writeServerMessage(adapter, threadId, {
+        id: 'approval-teardown-1',
+        method: 'item/permissions/requestApproval',
+        params: {
+          threadId: 'codex-thread-teardown-approval',
+          turnId: 'turn-1',
+          itemId: 'perm-1',
+          reason: 'Needs network access',
+          permissions: { network: { enabled: true }, fileSystem: null },
+        },
+      });
+      await flushIo();
+      const opened = await nextEvent(iterator, 'request.opened');
+      expect(opened.method).toBe('request.opened');
+
+      tearDown(handle);
+
+      const seen: any[] = [];
+      for (;;) {
+        const event = await nextEvent(iterator, `teardown events (${reason})`);
+        seen.push(event);
+        if (event.method === 'session.exited') break;
+      }
+      const methods = seen.map((event) => event.method);
+      const resolvedIndex = methods.indexOf('request.resolved');
+      expect(resolvedIndex).toBeGreaterThanOrEqual(0);
+      expect(resolvedIndex).toBeLessThan(methods.indexOf('session.exited'));
+      expect(seen[resolvedIndex]).toMatchObject({
+        requestId: opened.requestId,
+        status: 'cancelled',
+      });
+      expect(seen.at(-1)).toMatchObject({
+        sessionId: threadId,
+        ...(reason ? { reason } : {}),
+      });
+      // Exactly one settle for the request.
+      expect(methods.filter((method) => method === 'request.resolved')).toEqual(
+        ['request.resolved'],
+      );
+    },
+  );
+
   test('stopAll rejects pending RPC promises and settles pending approvals across sessions', async () => {
     const processA = new FakeCodexProcess();
     const processB = new FakeCodexProcess();

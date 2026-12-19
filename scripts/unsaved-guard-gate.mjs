@@ -133,6 +133,7 @@ export const KNOWN_DIRTY_STATE_EDITORS = [
   'src-ui/src/views/personal-board/PersonalBoardWorkspace.tsx',
   'src-ui/src/views/apps/AppDetailsDialog.tsx',
   'src-ui/src/views/ProjectSettingsView.tsx',
+  'src-ui/src/views/project-settings/SharedTaskAgentSetup.tsx',
   'src-ui/src/views/SkillsView.tsx',
   'src-ui/src/views/IntegrationsView.tsx',
   'src-ui/src/views/agent-editor/useAgentsViewModel.ts',

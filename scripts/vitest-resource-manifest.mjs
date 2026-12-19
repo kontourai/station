@@ -66,6 +66,10 @@ export const PROCESS_EXCLUSIVE_VITEST_FILES = Object.freeze([
   // The complete 1,200-thread seed/read/equivalence case owns its original
   // 10-second product-law bound in a fresh file/process lifecycle.
   'src-server/services/orchestration/__tests__/event-store-batched-projection.large.test.ts',
+  // #4492: the usage tree's default 5,000-observation bound, seeded and read
+  // through a real EventStore under a 120-second guard. It exceeded the
+  // ordinary lane's 30-second budget on a loaded hosted runner.
+  'src-server/services/orchestration/__tests__/thread-usage-tree.large.test.ts',
   // EventStore owns a high-cardinality SQLite fixture whose large replay and
   // backfill assertions are scheduler-sensitive under the two-worker pool.
   'src-server/services/orchestration/__tests__/event-store.test.ts',
@@ -195,6 +199,11 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // Runs the bundled Claude engine for one stub-answered turn per case,
   // against a loopback stand-in for the Messages API; no wall-clock assertion.
   'src-server/providers/__tests__/claude-adapter-instruction-files.process.test.ts',
+  // #4820: boots the real server entrypoint once against an isolated home whose
+  // orchestration store the test holds locked, and waits for its ordinary
+  // startup-failure exit. The 120 s bound only stops a hung boot; it is not a
+  // timing assertion.
+  'src-server/__tests__/runtime-construction-startup-failure.process.test.ts',
   // #4852 review: one short-lived tsx child commits a Project-room file in a
   // second Project on the same home while the parent releases a deleted
   // message's files; no wall-clock assertion.
@@ -1443,7 +1452,8 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'src-server/domain/__tests__/config-loader-app-watch.test.ts',
   'src-server/domain/__tests__/config-loader-app.test.ts',
   // Exercises the home-schema gate in a fresh process so module-level
-  // initialization cannot mask a cold-start failure.
+  // initialization cannot mask a cold-start failure, and holds the real
+  // home-schema lock in a child while the registry load waits (#5842).
   'src-server/domain/__tests__/agent-registry.test.ts',
   'src-server/providers/__tests__/codex-adapter.test.ts',
   // station#2802: drives real `git` through execFileSync against throwaway

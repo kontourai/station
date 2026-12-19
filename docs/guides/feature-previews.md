@@ -59,6 +59,16 @@ Before promotion, verify busy and idle turns, cancellation, policy refusal, offl
 signed builds across supported desktop platforms. See the
 [managed host guide](desktop-build.md#app-only-host-download-preview).
 
+**Desktop input activity (preview)** is owned by the desktop maintainers.
+Review by 2027-03-17. It starts off. A supporting app such as Meeting Notes
+can offer **Watch for meetings** in Capture. Each session requires confirmation
+in the main Station window. The [native adapter](../design/native-capabilities.md#desktop-input-activity)
+checks input activity about every two seconds while watching, including when
+the user leaves the pane. Turning off the switch, unloading the app, changing
+Station or quitting ends the watch. No background service is installed. Before
+promotion, verify consent, revocation, missed and false reminders, notification
+delivery and resource use on signed macOS, Windows and Linux builds.
+
 ## Bind the real consumer
 
 The [registry](../../src-server/services/feature-previews/feature-preview-registry.ts)
@@ -174,8 +184,11 @@ work omitted. Document and test that fallback explicitly. A direct request
 for the preview-only capability receives a refusal rather than empty success.
 
 For example, [Shared Task presence](../reference/api.md#shared-task-presence)
-adds optional hints to an existing history stream. With the preview off,
-ordinary Brief and Chat updates continue without a roster or renewal timer.
+adds optional hints to an existing history stream. Guests choose whether
+to show a label and, separately, whether to share typing while replying.
+Clients without typing support still receive the original roster. With the
+preview off, ordinary Brief and Chat updates continue without a roster,
+typing indicator or renewal timer.
 A direct GET or POST to the presence route returns the disabled response.
 The [route tests](../../src-server/routes/projects/__tests__/shared-task-presence.test.ts)
 check both paths and the removal of a queued hint after access changes.

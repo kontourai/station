@@ -1,0 +1,35 @@
+{
+  "revision": "487afbc81dce196ce199896373c98b8adf17aa0b",
+
+  "notes": [
+    {"path":"README.md","note":"Checked browser enrollment, the revised guest management note and independent role and Device checks. The guest sees the label used by the operator. The note grants nothing and does not alter pairing, project scope or account creation.","inputs":["README.md","docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked browser enrollment, the revised guest management note and independent role and Device checks. The guest sees the label used by the operator. The note grants nothing and does not alter pairing, project scope or account creation.","inputs":["docs/guides/integrating-station.md","docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Checked browser enrollment, the revised guest management note and independent role and Device checks. The guest sees the label used by the operator. The note grants nothing and does not alter pairing, project scope or account creation.","inputs":["docs/guides/local-collaboration-lab.md","src-ui/src/views/account/GuestProjectAccessView.tsx"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked browser enrollment, the revised guest management note and independent role and Device checks. The guest sees the label used by the operator. The note grants nothing and does not alter pairing, project scope or account creation.","inputs":["docs/guides/machine-relationships.md","src-ui/src/views/account/GuestProjectAccessView.tsx"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked browser enrollment, the revised guest management note and independent role and Device checks. The guest sees the label used by the operator. The note grants nothing and does not alter pairing, project scope or account creation.","inputs":["docs/security/remote-access-threat-model.md","src-ui/src/views/account/GuestProjectAccessView.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked browser enrollment, the revised guest management note and independent role and Device checks. The guest sees the label used by the operator. The note grants nothing and does not alter pairing, project scope or account creation.","inputs":["docs/user/getting-started.md","docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked invitation summaries against room editing, Task Brief read-only access, independent compute permission and operator browser review. Manual and automatic copy both flag local links. Reopening rechecks access.","inputs":["docs/guides/deployment-authentication.md","src-ui/src/components/people/InvitationAccess.tsx","src-ui/src/components/people/__tests__/InviteFlow.test.tsx","src-ui/src/views/account/GuestProjectAccessView.tsx","src-ui/src/views/account/GuestReviewLink.tsx","src-ui/src/views/project-settings/__tests__/AccessSection.test.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked invitation summaries against room editing, Task Brief read-only access, independent compute permission and operator browser review. Manual and automatic copy both flag local links. Reopening rechecks access.","inputs":["docs/user/settings.md","src-ui/src/views/account/GuestAnswerReview.tsx","src-ui/src/views/account/__tests__/GuestTaskAgent.test.tsx","src-ui/src/views/project-settings/SharedTaskAgentSetup.tsx"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Reviewed Latest navigation, draft guards, model reselection and retained Agent setup. Jumping requires an explicit action. The guest must reselect after a changed definition, and setting up again creates a distinct Agent. Shared model authority and execution boundaries stay unchanged.","inputs":["docs/design/task-room-agent-requests.md","src-ui/src/views/account/GuestAnswerReview.tsx","src-ui/src/views/account/__tests__/GuestTaskAgent.test.tsx"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Reviewed Latest navigation, draft guards, model reselection and retained Agent setup. Jumping requires an explicit action. The guest must reselect after a changed definition, and setting up again creates a distinct Agent. Shared model authority and execution boundaries stay unchanged.","inputs":["docs/guides/agent-configuration.md","src-ui/src/views/account/GuestAgentAnswers.tsx","src-ui/src/views/account/GuestAnswerReview.tsx","src-ui/src/views/account/GuestTaskAgent.tsx","src-ui/src/views/project-settings/SharedTaskAgentSetup.tsx"]},
+
+    {"path":"docs/plans/agent-identity-supported-surface-inventory.md","note":"Reviewed Latest navigation, draft guards, model reselection and retained Agent setup. Jumping requires an explicit action. The guest must reselect after a changed definition, and setting up again creates a distinct Agent. Shared model authority and execution boundaries stay unchanged.","inputs":["docs/plans/agent-identity-supported-surface-inventory.md","docs/guides/agent-configuration.md"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed mounted guest and operator controls, the revised admin check and the publication picker. The new selection control uses the exact existing reference, the copy action rechecks thread access and the setup control uses the existing create API. No change to routes or wire shapes.","inputs":["docs/reference/api.md","src-ui/src/views/project-settings/SharedTaskAgentSetup.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed mounted guest and operator controls, the revised admin check and the publication picker. The new selection control uses the exact existing reference, the copy action rechecks thread access and the setup control uses the existing create API. No change to routes or wire shapes.","inputs":["docs/reference/sdk.md","src-ui/src/views/account/GuestAnswerReview.tsx","src-ui/src/views/account/GuestProjectAccessView.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Reviewed mounted guest and operator controls, the revised admin check and the publication picker. The new selection control uses the exact existing reference, the copy action rechecks thread access and the setup control uses the existing create API. No change to routes or wire shapes.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-ui/src/views/account/GuestAgentAnswers.tsx","src-ui/src/views/account/GuestAnswerReview.tsx","src-ui/src/views/account/GuestTaskAgent.tsx","src-ui/src/views/account/__tests__/GuestTaskAgent.test.tsx","src-ui/src/views/project-settings/SharedTaskAgentSetup.tsx"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Checked the access-panel invitation against the browser approval instructions. The Project admin summary now names the operator as the person who approves browsers. No enrollment or passkey authority changed.","inputs":["docs/guides/operator-passkeys.md","src-ui/src/views/project-settings/__tests__/AccessSection.test.tsx"]}
+  ]
+}

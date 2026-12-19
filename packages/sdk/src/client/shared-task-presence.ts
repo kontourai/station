@@ -27,6 +27,16 @@ const expected = z
   .strict();
 const command = z.union([
   z
+    .object({
+      command: z.literal('typing'),
+      generation: uuid,
+      visitId: uuid,
+      leaseId: uuid,
+      typing: z.boolean(),
+      sequence: z.number().int().positive().safe(),
+    })
+    .strict(),
+  z
     .object({ command: z.literal('show'), generation: uuid, visitId: uuid })
     .strict(),
   z
@@ -44,8 +54,15 @@ const projection = z
     generation: uuid,
     shareId: uuid,
     canPublish: z.boolean(),
+    canType: z.literal(true).optional(),
     selfLabel: label.optional(),
-    people: z.array(z.object({ key: uuid, label }).strict()).max(32),
+    people: z
+      .array(
+        z
+          .object({ key: uuid, label, typing: z.literal(true).optional() })
+          .strict(),
+      )
+      .max(32),
     leaseId: uuid.optional(),
   })
   .strict();
@@ -79,7 +96,7 @@ async function request(
   const task = encodeURIComponent(shared.task.id);
   const url = `${apiBase}/api/projects/${slug}/shared-work/${task}/presence?share=${shareId}`;
   const init = {
-    headers,
+    headers: { ...headers, 'X-Station-Typing': '1' },
     signal: options.signal,
     authentication: 'omit' as const,
     redirect: 'error' as const,
@@ -94,14 +111,18 @@ async function request(
   );
   if (!parsed.success) throw new Error('Invalid shared Task presence');
   const view = parsed.data;
-  const publishing = action?.command === 'show' || action?.command === 'renew';
+  const publishing = !!action && action.command !== 'hide';
   if (
     view.shareId !== shareId ||
     (action && view.generation !== action.generation) ||
     view.canPublish !== !!view.selfLabel ||
+    (view.canType && !view.canPublish) ||
     !!view.leaseId !== publishing ||
     (publishing && !view.canPublish) ||
-    (action?.command === 'renew' && action.leaseId !== view.leaseId) ||
+    (action?.command === 'typing' && !view.canType) ||
+    (publishing &&
+      action.command !== 'show' &&
+      action.leaseId !== view.leaseId) ||
     new Set(view.people.map((person) => person.key)).size !==
       view.people.length ||
     new Set(view.people.map((person) => person.label)).size !==

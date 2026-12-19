@@ -13,7 +13,9 @@ import { createProjectTaskRoomRoutes } from '../../routes/orchestration/project-
 import {
   classifyDirectDeviceActivityPeer,
   getRuntimeAuthenticatedRequestPrincipal,
+  logRuntimeSecurityAudit,
   type RuntimeDeviceActivityClassifierContext,
+  type RuntimeSecurityAuditRecord,
   resolveClientOriginForRequest,
 } from '../../security/runtime-request-security.js';
 import type { EventBus } from '../../services/orchestration/event-bus.js';
@@ -1400,6 +1402,118 @@ describe('station#2051: credentialed loopback boundary', () => {
         routeLabel: 'api/notifications',
       }),
     );
+  });
+
+  describe('#2396: a path no route serves is not reported as a missing table entry', () => {
+    const sinkLogger = () => ({
+      debug: vi.fn(),
+      warn: vi.fn(),
+      error: vi.fn(),
+    });
+    const unmapped = (records: AuditRecord[]) =>
+      records.filter((record) => record.reason === 'route_scope_unmapped');
+
+    it('a probe of a non-existent path is refused, audited as unmounted, and logged at debug', async () => {
+      const { request, auditRecords } = createHarness();
+
+      const response = await request('/api/health', {}, '100.96.12.7');
+
+      expect(response.status).toBe(403);
+      await expect(response.json()).resolves.toEqual({
+        error: { code: 'insufficient_scope' },
+      });
+      expect(unmapped(auditRecords)).toEqual([
+        expect.objectContaining({
+          method: 'GET',
+          path: '/api/health',
+          routeMounted: false,
+        }),
+      ]);
+      const logger = sinkLogger();
+      for (const record of auditRecords)
+        logRuntimeSecurityAudit(
+          logger,
+          record as unknown as RuntimeSecurityAuditRecord,
+        );
+      expect(logger.error).not.toHaveBeenCalled();
+      expect(logger.debug).toHaveBeenCalledWith(
+        'Request refused: no route serves this path',
+        expect.objectContaining({ path: '/api/health' }),
+      );
+    });
+
+    it('a mounted route missing its table entry stays a loud error', async () => {
+      const onReached = vi.fn();
+      const { request, auditRecords } = createHarness({
+        extraRoutes: [
+          { method: 'GET', path: '/unmapped/:id/detail', onReached },
+        ],
+      });
+
+      const response = await request('/unmapped/abc/detail', {}, '127.0.0.1');
+
+      expect(response.status).toBe(403);
+      expect(onReached).not.toHaveBeenCalled();
+      expect(unmapped(auditRecords)).toEqual([
+        expect.objectContaining({
+          path: '/unmapped/abc/detail',
+          routeMounted: true,
+        }),
+      ]);
+      const logger = sinkLogger();
+      for (const record of auditRecords)
+        logRuntimeSecurityAudit(
+          logger,
+          record as unknown as RuntimeSecurityAuditRecord,
+        );
+      expect(logger.debug).not.toHaveBeenCalled();
+      expect(logger.error).toHaveBeenCalledWith(
+        'Route missing pairing-scope table entry',
+        expect.objectContaining({ path: '/unmapped/abc/detail' }),
+      );
+    });
+
+    it('a preflight is judged by the method it asks for', async () => {
+      const { request, auditRecords } = createHarness({
+        extraRoutes: [{ method: 'POST', path: '/unmapped-post-only' }],
+      });
+      const preflight = (method: string) =>
+        request(
+          '/unmapped-post-only',
+          {
+            method: 'OPTIONS',
+            headers: {
+              Origin: ALLOWED_ORIGIN,
+              'Access-Control-Request-Method': method,
+            },
+          },
+          '100.96.12.7',
+        );
+
+      expect((await preflight('POST')).status).toBe(403);
+      expect((await preflight('DELETE')).status).toBe(403);
+      expect(
+        unmapped(auditRecords).map((record) => record.routeMounted),
+      ).toEqual([true, false]);
+    });
+
+    it('a record that cannot say whether its route is mounted stays an error', () => {
+      const logger = sinkLogger();
+      logRuntimeSecurityAudit(logger, {
+        event: 'station.auth.failure',
+        outcome: 'denied',
+        reason: 'route_scope_unmapped',
+        method: 'GET',
+        path: '/x',
+        routeLabel: '*',
+        routeClass: 'protected',
+        peerClass: 'loopback',
+        transport: 'http',
+        timestamp: 0,
+      } as RuntimeSecurityAuditRecord);
+      expect(logger.error).toHaveBeenCalledOnce();
+      expect(logger.debug).not.toHaveBeenCalled();
+    });
   });
 
   it('denies a nonstandard method registered through Hono app.all before dispatch', async () => {

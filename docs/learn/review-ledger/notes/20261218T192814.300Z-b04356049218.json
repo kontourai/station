@@ -1,0 +1,7 @@
+{
+  "revision": "0358a0844977f6fb083eaa06ac084788c9f0b79e",
+
+  "notes": [
+    {"path":"packages/monument/CONTEXT.md","note":"run-ci-fast.mjs now runs scripts/state-primitives-ratchet.mjs as an early step and refuses a missing early script as infrastructure failure. monument-import-boundary:gate is still in FAST_STATIC_COMMANDS, so the claim that the gate runs in ci:fast and verify:static holds.","inputs":["packages/monument/CONTEXT.md","scripts/run-ci-fast.mjs"]}
+  ]
+}

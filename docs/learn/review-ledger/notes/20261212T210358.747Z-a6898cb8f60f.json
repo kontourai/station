@@ -1,0 +1,19 @@
+{
+  "revision": "1243a38639955463dcda90cfa812136ead11acda",
+
+  "notes": [
+    {"path":"docs/design/task-room-agent-requests.md","note":"Reviewed the compact empty history, the shared Turn off control, and mounted tests for a list becoming empty. The existing unsaved-change guard remains in place. Request permissions, model selection and activation responses are unchanged.","inputs":["docs/design/task-room-agent-requests.md","src-ui/src/views/account/__tests__/GuestTaskAgent.test.tsx"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Reviewed the compact empty history, the shared Turn off control, and mounted tests for a list becoming empty. The existing unsaved-change guard remains in place. Request permissions, model selection and activation responses are unchanged.","inputs":["docs/guides/agent-configuration.md","src-ui/src/views/account/GuestTaskAgent.tsx","src-ui/src/views/project-settings/SharedTaskAgentSetup.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the compact empty history, the shared Turn off control, and mounted tests for a list becoming empty. The existing unsaved-change guard remains in place. Request permissions, model selection and activation responses are unchanged.","inputs":["docs/reference/api.md","src-ui/src/views/project-settings/SharedTaskAgentSetup.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Reviewed the compact empty history, the shared Turn off control, and mounted tests for a list becoming empty. The existing unsaved-change guard remains in place. Request permissions, model selection and activation responses are unchanged.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-ui/src/views/account/GuestTaskAgent.tsx","src-ui/src/views/account/__tests__/GuestTaskAgent.test.tsx","src-ui/src/views/project-settings/SharedTaskAgentSetup.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Reviewed the compact empty history, the shared Turn off control, and mounted tests for a list becoming empty. The existing unsaved-change guard remains in place. Request permissions, model selection and activation responses are unchanged.","inputs":["docs/user/settings.md","src-ui/src/views/account/__tests__/GuestTaskAgent.test.tsx","src-ui/src/views/project-settings/SharedTaskAgentSetup.tsx"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Verified the model picker uses useUnsavedGuard and its cancel path presents the discard decision. Registered the editor with the existing guard check. Covered by the model setup tests and the gate suite.","inputs":["docs/patterns/frontend.md","scripts/unsaved-guard-gate.mjs"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Rechecked Project Room channel and note editing against ProjectRoomService and the invitation role summary. The short edit label excludes Task briefs and keeps compute access separate.","inputs":["docs/guides/deployment-authentication.md","src-ui/src/components/people/InvitationAccess.tsx","src-ui/src/components/people/__tests__/InviteFlow.test.tsx"]}
+  ]
+}

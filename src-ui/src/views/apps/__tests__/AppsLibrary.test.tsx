@@ -174,7 +174,7 @@ test('creates a named Board at a free address and opens it after the form closes
   });
   denied = true;
   fireEvent.click(screen.getByRole('button', { name: 'Create Board' }));
-  await screen.findByText(/Station didn't accept this message/);
+  await screen.findByText(/Station refused to create the board\./);
   expect(screen.queryByText(/Private backend diagnostic/)).toBeNull();
   expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe(
     'Daily',
@@ -208,7 +208,7 @@ test('edits metadata without replacing the layout config or changing its address
   });
   denied = true;
   fireEvent.click(screen.getByRole('button', { name: 'Save details' }));
-  await screen.findByText(/Station didn't accept this message/);
+  await screen.findByText(/Station refused to save the app details\./);
   expect(screen.queryByText(/Private backend diagnostic/)).toBeNull();
   expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe(
     'Release desk',
@@ -239,7 +239,7 @@ test('requires deletion confirmation and retains the Board when authority refuse
   );
   expect(requests.some((entry) => entry.method === 'DELETE')).toBe(false);
   fireEvent.click(screen.getByRole('button', { name: 'Delete Board' }));
-  await screen.findByText("Station didn't accept this message.");
+  await screen.findByText('Station refused to delete the board.');
   expect(screen.queryByText(/Private backend diagnostic/)).toBeNull();
   expect(boards.some((board) => board.slug === 'daily')).toBe(true);
   denied = false;

@@ -14,16 +14,23 @@ interface Visit {
   visitId: string;
   leaseId?: string;
   confirmed?: boolean;
+  sequence: number;
+  wantsTyping: boolean;
+  onTyping?: (typing: boolean) => void;
 }
 
 export type GuestPresenceView = {
   roster: ProjectSharedTaskPresence;
   visible: boolean;
   pending?: 'show' | 'hide';
-  show: () => void;
+  show: (typing?: boolean) => void;
+  setTyping: (enabled: boolean) => void;
+  onTyping?: (typing: boolean) => void;
   hide: () => void;
 };
 
+const typingMs = 2500;
+const typingExpiryMs = 5000;
 const renewalMs = 10_000;
 const freshnessMs = 25_000;
 
@@ -46,6 +53,7 @@ export function observeGuestPresence(
   let dirty = false;
   let renewal: ReturnType<typeof setTimeout> | undefined;
   let expiry: ReturnType<typeof setTimeout> | undefined;
+  let typingExpiry: ReturnType<typeof setTimeout> | undefined;
 
   function current(signal: AbortSignal) {
     return active && !hidden && !offline && !document.hidden && !signal.aborted;
@@ -61,7 +69,22 @@ export function observeGuestPresence(
       roster,
       visible: hiding || !!visit?.confirmed,
       pending: hiding ? 'hide' : visit && !visit.confirmed ? 'show' : undefined,
-      show: () => {
+      onTyping: visit?.onTyping,
+      setTyping: (enabled) => {
+        if (
+          !current(reviewedSignal) ||
+          hiding ||
+          !visit?.confirmed ||
+          visit !== reviewedVisit ||
+          roster?.generation !== reviewed.generation ||
+          !roster.canType ||
+          !reviewed.canType
+        )
+          return;
+        configureTyping(visit, enabled);
+        update();
+      },
+      show: (typing = false) => {
         if (
           visit ||
           hiding ||
@@ -74,6 +97,9 @@ export function observeGuestPresence(
         visit = {
           generation: reviewed.generation,
           visitId: randomCorrelationId(),
+          sequence: 0,
+          wantsTyping:
+            typing === true && !!reviewed.canType && !!roster.canType,
         };
         update();
         void publish(visit, cycle.signal);
@@ -91,6 +117,7 @@ export function observeGuestPresence(
         const prior = visit;
         clearTimeout(renewal);
         visit = undefined;
+        prior.onTyping?.(false);
         hiding = true;
         update();
         void withdraw(prior)
@@ -104,6 +131,82 @@ export function observeGuestPresence(
           });
       },
     });
+  }
+
+  // One callback per grant so roster refreshes never interrupt the composer.
+  // Only a boolean crosses this boundary, never text or cursor positions.
+  function configureTyping(attempt: Visit, enabled: boolean) {
+    attempt.wantsTyping = enabled;
+    if (!enabled) {
+      attempt.onTyping?.(false);
+      attempt.onTyping = undefined;
+      return;
+    }
+    if (attempt.onTyping || !attempt.confirmed || !attempt.leaseId) return;
+    const { signal } = cycle;
+    let idle: ReturnType<typeof setTimeout> | undefined;
+    let pulse: ReturnType<typeof setTimeout> | undefined;
+    let lastEdit = 0;
+    const available = () =>
+      visit === attempt &&
+      attempt.onTyping === activity &&
+      current(signal) &&
+      roster?.canType;
+    function renew() {
+      if (!available() || Date.now() - lastEdit >= typingMs)
+        return activity(false);
+      void signalTyping(attempt, true, signal);
+      pulse = setTimeout(renew, typingMs);
+    }
+    function activity(typing: boolean) {
+      if (!typing) {
+        clearTimeout(idle);
+        clearTimeout(pulse);
+        if (pulse !== undefined && visit === attempt && current(signal))
+          void signalTyping(attempt, false, signal);
+        pulse = undefined;
+        return;
+      }
+      if (!available()) return;
+      lastEdit = Date.now();
+      clearTimeout(idle);
+      idle = setTimeout(() => activity(false), typingMs);
+      if (pulse === undefined) renew();
+    }
+    attempt.onTyping = activity;
+  }
+
+  async function signalTyping(
+    attempt: Visit,
+    typing: boolean,
+    signal: AbortSignal,
+  ) {
+    const { leaseId, generation, visitId } = attempt;
+    if (!leaseId) return;
+    const sequence = ++attempt.sequence;
+    const latest = () =>
+      current(signal) && attempt === visit && sequence === attempt.sequence;
+    const deadline = AbortSignal.any([signal, AbortSignal.timeout(typingMs)]);
+    try {
+      await requireGuestAccount(apiBase, principalId, deadline);
+      if (!latest() || (typing && !attempt.onTyping)) return;
+      const result = await changeProjectSharedTaskPresence(
+        apiBase,
+        shared,
+        { command: 'typing', generation, visitId, leaseId, typing, sequence },
+        { principalId, signal: deadline },
+      );
+      if (!latest()) return;
+      if (result.selfLabel !== roster?.selfLabel) return clear();
+      await requireGuestAccount(apiBase, principalId, deadline);
+    } catch {
+      // A delayed start may lose to a stop. Never retry or invalidate the
+      // independent permission to reply, even when the host is unavailable.
+      if (typing && latest()) {
+        configureTyping(attempt, false);
+        update();
+      }
+    }
   }
 
   async function withdraw(prior: Visit) {
@@ -127,6 +230,7 @@ export function observeGuestPresence(
     clearTimeout(renewal);
     const prior = visit;
     visit = undefined;
+    prior?.onTyping?.(false);
     if (prior)
       void withdraw(prior).catch(() => {
         /* Server expiry bounds an unreachable visit. */
@@ -137,6 +241,7 @@ export function observeGuestPresence(
     cycle.abort();
     cycle = new AbortController();
     clearTimeout(expiry);
+    clearTimeout(typingExpiry);
     leave();
     hiding = false;
     roster = undefined;
@@ -169,6 +274,10 @@ export function observeGuestPresence(
       if (!current(signal) || attempt !== visit) return;
       if (result.selfLabel !== roster?.selfLabel) return clear();
       attempt.confirmed = true;
+      configureTyping(
+        attempt,
+        attempt.wantsTyping && !!result.canType && !!roster?.canType,
+      );
       // A write response could predate a newer roster read. Only use its lease.
       update();
       renewal = setTimeout(() => void publish(attempt, signal), renewalMs);
@@ -202,6 +311,19 @@ export function observeGuestPresence(
       )
         leave();
       roster = view;
+      if (visit && !view.canType) configureTyping(visit, false);
+      // A lost stop or a disconnected sender cannot leave an indefinite hint.
+      clearTimeout(typingExpiry);
+      if (view.people.some((person) => person.typing)) {
+        typingExpiry = setTimeout(() => {
+          if (roster !== view || !current(signal)) return;
+          roster = {
+            ...view,
+            people: view.people.map(({ key, label }) => ({ key, label })),
+          };
+          update();
+        }, typingExpiryMs);
+      }
       clearTimeout(expiry);
       if (view.people.length) expiry = setTimeout(clear, freshnessMs);
       update();
@@ -240,6 +362,10 @@ export function observeGuestPresence(
     if (document.hidden) suspend();
     else resume();
   }
+  function blur() {
+    visit?.onTyping?.(false);
+  }
+  window.addEventListener('blur', blur);
   document.addEventListener('visibilitychange', visibility);
   window.addEventListener('offline', disconnect);
   window.addEventListener('online', reconnect);
@@ -250,6 +376,7 @@ export function observeGuestPresence(
     refresh,
     close() {
       active = false;
+      window.removeEventListener('blur', blur);
       document.removeEventListener('visibilitychange', visibility);
       window.removeEventListener('offline', disconnect);
       window.removeEventListener('online', reconnect);

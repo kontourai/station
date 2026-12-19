@@ -587,6 +587,7 @@ value; see [event content spill](../design/event-content-spill.md).
 | `@kontourai/station-contracts/custom-appearance` | A person's custom appearance (palette over `APPEARANCE_ROLE_PROPERTIES`, accent and CSS), its typed visual settings and bounded raster backgrounds, document, proposal and render report, saved library and strict portable theme packs; exact proposal references retained for inline chat; `parseCustomAppearance`, `createCustomAppearanceThemePack`, `parseCustomAppearanceThemePack`, the CSS text check (`customCssTextViolations`, `fetchingValueKind`), contrast rules rated with a caller-supplied ratio (`rateAppearancePalette`), the stable hook selectors (`APPEARANCE_HOOKS`) and the agent guide. See the [decision](../decisions/custom-appearance.md) |
 | `@kontourai/station-contracts/local-accounts` | Operator-only account projections, sign-in/session actions, one-time recovery results and the Project sharing setting |
 | `@kontourai/station-contracts/notification` | Notification payloads and actions |
+| `@kontourai/station-contracts/display-text` | The one display form of untrusted text (#3417): `displayText` removes bidi controls, every other format character except ZWJ and ZWNJ, invisible fillers and joiners at a word's edge, turns controls into spaces so words never merge, keeps ZWJ and ZWNJ between the characters they join, and collapses whitespace onto one line; the line split, joined and bounded forms approval surfaces share; and code-point truncation. Pure. `sanitizeUntrustedDisplayText` in `./orchestration` bounds `displayText`, and `@kontourai/station-shared/display-text` re-exports this module unchanged. |
 | `@kontourai/station-contracts/orchestration` | Connected-agent/orchestration request and response shapes. A session event window may carry `latestTool: { turnId, name }` independently of its transcript caps, bounded to a 256-byte UTF-8 name and 4096-byte turn ID at the snapshot watermark. `null` means no usable current-turn tool; only an absent field permits older-server event fallback. A new turn clears the fact; steering the same turn preserves it. No arguments or inferred tool-running state are included. `turnStartDetached: true` marks a capped newest page whose oldest event is its oldest turn's `turn.started`, re-added across events the page left out; its `nextCursor` reads that gap first. Absent means the page is contiguous, or the host predates the field. Conversation windows may include `memoryContinuation: { eligible, turnId? }`, the server's current person-continuation decision; an absent field does not authorize a stored-event Continue action. Submission still checks the sender's permission and current state. `CONVERSATION_HANDOFF_REFUSAL_CODES` names the codes of a handoff refused against the conversation's state (idempotency conflict, a handoff awaiting its target, a changed staged Session, a pending context change). `CONVERSATION_FORK_REFUSAL_CODES` names the closed codes a refused conversation fork answers with (invalid request, source not found, target unavailable, caller unresolved, history unavailable, history too large, turn incomplete, source Agent mismatch, idempotency conflict); each is mapped in `PROVIDER_FAILURE_KINDS`. |
 | `@kontourai/station-contracts/required-slots` | Required Home and shared Inbox/Chat default identities, non-empty assignment parser, default mutation refusal and pure override/default/safe-mode resolution; declarations grant no execution or role authority. See [required slots](../guides/plugins.md#required-home-and-inboxchat-slots) |
 | `@kontourai/station-contracts/plugin` | Plugin manifests, previews, overrides, conflicts, install outcomes and current permission status. `readPluginLifecycleResponse(status, body)` reads an install, registry install, update, removal or recovery response as `applied`, `saved` or `refused`. `pluginLifecycleUnapplied(body)` names the designed `202` (`success: false` with `configurationActivation.status: 'pending'`, or `lifecycle.status: 'pending'`) as `activation` or `projection`: saved, not applied. An `activation` carries the receipt's `recovery`: `required` (a plugin activation that nothing resumes; the plugin is not active until a person recovers it), `none` (the runtime finishes on its own, as for a removal or a legacy git update) or `unknown` (a server before the field; defer to the plugin's `installationReadiness`), plus `deadlineMs` when the pass was stopped at its deadline. Readers branch on `recovery`, never the reason text. `PluginInstallationReadiness` is `ready`, `pending` (not active) or `unavailable`; an installed-plugin row carries `activationInFlight: true` while this server still holds the plugin's activation, so no recovery is offered |
@@ -1540,7 +1541,9 @@ are evidence governance, the ACP `acp.session-rewound`,
 `acp.session-started-fresh` runtime warnings mark a session that kept
 running, `parallel_writer_workspace` records a workspace decision on an
 affected Session, and person/native-title control codes do not represent
-turn execution or session startup. Class-field exclusions separately name application
+turn execution or session startup. The knowledge index's
+`no_embedding_provider` code refuses a request when no embedding provider is
+configured, so it is a request refusal, not a turn or start failure. Class-field exclusions separately name application
 configuration, storage, policy, and non-provider lifecycle failures. The guard refuses
 a new unclassified constant or class-field code. Object-literal API/validation codes
 are outside this inventory; strict `runtime.error` construction is checked separately.
@@ -2406,7 +2409,8 @@ A forge can explicitly report that review requirements are satisfied even
 when it omits a review decision. GitLab has no merge queue status here.
 A missing fact is unknown. Unsupported and unavailable observations carry a
 reason. `PullRequest.headSha` and `baseSha` carry exact revisions when the
-provider supplies them.
+provider supplies them. `pullRequestWording` names a link's number by
+provider: a GitLab merge request reads `!42`, any other pull request `#42`.
 
 With the Pull request agent feedback preview enabled, conversation
 inventory pages carry optional linked observations and local workspace
@@ -2724,6 +2728,17 @@ a longer list as unavailable rather than serving part of it. The optional
 repository; the route refuses a provider without it rather than falling back
 to the full list. See the [GitHub adapter](../../src-server/services/pull-requests/github-pull-request-provider.ts).
 
+`PullRequestReference` on `pull-request-provider` is one row of a composer
+`#` menu: the exact `PullRequestLinkIdentity` plus title, state, an
+`http(s)` URL and optional draft and author, and nothing a review needs.
+`PullRequestReferences` is the read's answer: the provider, host and
+repository with `pullRequests`, or `available: false` with a reason and an
+optional cause (`no-remote`, `unsupported-forge` or `no-provider`). The
+optional `IPullRequestProvider.listPullRequestReferences` reads that narrow
+list (any state, newest first, optionally a title or body search); the
+[GitHub adapter](../../src-server/services/pull-requests/github-pull-request-provider.ts)
+implements it. Without it the route falls back to `listPullRequests`.
+
 `PullRequestClientContext.pushTargetOwner` optionally reports the local branch's
 configured push repository owner. The resolver chooses `branch.<b>.pushRemote`,
 then `remote.pushDefault`, then the branch's upstream remote, then `origin`,
@@ -2991,13 +3006,17 @@ belong to later runtime lanes (#4139).
 declares `ProjectSharedTaskPresence` with version
 `station.shared-task-presence/v1`. Each `people` entry holds a
 publication-specific `key` and `label`. The recipient's `selfLabel` is
-available when `canPublish` is true. Neither field grants access.
+available when `canPublish` is true. Clients that negotiate typing may also
+receive `canType: true` for the caller and `typing: true` for an active peer.
+Absent fields convey no permission or activity.
 
 `ProjectSharedTaskPresenceCommand` carries `generation`, a fresh `visitId`
-for `show`, and the same visit plus its `leaseId` for `renew` and `hide`.
-An old generation cannot authorize a new publication. The [HTTP route](api.md#shared-task-presence)
-checks the exact signed account and scope separately. Presence stays out of
-durable Task room records and has no message, cursor or typing field.
+for `show`, and the same visit plus its `leaseId` for `renew`, `typing` and
+`hide`. The `typing` variant adds a boolean `typing` and an increasing
+`sequence` per visit. An old generation cannot authorize a new publication.
+The [HTTP route](api.md#shared-task-presence) checks the exact signed account
+and scope separately. Neither presence nor typing enters durable Task room
+records. The contract carries no message text or cursor position.
 
 ### Shared answer comments
 

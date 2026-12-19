@@ -219,9 +219,16 @@ Station answers in the channel when it cannot run a turn:
   cancel a turn already submitted to orchestration. Its service write seam
   requires a current operator-authority callback; the later management lane
   supplies the authenticated UI/route caller.
-- **Disconnects:** Station reconnects after one second and resumes the Discord
-  session when it can. There is no backoff, and an invalid token is retried
-  every second rather than reported.
+- **Disconnects:** Station reconnects and resumes the Discord session when it
+  can. The first retry waits up to one second; each further failed attempt
+  doubles the wait, up to one minute, with random jitter. A successful
+  `READY` or `RESUMED` resets it.
+- **Fatal close codes:** when Discord closes the connection with 4004
+  (authentication failed), 4010, 4011, 4012, 4013 or 4014 (invalid or
+  disallowed intents), Station stops reconnecting. The status reads `failed`
+  with the close code and reason, the log says `Discord gateway closed with
+  fatal code …`, and the metric records `fatal_close`. Fix the token, intents
+  or bot settings, then restart Station.
 - **Rate limits:** a failed reply, including one refused by Discord's rate
   limit, is logged as `Discord message delivery failed`. Sending stops at the
   failed or unconfirmed chunk; completed chunks are not replayed.
@@ -244,8 +251,9 @@ Station answers in the channel when it cannot run a turn:
 ## Monitoring
 
 Station counts gateway events in `station.discord.gateway_events`, with one
-`outcome` attribute such as `connected`, `authorized`, `unmapped_identity`,
-`turn_started`, `relay_delivered` or `delivery_error`. See the
+`outcome` attribute such as `connected`, `reconnecting`, `fatal_close`,
+`authorized`, `unmapped_identity`, `turn_started`, `relay_delivered` or
+`delivery_error`. See the
 [metric reference](../reference/metrics.md). Log lines use fixed text and never
 include message content.
 

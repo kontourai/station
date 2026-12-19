@@ -306,6 +306,7 @@ import {
 } from '../../services/projects/task-room-attachments.js';
 import { createTaskRoomContext } from '../../services/projects/task-room-context.js';
 import { TaskRoomConversationModule } from '../../services/projects/task-room-conversation-module.js';
+import { PullRequestReferenceReads } from '../../services/pull-requests/pull-request-reference-reads.js';
 import { PullRequestReviewGuideService } from '../../services/pull-requests/pull-request-review-guide.js';
 import { ReviewGuideError } from '../../services/pull-requests/pull-request-review-guide-errors.js';
 import {
@@ -837,8 +838,10 @@ import {
   getRuntimeAuthenticatedRequestPrincipal,
   getRuntimeNativeDeviceProofPrincipal,
   isBoundRuntimeOwner,
+  isDesktopOperatorMintKind,
   isLoopbackAuthority,
   isRuntimeRequestPrincipalCurrent,
+  logRuntimeSecurityAudit,
   parseStrictBearer,
   principalHasOwnerAuthority,
   RUNTIME_CREDENTIAL_AUTHORITY_VAR,
@@ -904,6 +907,7 @@ import { TurnPatchComments } from '../../services/checkpoints/turn-patch-comment
 import { appHomeActive } from '../../services/connections/connection-env.js';
 import type { ConnectionService } from '../../services/connections/connection-service.js';
 import { lanDiscoveryFor } from '../../services/connections/lan-discovery.js';
+import { pinnedHostListenerFor } from '../../services/connections/pinned-host-listener.js';
 import type { ProviderService } from '../../services/connections/provider-service.js';
 import { createStationRoutesResolver } from '../../services/connections/station-routes.js';
 import { createTailscaleRunner } from '../../services/connections/tailscale-serve-exposure.js';
@@ -1395,6 +1399,7 @@ import {
   scheduledDedicatedStartPort,
 } from './conversation-start-ports.js';
 import { createFullAccessRefusalIdentity } from './full-access-refusal-identity.js';
+import { configureHostEnrollmentRoutes } from './host-enrollment-routes.js';
 import { composeOpenFactoryRunService } from './open-factory-run-composition.js';
 import {
   configurePairingEndpointCheckRoute,
@@ -2433,11 +2438,7 @@ export function configureRuntimeRoutes(
     classifyPairedDeviceActivity: classifyRuntimePairedDeviceActivity,
     originPolicy,
     audit: (record: RuntimeSecurityAuditRecord) =>
-      record.reason === 'route_scope_unmapped'
-        ? context.logger.error('Route missing pairing-scope table entry', {
-            ...record,
-          })
-        : context.logger.warn('Remote authentication denied', { ...record }),
+      logRuntimeSecurityAudit(context.logger, record),
   };
   // This must run before every public, bespoke, and credential-protected
   // mount below. Personal mode has no configured registry and is unchanged.
@@ -3824,6 +3825,19 @@ export function configureRuntimeRoutes(
       relayEnrollment: context.relayEnrollment,
     },
   );
+  // #6019: the Station app and CLI on this computer enroll over the pinned
+  // listener. The routes refuse every caller until that listener exists.
+  configureHostEnrollmentRoutes(context.app, {
+    pairing: context.environmentSecurityService.devicePairing,
+    listener: () => pinnedHostListenerFor(context.configLoader),
+    audit: (record) =>
+      context.logger.warn(
+        record.event === 'station.host_enrollment.issued'
+          ? 'Host enrollment issued a credential'
+          : 'Host enrollment refused',
+        { ...record },
+      ),
+  });
   // station#1423. ONE service instance for both families: the operator mints
   // and revokes through the authenticated `/api/shares` mount below, and the
   // share holder reads through the public route registered here. Two
@@ -5497,6 +5511,16 @@ export function configureRuntimeRoutes(
       async () =>
         (await context.configLoader.loadAppConfig()).defaultApprovalMode,
       toolLibrary.reviewAgentTools,
+      {
+        actor: toolLibrary.actor,
+        generation: () =>
+          sharedAgentHost?.enabled()
+            ? context.featurePreviews.generation('shared-task-agents')
+            : undefined,
+        providers: context.storageAdapter,
+        generations: () =>
+          context.orchestrationEventStore?.sharedComputeGenerations(),
+      },
     ),
   );
   context.app.route(
@@ -11358,9 +11382,13 @@ export function configureRuntimeRoutes(
       recordingLimiter,
       // #1970: the managed device hub and its helpers, read live.
       // #1973: every SSH device host's local forward and host hub port too.
+      // #6019: and the pinned local listener, whose port is chosen at bind.
       extraListenerPorts: () => [
         ...(deviceToolchainService?.listeningPorts() ?? []),
         ...(deviceHostRegistry?.listeningPorts() ?? []),
+        ...[pinnedHostListenerFor(context.configLoader).port()].filter(
+          (port): port is number => port !== undefined,
+        ),
       ],
       ...(liveSurfaceRegistry
         ? {
@@ -14098,6 +14126,15 @@ export function configureRuntimeRoutes(
       {
         guides: reviewGuides,
         workspaceEnabled: pullRequestWorkspaceEnabled,
+        references: {
+          preview: context.featurePreviews.bind({
+            id: 'pull-request-references',
+            label: 'Pull request references',
+            description:
+              "Type # in a chat reply to find a pull request, add a link to it and link it to the chat. Each search reads the repository's forge.",
+          }),
+          reads: new PullRequestReferenceReads(),
+        },
         linkOpened: async (request, thread, identity, actor) => {
           const conversationId = conversationIdForResolution(thread) ?? thread;
           await conversationPullRequestLinks.link(
@@ -15875,6 +15912,7 @@ export function configureRuntimeRoutes(
   context.app.route(
     '/api/knowledge',
     createKnowledgeRecordRoutes({
+      scopedRecallEnabled,
       store: context.knowledgeStoreProvider,
       guardReadResponse: guardKnowledgeReadResponse,
       mayUseRoot: async (request, rootId, action) =>
@@ -20583,10 +20621,10 @@ export function configureDevicePairingHostRoutes(
           const localGrant =
             actor?.authority === 'device-credential' &&
             actor.locality === 'home-possession' &&
-            actor.mintKind === 'local-grant' &&
+            isDesktopOperatorMintKind(actor.mintKind) &&
             pairing.credentialLocality(actor.credential) ===
               'home-possession' &&
-            pairing.credentialMintKind(actor.credential) === 'local-grant';
+            pairing.isLocalGrantMintedCredential(actor.credential);
           if (isHostedTenantExecutionRequired()) {
             return c.json({ error: 'person_binding_unavailable' }, 409);
           }
@@ -20715,7 +20753,7 @@ export function configureDevicePairingHostRoutes(
             actor.locality === 'home-possession' &&
             pairing.credentialLocality(actor.credential) ===
               'home-possession' &&
-            (pairing.credentialMintKind(actor.credential) === 'local-grant' ||
+            (pairing.isLocalGrantMintedCredential(actor.credential) ||
               pairing.credentialMayManagePairing(actor.credential));
           // Owner-device standing: the owner's own device approves
           // device-use grants exactly as the host-issued browser does.

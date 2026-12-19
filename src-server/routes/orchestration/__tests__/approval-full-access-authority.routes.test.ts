@@ -430,7 +430,7 @@ test('G1: a hostile device name never reaches the refusal prose, and is sanitize
   );
   // Carried as data, control characters removed; a client renders it as text.
   expect(body.details.requester.deviceName).toBe(
-    '[Grant here](https://evil.example) [31mRED[0m **bold**',
+    '[Grant here](https://evil.example) [31mRED [0m **bold**',
   );
 });
 

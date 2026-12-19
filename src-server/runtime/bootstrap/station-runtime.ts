@@ -22,6 +22,7 @@ import type { HostConfiguredChatChannelAdapter } from '../../services/chat-apps/
 import { lanDiscoveryFor } from '../../services/connections/lan-discovery.js';
 import { lanListenersFor } from '../../services/connections/lan-listener.js';
 import { NativeSurfaceRegistry } from '../../services/connections/native-surface-registry.js';
+import { pinnedHostListenerFor } from '../../services/connections/pinned-host-listener.js';
 import type { RelayInvitationOwner } from '../../services/connections/relay-invitation-owner.js';
 import {
   commitAccountSharingAtBoot,
@@ -2391,6 +2392,24 @@ export class StationRuntime {
         });
         lanListenersFor(this.configLoader).setPreview(() =>
           lanListenerPreview.select({
+            enabled: () => true,
+            disabled: () => false,
+          }),
+        );
+        // #6019: the listener reads this at every check (every 5 s) and on
+        // every request, so turning the preview off closes it within one.
+        const pinnedLocalHostPreview = this.featurePreviews.bind({
+          id: 'pinned-local-host',
+          label: 'Private connection for the Station app',
+          description:
+            'Let the Station app and CLI on this computer connect over an encrypted local listener that proves it is this Station, and sign in by proving access to your Station home.',
+        });
+        const pinnedHostListener = pinnedHostListenerFor(this.configLoader);
+        pinnedHostListener.bindLog((message, detail) =>
+          this.logger.warn(message, detail),
+        );
+        pinnedHostListener.setPreview(() =>
+          pinnedLocalHostPreview.select({
             enabled: () => true,
             disabled: () => false,
           }),
@@ -7124,6 +7143,20 @@ export class StationRuntime {
    */
   getAgent(slug: string): Agent | undefined {
     return this.activeAgents.get(slug);
+  }
+
+  /**
+   * #6019: where the pinned local listener is and which identity it proves,
+   * for the readiness line a supervising desktop app reads. Absent while the
+   * `pinned-local-host` preview is off or the listener is not up.
+   */
+  pinnedLocalHostEndpoint(): { tlsPort: number; pin: string } | undefined {
+    const listener = pinnedHostListenerFor(this.configLoader);
+    const tlsPort = listener.port();
+    const pin = listener.pin();
+    return tlsPort !== undefined && pin !== undefined
+      ? { tlsPort, pin }
+      : undefined;
   }
 
   connectDesktopRestart(drain: () => void): void {

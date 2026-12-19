@@ -361,7 +361,9 @@
 .inbox-row__status[data-tone="caution"] .inbox-row__status-glyph,
 .inbox-row__slim-status[data-tone="caution"],
 .inbox-row__flag {
-  color: var(--warning-text);
+  /* The kit's caution, as on every newer surface (Cut off on a child card),
+     so one caution reads in one colour everywhere. */
+  color: var(--k-caution);
 }
 
 .inbox-row__status[data-tone="active"] .inbox-row__word,

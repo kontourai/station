@@ -136,6 +136,10 @@ const UNREPORTED_PATH_READING_SUITES: readonly string[] = Object.freeze([
   // (test data, excluded from source pins) to serve a real HTTPS handshake.
   // Its tailscale-serve-exposure import selects it for changes (#6048).
   'src-server/services/connections/__tests__/tailscale-serve-exposure.test.ts',
+  // #5891: reads the same logical.test certificate and key to prove the
+  // provider check keeps the typed name for TLS; its import of
+  // provider-check-destination.ts selects it for source changes.
+  'src-server/services/connections/__tests__/provider-check-destination.test.ts',
   // Reads identity/config files created in isolated Station temp homes, never
   // repository source. Direct telemetry imports own changed-test selection.
   'src-server/__tests__/telemetry.test.ts',
@@ -275,6 +279,13 @@ const UNREPORTED_PATH_READING_SUITES: readonly string[] = Object.freeze([
   // under any root it walks.
   'src-ui/src/__tests__/session-state-word-consistency.test.ts',
   'src-ui/src/app-shell/__tests__/RoutePendingSkeleton.test.tsx',
+  // #5899: a whole-tree scan of src-ui sources for raw <kbd> and keycap
+  // height overrides; it reads every file it walks, so no single pin could
+  // stand for it. test-impact-manifest.mjs routes it as a repo scan.
+  'src-ui/src/components/__tests__/Keycap.test.tsx',
+  // #1704: reads the converted disclosure sites through a helper to prove no
+  // chevron character returns; its component imports select it for changes.
+  'src-ui/src/components/icons/__tests__/disclosureChevrons.test.tsx',
   'src-ui/src/components/first-run/__tests__/tour-steps.test.ts',
   'src-ui/src/views/project-settings/__tests__/ResourcesSection.test.tsx',
   'tests/basis-mcp-interop.spec.ts',
@@ -665,6 +676,8 @@ const DIRECTORY_WALKS_THAT_ARE_NOT_REPO_SCANS: Readonly<
   'packages/cli/src/__tests__/supervised-lifecycle.real.test.ts':
     "lists its temporary Station home's logs/server directory to find a generation's boot record",
   'packages/shared/src/__tests__/workspace-package.test.ts': TEMP_VIA_FIXTURE,
+  'src-server/runtime/__tests__/pinned-host-enrollment.test.ts':
+    'lists the host enrollment request directory under its temporary Station home to prove a completed enrollment leaves no request file',
   'scripts/__tests__/android-channel-release-generation.test.ts':
     'lists .github/workflows; the .github/workflows/** edge selects it',
   'scripts/__tests__/android-firebase-workflow-env.test.ts':

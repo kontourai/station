@@ -53,6 +53,7 @@ import {
 } from '../../../app-shell/chat-workspace-preview';
 import { deviceSettingsStore } from '../../../lib/device-settings-store';
 import { writeSnooze } from '../../../utils/activity-snooze-store';
+import { loadHomeTaskStatus } from '../../../views/home/home-task-status-loader';
 import {
   buildHomeWorkItems,
   type HomeWorkItem,
@@ -282,6 +283,13 @@ async function settle(pg: import('@playwright/test').Page): Promise<void> {
 }
 
 const chromiumAvailable = chromiumIsInstalled(REPO_ROOT);
+
+// Durable Tasks are worded by a derivation Home loads once Tasks arrive
+// (`home-task-status-loader.test.tsx` covers that wait); these tests read
+// the loaded wording.
+beforeAll(async () => {
+  await loadHomeTaskStatus();
+});
 
 describe.skipIf(!chromiumAvailable)('inbox row geometry (#3043)', () => {
   let browser: Awaited<ReturnType<typeof chromium.launch>>;

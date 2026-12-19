@@ -1066,6 +1066,12 @@ grant; mutation routes enforce their own policy. Account-bound readers may query
 it and receive false for these operator capabilities. Missing or failed reads
 keep management controls unavailable until a successful refresh.
 
+When no usable embedding provider is available, `POST /api/knowledge/index/rebuild`,
+`POST /api/knowledge/migrate` and a `POST /api/knowledge/index/search` that
+needs a model answer 400 with `code: 'no_embedding_provider'`. This includes a
+configured connection that Station can't use. Branch on the code; the `error`
+sentence may be reworded.
+
 ### Scoped recall
 
 With [Scoped recall](../guides/knowledge.md#scoped-recall-preview) enabled,
@@ -1300,6 +1306,17 @@ Account-bound people may GET the root and adapter listings and the record/graph
 read leaves for accessible Projects. Source registration, host-path validation
 and member HTTP mutations remain refused. Pairing transport grants alone do not
 supply Project membership or permission to name a host directory.
+
+With [Scoped recall](../guides/knowledge.md#scoped-recall-preview) enabled,
+`GET /api/knowledge/roots/:rootId/graph?expectedRegistrationId=…` reads one
+registered default, Obsidian Kit or live Markdown source. A mismatched
+registration returns 409. Access is checked again before delivery. The
+response adds `registrationId` and `partial` to `data`, and `agent` and
+`updatedAt` to its nodes. A bounded scan of up to 1,000 records excludes
+expired and retired records. Edges connect distinct returned nodes through
+stored links, creation sources or supported folder links. Beyond 5,000 links
+the graph sets `partial` and `edgesTruncated` to true. No record bodies
+are included. Omitting the parameter keeps the original graph response.
 
 ## Choosing a working folder
 
@@ -1794,6 +1811,7 @@ checks the account, approved browser, membership, Task incarnation and share.
 | GET | Direct account session, matching approved Device with `orchestration:read`, Project `view` | Other people who chose to appear in this publication |
 | POST `show` | Same plus `orchestration:operate` and a current participating Device | Start a 30-second visit and return its `leaseId` |
 | POST `renew` | Same person, browser, session, publication, generation and live lease | Extend this visit for another 30 seconds |
+| POST `typing` | Same checks as renewal plus Project `discuss` and `X-Station-Typing: 1` | Set or clear this visit’s activity without extending the visit |
 | POST `hide` | Same checks as renewal | End this visit. A second visible tab can keep the person visible. |
 
 POST accepts up to 2 KiB of JSON. Send `{ command, generation, visitId }` for
@@ -1804,13 +1822,30 @@ Neither a GET nor a subscription publishes a person.
 A successful response wraps `data` in `{ success: true, data }`. Its version is
 `station.shared-task-presence/v1`. It includes `shareId`, `generation`,
 `canPublish` and `people` with opaque `key` and `label` pairs. A publisher
-can preview `selfLabel` before consenting. Only show and renew return a
-lease ID. The [service](../../src-server/services/projects/shared-task-presence.ts)
+can preview `selfLabel` before consenting. Show, renew and typing return the
+visit’s `leaseId`. The [service](../../src-server/services/projects/shared-task-presence.ts)
 counts each person once across visits and excludes the reader. A label such as
 **Participant 123** applies to this publication. It cannot identify a message
-author, a Device or a member in another Task. No draft or typing state is sent.
+author, a Device or a member in another Task.
 
-The [history watch](#shared-task-updates) accepts the same optional header.
+**Optional typing indicators.** Include `X-Station-Typing: 1` on presence
+GET and POST to receive the following optional fields. Without this header
+the original roster shape is unchanged and the typing command is unavailable.
+
+| Field | When it appears |
+| --- | --- |
+| `canType: true` | The caller can publish presence and has `discuss`. Ask separately before sharing typing. |
+| `people[].typing: true` | At least one visible visit for this person has current typing activity. Even read-only observers can see it. |
+
+After consent and a successful `show`, send exactly
+`{ command: 'typing', generation, visitId, leaseId, sequence, typing }`.
+Use a positive safe integer `sequence` that increases across starts, refreshes
+and stops within the visit. Older and equal values are refused. Send `true`
+while editing a reply and `false` on stop. Never send draft text or cursor
+positions. A missed stop expires five seconds after the last accepted `true`.
+No typing activity enters Task history.
+
+The [history watch](#shared-task-updates) accepts the optional `X-Station-Presence` header.
 Eligible subscribers get `presence-available` on admission and
 `presence-changed` when a fresh GET is due. A refresh hint also arrives on
 the 10-second sweep while others are visible. `presence-unavailable` clears
@@ -2447,6 +2482,9 @@ current. Exact group stops require the current provider Session.
 Deferred interrupts and owned cascades use their separate Session owners.
 Missing acceptance or stop evidence remains unconfirmed. Paired callers need
 `orchestration:read` for inspection and `orchestration:operate` for mutations.
+A group request whose caller disconnects or times out before Station answers
+ends with `group_request_aborted` and status 499 (client closed request), not
+the 403 `group_authority_required` a stale or mismatched credential receives.
 
 `POST /api/orchestration/session-groups/:groupId/sync` requires the group's
 owning credential and the `orchestration:operate` pairing scope. Supply
@@ -2490,6 +2528,12 @@ An identical retry while that answer is current returns the original receipt.
 A conflicting decision, lost permission or disabled review returns 404.
 Read the decisions again after a lost acknowledgement. Acceptance starts no
 run, grants no tool permission and leaves Task status unchanged.
+
+If no model is eligible and the current publication has earlier answers,
+a permitted reader receives `kind: "unavailable"` and `reason: "agent"`
+from `shared-capabilities`. The guest can open **Past answers**. This response
+includes no Brief or model choices. The results and comments endpoints
+check access independently on every read.
 
 A POST can return `not-sent` for a new request when the reviewed Agent
 definition is missing or stale (`definition`), the original thread can no
@@ -2857,6 +2901,25 @@ operator and a title, with optional body, base and head. When the preview
 is enabled and the request names a readable thread in the Project, Station
 tries to link the returned PR to its conversation. Check `linkStatus`
 separately from creation. If the link failed, link the PR that was created.
+
+### Pull request references
+
+`GET /api/pull-requests/references` serves the composer's `#` menu while the
+`pull-request-references` Feature Preview is on; off, it answers the typed
+`feature_preview_disabled` 404. It takes `project` and optional `thread`, like
+`/context`, and at most one of `q` (1–100 characters, searched by the
+provider) or `ref` (a pull request number). With neither it lists up to 50
+recent pull requests in any state; `q` returns up to 20 matches; `ref` returns
+the one match or an empty list. Each row carries identity, title, state,
+draft, author and URL only (`PullRequestReferences` in
+[contracts](contracts.md)). `available: false` says why nothing can be listed,
+with `cause` `no-remote`, `unsupported-forge` or `no-provider` when known. A
+provider without a narrow reference read answers `q` with its recent list and
+`searchUnsupported: true`. Answers for one repository are reused for 30
+seconds (64 at most); failed reads are not kept. Every request is admitted
+first, and a caller whose access changes during the forge read gets 403. See
+the [route](../../src-server/routes/pull-requests/pull-request-routes.ts) and
+[reads](../../src-server/services/pull-requests/pull-request-reference-reads.ts).
 
 ### Pull request agent feedback
 
@@ -3314,6 +3377,18 @@ the policy and, when present, its engine, provider and model selection under
 the Agent file lock. A mismatch returns HTTP `409` with `persisted: false`.
 Reload the Agent before editing again. Older hosts can reject the new
 intent with HTTP `400`. Retrying without it loses the comparison.
+
+An operator managing an existing [shared model list](../guides/agent-configuration.md#inspect-shared-task-models)
+sends only `editorSave.sharedTaskModels`. Include the current `principalId`,
+`projectId`, Project slug in `project`, the catalog's `definitionFingerprint`,
+the full saved execution in `expectedExecution` and `allowedModelIds`.
+Use one to 160 distinct installed local tags on the same connection, or
+`null` to turn off shared requests even when the model is offline.
+An empty list or mixed edit returns HTTP `400`. The personal host checks the
+preview, operator, Device, Project and reviewed Agent again under the file
+lock. A refused edit returns HTTP `403` or `409` with `persisted: false`.
+Reopen the list before retrying. This edit preserves personal settings and
+audience and cannot add sharing to an Agent.
 
 Direct clients that omit `editorSave` retain the existing replacement
 semantics. A client that sends a partial `execution` object can remove
@@ -4325,6 +4400,11 @@ owner (`personal:owner`: the local operator and devices with owner standing).
 Any other caller, including a visitor device and every person on a hosted
 Station, sees that history as unread until it is rendered.
 
+Running an older Station on a home after an upgrade and then upgrading again
+is not supported for read state (#4820): the second upgrade can move the
+personal owner's history baseline forward, so a file-backed conversation that
+was unread can read as seen without being rendered.
+
 An agent conversation's version is its content version: a monotonic number
 from the event store that moves only when readable transcript content is
 appended (a prompt, assistant text, a tool result, host images, a turn
@@ -5200,24 +5280,37 @@ What the ACP route does beyond the settings depends on what the request changes:
   the settings write fails, the answer is 500 with nothing changed.
 - A request that also changes the connection's own record (`name`, `enabled`,
   `command`, `args`, `cwd`, `icon` or `provideToolServers`) saves `acp.json`,
-  reconnects the engine and, once it connects, can register it, as
-  [#5833](https://github.com/kontourai/station/issues/5833) describes. Only the
+  reconnects the engine and, once it connects, registers it. Only the
   fields the request sent are normalized (an empty `cwd` or `icon` the request
   sent means none, or the default icon); the rest of the record is kept as it
   is stored. The settings are written first; if the `acp.json` write then
   fails, the settings write is taken back (only this connection's keys, so a
   peer's commit stands) and the answer is 500, so a failed save leaves no model
-  committed.
+  committed. A registration the registry refuses after the connection
+  reconnected (a peer bound the id to another runtime meanwhile) takes back the
+  record and the settings this request wrote, each only while it is still this
+  request's write, reconnects the record as it was, and the request fails
+  ([#5833](https://github.com/kontourai/station/issues/5833)).
+
+`DELETE /acp/connections/:id` removes the connection's record, its
+registration and the settings it kept beside the record (its default model;
+for a connection called `acp`, also a model an earlier writer kept for it under
+the global adapter's entry), so a connection added later under the same id
+inherits none.
 
 Registering a connection is otherwise a separate act: the ACP route's
 reconnect.
 
 For a native engine, a PUT whose identity cannot be registered (the retired
-`default` id, an Agent that owns the id, a registry conflict) is refused with
-400 before anything is written. The settings are written before the engine is
-registered, so an engine saved as turned off is never registered on its default
-(on) settings: a settings write that fails registers nothing, and a registration
-that is still refused at write time puts the settings back.
+`default` id, an Agent that owns the id, an id registered under another
+source) is refused with 400 before anything is written. The settings are
+written before the engine is registered, so an engine saved as turned off is
+never registered on its default (on) settings: a settings write that fails
+registers nothing. The agent registry is held from that check through the
+settings write to the registration
+([#5832](https://github.com/kontourai/station/issues/5832)), so a peer
+registering the same id meanwhile waits and is then refused, and a written
+save never has its settings put back.
 
 Creation normally returns 201, update 200, with `{success: true, data}`. A saved
 configuration awaiting runtime activation returns 202 and
@@ -9014,7 +9107,11 @@ read is 404; one the inbox refuses the caller is 403
 `GET /api/system/status` returns a plain status object. It includes prerequisites
 and `prerequisitesState`, configured/detected providers, CLI observations,
 external-engine readiness, capability summaries, recommendation, build/server
-identity when available, and device presentation.
+identity when available, and device presentation. In browser test mode
+(`STATION_E2E_SYSTEM_STATUS_READY=1`) the readiness fields are a deterministic
+fixture and the response says so with `readinessFixture: 'e2e'`; its build
+identity is still the running build's, the same one `GET /api/system/identity`
+reports.
 
 Prerequisite discovery refreshes asynchronously under a two-second budget.
 `pending`, `ready`, and `stale` describe that cache. The `cliPresence` rows
@@ -10947,6 +11044,39 @@ either offer mode, final request approval, or newly added Device permissions.
 Existing operator request-time approval and explicitly promoted Device
 administrators keep their separate authority.
 
+## Enroll a local client (preview)
+
+With the `pinned-local-host` Feature Preview on, the Station app or CLI on
+the same computer obtains its credential through two public routes. Both
+are served only on the pinned TLS listener, whose port the Station writes to
+`<STATION_HOME>/runtime/host-tls.json`. The
+[trust design](../design/local-host-trust.md#host-enrollment-the-one-mint)
+gives the protocol, and
+[`pinned-host-client.ts`](../../packages/shared/src/pinned-host-client.ts) is
+the Node client.
+
+- `POST /.well-known/station/v1/host-enrollment/requests` with
+  `{ id, clientId, environmentId, purpose, deviceKey, deviceName, mac }`.
+  `id` names a request file the caller created under
+  `<STATION_HOME>/runtime/host-enrollment/requests`; `purpose` is `desktop`
+  or `cli`; `mac` proves the file's nonce over the other fields and the
+  identity pin. The Station takes the file, whatever the outcome, and
+  answers `{ challenge, expiresAt }`.
+- `POST /.well-known/station/v1/host-enrollment/requests/:id/complete` with
+  `{ mac, signature }`: the same proof bound to the challenge, and the
+  device key's signature of it. Success answers
+  `{ environmentId, device, credential }`. The Device carries the
+  `desktop-host` or `cli-host` mint kind and appears under paired Devices.
+
+Refusals are `{ error }` with one of `invalid_request` (400),
+`enrollment_refused` (403), `home_unsafe` (409), `enrollment_expired` (410)
+or `enrollment_limited` (429, at most five proven reservations a minute and
+three pending; a request that proves nothing is not counted). `pinned_listener_required` (403) answers the plain listener,
+`credential_not_allowed` (403) a request that carries `Authorization`,
+`Cookie` or `Origin`, and `404` with `feature_preview_disabled` a Station
+whose preview is off. The issued credential is accepted only on the pinned
+listener; elsewhere it fails as an unknown credential.
+
 ## Decide a pending paired-device request
 
 A current operator, qualifying local-grant credential, host-issued browser
@@ -11106,10 +11236,14 @@ the session requires its bound Device cookie. Signing in again cannot make a
 bearer-only transport use the session; use the paired browser with that cookie.
 Revoked and reset credentials do not count; it returns 401 only when no live
 Device is presented. This changes only the refusal status, not authority.
-Ordinary admission runs first, independently of the operator cookie. Alias
-account-continuation failures retain 401 `account_authentication_required`
-and `X-Station-Authentication-Failure: account`, prompting account sign-in
-without removing the Device credential. The panel offers operator sign-in
+Ordinary admission runs first, independently of the operator cookie. An alias
+credential without its account continuation gets 401
+`account_authentication_required` and `X-Station-Authentication-Failure: account`
+whether or not an operator cookie is present, including on the inventory leaves
+where a plain recognized Device gets 403. This prompts account sign-in without
+removing the Device credential. A request an operator session serves is never
+counted as an authentication failure, even beside an invalid bearer: it is not
+audited as `credential_invalid` and it resets the failure limiter. The panel offers operator sign-in
 for the 403 and asks to reconnect the Device for `401 operator_session_required`.
 The session binding still requires device verification, alias admission and
 account-bound policy. A refused inventory read can include `signInUrl`

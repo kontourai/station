@@ -1,0 +1,7 @@
+{
+  "revision": "80a1e636f5f0d397634507d62a26b0d1cb9f525c",
+
+  "notes": [
+    {"path":"docs/reference/local-v1-gateway.md","note":"Checked after runtime-routes.ts added shared Task model dependencies to the Agent routes. Local v1 gateway routes and limits are unchanged.","inputs":["docs/reference/local-v1-gateway.md","src-server/runtime/routes/runtime-routes.ts"]}
+  ]
+}

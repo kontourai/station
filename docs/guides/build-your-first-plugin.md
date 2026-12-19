@@ -283,6 +283,9 @@ registry fixture too, point its source launcher at the bundled local manifest:
 ./station registry install demo-layout
 ```
 
+`registry install` previews the entry, prints what it requires and
+contributes, and installs only after you approve it (or pass `--yes`).
+
 Read `plugins[].id` in `examples/registry/manifest.json` for the current fixture entries.
 
 The local fixture is reproducible from a checkout and is covered by:

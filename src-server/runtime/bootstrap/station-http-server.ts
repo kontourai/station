@@ -9,8 +9,10 @@ import {
   configureHttpReceive,
 } from '@kontourai/station-shared/http-upload';
 import { Hono } from 'hono';
+import { runOutsidePinnedHostScope } from '../../security/pinned-host-scope.js';
 import type { LanDiscovery } from '../../services/connections/lan-discovery.js';
 import type { LanListeners } from '../../services/connections/lan-listener.js';
+import type { PinnedHostListener } from '../../services/connections/pinned-host-listener.js';
 import {
   type TerminalGateway,
   terminalGatewayFor,
@@ -52,12 +54,17 @@ export interface StationHttpServer {
  * API listener (the `lan-listener` Feature Preview): each serves this same
  * app, so the same authorization middleware and terminal capacity, and is
  * tracked for a supervisor drain but not held across generations.
+ *
+ * `pinnedHost`, when given, may add the pinned TLS listener for the Station
+ * app and CLI on this computer (the `pinned-local-host` Feature Preview,
+ * #6019). It serves this same app too and is held the same way.
  */
 export function stationHttpServer(
   config: StationHttpServerConfig,
   link: () => ListenerLink = listenerLink,
   discovery?: LanDiscovery,
   lanListeners?: LanListeners,
+  pinnedHost?: PinnedHostListener,
 ): StationHttpServer {
   let servers: HttpServer[] = [];
   let running = false;
@@ -69,20 +76,26 @@ export function stationHttpServer(
       const app: StationHttpApp = new Hono();
       await config.configure(app);
       const hostname = config.hostname || '0.0.0.0';
-      const createServer = () => {
-        const next = createAdaptorServer({
-          fetch: app.fetch.bind(app),
-          // The request URL's host when a request names none (HTTP/1.0
-          // without Host).
-          hostname,
-        }) as HttpServer;
+      const configureServer = (server: HttpServer) => {
         configureHttpReceive(
-          next,
+          server,
           (method, path) =>
             mediaUploadPolicy(method, path, MEDIA_UPLOAD_POLICIES),
           MEDIA_UPLOAD_POLICIES.walkthrough.totalMs,
         );
-        configureHttpKeepAlive(next);
+        configureHttpKeepAlive(server);
+      };
+      const createServer = () => {
+        const next = createAdaptorServer({
+          // #6019: a plain listener is never the pinned one, even when it
+          // was opened while a pinned request was being handled.
+          fetch: (request, env) =>
+            runOutsidePinnedHostScope(() => app.fetch(request, env)),
+          // The request URL's host when a request names none (HTTP/1.0
+          // without Host).
+          hostname,
+        }) as HttpServer;
+        configureServer(next);
         return next;
       };
       const next = createServer();
@@ -134,6 +147,19 @@ export function stationHttpServer(
             : undefined,
         });
       }
+      if (pinnedHost) {
+        const gateway = terminalGateway;
+        await pinnedHost.attach({
+          fetch: (request, env) => app.fetch(request, env as never),
+          configure: configureServer,
+          listen: (server, address) =>
+            link().listenUnheld?.(server, address) ??
+            listenDirect(server, address),
+          mount: gateway
+            ? (source) => gateway.mount(source, link())
+            : undefined,
+        });
+      }
       await discovery?.bound(next, lanListeners);
       return { port };
     },
@@ -143,6 +169,7 @@ export function stationHttpServer(
       terminalGateway?.stop();
       terminalGateway = undefined;
       await lanListeners?.detach();
+      await pinnedHost?.detach();
       await discovery?.stop();
       const stopping = servers;
       servers = [];

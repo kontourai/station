@@ -447,6 +447,7 @@ test.each([
     const request = {
       version: TASK_ROOM_SHARED_WORK_VERSION,
       expectedActorId: 'actor',
+      expectedDefinitionFingerprint: `sha256:${'a'.repeat(64)}`,
       taskCreatedAt: incarnation,
       operationId: 'op',
       agentId: 'agent',

@@ -1,0 +1,21 @@
+{
+  "revision": "a86700fe86213a6ecced6b79217c3514be3d71f8",
+
+  "notes": [
+    {"path":"docs/guides/agent-configuration.md","note":"#5831: the status scan passes its budget signal to the Bedrock credential lookup so a timed-out scan leaves no lookup timer. Route shapes and status fields are unchanged; citing claims remain accurate.","inputs":["src-server/routes/system/system-status-routes.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"#5831: the status scan passes its budget signal to the Bedrock credential lookup so a timed-out scan leaves no lookup timer. Route shapes and status fields are unchanged; citing claims remain accurate.","inputs":["src-server/routes/system/system-status-routes.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"#5831: the status scan passes its budget signal to the Bedrock credential lookup so a timed-out scan leaves no lookup timer. Route shapes and status fields are unchanged; citing claims remain accurate.","inputs":["src-server/routes/system/system-status-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"#5831: the status scan passes its budget signal to the Bedrock credential lookup so a timed-out scan leaves no lookup timer. Route shapes and status fields are unchanged; citing claims remain accurate.","inputs":["src-server/routes/system/system-status-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"#5831: the status scan passes its budget signal to the Bedrock credential lookup so a timed-out scan leaves no lookup timer. Route shapes and status fields are unchanged; citing claims remain accurate.","inputs":["src-server/routes/system/system-status-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"#5831: the status scan passes its budget signal to the Bedrock credential lookup so a timed-out scan leaves no lookup timer. Route shapes and status fields are unchanged; citing claims remain accurate.","inputs":["src-server/routes/system/system-status-routes.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"#5831: the status scan passes its budget signal to the Bedrock credential lookup so a timed-out scan leaves no lookup timer. Route shapes and status fields are unchanged; citing claims remain accurate.","inputs":["src-server/routes/system/system-status-routes.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"#5831: the status scan passes its budget signal to the Bedrock credential lookup so a timed-out scan leaves no lookup timer. Route shapes and status fields are unchanged; citing claims remain accurate.","inputs":["src-server/routes/system/system-status-routes.ts"]}
+  ]
+}

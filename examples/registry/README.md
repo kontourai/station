@@ -79,8 +79,8 @@ verification.
 ```
 
 Read `plugins[].id` in `manifest.json` for the current fixture entries.
-The CLI's `registry install <id>` submits no preview consent; executable or
-lifecycle-bearing entries are refused by the installer. [#2809](https://github.com/kontourai/station/issues/2809)
-tracks that caller. For now use Apps › Discover's reviewed preview flow, or
-`./station plugin install ./examples/demo-layout` for the supported local
-target. Setting a local CLI catalog does not configure an unrelated remote host.
+`./station registry install <id>` previews the entry first and installs only
+after you approve what it prints (or pass `--yes`), the same decision Apps ›
+Discover and `./station plugin install ./examples/demo-layout` carry
+([#2809](https://github.com/kontourai/station/issues/2809)). Setting a local
+CLI catalog does not configure an unrelated remote host.

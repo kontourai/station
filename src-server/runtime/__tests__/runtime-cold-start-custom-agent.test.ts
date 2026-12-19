@@ -2172,6 +2172,11 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
         attach: expect.any(Function),
         configure: expect.any(Function),
       }),
+      // #6019: so does the pinned listener for the Station app and CLI.
+      expect.objectContaining({
+        attach: expect.any(Function),
+        detach: expect.any(Function),
+      }),
     );
     expect(attachVoiceWebSocket).toHaveBeenCalledWith(
       port + 2,

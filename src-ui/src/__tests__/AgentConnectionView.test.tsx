@@ -2048,7 +2048,7 @@ describe('AgentConnectionView', () => {
         state: 'off',
         engine: { enabled: false, status: 'disabled' },
         shows: ['Check again'],
-        hides: ['Retry check', 'Check connection'],
+        hides: ['Retry check', 'Check connection', 'New chat'],
       },
       {
         state: 'ready',
@@ -2057,14 +2057,14 @@ describe('AgentConnectionView', () => {
           status: 'ready',
           setup: { state: 'ready', detected: true, configured: true },
         },
-        shows: ['Check again', 'Check connection'],
+        shows: ['Check again', 'Check connection', 'New chat'],
         hides: ['Retry check'],
       },
       {
         state: 'failing',
         engine: { enabled: true, status: 'degraded' },
         shows: ['Retry check'],
-        hides: ['Check again', 'Check connection'],
+        hides: ['Check again', 'Check connection', 'New chat'],
       },
     ])(
       'an $state engine offers one check, not two: $shows',
@@ -2365,6 +2365,34 @@ describe('AgentConnectionView', () => {
       screen.getByRole('button', { name: 'Check connection' }),
     ).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Retry check' })).toBeNull();
+  });
+
+  // #5871: New chat beside the check opens New chat on this engine through
+  // the same find-or-create path as Add engine's "Start a chat"; it sends
+  // nothing itself.
+  test('a Ready engine page offers New chat, which starts a chat on that engine', async () => {
+    acpBridgeConnections = [{ id: 'opencode', name: 'OpenCode' }];
+    connectionQueryData = {
+      id: 'opencode',
+      kind: 'agent',
+      type: 'acp',
+      name: 'OpenCode',
+      enabled: true,
+      status: 'ready',
+      capabilities: ['agent-runtime'],
+      prerequisites: [],
+      config: {},
+      setup: { state: 'ready', detected: true, configured: true },
+    };
+
+    await render(
+      <AgentConnectionView selectedRuntimeId="opencode" onNavigate={vi.fn()} />,
+    );
+
+    expect(startChat).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'New chat' }));
+    expect(startChat).toHaveBeenCalledTimes(1);
+    expect(startChat).toHaveBeenCalledWith('opencode', 'OpenCode');
   });
 
   /** What GET /acp/connections/unregistered answers after a failed add. */
@@ -4642,6 +4670,7 @@ describe('AgentConnectionView', () => {
     );
     expect(detailStatus().tile).toBe('Not allowed');
     expect(screen.queryByRole('button', { name: 'Retry check' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'New chat' })).toBeNull();
   });
 
   test('says continuity is not reported when the connection declares none', async () => {

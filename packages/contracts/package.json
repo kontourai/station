@@ -231,6 +231,7 @@
     "./workspace-pane-host-contribution": "./src/workspace-pane-host-contribution.ts",
     "./provider-failure": "./src/provider-failure.ts",
     "./provider": "./src/provider.ts",
+    "./display-text": "./src/display-text.ts",
     "./orchestration": "./src/orchestration.ts",
     "./scheduler": "./src/scheduler.ts",
     "./standing-agents": "./src/standing-agents.ts",

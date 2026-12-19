@@ -798,6 +798,12 @@
 
     "packages/sdk/src/client/shared-answer-review.ts",
 
+    "src-server/routes/agents/shared-task-models.ts",
+
+    "src-ui/src/views/project-settings/SharedTaskAgentSetup.tsx",
+
+    "src-server/routes/agents/__tests__/agent-audience-contract.routes.test.ts",
+
     "scripts/cli-mcp-parity.json",
 
     "src-server/routes/orchestration/__tests__/task-benchmark-routes.test.ts",
@@ -860,7 +866,11 @@
 
     "src-server/services/open-factory/open-factory-run-preview.ts",
 
-    "src-server/services/open-factory/open-factory-run-view.ts"
+    "src-server/services/open-factory/open-factory-run-view.ts",
+
+    "src-server/routes/knowledge/knowledge-record-routes.ts",
+
+    "src-server/services/knowledge/source-graph.ts"
   ],
 
   "checks": [
