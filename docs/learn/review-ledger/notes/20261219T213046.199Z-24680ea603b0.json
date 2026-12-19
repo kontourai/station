@@ -1,0 +1,7 @@
+{
+  "revision": "354ff3d895b73b6b49a89d0fadcb18d2944635f0",
+
+  "notes": [
+    {"path":"CONTEXT.md","note":"Glossary changed only the Live lanes durations rule and examples; this context file names no duration format or time-slot rule, so its claims stand.","inputs":["CONTEXT.md","docs/glossary.md"]}
+  ]
+}
