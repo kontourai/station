@@ -1,6 +1,7 @@
 import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import {
   type ComponentProps,
+  type RefObject,
   useCallback,
   useEffect,
   useEffectEvent,
@@ -31,7 +32,7 @@ import {
   SecureConnectionGate,
 } from './secureConnection';
 import { useCallKeys } from './useCallKeys';
-import { useCallPosition } from './useCallPosition';
+import { useCallPosition, useComposerClearance } from './useCallPosition';
 import { useVoiceCallFold } from './voiceCallEntry';
 import './ChatVoiceCall.css';
 
@@ -94,6 +95,8 @@ export default function ChatVoiceCall(props: CallProps) {
     () => setCall({ input: activeSTT, output: activeTTS }),
     [activeSTT, activeTTS],
   );
+  // The composer Talk was pressed in: the call stands clear of it.
+  const composer = useRef<HTMLElement | null>(null);
   const active =
     call !== undefined && call.input === activeSTT && call.output === activeTTS;
   // A phone composer lists Talk under its microphone instead of drawing it.
@@ -105,7 +108,7 @@ export default function ChatVoiceCall(props: CallProps) {
     offer({ agentName, needs, open });
     return () => offer(null);
   }, [offer, active, agentName, needs, open]);
-  if (active) return <CallPanel {...props} close={close} />;
+  if (active) return <CallPanel {...props} close={close} composer={composer} />;
   if (offer) return null;
   // A composer tool like the ones beside it: the row draws its 44px square.
   return (
@@ -114,7 +117,12 @@ export default function ChatVoiceCall(props: CallProps) {
       className="chat-voice-call-open"
       aria-label={`Talk with ${agentName}`}
       title={`Speak with ${agentName} and hear replies`}
-      onClick={open}
+      onClick={(event) => {
+        composer.current = event.currentTarget.closest<HTMLElement>(
+          '[data-surface="composer"]',
+        );
+        open();
+      }}
     >
       <TalkGlyph />
     </button>
@@ -139,7 +147,11 @@ function CallPanel({
   send,
   close,
   onActive,
-}: CallProps & { close: () => void }) {
+  composer,
+}: CallProps & {
+  close: () => void;
+  composer: RefObject<HTMLElement | null>;
+}) {
   const { activeSTT, activeTTS } = useVoiceProviderContext();
   const token = useRef(Symbol('voice-call')).current;
   const stt = useSTT(token);
@@ -160,6 +172,7 @@ function CallPanel({
   const panel = useRef<HTMLDivElement>(null);
   const mobile = useIsMobile();
   const position = useCallPosition(panel);
+  const lift = useComposerClearance(composer, !mobile);
   useCallKeys(
     started !== undefined,
     () => {
@@ -504,6 +517,7 @@ function CallPanel({
           className="chat-voice-call chat-voice-call--compact"
           data-phone={mobile || undefined}
           data-state={state}
+          style={lift}
           onKeyDown={(event) => dismissOnEscape(event, close)}
         >
           <div className="chat-voice-call__row">
@@ -528,7 +542,7 @@ function CallPanel({
       panelClassName="chat-voice-call"
       panelAttributes={{ 'data-state': state }}
       overlayClassName="chat-voice-overlay"
-      panelStyle={mobile ? undefined : position.style}
+      panelStyle={mobile ? undefined : { ...lift, ...position.style }}
       panelRef={panel}
       historyMode="none"
       dismissOnBackdrop={false}
