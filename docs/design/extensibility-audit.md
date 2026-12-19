@@ -74,7 +74,7 @@ no release, live provider, or device qualification claim.
 
 ## SDK export audit
 
-The [export map](../../packages/sdk/package.json) lists 96 source entry points
+The [export map](../../packages/sdk/package.json) lists 97 source entry points
 including the root. Exported means the package resolver can load a path. The
 [SDK reference](../reference/sdk.md) governs which APIs an author can rely on.
 [The build allowlist](../../packages/shared/src/build.ts) governs which exact
