@@ -134,7 +134,9 @@ access on this device. When a call cannot start, its row and its sheet say
 what it needs, such as another playback service. When this device can neither
 dictate nor call, the microphone is dimmed and choosing it gives the one
 reason. A minimized call floats over the page and takes no place in the
-composer.
+composer. On a computer the call and its minimized strip stand above the
+composer you called from, clear of its message field, **Agent & model** and
+**Send**.
 
 A browser gives no microphone to a page opened over plain HTTP at a network
 address. There the reason offers a way on. When the Station reports an HTTPS
