@@ -2519,6 +2519,14 @@ export interface ConversationListItem {
     forkedTo: ConversationForkProvenance[];
   };
   /**
+   * The Automation that owns this conversation: its dedicated target runs
+   * every time here. `name` is its slug (`/automations/<name>`), `label` the
+   * name a person gave it. Absent for any other conversation (including one
+   * an automation only targets), from older hosts, and when the scheduler
+   * could not be read.
+   */
+  automation?: ConversationOwningAutomation;
+  /**
    * Server-derived admission for exposing this row's metadata in another
    * conversation. Hosted/shared deployments remain refused until their
    * destination visibility contract can prove the exposure is permitted.
@@ -2526,6 +2534,12 @@ export interface ConversationListItem {
   referenceEligibility?:
     | { eligible: true; visibility: 'personal-private' }
     | { eligible: false; reason: 'destination-visibility-unavailable' };
+}
+
+/** See {@link ConversationListItem.automation}. */
+export interface ConversationOwningAutomation {
+  name: string;
+  label: string;
 }
 
 /**

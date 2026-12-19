@@ -669,7 +669,7 @@ test('a mixed tool run and pending permission stay available', async ({
     },
   });
   const approval = page.getByRole('button', {
-    name: 'Needs you — show the request',
+    name: 'Approval needed · Review',
     exact: true,
   });
   await expect(approval).toBeVisible();

@@ -33,6 +33,10 @@ export function parseAttentionRequestInspection(
       data.title.length > 1_024 ||
       (data.body !== undefined &&
         (typeof data.body !== 'string' || data.body.length > 2_048)) ||
+      (data.toolName !== undefined &&
+        (typeof data.toolName !== 'string' || data.toolName.length > 512)) ||
+      (data.preview !== undefined &&
+        (typeof data.preview !== 'string' || data.preview.length > 512)) ||
       typeof data.openedAt !== 'string' ||
       data.openedAt.length > 128 ||
       !Number.isFinite(Date.parse(data.openedAt)) ||
@@ -79,6 +83,8 @@ export function parseAttentionRequestInspection(
       provider: data.provider,
       title: data.title,
       ...(data.body ? { body: data.body as string } : {}),
+      ...(data.toolName ? { toolName: data.toolName as string } : {}),
+      ...(data.preview ? { preview: data.preview as string } : {}),
       ...(typeof data.guardianReason === 'string' &&
       data.guardianReason.length <= 512
         ? { guardianReason: data.guardianReason }

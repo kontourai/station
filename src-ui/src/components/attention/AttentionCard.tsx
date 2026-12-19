@@ -45,7 +45,6 @@ import {
 } from '../../contexts/ApiBaseContext';
 import { useDeveloperFeatures } from '../../hooks/useDeveloperFeatures';
 import { openConnectionsModal } from '../../lib/connectionModalEvents';
-import { openApprovalConversation } from '../../lib/openApprovalConversation';
 import {
   explainSessionFailure,
   isAcknowledgeableAttentionItem,
@@ -740,16 +739,11 @@ function ApprovalActions({
   // acknowledge is the subject and terminality, not destruction.
   const dismiss = () => dismissMutation.mutate(item.source.notificationId);
   const lastAction = useRef<string | null>(null);
+  // A decision answers in place, as every approval action does: the request
+  // settles in its chat without taking the person there.
   const decide = (actionId: string) => {
     lastAction.current = actionId;
-    mutation.mutate(
-      { actionId, id: item.source.notificationId },
-      {
-        onSuccess: () => {
-          if (item.openHref) openApprovalConversation(item.openHref);
-        },
-      },
-    );
+    mutation.mutate({ actionId, id: item.source.notificationId });
   };
   return (
     <>

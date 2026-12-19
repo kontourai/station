@@ -85,6 +85,7 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   setClientCredentialResolver(undefined);
+  openConversation.mockReset();
 });
 
 test('Approve once answers the exact request once, through the guarded path', async () => {
@@ -106,8 +107,9 @@ test('Approve once answers the exact request once, through the guarded path', as
   fireEvent.click(approve);
 
   expect(await screen.findByText(/Decision sent\./)).toBeTruthy();
-  // As every accepted inbox approval does, it opens the conversation.
-  expect(openConversation).toHaveBeenCalledWith('/?chat=a');
+  // The decision acts in place: the row stays and offers the chat.
+  expect(openConversation).not.toHaveBeenCalled();
+  expect(screen.getByRole('link', { name: 'Open chat' })).toBeTruthy();
   const writes = fetch.mock.calls.filter((call) => call[1]?.method === 'POST');
   expect(writes).toHaveLength(1);
   expect(JSON.parse(String(writes[0]?.[1]?.body))).toMatchObject({
@@ -452,7 +454,7 @@ describe('an approval answered away from a chat an automation rule started (#586
   test('a chat Station says is not held shows none', async () => {
     const holdReads = stubStation(false);
     wrap(<ExactRequestInline reference={ruleReference} conversationRow />);
-    await screen.findByRole('button', { name: 'Approve once' });
+    await screen.findByRole('button', { name: 'Review' });
     await waitFor(() => expect(holdReads).toHaveLength(1));
     await act(async () => {});
     expect(screen.queryByTestId('automation-chat-marker')).toBeNull();
@@ -463,7 +465,7 @@ describe('an approval answered away from a chat an automation rule started (#586
   test('a chat with no Task is never asked about a hold', async () => {
     const holdReads = stubStation(true, reference);
     wrap(<ExactRequestInline reference={reference} conversationRow />);
-    await screen.findByRole('button', { name: 'Approve once' });
+    await screen.findByRole('button', { name: 'Review' });
     await act(async () => {});
     expect(holdReads).toEqual([]);
     expect(screen.queryByTestId('automation-chat-marker')).toBeNull();
@@ -481,4 +483,136 @@ describe('an approval answered away from a chat an automation rule started (#586
       `https://station.test/api/orchestration/sessions/${encodeURIComponent(continuation.threadId)}/automation-hold`,
     ]);
   });
+});
+
+describe('a conversation row folds its approval to one line (Review)', () => {
+  const script = [
+    "node - <<'EOF'",
+    ...Array.from({ length: 23 }, (_, index) => `console.log(${index});`),
+  ].join('\n');
+  const rowRequest = {
+    ...open,
+    body: 'Claude Code wants to run a shell command.',
+    toolName: 'Shell',
+    // The host's preview is already one bounded line (`toolRequestPreview`).
+    preview: "node - <<'EOF' ⏎ console.log(0); ⏎ console.log(1);  (+21 lines)",
+    allowedDecisions: approvalDecisions({
+      sessionGrantLabel: 'Allow all Shell calls for this session',
+      allGrantLabel: 'Allow everything for this session',
+    }),
+  };
+  const stub = (data: object) => {
+    const fetch = vi.fn(async (_url: unknown, init?: RequestInit) =>
+      init?.method === 'POST'
+        ? ok(null, { receipt: { commandId: 'receipt-r' } })
+        : ok(data),
+    );
+    vi.stubGlobal('fetch', fetch);
+    return fetch;
+  };
+  const posts = (fetch: ReturnType<typeof stub>) =>
+    fetch.mock.calls
+      .filter((call) => call[1]?.method === 'POST')
+      .map((call) => JSON.parse(String(call[1]?.body)));
+  beforeEach(() => {
+    window.matchMedia = vi.fn().mockReturnValue({
+      matches: false,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    });
+  });
+
+  test('collapsed, it shows one summary line and no request text or decisions', async () => {
+    stub(rowRequest);
+    wrap(<ExactRequestInline reference={reference} conversationRow />);
+    const review = await screen.findByRole('button', { name: 'Review' });
+    const line = `Shell · ${rowRequest.preview}`;
+    expect(
+      screen.getByTitle(line, { normalizer: (text) => text }).textContent,
+    ).toBe(line);
+    expect(screen.queryByText(rowRequest.body)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Allow once' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Deny' })).toBeNull();
+    expect(review.getAttribute('aria-expanded')).toBe('false');
+    // Custom CSS stays off while the decision is one tap away.
+    expect(mountedDecisionSurfaces()).toContain('exact-request-decision');
+  });
+
+  test('without a host preview a long body still folds to its first line', async () => {
+    stub({ ...open, body: script });
+    wrap(<ExactRequestInline reference={reference} conversationRow />);
+    await screen.findByRole('button', { name: 'Review' });
+    // One line whatever the request holds: the 24-line script is never
+    // printed into the folded row, so its height cannot depend on it.
+    const line = "node - <<'EOF'  (+23 lines)";
+    expect(
+      screen.getByTitle(line, { normalizer: (text) => text }).textContent,
+    ).toBe(line);
+    expect(screen.queryByText(/console\.log\(22\)/)).toBeNull();
+  });
+
+  test('Review unfolds the body and the decisions, and Allow once answers in place', async () => {
+    const fetch = stub(rowRequest);
+    wrap(<ExactRequestInline reference={reference} conversationRow />);
+    const review = await screen.findByRole('button', { name: 'Review' });
+    fireEvent.click(review);
+    expect(review.getAttribute('aria-expanded')).toBe('true');
+    const panel = document.getElementById(
+      review.getAttribute('aria-controls') ?? '',
+    );
+    expect(panel?.textContent).toContain(rowRequest.body);
+    const allow = await screen.findByRole<HTMLButtonElement>('button', {
+      name: 'Allow once',
+    });
+    expect(panel?.contains(allow)).toBe(true);
+    expect(screen.getByRole('button', { name: 'Deny' })).toBeTruthy();
+    await waitFor(() => expect(allow.disabled).toBe(false));
+    fireEvent.click(allow);
+    expect(await screen.findByText(/Decision sent\./)).toBeTruthy();
+    expect(openConversation).not.toHaveBeenCalled();
+    expect(posts(fetch)).toEqual([
+      expect.objectContaining({
+        decision: 'accept',
+        expectedRequestEventId: 'event-a',
+      }),
+    ]);
+    expect(posts(fetch)[0]).not.toHaveProperty('sessionGrantScope');
+  });
+
+  test.each([
+    {
+      label: 'Allow everything for this session',
+      sent: { decision: 'acceptForSession', sessionGrantScope: 'all' },
+    },
+    {
+      label: 'Allow all Shell calls for this session',
+      sent: { decision: 'acceptForSession' },
+    },
+  ])(
+    'the session menu sends "$label" as its typed grant, once',
+    async ({ label, sent }) => {
+      const fetch = stub(rowRequest);
+      wrap(<ExactRequestInline reference={reference} conversationRow />);
+      fireEvent.click(await screen.findByRole('button', { name: 'Review' }));
+      await waitFor(() =>
+        expect(
+          screen.getByRole<HTMLButtonElement>('button', { name: 'Allow once' })
+            .disabled,
+        ).toBe(false),
+      );
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Allow for this session' }),
+      );
+      fireEvent.click(await screen.findByRole('menuitem', { name: label }));
+      expect(await screen.findByText(/Decision sent\./)).toBeTruthy();
+      const [body] = posts(fetch);
+      expect(posts(fetch)).toHaveLength(1);
+      expect(body).toMatchObject({
+        ...sent,
+        expectedRequestEventId: 'event-a',
+      });
+      if (!('sessionGrantScope' in sent))
+        expect(body).not.toHaveProperty('sessionGrantScope');
+    },
+  );
 });

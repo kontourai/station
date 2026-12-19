@@ -1219,7 +1219,7 @@ test('an accepted approval opens its conversation rather than the Activity sessi
   expect(close).toHaveBeenCalledTimes(1);
 });
 
-test('a recent approval opens its own conversation while Attention has no projection', () => {
+test('a recent approval decision answers in place while Attention has no projection', () => {
   sessionsSettled = false;
   listsLoading = true;
   notifications = [
@@ -1238,13 +1238,16 @@ test('a recent approval opens its own conversation while Attention has no projec
   ];
   const close = vi.fn();
   render(<NotificationHistory isOpen onClose={close} onViewAll={vi.fn()} />);
+  const before = navigationStore.getSnapshot();
   fireEvent.click(screen.getByRole('button', { name: 'Approve recent' }));
+  expect(action).toHaveBeenCalled();
   action.mock.calls.at(-1)?.[1].onSuccess();
-  expect(navigationStore.getSnapshot().activeChat).toBe(
+  // The decision does not take the person to the chat or close the tray.
+  expect(navigationStore.getSnapshot().activeChat).toBe(before.activeChat);
+  expect(navigationStore.getSnapshot().activeChat).not.toBe(
     'recent-approval-thread',
   );
-  expect(navigationStore.getSnapshot().isDockOpen).toBe(true);
-  expect(close).toHaveBeenCalledTimes(1);
+  expect(close).not.toHaveBeenCalled();
 });
 
 test('the scheduler notice opens Automations after its action succeeds', () => {

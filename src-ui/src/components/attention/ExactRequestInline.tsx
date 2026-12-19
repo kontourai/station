@@ -1,16 +1,20 @@
-import type { AttentionRequestReference } from '@kontourai/station-contracts/attention';
+import type {
+  AttentionRequestInspection,
+  AttentionRequestReference,
+} from '@kontourai/station-contracts/attention';
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
-import { type ReactNode, useEffect, useId, useState } from 'react';
+import { type ReactNode, useId, useState } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useBackgroundStatusReconciliation } from '../../hooks/useBackgroundStatusReconciliation';
-import { openApprovalConversation } from '../../lib/openApprovalConversation';
 import { userFacingErrorMessage } from '../../utils/errorText';
 import { Button } from '../Button';
 import { useApprovalAnswering } from '../conversation/useApprovalAnswering';
+import { ArrowDownGlyph } from '../icons/Glyph';
 import { describeReadFailure, ErrorState, SkeletonBlock } from '../state';
 import { GuardianApprovalReason } from './GuardianApprovalReason';
 import {
   AutomationRequestMarker,
+  ExactDecisionActions,
   useExactRequestDecision,
 } from './RequestInspectionDialog';
 import { useAttentionDraft } from './useAttentionDraft';
@@ -20,10 +24,35 @@ import { useDecisionSurface } from '../../lib/custom-appearance/decision-surface
 type CapturedAuthority = NonNullable<
   ReturnType<typeof useHostRequestAuthorityScope>
 >;
+type OpenInspection = Extract<AttentionRequestInspection, { state: 'open' }>;
 
 /**
- * An approval answered from the inbox row itself: Deny / Approve once on the
- * row, the full request one "Details" away, inline.
+ * One line that names the request whatever its size: the tool, the first
+ * line of its content, and how many more lines the content has
+ * ("Shell · node - <<'EOF'  (+23 lines)"). Reads the host's `preview` when it
+ * sends one, else the body.
+ */
+function exactRequestSummary(result: OpenInspection): string | undefined {
+  const tool = result.toolName?.trim();
+  const source = result.preview?.trim() ? result.preview : result.body;
+  const lines = (source ?? '').replace(/\r\n?/g, '\n').split('\n');
+  const first = lines.findIndex((line) => line.trim() !== '');
+  let last = lines.length - 1;
+  while (last > first && lines[last]?.trim() === '') last -= 1;
+  const head = first < 0 ? '' : (lines[first] ?? '').trim();
+  const more = first < 0 ? 0 : last - first;
+  const text =
+    more > 0 ? `${head}  (+${more} line${more === 1 ? '' : 's'})` : head;
+  if (tool && text) return `${tool} · ${text}`;
+  return tool || text || undefined;
+}
+
+/**
+ * An approval answered from the inbox row itself. On a conversation row it is
+ * one fixed-height line (the request's summary and Review); Review unfolds the
+ * body, the full request and the decisions. Elsewhere the decisions sit on the
+ * row and the full request is one "Details" away, inline. A decision acts in
+ * place: the row stays where it is and offers the way to the chat.
  *
  * It answers through `useExactRequestDecision`, the SAME guarded path the
  * inspection dialog uses — never the generic notification action — so a
@@ -104,18 +133,13 @@ function ExactRequestDecisionRow({
   quiet?: ReactNode;
   open?: ReactNode;
 }) {
+  // Registered for as long as the row is mounted, folded or not: the
+  // decisions are one tap away (over-suspending is the safe side).
   useDecisionSurface('exact-request-decision');
   const answer = useApprovalAnswering(authority.apiBase);
   const decision = useExactRequestDecision(reference, authority, answer);
-  // An accepted decision opens its conversation, as every approval action in
-  // the inbox does; a row without one stays and says the decision was sent.
-  const sent = decision.response.isSuccess;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: fires once per success
-  useEffect(() => {
-    if (!sent || !openHref) return;
-    onOpen?.();
-    openApprovalConversation(openHref);
-  }, [sent]);
+  // A decision acts in place: the row stays, says it was sent and offers
+  // the chat ("Open chat") rather than navigating there itself.
   const { query, response, result } = decision;
   useAttentionDraft(false, response.isPending);
   const responseReconcile = useBackgroundStatusReconciliation({
@@ -127,6 +151,7 @@ function ExactRequestDecisionRow({
   });
   const [expanded, setExpanded] = useState(false);
   const detailsId = useId();
+  const reviewId = useId();
   const openLink = openHref ? (
     <a className="exact-request__link" href={openHref} onClick={onOpen}>
       {result?.state === 'open' && result.allowedDecisions === undefined
@@ -223,53 +248,63 @@ function ExactRequestDecisionRow({
   const actions = (
     <div className="exact-request__actions">
       {open}
-      {(result?.state === 'open' ? (result.allowedDecisions ?? []) : [])
-        .slice()
-        .reverse()
-        .map((choice) => {
-          const kind = choice.decision;
-          if (kind !== 'accept' && kind !== 'decline') return null;
-          return (
-            <Button
-              key={kind}
-              size="sm"
-              aria-busy={loading || response.isPending}
-              variant={kind === 'accept' ? 'primary' : 'secondary'}
-              disabled={
-                !decision.canDecide ||
-                (kind === 'accept' && !decision.canApprove)
-              }
-              onClick={() => decision.decide(kind)}
-            >
-              {choice.label}
-            </Button>
-          );
-        })}
+      <ExactDecisionActions decision={decision} answer={answer} size="sm" />
     </div>
   );
   if (conversationRow) {
+    const sent = response.isSuccess;
     if (
-      result?.state !== 'open' ||
-      !result.body?.trim() ||
-      !result.canRespond ||
-      result.requiresAnswers ||
-      !decision.current ||
-      !answer.answerAllowed ||
-      query.isError
+      !sent &&
+      (result?.state !== 'open' ||
+        !result.canRespond ||
+        result.requiresAnswers ||
+        !decision.current ||
+        !answer.answerAllowed ||
+        query.isError)
     )
       return null;
+    const summary =
+      result?.state === 'open' ? exactRequestSummary(result) : undefined;
+    if (!summary && !sent) return null;
     return (
-      <div className="exact-request inbox-row__approval">
-        <p className="exact-request__body">{result.body}</p>
-        {approvalContent}
-        {failure ??
-          (note ? (
-            <p className="exact-request__note" role="status">
-              {note}
-            </p>
-          ) : (
-            actions
-          ))}
+      <div
+        className="exact-request exact-request--row inbox-row__approval"
+        data-expanded={expanded || undefined}
+      >
+        <div className="exact-request__summary">
+          <span className="exact-request__glyph" aria-hidden="true">
+            !
+          </span>
+          <code className="exact-request__preview" title={summary}>
+            {summary ?? 'Decision sent.'}
+          </code>
+          <button
+            type="button"
+            className="exact-request__review"
+            aria-expanded={expanded}
+            aria-controls={reviewId}
+            onClick={() => setExpanded((value) => !value)}
+          >
+            Review
+            <ArrowDownGlyph className="exact-request__caret" />
+          </button>
+        </div>
+        {expanded ? (
+          <div id={reviewId} className="exact-request__review-panel">
+            {result?.state === 'open' && result.body?.trim() ? (
+              <p className="exact-request__body">{result.body}</p>
+            ) : null}
+            {approvalContent}
+            {failure ??
+              (note ? (
+                <p className="exact-request__note" role="status">
+                  {note}
+                </p>
+              ) : (
+                actions
+              ))}
+          </div>
+        ) : null}
       </div>
     );
   }

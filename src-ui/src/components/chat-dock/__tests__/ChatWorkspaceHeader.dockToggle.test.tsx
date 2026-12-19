@@ -10,6 +10,7 @@ vi.mock('../../../hooks/useKeyboardShortcut', () => ({
   useShortcutDisplayLookup: () => () => '',
 }));
 
+import { NavigationProvider } from '../../../contexts/NavigationContext';
 import { ChatWorkspaceHeader } from '../ChatWorkspaceHeader';
 
 function renderHeader(
@@ -105,5 +106,41 @@ describe('ChatWorkspaceHeader dock toggle', () => {
     });
     fireEvent.click(codingButton);
     expect(onSelect).toHaveBeenCalledOnce();
+  });
+});
+
+describe('ChatWorkspaceHeader automation tag', () => {
+  test('a chat an automation owns is tagged beside its title, linking to it', () => {
+    window.history.replaceState(null, '', '/');
+    render(
+      <NavigationProvider>
+        <ChatWorkspaceHeader
+          chrome={
+            {
+              canMaximize: false,
+              isDockOpen: true,
+              availableDockSlotPlacements: [],
+              setRegionOpen: vi.fn(),
+            } as unknown as DockShellChrome
+          }
+          title="Stale pull requests"
+          automation={{
+            name: 'stale-pull-requests',
+            label: 'Stale pull requests',
+          }}
+          isMobile={false}
+          fullscreen={false}
+          paletteAnchor={createRef()}
+          actions={[]}
+        />
+      </NavigationProvider>,
+    );
+    const tag = screen.getByRole('button', {
+      name: 'Automation: Stale pull requests',
+    });
+    expect(tag.closest('.chat-workspace-header__title-zone')).not.toBeNull();
+    fireEvent.click(tag);
+    expect(window.location.pathname).toBe('/automations/stale-pull-requests');
+    window.history.replaceState(null, '', '/');
   });
 });

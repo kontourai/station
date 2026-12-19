@@ -2621,6 +2621,12 @@ names something. It is not a length rule: "Deploy staging" is a title. See the
 `ConversationListItem` now carries `titleSource` (`prompt`, `provider` or
 `generated`); rows recorded before #4266 carry none.
 
+A runtime `ConversationListItem` that an Automation's dedicated target runs in
+carries `automation: { name, label }`: the job's slug and display name. A
+conversation an automation only targets carries none, and the field is left off
+when the scheduler cannot be read. See the
+[owner projection](../../src-server/services/scheduling/scheduled-conversation-runs.ts).
+
 ### Conversation measurements
 
 Per-model rows in `ConversationStatsResponse.modelStats` use optional token,

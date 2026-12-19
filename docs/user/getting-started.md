@@ -2519,9 +2519,10 @@ promotion or retirement action.
 
 Open Notifications, or the bell, to find work that needs your attention. Each
 row names the Station, Project and chat it belongs to when known. When an approval or
-permission has recorded request evidence, its row offers **Approve once** and
-**Deny**; **Details** shows the full request first. Both answer that exact
-request version, once. A review request with recorded evidence offers
+permission has recorded request evidence, its row offers **Allow once** and
+**Deny**, plus an **Allow for this session** menu when the engine and your
+access allow a session grant; **Details** shows the full request first. Each
+answers that exact request version, once, without leaving the page. A review request with recorded evidence offers
 **Inspect request** instead, where **Request identity** shows its exact record.
 
 With **Notification inbox** enabled in **Settings → Advanced → Feature previews**,
@@ -2564,10 +2565,11 @@ row to reveal its available actions.
 Snoozing or dismissing a notification keeps the panel open. A dismissal
 offers **Undo** in the list.
 
-A conversation’s Chats row also shows the request and **Approve once** or
-**Deny** when Station can inspect one exact request and you can answer it.
-Open the chat from its row to review an approval when those controls are
-unavailable.
+A conversation’s Chats row also shows the request on one line when Station
+can inspect one exact request and you can answer it. **Review** unfolds the
+full request with **Deny**, **Allow once** and any **Allow for this session**
+grants; answering keeps you where you are. Open the chat from its row to
+review an approval when those controls are unavailable.
 
 For a task that runs on a paired Station, the card shows **Allow** and **Deny**
 for that Station's approval when your access here permits it. The paired Station

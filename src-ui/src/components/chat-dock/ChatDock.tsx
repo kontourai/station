@@ -294,6 +294,7 @@ import { SplitPaneCompanion } from '../SplitPaneCompanion';
 import { ErrorState, SkeletonBlock } from '../state';
 import { ActiveWorkBackground } from './ActiveWorkBackground';
 import type { ActiveWorkPanel } from './ActiveWorkContextFrame';
+import { OwningAutomations } from './AutomationOwnerTag';
 import {
   BackgroundDraftStart,
   type BackgroundDraftStartRequest,
@@ -1235,6 +1236,19 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       ),
     [inventory.data],
   );
+  // Which Automation owns each listed chat, for the inbox rows' Automation
+  // tag (kept off the work items: see `OwningAutomations`).
+  const owningAutomations = useMemo(
+    () =>
+      new Map(
+        [...inventoryById].flatMap(([id, conversation]) =>
+          conversation.automation
+            ? [[id, conversation.automation] as const]
+            : [],
+        ),
+      ),
+    [inventoryById],
+  );
   // #3159: publish which conversations a message may reference (the
   // inventory's `referenceEligibility`) for this Station, so Activity and
   // inbox rows can offer themselves as drag sources onto a composer.
@@ -1818,6 +1832,12 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     },
   );
   const automationChatHeld = Boolean(automationHeldReason);
+  // The Automation whose dedicated runs land in this chat, from the
+  // inventory row this chat is listed by.
+  const activeOwningAutomation =
+    hostConversation && activeSession?.conversationId
+      ? inventoryById.get(activeSession.conversationId)?.automation
+      : undefined;
   const conversationBoundaryDialogs = useConversationBoundaryDialogs({
     ...(automationHeldReason
       ? { successorBlockedReason: automationHeldReason }
@@ -6832,6 +6852,12 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                       !showNewChatModal &&
                       !showOpeningIdentity
                     }
+                    {...(activeOwningAutomation &&
+                    !showNewChatModal &&
+                    !showOpeningIdentity &&
+                    !importedSessionId
+                      ? { automation: activeOwningAutomation }
+                      : {})}
                     meta={
                       !showNewChatModal && !showOpeningIdentity && activeSession
                         ? [
@@ -6935,6 +6961,12 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                         ? automationHeldReason
                         : undefined
                     }
+                    {...(activeOwningAutomation &&
+                    !showNewChatModal &&
+                    !showOpeningIdentity &&
+                    !importedSessionId
+                      ? { automationLabel: activeOwningAutomation.label }
+                      : {})}
                     inboxToolsHostRef={setMobileInboxToolsHost}
                     notice={
                       workspaceShown && chatWorkspace ? (
@@ -7221,6 +7253,9 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                             chatWorkspace ? undefined : sideChatParentLink
                           }
                           automationHeld={automationChatHeld}
+                          {...(activeOwningAutomation
+                            ? { automation: activeOwningAutomation }
+                            : {})}
                           onClose={removeSession}
                         />
                       ) : null
@@ -8425,12 +8460,14 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     </ModelComparisonPreview.Provider>
   );
   return (
-    <SharedChatUsage
-      source={usageSource}
-      readTarget={conversationConnection ?? null}
-    >
-      {comparisonPane}
-    </SharedChatUsage>
+    <OwningAutomations.Provider value={owningAutomations}>
+      <SharedChatUsage
+        source={usageSource}
+        readTarget={conversationConnection ?? null}
+      >
+        {comparisonPane}
+      </SharedChatUsage>
+    </OwningAutomations.Provider>
   );
 }
 

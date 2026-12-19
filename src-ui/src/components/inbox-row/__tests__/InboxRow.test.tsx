@@ -40,6 +40,7 @@ import {
   publishReferenceableConversations,
   type ReferenceableConversations,
 } from '../../chat/conversationReferenceDrag';
+import { OwningAutomations } from '../../chat-dock/AutomationOwnerTag';
 import { InboxRow } from '../../chat-dock/ChatDockInboxRows';
 import { InboxGroupList } from '../../chat-dock/InboxGroupList';
 import {
@@ -803,6 +804,64 @@ describe('the picker project line draws one project mark (#4266)', () => {
     expect(container.querySelector('.inbox-row__agent')?.textContent).toBe(
       rowFor().item.agentLabel,
     );
+  });
+});
+
+describe('a chat an automation owns says so on its meta line', () => {
+  const owner = { name: 'stale-pull-requests', label: 'Stale pull requests' };
+  /** The row as the dock builds it: the item, with the dock's owner map. */
+  function renderOwnedRow(
+    props: Partial<React.ComponentProps<typeof InboxRow>> = {},
+  ) {
+    const base = rowFor();
+    const item = { ...base.item, conversationId: 'conversation-owned' };
+    return render(
+      <QueryClientProvider client={new QueryClient()}>
+        <OwningAutomations.Provider
+          value={new Map([['conversation-owned', owner]])}
+        >
+          <InboxRow
+            item={item}
+            facts={base.facts}
+            isCurrent={false}
+            isSnoozed={false}
+            now={NOW}
+            onActivate={vi.fn()}
+            hoverCard={false}
+            {...props}
+          />
+        </OwningAutomations.Provider>
+      </QueryClientProvider>,
+    );
+  }
+
+  it.each([
+    ['the dock row', {}],
+    ['the picker row', { actionsInDetails: true, chrome: 'touch' as const }],
+  ])(
+    '%s tags it before the agent, and the tag is not a second button',
+    (_name, props) => {
+      const { container } = renderOwnedRow(props);
+      const tag = screen.getByTestId('automation-owner');
+      expect(tag.textContent).toBe('Automation: Stale pull requests');
+      expect(tag.getAttribute('title')).toBe('Automation: Stale pull requests');
+      // The whole row is the button that opens the chat.
+      expect(tag.tagName).toBe('SPAN');
+      expect(tag.closest('button')?.className).toContain('inbox-row__open');
+      const line = tag.closest('.inbox-row__project-line, .inbox-row__context');
+      expect(line).not.toBeNull();
+      const agent = line!.querySelector('.inbox-row__agent, .identity-marks');
+      expect(agent).not.toBeNull();
+      expect(
+        tag.compareDocumentPosition(agent!) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      expect(container.querySelector('.inbox-row__chips')).toBeNull();
+    },
+  );
+
+  it('a chat no automation owns has no tag', () => {
+    renderRow(rowFor());
+    expect(screen.queryByTestId('automation-owner')).toBeNull();
   });
 });
 

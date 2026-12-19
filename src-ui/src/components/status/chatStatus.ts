@@ -81,6 +81,9 @@ export interface ChatStatusInput {
   stationOutlivesApp?: boolean;
 }
 
+/** What the pill says for a pending approval; the app-wide pill says the same. */
+export const CHAT_APPROVAL_LABEL = 'Approval needed';
+
 const STREAM_DETAIL =
   'Live updates are paused; the remote request may still be running.';
 
@@ -140,7 +143,8 @@ export function deriveChatStatus(
       kind: 'approval',
       tone: 'attention',
       glyph: 'needs-you',
-      label: WORK_STATUS_WORDS.needsYou,
+      // The app-wide approval pill's words, so the two read as one request.
+      label: CHAT_APPROVAL_LABEL,
       count: input.approvalCount > 1 ? input.approvalCount : undefined,
       details: [],
       action: 'reveal-approval',

@@ -689,7 +689,7 @@ for (const viewport of [
         exact: true,
       });
       const approve = dialog.getByRole('button', {
-        name: 'Approve once',
+        name: 'Allow once',
         exact: true,
       });
       await expect(approve).toBeDisabled();
@@ -765,7 +765,7 @@ for (const viewport of [
         exact: true,
       });
       const approve = dialog.getByRole('button', {
-        name: 'Approve once',
+        name: 'Allow once',
         exact: true,
       });
       await expect(approve).toBeEnabled();
@@ -830,7 +830,7 @@ for (const [width, theme, escalated] of [
       await page.goto('/notifications');
       expect((await inspection).ok()).toBe(true);
       const approval = page.getByRole('button', {
-        name: 'Approve once',
+        name: 'Allow once',
         exact: true,
       });
       await expect(approval).toBeEnabled();
@@ -923,7 +923,7 @@ for (const width of [390, 1440]) {
       if (mobile)
         await drawer.getByRole('button', { name: 'Close navigation' }).click();
       await attentionRegion(page)
-        .getByRole('button', { name: 'Approve once', exact: true })
+        .getByRole('button', { name: 'Allow once', exact: true })
         .click();
       await expect.poll(() => backend.effects.length).toBe(1);
       if (mobile) await toggle.click();
@@ -960,7 +960,7 @@ test('exact request inspector refuses a same-ID request reopened after inspectio
       exact: true,
     });
     await expect(
-      dialog.getByRole('button', { name: 'Approve once' }),
+      dialog.getByRole('button', { name: 'Allow once' }),
     ).toBeEnabled();
     backend.reopen();
     await expect
@@ -969,7 +969,7 @@ test('exact request inspector refuses a same-ID request reopened after inspectio
         return value.state === 'found' ? value.event.id : null;
       })
       .toBe('browser-opened-b');
-    await dialog.getByRole('button', { name: 'Approve once' }).click();
+    await dialog.getByRole('button', { name: 'Allow once' }).click();
     await expect(
       dialog.getByText("Couldn't confirm the decision"),
     ).toBeVisible();
@@ -988,7 +988,7 @@ test('exact request inspector refuses a same-ID request reopened after inspectio
       dialog.getByText(/changed after the attention item/),
     ).toBeVisible();
     await expect(
-      dialog.getByRole('button', { name: 'Approve once' }),
+      dialog.getByRole('button', { name: 'Allow once' }),
     ).toHaveCount(0);
     await page.screenshot({
       path: testInfo.outputPath('request-inspector-stale.png'),

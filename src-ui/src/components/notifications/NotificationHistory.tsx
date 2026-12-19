@@ -317,8 +317,11 @@ export function NotificationHistory({
             ...current,
             [notificationId]: { actionId, error, href },
           })),
+        // An approval decision answers in place: the person keeps triaging
+        // the tray, and the request settles in its chat without taking them
+        // there. A link action (View scheduler) still goes where it says.
         onSuccess: () => {
-          if (href) {
+          if (href && !ownApproval) {
             openApprovalConversation(href);
             onClose();
           }

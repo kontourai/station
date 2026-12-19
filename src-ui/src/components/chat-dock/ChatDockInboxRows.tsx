@@ -89,6 +89,7 @@ import {
   ResponsiveDialogHeader,
   ResponsiveDialogSurface,
 } from '../ResponsiveDialogSurface';
+import { AutomationOwnerTag, useOwningAutomation } from './AutomationOwnerTag';
 import { InboxLinkedPullRequest } from './InboxLinkedPullRequest';
 import { discardUnsentDraft } from './inbox-dismissals';
 import './ChatDockInboxPanel.css';
@@ -715,6 +716,7 @@ export function InboxRowProjectLine({
   remoteProject?: boolean;
   children?: ReactNode;
 }) {
+  const owningAutomation = useOwningAutomation(item.conversationId);
   return (
     <span
       id={`${statusId}-project`}
@@ -744,7 +746,9 @@ export function InboxRowProjectLine({
           <span className="sr-only">Station:</span> {stationLabel}
         </span>
       )}
-      {hasUnsentDraft && <DraftMarker />} {children}
+      {hasUnsentDraft && <DraftMarker />}{' '}
+      {owningAutomation && <AutomationOwnerTag automation={owningAutomation} />}{' '}
+      {children}
     </span>
   );
 }
