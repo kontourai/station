@@ -1,0 +1,9 @@
+{
+  "revision": "817048af548965f6b899037246a97df108183c6d",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"#4820 follow-up: added one entry (runtime-construction-startup-failure.process.test.ts) to PROCESS_HEAVY_VITEST_FILES with a comment. testing.md's description of the resource groups and worker counts and scripts/AGENTS.md's rule that new child-process tests need an explicit classification are unchanged and still accurate. No prose change.","inputs":["scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/AGENTS.md","note":"#4820 follow-up: added one entry (runtime-construction-startup-failure.process.test.ts) to PROCESS_HEAVY_VITEST_FILES with a comment. testing.md's description of the resource groups and worker counts and scripts/AGENTS.md's rule that new child-process tests need an explicit classification are unchanged and still accurate. No prose change.","inputs":["scripts/vitest-resource-manifest.mjs"]}
+  ]
+}

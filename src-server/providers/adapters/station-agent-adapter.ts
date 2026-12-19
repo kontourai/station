@@ -113,6 +113,7 @@ import {
 } from '../model-provider-failure.js';
 import { providerFailure } from '../provider-failure.js';
 import { AsyncEventQueue } from '../sessions/async-event-queue.js';
+import { refuseUndeclaredAttachments } from '../sessions/chat-attachments.js';
 import { UNRESOLVED_TOOL_OUTPUT } from './unresolved-tool-output.js';
 
 const PROVIDER = 'station-agent' as const;
@@ -1331,6 +1332,9 @@ export class StationAgentAdapter implements ProviderAdapterShape {
     const origin: TurnOrigin =
       invocationId === undefined ? {} : { invocationId };
     const record = this.requireSession(input.threadId);
+    // #3837: a kind this adapter does not declare (`file-input`) is refused
+    // before the relay, never forwarded as a file part.
+    refuseUndeclaredAttachments(this.metadata, input.attachments);
     if (!(await this.options.hasAgent(record.agentId))) {
       throw new Error(`Unknown Station agent: ${record.agentId}`);
     }
@@ -2192,6 +2196,22 @@ export class StationAgentAdapter implements ProviderAdapterShape {
         approval.requestId,
         origin.invocationId,
       );
+      // #6079: a session grant answers the durable request as it answers a
+      // live one, through the same registry wait a person's answer settles,
+      // so the durable owner records the decision and reconciles it.
+      if (
+        approval.toolName &&
+        record.approvedTools.has(approval.toolName) &&
+        record.pendingRequests.has(approval.requestId) &&
+        this.options.approvalRegistry.isPendingForSession?.(
+          approval.requestId,
+          record.session.threadId,
+        )
+      ) {
+        this.resolutionOverrides.set(approval.requestId, 'approved');
+        if (!this.options.approvalRegistry.resolve(approval.requestId, true))
+          this.resolutionOverrides.delete(approval.requestId);
+      }
       return;
     }
     const resolvedStatus = record.resolvedBeforeOpen.get(approval.requestId);

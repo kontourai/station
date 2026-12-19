@@ -1948,10 +1948,10 @@ export function stationControlOwnTaskRoute(
   );
 }
 
-export function matchStationControlRoute(
+function bestIndexedRoute(
   method: string,
   path: string,
-): StationControlRouteMatch | undefined {
+): IndexedRoute | undefined {
   routeIndex ??= buildRouteIndex();
   const normalized = method.toUpperCase() === 'HEAD' ? 'GET' : method;
   const segments = segmentsOf(path);
@@ -1967,9 +1967,56 @@ export function matchStationControlRoute(
     if (route.method !== normalized || !matches(route, segments)) continue;
     if (!best || route.literalCount > best.literalCount) best = route;
   }
+  return best;
+}
+
+export function matchStationControlRoute(
+  method: string,
+  path: string,
+): StationControlRouteMatch | undefined {
+  const best = bestIndexedRoute(method, path);
   return best
     ? { owners: best.owners, policies: best.policies, rules: best.rules }
     : undefined;
+}
+
+/**
+ * #4853: leaves a delegated-result tool reaches that return no delegated
+ * child's output: the catalog reads every dispatch tool shares and the
+ * navigation `delegate_task` may request. A call to one of them carries no
+ * child's untrusted read into the caller. Every other leaf those tools
+ * reach still carries it, so a leaf added later carries until it is listed
+ * here.
+ */
+const DELEGATED_RESULT_FREE_ROUTES: readonly StationControlRoute[] = [
+  get('/api/connections/agents'),
+  get('/api/connections/:id'),
+  get('/api/agents'),
+  get('/api/agents/:id'),
+  get('/api/projects/:slug'),
+  NAVIGATE_ROUTE,
+];
+
+/** #4853: whether the leaf `method path` resolves to returns no child's output. */
+export function stationControlRouteReturnsNoDelegatedResult(
+  method: string,
+  path: string,
+): boolean {
+  const best = bestIndexedRoute(method, path);
+  if (!best) return false;
+  return DELEGATED_RESULT_FREE_ROUTES.some((route) => {
+    if (route.method !== best.method) return false;
+    const segments = segmentsOf(route.path);
+    return (
+      segments.length === best.segments.length &&
+      segments.every((segment, index) => {
+        const leaf = best.segments[index]!;
+        return segment.startsWith(':')
+          ? leaf.startsWith(':')
+          : segment === leaf;
+      })
+    );
+  });
 }
 
 /**

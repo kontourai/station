@@ -1,0 +1,23 @@
+{
+  "revision": "aeeb5486ce165a5bc2cbb2143ba60c3837273d37",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"#4853: added stationControlRouteReturnsNoDelegatedResult and a result-free leaf list (catalog reads and navigation); route ownership and authorization are unchanged. Checked citing pages: none claims every dispatch leaf carries a delegated child's untrusted read; the design owner (mcp-subregistry-curation.md) was updated.","inputs":["src-server/tools/station-control-policy.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"#4853: added stationControlRouteReturnsNoDelegatedResult and a result-free leaf list (catalog reads and navigation); route ownership and authorization are unchanged. Checked citing pages: none claims every dispatch leaf carries a delegated child's untrusted read; the design owner (mcp-subregistry-curation.md) was updated.","inputs":["src-server/tools/station-control-policy.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"#4853: added stationControlRouteReturnsNoDelegatedResult and a result-free leaf list (catalog reads and navigation); route ownership and authorization are unchanged. Checked citing pages: none claims every dispatch leaf carries a delegated child's untrusted read; the design owner (mcp-subregistry-curation.md) was updated.","inputs":["src-server/tools/station-control-policy.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"#4853: added stationControlRouteReturnsNoDelegatedResult and a result-free leaf list (catalog reads and navigation); route ownership and authorization are unchanged. Checked citing pages: none claims every dispatch leaf carries a delegated child's untrusted read; the design owner (mcp-subregistry-curation.md) was updated.","inputs":["src-server/tools/station-control-policy.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"#4853: added stationControlRouteReturnsNoDelegatedResult and a result-free leaf list (catalog reads and navigation); route ownership and authorization are unchanged. Checked citing pages: none claims every dispatch leaf carries a delegated child's untrusted read; the design owner (mcp-subregistry-curation.md) was updated.","inputs":["src-server/tools/station-control-policy.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"#4853: added stationControlRouteReturnsNoDelegatedResult and a result-free leaf list (catalog reads and navigation); route ownership and authorization are unchanged. Checked citing pages: none claims every dispatch leaf carries a delegated child's untrusted read; the design owner (mcp-subregistry-curation.md) was updated.","inputs":["src-server/tools/station-control-policy.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"#4853: added stationControlRouteReturnsNoDelegatedResult and a result-free leaf list (catalog reads and navigation); route ownership and authorization are unchanged. Checked citing pages: none claims every dispatch leaf carries a delegated child's untrusted read; the design owner (mcp-subregistry-curation.md) was updated.","inputs":["src-server/tools/station-control-policy.ts"]},
+
+    {"path":"docs/user/personal-boards.md","note":"#4853: added stationControlRouteReturnsNoDelegatedResult and a result-free leaf list (catalog reads and navigation); route ownership and authorization are unchanged. Checked citing pages: none claims every dispatch leaf carries a delegated child's untrusted read; the design owner (mcp-subregistry-curation.md) was updated.","inputs":["src-server/tools/station-control-policy.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"#4853: added stationControlRouteReturnsNoDelegatedResult and a result-free leaf list (catalog reads and navigation); route ownership and authorization are unchanged. Checked citing pages: none claims every dispatch leaf carries a delegated child's untrusted read; the design owner (mcp-subregistry-curation.md) was updated.","inputs":["src-server/tools/station-control-policy.ts"]}
+  ]
+}

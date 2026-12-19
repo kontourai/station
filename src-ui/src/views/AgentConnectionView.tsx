@@ -47,6 +47,7 @@ import { Fragment, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ActionRow, type OverflowAction } from '../components/ActionRow';
 import { ACPConnectionDetailsField } from '../components/acp-connections/ACPConnectionDetailsField';
 import { EngineStationTools } from '../components/acp-connections/EngineStationTools';
+import { useStartChatWithEngine } from '../components/acp-connections/useStartChatWithEngine';
 import { Button } from '../components/Button';
 import { Checkbox } from '../components/Checkbox';
 import { ConnectionReadinessNotice } from '../components/connections/ConnectionReadinessNotice';
@@ -574,6 +575,12 @@ export function AgentConnectionView({
     health.verdict !== 'ready' &&
     health.verdict !== 'off' &&
     !selectedManagedState?.disallowed;
+  // New chat opens on a ready engine only: an off, failing or policy-refused
+  // engine (policy reads as off) has nothing to chat with yet. It selects the
+  // engine's Agent in New chat through the same path as Add engine's
+  // "Start a chat"; nothing is sent.
+  const startChat = useStartChatWithEngine();
+  const offersNewChat = engineOn && health?.verdict === 'ready';
   const devicePresentation = useDevicePresentation();
 
   const [checkOpen, setCheckOpen] = useState(false);
@@ -743,6 +750,17 @@ export function AgentConnectionView({
                   </Button>
                 ) : undefined
               }
+              secondary={
+                offersNewChat ? (
+                  <Button
+                    pending={startChat.pending}
+                    pendingLabel="Starting…"
+                    onClick={() => void startChat.start(form.id, form.name)}
+                  >
+                    New chat
+                  </Button>
+                ) : undefined
+              }
               overflow={manage}
               overflowLabel={`Manage ${form.name}`}
             />
@@ -759,6 +777,11 @@ export function AgentConnectionView({
                       : `${form.name} didn't answer. Check its settings under Advanced, then try again.`}
                   </p>
                 )}
+              {startChat.notice ? (
+                <p className="engine-page__status" role="status">
+                  {startChat.notice}
+                </p>
+              ) : null}
               {testMutation.error && (
                 <p className="engine-page__status" role="status">
                   {describeStationFailure(testMutation.error).body}

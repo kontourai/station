@@ -1,0 +1,7 @@
+{
+  "revision": "0358a0844977f6fb083eaa06ac084788c9f0b79e",
+
+  "notes": [
+    {"path":"docs/design/troubleshoot-in-app.md","note":"The page's related claims are the read_logs grant through POST /api/agents/unattended-grants and the evidence list. station-control-policy.ts only adds the delegated-result-free route list and matcher, and runtime-routes.ts only refactors audit logging, so neither changes log access or troubleshoot routes.","inputs":["docs/design/troubleshoot-in-app.md","src-server/tools/station-control-policy.ts","src-server/runtime/routes/runtime-routes.ts"]}
+  ]
+}

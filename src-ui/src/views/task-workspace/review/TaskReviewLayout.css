@@ -689,22 +689,6 @@
   align-items: center;
   gap: var(--k-space-1);
 }
-.review-hotkeys kbd {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: var(--k-space-4);
-  min-width: var(--k-space-4);
-  padding-inline: var(--k-space-1);
-  border: var(--k-border-thin) solid var(--k-line-strong);
-  border-radius: var(--k-radius-control);
-  box-sizing: border-box;
-}
-.review-hotkeys kbd,
-.review-controls kbd,
-.review-selection kbd {
-  font: inherit;
-}
 .review-composer__quote {
   margin: 0 0 var(--k-space-2);
   padding-left: var(--k-space-2);
@@ -798,11 +782,6 @@
 }
 .review-rail[data-coarse-pointer] .review-hotkeys {
   display: none;
-}
-
-.review-controls kbd {
-  display: inline-flex;
-  align-items: center;
 }
 
 .task-review[data-mobile] .review-thread__footer > .action-overflow__trigger,

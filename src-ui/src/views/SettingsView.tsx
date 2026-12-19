@@ -1273,22 +1273,15 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
     </>
   );
 
-  if (!configData || showOverview) {
+  // A failed Station settings read hides only the settings the Station
+  // owns. This device's settings live here and stay usable offline.
+  const stationSettingsUnavailable = !configData && Boolean(configError);
+  if ((!configData && !stationSettingsUnavailable) || showOverview) {
     return renderSettingsFrame(
       showOverview ? (
         <SettingsOverview
           access={stationAccess}
           hrefForSection={hrefForSection}
-        />
-      ) : configError ? (
-        <ErrorState
-          title="Unable to load settings"
-          description={describeReadFailure(configError)}
-          action={
-            <Button size="sm" onClick={retryConfigRead}>
-              Retry
-            </Button>
-          }
         />
       ) : (
         <SkeletonBlock
@@ -1299,9 +1292,33 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
       ),
     );
   }
+  const stationGroupVisible = (group: SettingsNavGroup) =>
+    !stationSettingsUnavailable && groupVisible(group);
+  const stationSectionVisible = (section: string) =>
+    !stationSettingsUnavailable && sectionVisible(section);
+  const stationSettingsHidden =
+    stationSettingsUnavailable &&
+    [...visibleSections].some((section) =>
+      SETTINGS_SECTIONS.some(
+        (entry) =>
+          entry.id === section &&
+          (entry.group !== 'you' || section === 'account-preferences'),
+      ),
+    );
 
   return renderSettingsFrame(
     <>
+      {stationSettingsHidden && (
+        <ErrorState
+          title="Unable to load settings"
+          description={describeReadFailure(configError)}
+          action={
+            <Button size="sm" onClick={retryConfigRead}>
+              Retry
+            </Button>
+          }
+        />
+      )}
       {searchQuery.trim() && visibleSections.size === 0 && (
         <div role="status">
           <FilteredEmpty
@@ -1328,9 +1345,9 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
         </div>
       )}
       {stationReadOnly &&
-        (groupVisible('this-station') ||
-          groupVisible('control') ||
-          groupVisible('knowledge')) && (
+        (stationGroupVisible('this-station') ||
+          stationGroupVisible('control') ||
+          stationGroupVisible('knowledge')) && (
           <PageCallout
             calloutId="station-settings-read-only"
             ariaLabel="Read-only Station settings"
@@ -1345,7 +1362,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
       than one of them, and the sentence beside it names exactly what a
       project may override — the selector governs attribution for the
       whole page, but only these settings are a project's to change. */}
-      {sectionVisible('agent-runs') && (
+      {stationSectionVisible('agent-runs') && (
         <div className="settings__project-scope">
           <label
             className="settings__project-scope-label"
@@ -1372,10 +1389,12 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
         </div>
       )}
 
-      {sectionVisible('account-preferences') && <AccountPreferencesSection />}
+      {stationSectionVisible('account-preferences') && (
+        <AccountPreferencesSection />
+      )}
 
       {/* ── Station scope ── */}
-      {groupVisible('this-station') && (
+      {stationGroupVisible('this-station') && (
         <StationFields
           aria-label="This Station settings"
           className="settings__scope-group"
@@ -1655,7 +1674,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
       )}
 
       {/* ── Defaults scope ── */}
-      {groupVisible('control') && (
+      {stationGroupVisible('control') && (
         <section
           aria-label="Control settings"
           className="settings__scope-group"
@@ -1740,7 +1759,11 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                 // `defaultChatFontSize` is not in force anywhere yet, so
                 // moving the slider with it would show a fallback no chat is
                 // using.
-                description={`Message text size (10–24px). Station default: ${savedConfig.defaultChatFontSize ?? 14}px.`}
+                description={
+                  stationSettingsUnavailable
+                    ? 'Message text size (10–24px).'
+                    : `Message text size (10–24px). Station default: ${savedConfig.defaultChatFontSize ?? 14}px.`
+                }
                 control={
                   <div className="settings__range-row">
                     <input
@@ -1776,16 +1799,35 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                   </div>
                 }
               />
-              <StationConfigSection
-                section="chat"
-                embedded
-                readOnly={stationReadOnly}
-                config={config}
-                provenance={provenance}
-                onChange={setConfig}
-                containerScope="device"
-                projectOverride={projectOverride}
-              />
+              {stationSettingsUnavailable ? (
+                // The Station's chat defaults (default text size, title
+                // model) live on the Station: say they could not load, here,
+                // rather than dropping their rows without a word, unless the
+                // page already says so above.
+                stationSettingsHidden ? null : (
+                  <ErrorState
+                    variant="compact"
+                    title="Couldn't load Station chat settings"
+                    description={describeReadFailure(configError)}
+                    action={
+                      <Button size="sm" onClick={retryConfigRead}>
+                        Retry
+                      </Button>
+                    }
+                  />
+                )
+              ) : (
+                <StationConfigSection
+                  section="chat"
+                  embedded
+                  readOnly={stationReadOnly}
+                  config={config}
+                  provenance={provenance}
+                  onChange={setConfig}
+                  containerScope="device"
+                  projectOverride={projectOverride}
+                />
+              )}
               {chatWorkspace && (
                 <PageRow
                   {...settingsRow('chat-return-behavior')}
@@ -2068,7 +2110,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
       this card sits outside every scope group, so without its own
       caption nothing on the page said knowledge lives on the Station
       and follows you across devices. */}
-      {groupVisible('knowledge') && (
+      {stationGroupVisible('knowledge') && (
         <section
           aria-label="Knowledge settings"
           className="settings__scope-group"

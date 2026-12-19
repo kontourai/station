@@ -560,7 +560,12 @@ APNs delivered the push; an extension's presence is not remote-delivery proof.
 The app's exported entitlements include production push and two keychain
 groups, in order: its default group, then `<team>.<app id>.agentactivity`.
 Both extensions share only that second group and do not receive the app's push
-entitlement. The workflow audits the expected extension set, bundle IDs and
+entitlement. In these builds each binary's exported entitlements are a closed
+set: its application and team identifiers, its keychain groups,
+`get-task-allow` set to false and, optionally, TestFlight's
+`beta-reports-active`, plus push for the app. Any other key fails the
+[check](../../scripts/ios-exported-entitlements.mjs). A Stable build with its
+push switch off still uses the older open check for the app. The workflow audits the expected extension set, bundle IDs and
 versions, profile UUIDs, and exported entitlements. It also checks the app's
 Swift `AgentActivityPlugin` class with `otool -oV`; the stripped init symbol
 cannot establish that the plugin shipped.

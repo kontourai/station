@@ -15,10 +15,49 @@ const makeTempDir = trackTempDirs();
 const team = 'U7KHF2QAC4';
 const bundleId = 'io.kontourai.station.nightly';
 const applicationIdentifier = `${team}.${bundleId}`;
+/** What App Store signing writes into every exported binary (#2745). */
+const signed = { 'get-task-allow': false, 'beta-reports-active': true };
 const required = {
   'application-identifier': applicationIdentifier,
   'com.apple.developer.team-identifier': team,
+  ...signed,
 };
+
+/**
+ * #2745: each mode is a closed set. `get-task-allow` must be false, an
+ * unrelated capability is refused, and TestFlight's `beta-reports-active`
+ * is allowed but not required.
+ */
+function closedSetCases(
+  accepted: Record<string, unknown>,
+  check: (value: Record<string, unknown>) => unknown,
+  label: string,
+) {
+  test('refuses an unrelated capability', () => {
+    expect(() =>
+      check({ ...accepted, 'com.apple.developer.healthkit': true }),
+    ).toThrow(
+      `Exported ${label} entitlements carry unexpected key(s): com.apple.developer.healthkit.`,
+    );
+  });
+
+  test.each([
+    ['true', true, 'true'],
+    ['absent', undefined, '(absent)'],
+  ])('refuses get-task-allow %s', (_name, getTaskAllow, shown) => {
+    expect(() =>
+      check({ ...accepted, 'get-task-allow': getTaskAllow }),
+    ).toThrow(`Exported ${label} get-task-allow must be false, got ${shown}.`);
+  });
+
+  test('accepts the set without beta-reports-active, and refuses it false', () => {
+    const { 'beta-reports-active': _beta, ...withoutBeta } = accepted;
+    expect(() => check(withoutBeta)).not.toThrow();
+    expect(() => check({ ...accepted, 'beta-reports-active': false })).toThrow(
+      'beta-reports-active must be absent or true',
+    );
+  });
+}
 
 describe('exported iOS entitlement verification', () => {
   test('accepts the platform default keychain group when no custom group is requested', () => {
@@ -62,6 +101,17 @@ describe('exported iOS entitlement verification', () => {
         { team, bundleId },
       ),
     ).toThrow('unexpected shared application group');
+  });
+
+  // No signed export of a build without the widget (Stable with push off)
+  // has shown its real key set yet, so this mode is not closed (#2745).
+  test('a build without the widget keeps the open check until its signed key set is observed', () => {
+    expect(() =>
+      inspectExportedIosEntitlements(
+        { ...required, 'com.apple.developer.healthkit': true },
+        { team, bundleId },
+      ),
+    ).not.toThrow();
   });
 });
 
@@ -121,6 +171,14 @@ describe('exported entitlements of a Live Activity build (#2513)', () => {
     ).toThrow(`must be production, got ${shown}`);
   });
 
+  describe('the Live Activity app is a closed set', () => {
+    closedSetCases(
+      liveApp,
+      (value) => inspectExportedIosEntitlements(value, live),
+      'iOS',
+    );
+  });
+
   test('a Live Activity check must name the environment it expects', () => {
     expect(() =>
       inspectExportedIosEntitlements(liveApp, {
@@ -135,7 +193,20 @@ describe('exported entitlements of a Live Activity build (#2513)', () => {
     'application-identifier': `${applicationIdentifier}.AgentActivity`,
     'com.apple.developer.team-identifier': team,
     'keychain-access-groups': [sharedGroup],
+    ...signed,
   };
+
+  describe('the widget is a closed set', () => {
+    closedSetCases(
+      widget,
+      (value) =>
+        inspectExportedIosAgentActivityEntitlements(value, {
+          team,
+          appBundleId: bundleId,
+        }),
+      'Live Activity',
+    );
+  });
 
   test('accepts the widget with only the shared group', () => {
     expect(
@@ -213,7 +284,18 @@ describe('exported Notification Service Extension entitlements (#2590)', () => {
     'application-identifier': nseIdentifier,
     'com.apple.developer.team-identifier': team,
     'keychain-access-groups': [sharedGroup],
+    ...signed,
   };
+
+  closedSetCases(
+    exported,
+    (value) =>
+      inspectExportedIosNotificationServiceEntitlements(value, {
+        team,
+        appBundleId,
+      }),
+    'Notification Service',
+  );
 
   test('accepts its own identifier and only the shared keychain group', () => {
     expect(

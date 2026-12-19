@@ -13,6 +13,7 @@ import type { HomeWorkItem } from '../../views/home/home-view-model';
 import { Button } from '../Button';
 import { CommandPaletteOverlay, CommandPalettePanel } from '../CommandPalette';
 import { NewChatGlyph, SearchGlyph } from '../icons/Glyph';
+import { Keycap } from '../Keycap';
 import { Empty, ErrorState, SkeletonBlock } from '../state';
 import {
   ChatWorkspaceScope,
@@ -254,16 +255,16 @@ export function ChatPalette({
             aria-label="Palette keys"
           >
             <li>
-              <kbd>↑</kbd> <kbd>↓</kbd> Move
+              <Keycap>↑</Keycap> <Keycap>↓</Keycap> Move
             </li>
             <li>
-              <kbd>Enter</kbd> Open
+              <Keycap>Enter</Keycap> Open
             </li>
             <li>
-              <kbd>{isMac ? '⌘Enter' : 'Ctrl+Enter'}</kbd> Open in dock
+              <Keycap>{isMac ? '⌘Enter' : 'Ctrl+Enter'}</Keycap> Open in dock
             </li>
             <li>
-              <kbd>Esc</kbd> Close
+              <Keycap>Esc</Keycap> Close
             </li>
           </ul>
         )}

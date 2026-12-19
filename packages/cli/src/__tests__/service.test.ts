@@ -26,6 +26,11 @@ import type { ServiceFs } from '../commands/service.js';
 import { plutilJson } from './helpers/launchd-plist-fixture.js';
 
 const makeTempDir = trackTempDirs();
+/**
+ * What a reinstall remedy names for a unit this checkout installed: the
+ * checkout's own launcher, never a `station` found on PATH (#4238).
+ */
+const CHECKOUT_STATION = join(nodeFs.realpathSync(process.cwd()), 'station');
 
 const buildApplication = vi.fn();
 const collectInstanceStatus = vi.fn();
@@ -776,7 +781,7 @@ describe('station service dispatch', () => {
         'scheduling     stale (ProcessType=Background, expected ProcessType=Interactive)',
       );
       expect(log.mock.calls.flat().join('\n')).toContain(
-        `run: station service install --instance=service-test --base=${baseDir} --port=4242 --ui-port=5275 --host=0.0.0.0 --allowed-origin=https://station.example.test`,
+        `run: ${CHECKOUT_STATION} service install --instance=service-test --base=${baseDir} --port=4242 --ui-port=5275 --host=0.0.0.0 --allowed-origin=https://station.example.test`,
       );
       expect(installLaunchd).not.toHaveBeenCalled();
       expect(startLaunchd).not.toHaveBeenCalled();
@@ -898,7 +903,7 @@ describe('station service dispatch', () => {
           platform: 'darwin',
           run,
         });
-        const reinstall = `station service install --instance=service-test --base=${baseDir} --port=4242 --ui-port=5275 --host=0.0.0.0 --features=${features}`;
+        const reinstall = `${CHECKOUT_STATION} service install --instance=service-test --base=${baseDir} --port=4242 --ui-port=5275 --host=0.0.0.0 --features=${features}`;
         expect(log.mock.calls.flat().join('\n')).toContain(`run: ${reinstall}`);
         const parse = () => parseLifecycleArgs(reinstall.split(' ').slice(3));
         if (refused) {
@@ -2040,7 +2045,7 @@ describe('station service dispatch', () => {
           `               no longer captured: ${realOldGeneration}`,
         );
         expect(text).toContain(
-          '               run: station service install --instance=service-test',
+          `               run: ${CHECKOUT_STATION} service install --instance=service-test`,
         );
         // Drift is advice, not a health failure.
         expect(process.exitCode).toBeUndefined();
@@ -2343,7 +2348,7 @@ describe('station service dispatch', () => {
         expect(lines.join('\n')).toContain('service PATH   drifted');
         const runLines = lines.filter((line) => line.includes('run: '));
         expect(runLines).toEqual([
-          `               run: STATION_ROOT=${root} station service install --instance=service-test --base=${baseDir} --port=3242 --ui-port=5274 --host=127.0.0.1`,
+          `               run: STATION_ROOT=${root} ${CHECKOUT_STATION} service install --instance=service-test --base=${baseDir} --port=3242 --ui-port=5274 --host=127.0.0.1`,
         ]);
       } finally {
         log.mockRestore();
@@ -4496,7 +4501,7 @@ describe('service status remedy reproduces the installed unit (#4189)', () => {
     );
     expect(refused.exitCode).toBe(1);
     expect(refused.errors).toBe(
-      `Refusing to start Station user service default from ${channelHome}: ${manifestPath} describes an earlier install, and the installed unit ${unitPath} runs from ${installedHome}. Nothing was changed. ${unitManifestPath} is missing, so --base=${installedHome} cannot start or stop it either. Either reinstall it from this home with \`service install --instance=default\` (the unit then runs from ${channelHome}), or remove the installed unit with \`service uninstall --instance=default --base=${installedHome}\`.`,
+      `Refusing to start Station user service default from ${channelHome}: ${manifestPath} describes an earlier install, and the installed unit ${unitPath} runs from ${installedHome}. Nothing was changed. ${unitManifestPath} is missing, so --base=${installedHome} cannot start or stop it either. Either reinstall it from this home with \`service install --instance=default\` (the unit then runs from ${channelHome}, on this home's ports and host, with no allowed origins, unless you pass the installed unit's --port=3141 --ui-port=3000 --host=127.0.0.1 --allowed-origin=https://station-host.example.test), or remove the installed unit with \`service uninstall --instance=default --base=${installedHome}\`.`,
     );
     expect(startSystemd).not.toHaveBeenCalled();
 

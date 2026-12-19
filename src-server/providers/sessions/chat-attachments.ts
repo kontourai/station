@@ -4,6 +4,7 @@ import {
   parseChatAttachmentDataUrl,
   validateChatAttachments,
 } from '@kontourai/station-contracts/chat-attachment';
+import { AttachmentInputUnsupportedError } from '../adapter-shape.js';
 
 export function assertProviderChatAttachments(
   provider: { displayName: string; capabilities: readonly string[] },
@@ -17,6 +18,27 @@ export function assertProviderChatAttachments(
       !provider.capabilities.includes(`${kind}-input`)
     )
       throw new Error(
+        `${provider.displayName} does not support ${kind} attachments.`,
+      );
+  }
+}
+
+/**
+ * #3837: the adapter boundary's own refusal of an attachment kind the adapter
+ * does not declare (`image-input`, `file-input`), before anything reaches the
+ * engine. Orchestration checks the same capabilities first; this keeps a
+ * direct adapter caller from sending an attachment the engine would drop.
+ */
+export function refuseUndeclaredAttachments(
+  provider: { displayName: string; capabilities: readonly string[] },
+  attachments: readonly ChatAttachmentInput[] | undefined,
+): void {
+  for (const kind of ['image', 'file'] as const) {
+    if (
+      attachments?.some((attachment) => attachment.kind === kind) &&
+      !provider.capabilities.includes(`${kind}-input`)
+    )
+      throw new AttachmentInputUnsupportedError(
         `${provider.displayName} does not support ${kind} attachments.`,
       );
   }
@@ -93,7 +115,8 @@ export function rejectFileAttachments(
     ({ attachment }) => attachment.kind === 'file',
   );
   if (unsupported) {
-    throw new Error(
+    // #3837: a coded, pre-effect refusal, as every adapter's must be.
+    throw new AttachmentInputUnsupportedError(
       // Canned (#1796 pattern): the user's file name is not interpolated —
       // this text reaches a Markdown surface — and it claims nothing about
       // images, which the same engine may also refuse.

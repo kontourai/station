@@ -1,0 +1,13 @@
+{
+  "revision": "b38e520c41feab284d62a80a23d89885499572f5",
+
+  "notes": [
+    {"path":"docs/guides/web-push-notifications.md","note":"Re-checked after #6083: schedule takes an optional in-process occurrenceKey; a record under the tag for a different occurrence keeps its status as history, gives up the tag (expired if still live) and a new record is created. Same-occurrence dedupe, dismissal, action leases and retention tombstones are unchanged. Searched this document for dedupe and tombstone claims; they remain accurate, so no prose change.","inputs":["src-server/services/notifications/notification-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Re-checked after #6083: schedule takes an optional in-process occurrenceKey; a record under the tag for a different occurrence keeps its status as history, gives up the tag (expired if still live) and a new record is created. Same-occurrence dedupe, dismissal, action leases and retention tombstones are unchanged. Searched this document for dedupe and tombstone claims; they remain accurate, so no prose change.","inputs":["src-server/services/notifications/notification-service.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Re-checked after #6083: schedule takes an optional in-process occurrenceKey; a record under the tag for a different occurrence keeps its status as history, gives up the tag (expired if still live) and a new record is created. Same-occurrence dedupe, dismissal, action leases and retention tombstones are unchanged. Searched this document for dedupe and tombstone claims; they remain accurate, so no prose change.","inputs":["src-server/services/notifications/notification-service.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Re-checked after #6083: schedule takes an optional in-process occurrenceKey; a record under the tag for a different occurrence keeps its status as history, gives up the tag (expired if still live) and a new record is created. Same-occurrence dedupe, dismissal, action leases and retention tombstones are unchanged. Searched this document for dedupe and tombstone claims; they remain accurate, so no prose change.","inputs":["src-server/services/notifications/notification-service.ts"]}
+  ]
+}

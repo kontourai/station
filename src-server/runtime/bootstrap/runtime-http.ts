@@ -130,6 +130,7 @@ import {
 } from '../mcp/codex-bound-request.js';
 import {
   buildRuntimeRouteVocabulary,
+  isRuntimeRouteMounted,
   labelRuntimeRoutePath,
 } from './runtime-route-label.js';
 import { getTenantRequestContext } from './runtime-tenant-context.js';
@@ -148,7 +149,14 @@ const ALIAS_SESSION_CONTROL_PATHS = new Set([
 ]);
 const RUNTIME_ROUTE_CAPABILITY_VAR = 'stationRuntimeRouteCapability';
 
-type RuntimeRouteLabeler = (path: string) => string;
+/**
+ * Labels a request path for an audit record. `mounted`, when the composition
+ * supplies it, says whether any route handler serves the method and path
+ * (#2396), so an unmapped-route audit can say which kind it is.
+ */
+type RuntimeRouteLabeler = ((path: string) => string) & {
+  mounted?: (method: string, path: string) => boolean;
+};
 
 const SAFE_AUTH_CLIENT_MESSAGES = new Map<string, string>([
   ['authentication failed', 'Authentication failed'],
@@ -440,10 +448,16 @@ export function configureRuntimeHttp({
     // Routes mount progressively after this boundary. Capture app.routes only
     // when the first audit record needs a label, after startup registration.
     let routeVocabulary: ReadonlySet<string> | undefined;
-    const routeLabeler: RuntimeRouteLabeler = (path) => {
-      routeVocabulary ??= buildRuntimeRouteVocabulary(app.routes);
-      return labelRuntimeRoutePath(path, routeVocabulary);
-    };
+    const routeLabeler: RuntimeRouteLabeler = Object.assign(
+      (path: string) => {
+        routeVocabulary ??= buildRuntimeRouteVocabulary(app.routes);
+        return labelRuntimeRoutePath(path, routeVocabulary);
+      },
+      {
+        mounted: (method: string, path: string) =>
+          isRuntimeRouteMounted(app.routes, method, path),
+      },
+    );
     configureRuntimeRouteClassificationGate(app, security, routeLabeler);
     configureRuntimeSecurity(app, security, routeLabeler);
   } else {
@@ -1399,6 +1413,9 @@ function configureRuntimeSecurity(
     const operatorCookiePresent = (c.req.header('cookie') ?? '')
       .split(';')
       .some((part) => part.trim().startsWith(`${OPERATOR_SESSION_COOKIE}=`));
+    // Set when a device-bound operator session admitted this request and it
+    // was served (#4104), so a served request is never counted as a failure.
+    let operatorSessionServed = false;
     const admitOperatorSession = async (
       admittedDevice = false,
       allowDeviceFallback = false,
@@ -1481,6 +1498,7 @@ function configureRuntimeSecurity(
         c as unknown as PairingScopeContextStore,
         deriveBudgetPrincipal('session', deviceCredential),
       );
+      operatorSessionServed = true;
       await next();
       return c.res;
     };
@@ -1684,6 +1702,9 @@ function configureRuntimeSecurity(
         if (sessionResponse) return sessionResponse;
       }
       if (!permitted) {
+        // A verified credential is not a guess, whatever the session below
+        // answers (#4104): clear the limiter before it can return.
+        limiter.clear(limiterKey);
         const sessionResponse = await admitOperatorSession(
           authority === 'device-credential',
         );
@@ -1776,6 +1797,9 @@ function configureRuntimeSecurity(
     if (recognizedCredential) {
       const aliasFailure = checkAliasAdmission(credential!);
       if (aliasFailure) return aliasFailure;
+      // A recognized credential is not a guess (#4104): clear the limiter
+      // even when the operator session below answers first.
+      limiter.clear(limiterKey);
       const sessionResponse = await admitOperatorSession(
         security.resolveCredentialAuthority?.(credential!) ===
           'device-credential',
@@ -1828,6 +1852,15 @@ function configureRuntimeSecurity(
       return c.json({ error: { code: AUTH_RATE_LIMITED_ERROR_CODE } }, 429);
     }
 
+    // A live operator session with its bound Device cookie can still serve
+    // this request (a stale bearer saved before the browser was re-paired).
+    // A served request is not an authentication failure (#4104): it is not
+    // audited as one, and it clears the limiter as any admitted request does.
+    const sessionResponse = await admitOperatorSession();
+    if (operatorSessionServed) {
+      limiter.clear(limiterKey);
+      return sessionResponse;
+    }
     limiter.recordFailure(limiterKey);
     emitSecurityAudit(security, c, routeLabeler, {
       event: 'station.auth.failure',
@@ -1839,7 +1872,7 @@ function configureRuntimeSecurity(
       timestamp: security.now?.() ?? Date.now(),
     });
     return (
-      (await admitOperatorSession()) ??
+      sessionResponse ??
       c.json({ error: { code: 'authentication_required' } }, 401)
     );
   });
@@ -2144,9 +2177,24 @@ function hasCredentialQuery(url: string): boolean {
   }
 }
 
+/** The method a request asks to run: a CORS preflight names it in a header. */
+function requestedRouteMethod(request: {
+  req: { method: string; header(name: string): string | undefined };
+}): string {
+  return request.req.method === 'OPTIONS'
+    ? (request.req.header('access-control-request-method') ?? 'OPTIONS')
+    : request.req.method;
+}
+
 function emitSecurityAudit(
   security: Pick<RuntimeHttpSecurityOptions, 'audit'>,
-  request: { req: { method: string; path: string } },
+  request: {
+    req: {
+      method: string;
+      path: string;
+      header(name: string): string | undefined;
+    };
+  },
   routeLabeler: RuntimeRouteLabeler,
   record: Pick<
     RuntimeSecurityAuditRecord,
@@ -2167,6 +2215,17 @@ function emitSecurityAudit(
     method: request.req.method,
     path: request.req.path,
     routeLabel: routeLabeler(request.req.path),
+    // #2396: a request for a path no route serves is an ordinary refusal; a
+    // mounted route missing its table entry is the defect this reason exists
+    // to surface. Omitted when the composition cannot tell.
+    ...(record.reason === 'route_scope_unmapped' && routeLabeler.mounted
+      ? {
+          routeMounted: routeLabeler.mounted(
+            requestedRouteMethod(request),
+            request.req.path,
+          ),
+        }
+      : {}),
   });
 }
 

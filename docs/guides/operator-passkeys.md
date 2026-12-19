@@ -67,8 +67,10 @@ authority.
    verification (biometric or PIN), asks for no attestation, and accepts any
    authenticator, including a synced passkey. Only the public key is stored.
 4. Enroll a **second** passkey, such as a security key or another device, so
-   losing one does not lock you out. Each passkey needs its own host
-   confirmation; one confirmation enrolls one passkey.
+   losing one does not lock you out. Choose **Add another passkey**: within
+   five minutes of the host's confirmation, one confirmation covers this
+   second passkey too. A third passkey, or one made after the five minutes,
+   needs a new request and a new host confirmation.
 
 ## Sign in from a paired browser
 

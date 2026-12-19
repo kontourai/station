@@ -1,11 +1,17 @@
 import { spawnSync } from 'node:child_process';
+import { chmodSync, mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
+import { trackTempDirs } from '../../../../src-server/__test-utils__/temp-dirs.js';
 import { parseLifecycleArgs } from '../cli.js';
 import {
   renderServiceInstallRemedy,
   renderServiceStatusCommand,
+  resolveInstalledUnitRemedy,
   resolveServiceInstallRemedy,
 } from '../commands/service-remedy.js';
+
+const makeTempDir = trackTempDirs();
 
 const completeConfiguration = {
   allowedOrigins: ['https://station.example.test'],
@@ -203,5 +209,115 @@ describe('service remedy rendering', () => {
     expect(
       renderServiceStatusCommand({ instanceId: 'service-test' }),
     ).toBeNull();
+  });
+});
+
+// #4238: `station` on PATH is usually another install's launcher (the stable
+// channel's), which sets its own STATION_ROOT. A unit that runs a checkout or
+// an archive copy no installer owns is reinstalled through that copy's own
+// launcher, found from the unit, or not at all.
+describe('the reinstall command for a unit no installer owns', () => {
+  const runArguments = (base: string) => [
+    'service',
+    'run',
+    '--instance=service-test',
+    `--base=${base}`,
+    '--port=4242',
+    '--ui-port=5275',
+    '--host=0.0.0.0',
+    '--allowed-origin=https://station.example.test',
+  ];
+
+  /**
+   * A copy at a path with a space and a quote, whose launcher at `launcher`
+   * reports the STATION_ROOT it was given and its arguments.
+   */
+  function copyWithLauncher(launcher: string[]) {
+    const root = join(makeTempDir('station-remedy-'), "Station team's copy");
+    const launcherPath = join(root, ...launcher);
+    mkdirSync(join(launcherPath, '..'), { recursive: true });
+    writeFileSync(
+      launcherPath,
+      `#!/bin/sh\nprintf '%s\\0' "\${STATION_ROOT-<unset>}" "$0" "$@"\n`,
+    );
+    chmodSync(launcherPath, 0o755);
+    return { root, launcherPath };
+  }
+
+  function runInShell(command: string) {
+    const result = spawnSync('sh', ['-c', `unset STATION_ROOT; ${command}`], {
+      encoding: 'buffer',
+      windowsHide: true,
+    });
+    expect(result.error).toBeUndefined();
+    expect(result.status).toBe(0);
+    const [stationRoot, program, ...args] = result.stdout
+      .toString('utf8')
+      .split('\0');
+    return {
+      stationRoot,
+      program,
+      args: args.filter((argument) => argument.length > 0),
+    };
+  }
+
+  test.each([
+    [
+      'a source checkout runs its own ./station',
+      ['station'],
+      (root: string) => [
+        join(root, 'node_modules', 'tsx', 'dist', 'cli.mjs'),
+        join(root, 'scripts', 'station-cli.ts'),
+      ],
+    ],
+    [
+      'an archive copy runs its own bin/station',
+      ['bin', 'station'],
+      (root: string) => [join(root, 'bin', 'station.mjs')],
+    ],
+  ])(
+    '%s, quoted for a path with a space and a quote',
+    (_label, launcher, entries) => {
+      const { root, launcherPath } = copyWithLauncher(launcher);
+      const base = join(root, "home 'blue'");
+      const remedy = resolveInstalledUnitRemedy({
+        path: '/etc/systemd/user/station-service-test.service',
+        argv: ['/usr/bin/node', ...entries(root), ...runArguments(base)],
+        environment: { STATION_ROOT: '' },
+      });
+
+      expect(remedy.reason).toBeUndefined();
+      expect(remedy.command).not.toMatch(/^station /u);
+      const ran = runInShell(remedy.command as string);
+      expect(ran.program).toBe(launcherPath);
+      expect(ran.stationRoot).toBe('<unset>');
+      expect(ran.args).toEqual([
+        'service',
+        'install',
+        '--instance=service-test',
+        `--base=${base}`,
+        '--port=4242',
+        '--ui-port=5275',
+        '--host=0.0.0.0',
+        '--allowed-origin=https://station.example.test',
+      ]);
+    },
+  );
+
+  test('a unit running anything else gets no command, and a reason naming the unit', () => {
+    const remedy = resolveInstalledUnitRemedy({
+      path: '/etc/systemd/user/station-service-test.service',
+      argv: [
+        '/usr/bin/node',
+        '/opt/custom wrapper/run.mjs',
+        ...runArguments('/srv/station-home'),
+      ],
+      environment: {},
+    });
+
+    expect(remedy.command).toBeNull();
+    expect(remedy.reason).toBe(
+      "the installed unit /etc/systemd/user/station-service-test.service runs '/opt/custom wrapper/run.mjs', which is not a Station launcher, checkout or archive this command knows how to reinstall. Inspect it before reinstalling.",
+    );
   });
 });

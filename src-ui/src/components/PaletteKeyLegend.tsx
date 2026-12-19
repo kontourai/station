@@ -1,5 +1,6 @@
 import { useChatWorkspacePreview } from '../app-shell/chat-workspace-preview';
 import { formatShortcutChord } from '../contexts/KeyboardShortcutsContext';
+import { Keycap } from './Keycap';
 
 /**
  * The palette's own keys, drawn as its footer (`navigation-22` 6). Not drawn
@@ -13,23 +14,22 @@ export default function PaletteKeyLegend() {
   return (
     <ul className="command-palette__legend" aria-label="Palette keys">
       <li>
-        <kbd className="command-palette__key">↑↓</kbd> Move
+        <Keycap>↑↓</Keycap> Move
       </li>
       <li>
-        <kbd className="command-palette__key">Enter</kbd> Open
+        <Keycap>Enter</Keycap> Open
       </li>
       <li>
-        <kbd className="command-palette__key">{`${modifier}Enter`}</kbd> Open
-        beside
+        <Keycap>{`${modifier}Enter`}</Keycap> Open beside
       </li>
       {chatWorkspace && (
         <li>
-          <kbd className="command-palette__key">{`${modifier}C`}</kbd> Copy link
+          <Keycap>{`${modifier}C`}</Keycap> Copy link
         </li>
       )}
       <li className="command-palette__legend-end">
-        Searches settings, chats, apps and actions. Type{' '}
-        <kbd className="command-palette__key">&gt;</kbd> for actions only
+        Searches settings, chats, apps and actions. Type <Keycap>&gt;</Keycap>{' '}
+        for actions only
       </li>
     </ul>
   );

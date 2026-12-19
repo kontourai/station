@@ -1,0 +1,7 @@
+{
+  "revision": "0358a0844977f6fb083eaa06ac084788c9f0b79e",
+
+  "notes": [
+    {"path":"docs/design/harness-conduit-alignment.md","note":"claude-adapter.ts stamps the turn's invocation origin (#4057), codex-adapter.ts marks interrupts settlesApprovals, acp-adapter.ts answers a governed-edit grant only with allow_once (#6076), copilot-sdk-approval.ts keys write grants to the exact real files (#6077), and tool-policy-delivery.md only changes a display-text path. All match the page's Station-held / allow_once and Copilot Station-held rows; line numbers shifted but the page pins them to cfded76c8d.","inputs":["docs/design/harness-conduit-alignment.md","src-server/providers/adapters/claude-adapter.ts","src-server/providers/adapters/codex-adapter.ts","src-server/providers/adapters/codex-adapter-transport.ts","src-server/providers/adapters/acp-adapter.ts","src-server/providers/adapters/copilot-sdk-approval.ts","docs/conformance/tool-policy-delivery.md","package.json"]}
+  ]
+}

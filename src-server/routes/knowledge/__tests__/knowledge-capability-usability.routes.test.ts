@@ -184,12 +184,16 @@ describe('Knowledge search model selection skips an unusable connection', () => 
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({}),
     });
-    const body = await readJson<{ success: boolean; error: string }>(rebuild);
+    const body = await readJson<{
+      success: boolean;
+      code: string;
+      error: string;
+    }>(rebuild);
     expect(rebuild.status).toBe(400);
     expect(body.success).toBe(false);
-    expect(body.error).toMatch(
-      /^No embedding provider connection is configured/,
-    );
+    // #5915: the stable code, not the sentence, identifies this refusal.
+    expect(body.code).toBe('no_embedding_provider');
+    expect(body.error).toMatch(/embedding provider/i);
     expect(JSON.stringify(body)).not.toMatch(/parse URL|undefined/);
   });
 

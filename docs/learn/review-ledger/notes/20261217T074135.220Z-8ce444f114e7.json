@@ -1,0 +1,7 @@
+{
+  "revision": "aeeb5486ce165a5bc2cbb2143ba60c3837273d37",
+
+  "notes": [
+    {"path":"docs/design/automations.md","note":"#4807: the only change is the Seatbelt kernel-tested denial list (hidden path as named and resolved). Checked automations.md's citation: it links the confinement design for restricted network, unaffected.","inputs":["docs/design/approval-posture-server-ordered.md"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "0358a0844977f6fb083eaa06ac084788c9f0b79e",
+
+  "notes": [
+    {"path":"docs/design/automations.md","note":"Cites approval-posture-server-ordered.md only for AppConfig.defaultApprovalMode being applied at every session start. This PR's edit to that page only adds that Seatbelt hidden paths and a linked Station root also enter the profile as named (#4807); its session-start posture claims are unchanged, so this citation still holds.","inputs":["docs/design/automations.md","docs/design/approval-posture-server-ordered.md"]}
+  ]
+}

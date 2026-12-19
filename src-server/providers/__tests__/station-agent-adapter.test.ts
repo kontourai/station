@@ -3258,3 +3258,116 @@ test('a retained legacy approval ID cannot resolve or cancel another Session reg
     await adapter.stopAll();
   }
 });
+
+test('#6079: a session grant answers a durable request for the same tool; another tool still asks', async () => {
+  const { eventBus, approvalRegistry } = approvalDeps();
+  const encoder = new TextEncoder();
+  let stream!: ReadableStreamDefaultController<Uint8Array>;
+  const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
+    new Response(
+      new ReadableStream<Uint8Array>({
+        start(controller) {
+          stream = controller;
+        },
+      }),
+      { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
+    ),
+  );
+  const durableApproval = (id: string) => ({
+    version: 1 as const,
+    id,
+    toolId: `tool:${id}`,
+    input: 'input',
+    inputDigest: 'digest',
+    deadline: 9_999_999_999_999,
+    revision: '0' as const,
+    state: 'pending' as const,
+    decisionAt: null,
+  });
+  const ids = new Set(['durable-1', 'durable-2', 'durable-3']);
+  const adapter = new StationAgentAdapter({
+    apiBase: 'http://127.0.0.1:0',
+    hasAgent: () => true,
+    fetch: fetchMock,
+    approvalRegistry,
+    eventBus,
+    durable: {
+      enabled: () => true,
+      owns: () => true,
+      snapshot: () => ({ state: 'running', settledAt: null }),
+      frame: () => undefined,
+      approval: (_thread, _turn, id) =>
+        ids.has(id) ? durableApproval(id) : undefined,
+      approvals: () => [...ids].map(durableApproval),
+      publish: () => true,
+      cancel: async () => {},
+      pause: async () => {},
+      retained: () => false,
+    },
+  });
+  const iterator = adapter.streamEvents()[Symbol.asyncIterator]();
+  const ask = async (id: string, toolName: string) => {
+    const answer = approvalRegistry.register(id, {
+      metadata: { conversationId: 'A', source: 'runtime', title: toolName },
+    });
+    stream.enqueue(
+      encoder.encode(
+        `data: ${JSON.stringify({
+          type: 'tool-approval-request',
+          approvalId: id,
+          toolName,
+          toolArgs: { path: 'README.md' },
+        })}\n\n`,
+      ),
+    );
+    for (;;) {
+      const [event] = await nextEvents(iterator, 1);
+      if (
+        event?.method === 'request.opened' &&
+        (event as { requestId?: string }).requestId === id
+      )
+        // Boxed: an async function returning the promise would wait on it.
+        return { answer };
+    }
+  };
+  const within = <T>(promise: Promise<T>) =>
+    Promise.race([
+      promise,
+      new Promise<'still waiting'>((resolve) =>
+        setTimeout(() => resolve('still waiting'), 200),
+      ),
+    ]);
+  await adapter.startSession({
+    threadId: 'A',
+    provider: 'station-agent',
+    metadata: { agentId: 'reviewer' },
+  });
+  try {
+    await adapter.sendTurn({
+      threadId: 'A',
+      input: 'Use the repository tools',
+      invocationId: 'A-turn',
+    });
+    const { answer: first } = await ask('durable-1', 'repo_write');
+    await adapter.respondToRequest('A', 'durable-1', 'acceptForSession');
+    expect(await first).toBe(true);
+    // The same tool on the same Session: the grant answers the durable wait.
+    const { answer: covered } = await ask('durable-2', 'repo_write');
+    expect(await within(covered)).toBe(true);
+    expect(approvalRegistry.has('durable-2')).toBe(false);
+    // Control: a tool outside the grant still waits for a person.
+    const { answer: other } = await ask('durable-3', 'repo_delete');
+    expect(await within(other)).toBe('still waiting');
+    expect(approvalRegistry.has('durable-3')).toBe(true);
+  } finally {
+    approvalRegistry.cancelAll();
+    // The fake relay ignores the abort signal; end its stream so the
+    // session's reader settles.
+    try {
+      stream.close();
+    } catch {
+      // Already closed by the reader.
+    }
+    await adapter.stopAll();
+  }
+});

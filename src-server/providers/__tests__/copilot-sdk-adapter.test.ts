@@ -1253,11 +1253,12 @@ describe('Copilot SDK adapter: approvals', () => {
     expect(opened(h)).toHaveLength(1);
   });
 
-  test('a write granted for the session stays inside the working directory', async () => {
+  test('#6077: a write granted for the session covers the matching write only', async () => {
     const h = harness();
     const session = await start(h);
     const first = session.ask(write('src/a.ts', join(CWD, 'src', 'a.ts')));
     await h.settle();
+    expect(opened(h)[0]!.payload.singleCallApproval).toBeUndefined();
     await h.adapter.respondToRequest(
       'thread-1',
       opened(h)[0]!.requestId,
@@ -1265,11 +1266,39 @@ describe('Copilot SDK adapter: approvals', () => {
     );
     await expect(first).resolves.toEqual({ kind: 'approve-once' });
     await expect(
-      session.ask(write('src/b.ts', join(CWD, 'src', 'b.ts'))),
+      session.ask(write('src/a.ts', join(CWD, 'src', 'a.ts'))),
     ).resolves.toEqual({ kind: 'approve-once' });
+    // Another file in the directory, the same file plus another, and a file
+    // outside it are different writes.
+    void session.ask(write('src/b.ts', join(CWD, 'src', 'b.ts')));
+    void session.ask(
+      write('src/a.ts', join(CWD, 'src', 'a.ts'), [join(CWD, 'src', 'b.ts')]),
+    );
     void session.ask(write('../outside/x.ts', join(OUTSIDE, 'x.ts')));
     await h.settle();
+    expect(opened(h)).toHaveLength(4);
+  });
+
+  test('#6077: a write outside the directory granted for the session covers that write, not one inside', async () => {
+    const h = harness();
+    const session = await start(h);
+    const first = session.ask(write('../outside/x.ts', join(OUTSIDE, 'x.ts')));
+    await h.settle();
+    await h.adapter.respondToRequest(
+      'thread-1',
+      opened(h)[0]!.requestId,
+      'acceptForSession',
+    );
+    await expect(first).resolves.toEqual({ kind: 'approve-once' });
+    const repeated = session.ask(
+      write('../outside/x.ts', join(OUTSIDE, 'x.ts')),
+    );
+    void session.ask(write('src/b.ts', join(CWD, 'src', 'b.ts')));
+    await h.settle();
+    // Only the different write asks; the repeated one is answered.
     expect(opened(h)).toHaveLength(2);
+    expect(opened(h)[1]!.payload.toolInput).toMatchObject({ path: 'src/b.ts' });
+    await expect(repeated).resolves.toEqual({ kind: 'approve-once' });
   });
 
   test('a read granted for the session covers that exact directory only', async () => {

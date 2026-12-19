@@ -6052,6 +6052,10 @@ agentQueries.stats(agentSlug, conversationId)        // GET /agents/:slug/conver
 
 ### Search a registered file source
 
+Knowledge rebuild, migration and search reject with a `StationHttpError`
+whose `code` is `no_embedding_provider` when no usable embedding provider is
+available. Branch on that code, not on the message, which may be reworded.
+
 With [Scoped recall](../guides/knowledge.md#scoped-recall-preview) enabled,
 `searchKnowledgeIndexWithReport` takes `localRegistrationId` together with one
 ID in `rootIds` for a direct record search. Check that the current Station offers
@@ -6220,7 +6224,12 @@ removing a rating through the SDK invalidates all three views. Use
 
 Analysis requests share one active job. Re-rating, removing feedback, clearing
 analysis, or stopping the service prevents older model results from being
-published. Existing model calls settle before queued work starts. Unchanged
+published. Another Station process sharing the same home is fenced too, but
+not completely: the store keeps an analysis epoch that clearing advances, and
+a summary publishes only while its analyzed ratings are unchanged. With no
+cross-process lock, a clear that lands between the final file check and the
+atomic write can still be overwritten. Existing model calls
+settle before queued work starts. Unchanged
 summary prompts reuse their cached result; changed inputs are not identified by
 rating count alone. Invalid model output remains an error rather than being
 saved as analyzed feedback.
