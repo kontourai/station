@@ -1,6 +1,6 @@
 import type { EngineId } from '@kontourai/station-contracts/agent-identity';
 import { type ReactNode, useState } from 'react';
-import { idleAfterHomeStartPaint } from '../../app-shell/after-home-paint';
+import { idleAfterFirstView } from '../../app-shell/after-home-paint';
 import { identiconHue } from '../../utils/identicon';
 import { getInitials } from '../../utils/layout';
 import { LazyBoundary } from '../LazyBoundary';
@@ -139,13 +139,15 @@ const loadBrandMarks = () =>
   import('./BrandMarks').then(({ BrandMark }) => ({ default: BrandMark }));
 
 /**
- * The same marks, fetched once Home's start composer has painted and the
- * browser is next idle (`idleAfterHomeStartPaint`). The tile keeps its size
- * until then, so the mark moves nothing when it arrives.
+ * The same marks, fetched in the first idle period after the person's first
+ * view (`idleAfterFirstView`): in a document that opened on Home's composer,
+ * once it has painted; in any other (a chat or the dock opened over Home),
+ * at once. The tile keeps its size until then, so the mark moves nothing
+ * when it arrives.
  */
 const loadBrandMarksAfterHomePaint = () =>
   new Promise<void>((resolve) => {
-    idleAfterHomeStartPaint(true, resolve);
+    idleAfterFirstView(resolve);
   }).then(loadBrandMarks);
 
 /**

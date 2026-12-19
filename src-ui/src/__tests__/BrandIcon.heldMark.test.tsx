@@ -52,3 +52,21 @@ test('a mark held for Home draws only after Home paints, in the box it already h
   );
   expect(later.container.querySelector('svg')).not.toBeNull();
 });
+
+test('a held mark draws without Home painting when the document opened elsewhere', async () => {
+  // A chat link or `?dock=open` over Home never paints Home's start
+  // composer; the marks must not wait for it there.
+  window.history.replaceState(null, '', '/?dock=open');
+  vi.resetModules();
+  try {
+    const { BrandIcon: Fresh } = await import('../components/icons/BrandIcon');
+    const view = render(
+      <Fresh name="Codex" engineId="codex" size={24} markAfterHomePaint />,
+    );
+    await waitFor(() =>
+      expect(view.container.querySelector('svg')).not.toBeNull(),
+    );
+  } finally {
+    window.history.replaceState(null, '', '/');
+  }
+});
