@@ -62,7 +62,10 @@ import {
 import type { AttachedSessionSource } from '../../providers/sessions/attached-session-source.js';
 import { selectCredentialFromSettings } from '../../routes/connections/app-home.js';
 import type { ExternalSessionHistoryRouteDeps } from '../../routes/external-session-history.js';
-import { attachVoiceWebSocket } from '../../routes/operations/voice.js';
+import {
+  attachVoiceWebSocket,
+  pinnedVoiceUpgrade,
+} from '../../routes/operations/voice.js';
 import { allowedAddressStoreFor } from '../../security/allowed-addresses.js';
 import { loadConfinedNetworkPlan } from '../../security/confinement/confinement-provider.js';
 import {
@@ -1483,6 +1486,10 @@ export async function initializeRuntime(
     }),
     audit: (record) => logger.warn('Voice authentication denied', record),
   });
+  // #6019: the Station app on the pinned local listener reaches voice there.
+  pinnedHostListenerFor(configLoader).setVoiceUpgrade(
+    pinnedVoiceUpgrade(voiceService),
+  );
   // Keep external history scans off the initial readiness path (archive#1997).
   attachedSessionFollowService.start(5_000);
   logger.info('Voice WebSocket listening', { port: port + 2 });

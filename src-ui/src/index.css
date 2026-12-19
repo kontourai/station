@@ -5066,17 +5066,6 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   }
 }
 
-@keyframes slideDown {
-  from {
-    opacity: 0;
-    transform: translateY(-10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
 /* Meeting body content - strip all colors and use theme */
 .meeting-body-content {
   color: var(--color-text) !important;
@@ -5636,7 +5625,6 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
      bottom sheet here): one step above the sheet's 18px menu rows, so the
      title is the one largest line. */
   .responsive-dialog-header strong,
-  .background-tasks-sheet__header h2,
   .station-dialog__title,
   .chat-settings-panel .station-dialog__title,
   .agent-model-picker__header > strong {

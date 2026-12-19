@@ -192,7 +192,10 @@ export function DelegatedWorkCard({
                 className={`subagent-card__status subagent-card__status--${statusKey}`}
               >
                 {statusGlyph ? (
-                  <LiveStatusGlyph kind={statusGlyph} animate={false} />
+                  <LiveStatusGlyph
+                    kind={statusGlyph}
+                    animate={statusGlyph === 'working'}
+                  />
                 ) : status === 'completed' ? (
                   <CheckGlyph />
                 ) : status === 'interrupted' ? (

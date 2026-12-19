@@ -572,16 +572,6 @@ button.tool-call__line:hover {
   position: relative;
 }
 
-@keyframes pulse {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.3;
-  }
-}
-
 /* Derived output is a separate complementary region, not a message bubble or
    child of the transcript log. */
 .session-summary {

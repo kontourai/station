@@ -1,6 +1,7 @@
 import { TerminalSessionStore } from '@kontourai/station-sdk';
 import { useEffect } from 'react';
 import { useApiBase } from '../../contexts/ApiBaseContext';
+import { createPinnedSocket } from '../../platform/native/pinnedSocket';
 
 type Entry = { key: string; store: TerminalSessionStore; users: number };
 
@@ -11,16 +12,28 @@ type Entry = { key: string; store: TerminalSessionStore; users: number };
  */
 let current: Entry | undefined;
 
-function storeFor(key: string, apiBase: string): Entry {
+function storeFor(key: string, apiBase: string, pinned: boolean): Entry {
   if (current?.key !== key) {
     current?.store.dispose();
-    current = { key, store: new TerminalSessionStore({ apiBase }), users: 0 };
+    current = {
+      key,
+      // A Station reached through the pinned local listener gets its socket
+      // from the native shell, which pins the listener's key (#6019).
+      store: new TerminalSessionStore(
+        pinned ? { apiBase, createSocket: createPinnedSocket } : { apiBase },
+      ),
+      users: 0,
+    };
   }
   return current;
 }
 
-function storeKey(apiBase: string, connectionId: string | null | undefined) {
-  return `${apiBase}\n${connectionId ?? ''}`;
+function storeKey(
+  apiBase: string,
+  connectionId: string | null | undefined,
+  pinned: boolean,
+) {
+  return `${apiBase}\n${connectionId ?? ''}\n${pinned ? 'pinned' : ''}`;
 }
 
 function release(entry: Entry) {
@@ -42,8 +55,13 @@ function release(entry: Entry) {
 export function borrowTerminalSessionStore(
   apiBase: string,
   connectionId: string | null | undefined,
+  pinned: boolean,
 ): { store: TerminalSessionStore; release(): void } {
-  const entry = storeFor(storeKey(apiBase, connectionId), apiBase);
+  const entry = storeFor(
+    storeKey(apiBase, connectionId, pinned),
+    apiBase,
+    pinned,
+  );
   ++entry.users;
   let held = true;
   return {
@@ -57,8 +75,12 @@ export function borrowTerminalSessionStore(
 }
 
 export function useTerminalSessionStore(): TerminalSessionStore {
-  const { apiBase, connectionId } = useApiBase();
-  const entry = storeFor(storeKey(apiBase, connectionId), apiBase);
+  const { apiBase, connectionId, pinnedConnection: pinned } = useApiBase();
+  const entry = storeFor(
+    storeKey(apiBase, connectionId, pinned),
+    apiBase,
+    pinned,
+  );
   useEffect(() => {
     ++entry.users;
     return () => release(entry);
