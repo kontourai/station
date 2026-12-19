@@ -89,11 +89,13 @@ test('preserves intervening edits while restoring other owned files', async () =
   expect(readFileSync(join(root, 'b.ts'), 'utf8')).toBe('original');
 });
 
-test('empty-render injection changes the JSX branch and refuses missing or ambiguous targets', () => {
-  expect(
-    removeEmptyRender('const x = items.length === 0 ? <Empty/> : <Rows/>;'),
-  ).toContain('? null :');
-  expect(() => removeEmptyRender('const x = <Empty/>;')).toThrow(
-    'Expected one',
-  );
+test('empty-render injection changes the Inbox branch and refuses missing or ambiguous targets', () => {
+  const branch =
+    'showEmpty && !narrowed && !snoozedCount ? (<Empty />) : undefined';
+  expect(removeEmptyRender(branch)).toBe('false ? (<Empty />) : undefined');
+  for (const invalid of ['<Empty />', `${branch}; ${branch}`]) {
+    expect(() => removeEmptyRender(invalid)).toThrow(
+      'Mutation landmark missing or ambiguous',
+    );
+  }
 });

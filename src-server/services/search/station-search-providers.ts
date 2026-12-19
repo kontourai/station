@@ -8,6 +8,8 @@ import {
   type UnifiedSearchProviderPage,
   type UnifiedSearchProviderRequest,
 } from '@kontourai/station-contracts/unified-search';
+import { taskBelongsToProject } from '../projects/project-local-id.js';
+import type { TaskSearchProvider } from './task-search-protocol.js';
 import { UNIFIED_SEARCH_LIMITS } from './unified-search-service.js';
 
 const TASK_SCAN_LIMIT = 1_000;
@@ -161,7 +163,7 @@ export function createPersonalTaskSearchProvider(input: {
   stationId: string;
   source: PersonalTaskSearchSource;
   now?: () => string;
-}): UnifiedSearchProvider {
+}): TaskSearchProvider {
   const owner = stationOwner(input.stationId);
   const now = input.now ?? (() => new Date().toISOString());
   return {
@@ -179,16 +181,20 @@ export function createPersonalTaskSearchProvider(input: {
           reason: 'continuation-invalid',
         };
       }
-      if (!queryMatchesFilter(request, 'task')) {
+      const {
+        projectId,
+        projectRefs = projectId ? [projectId] : undefined,
+        taskId,
+      } = request.filters ?? {};
+      if (!queryMatchesFilter(request, 'task') || projectRefs?.length === 0) {
         return { version: UNIFIED_SEARCH_V1, state: 'available', results: [] };
       }
       const scoped = input.source
         .listAuthorizedTasks()
         .filter(
           (task) =>
-            (!request.filters?.projectId ||
-              task.projectId === request.filters.projectId) &&
-            (!request.filters?.taskId || task.id === request.filters.taskId),
+            (!projectRefs || taskBelongsToProject(task, projectRefs)) &&
+            (!taskId || task.id === taskId),
         );
       // The owner already bounds the canonical file. Select by cheap identity
       // metadata before applying the bounded content-search window.

@@ -1,3 +1,4 @@
+import { INBOX_PATH } from '@kontourai/station-contracts/surface-deep-link';
 import './project-access.css';
 import { useFeaturePreviewsQuery } from '@kontourai/station-sdk';
 import {
@@ -132,9 +133,7 @@ function StationSharingActions({ refresh }: { refresh?: ReactNode }) {
         {setup.needsPreview ? 'Feature previews' : 'Sharing setup'}
       </Button>
       {refresh ?? (
-        <Button onClick={() => navigate('/notifications')}>
-          Browser requests
-        </Button>
+        <Button onClick={() => navigate(INBOX_PATH)}>Browser requests</Button>
       )}
     </ResponsiveSurfaceActions>
   );

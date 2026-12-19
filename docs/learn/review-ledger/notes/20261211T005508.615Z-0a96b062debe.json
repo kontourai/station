@@ -1,0 +1,7 @@
+{
+  "revision": "23f2961f1e7d01348627b101248b770531d5c090",
+
+  "notes": [
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Reviewed the merged runtime route composition against the trusted preview decision. The branch changes search admission, engine availability diagnosis, and repository acquisition wiring. The Board preview read still binds conversation authority, and the Station-stamped completion, current catalog, and Board admission checks remain on their documented paths.","inputs":["docs/decisions/mcp-app-transcript-previews.md","src-server/runtime/routes/runtime-routes.ts"]}
+  ]
+}

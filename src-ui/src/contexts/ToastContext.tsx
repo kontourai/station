@@ -670,6 +670,7 @@ class ToastStore {
     message: string;
     conversationTitle: string;
     detail?: string;
+    metadata?: Toast['metadata'];
     /** A failure stays up longer, as a tool failure does. */
     failed: boolean;
     onNavigate: () => void;
@@ -689,7 +690,7 @@ class ToastStore {
         { label: 'Open', variant: 'primary', onClick: options.onNavigate },
       ],
       duration,
-      metadata: options.detail ? { detail: options.detail } : undefined,
+      metadata: options.detail ? { detail: options.detail } : options.metadata,
     };
 
     this.toasts.push(toast);

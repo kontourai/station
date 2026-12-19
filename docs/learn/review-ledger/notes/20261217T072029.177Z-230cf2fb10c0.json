@@ -1,0 +1,7 @@
+{
+  "revision": "b96ecd8d101c5c5546446d39f1243b2a3572b4da",
+
+  "notes": [
+    {"path":"docs/guides/monitoring.md","note":"Verified the combined Station Control import keeps the three existing header bindings. The runtime route tests still exercise principal-scoped monitoring history, Insights usage, and the canonical usage export revocation check.","inputs":["docs/guides/monitoring.md","src-server/runtime/routes/__tests__/runtime-routes-device-session-chat-principal.test.ts"]}
+  ]
+}

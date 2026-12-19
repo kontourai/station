@@ -4,6 +4,7 @@ import {
   requestedScopeTokens,
 } from '@kontourai/station-connect';
 import type { DevicePairingAttentionItem } from '@kontourai/station-contracts/attention';
+import { requestInstanceKey } from '@kontourai/station-contracts/attention-request-instance';
 import {
   DEVICE_REQUESTABLE_EXTRA_SCOPES,
   PAIRING_SCOPE_APPROVAL_FULL_ACCESS,
@@ -21,6 +22,10 @@ import { useEffect, useRef, useState } from 'react';
 import { AccessRequestReview } from '../../components/attention/AccessRequestReview';
 import { Button } from '../../components/Button';
 import { useApiBase } from '../../contexts/ApiBaseContext';
+import {
+  publishInboxDecision,
+  useRecordInboxDecision,
+} from '../../hooks/useRecordInboxDecision';
 import { openConnectionsModal } from '../../lib/connectionModalEvents';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { usePendingDeviceRequests } from './useStationData';
@@ -94,6 +99,7 @@ export function PendingAccessRequests({
     (request) => request.viewerCanDecide,
   );
   const deny = useDenyDevicePairingRequestMutation(apiBase);
+  const recordDecision = useRecordInboxDecision();
   const attention = useAttentionQuery(apiBase);
   const busy = deny.isPending;
   const [reviewing, setReviewing] = useState<{
@@ -101,9 +107,9 @@ export function PendingAccessRequests({
     apiBase: string;
   } | null>(null);
   const openedFocus = useRef<string | null>(null);
+  const reviewKey = reviewing && requestInstanceKey(reviewing.request);
   const liveReview = requests.find(
-    (request) =>
-      request.source.requestId === reviewing?.request.source.requestId,
+    (request) => requestInstanceKey(request) === reviewKey,
   );
   const focusedRow = requests.find(
     (request) => request.source.requestId === focusRequest,
@@ -202,7 +208,11 @@ export function PendingAccessRequests({
                     size="sm"
                     disabled={busy}
                     onClick={() => {
-                      deny.mutate(requestId);
+                      const record = recordDecision(
+                        requestInstanceKey(request),
+                        'Denied.',
+                      );
+                      publishInboxDecision(deny.mutateAsync(requestId), record);
                     }}
                   >
                     Deny
@@ -233,7 +243,7 @@ export function PendingAccessRequests({
       </ul>
       {reviewing && reviewing.apiBase === apiBase ? (
         <AccessRequestReview
-          key={apiBase + ':' + reviewing.request.source.requestId}
+          key={JSON.stringify([apiBase, reviewKey])}
           request={liveReview ?? reviewing.request}
           pendingCount={requests.length}
           requestIsPending={liveReview !== undefined}

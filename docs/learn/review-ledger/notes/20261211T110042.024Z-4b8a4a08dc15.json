@@ -1,0 +1,7 @@
+{
+  "revision": "3e924929b032189302186665642895e54afb8dad",
+
+  "notes": [
+    {"path":"docs/guides/starter-work.md","note":"Reviewed the Project Tasks board and list navigation cases. They now execute the shared plain-click guard and keep the existing assertions that selection opens the exact Task without dispatching an Agent. Refresh still reads the canonical records.","inputs":["docs/guides/starter-work.md","src-ui/src/__tests__/ProjectTasksSection.test.tsx","src-ui/src/lib/project-onboarding-recovery.ts"]}
+  ]
+}

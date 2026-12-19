@@ -42,6 +42,12 @@
   overflow-wrap: anywhere;
 }
 
+/* The fixed provider sentence can leave room for the link's touch area. */
+.session-failure__cause:has(> .provider-ambiguity-link) {
+  max-height: none;
+  padding-block-end: max(0px, calc((var(--touch-target-min, 0px) - 1lh) / 2));
+}
+
 .session-failure__note {
   margin: 0.35rem 0 0;
   color: var(--text-muted);

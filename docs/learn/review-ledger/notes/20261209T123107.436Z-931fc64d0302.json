@@ -1,0 +1,21 @@
+{
+  "revision": "e2d7f99460d201337a5a4dfd3c583ecbea3f5e24",
+
+  "notes": [
+    {"path":"docs/architecture.md","note":"Reviewed the package export inventory and peer call sites against the new pure Attention key builders. The new subpath is available alongside the existing Attention contract with no route or execution capability change.","inputs":["packages/contracts/package.json#/exports"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Reviewed the package export inventory and peer call sites against the new pure Attention key builders. The new subpath is available alongside the existing Attention contract with no route or execution capability change.","inputs":["packages/contracts/package.json#/exports"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed the package export inventory and peer call sites against the new pure Attention key builders. The new subpath is available alongside the existing Attention contract with no route or execution capability change.","inputs":["packages/contracts/package.json#/exports"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Reviewed the package export inventory and peer call sites against the new pure Attention key builders. The new subpath is available alongside the existing Attention contract with no route or execution capability change.","inputs":["packages/contracts/package.json#/exports"]},
+
+    {"path":"packages/contracts/README.md","note":"Reviewed the package export inventory and peer call sites against the new pure Attention key builders. The new subpath is available alongside the existing Attention contract with no route or execution capability change.","inputs":["packages/contracts/package.json#/exports"]},
+
+    {"path":"docs/glossary.md","note":"Reviewed the contract reference, glossary and integration references after documenting the optional immutable opening ID and its compatibility with older Stations.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Reviewed the contract reference, glossary and integration references after documenting the optional immutable opening ID and its compatibility with older Stations.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Reviewed the contract reference, glossary and integration references after documenting the optional immutable opening ID and its compatibility with older Stations.","inputs":["docs/reference/contracts.md"]}
+  ]
+}

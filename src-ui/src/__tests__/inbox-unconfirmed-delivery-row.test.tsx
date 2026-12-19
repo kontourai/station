@@ -14,7 +14,10 @@ import {
 } from '../../../tests/helpers/session-summary-fold-fixtures';
 
 const recheck = vi.hoisted(() => vi.fn());
-vi.mock('../lib/deliveryLookup', () => ({ recheckOutboundTurn: recheck }));
+vi.mock('../lib/deliveryLookup', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../lib/deliveryLookup')>()),
+  recheckOutboundTurn: recheck,
+}));
 vi.mock('../contexts/ProjectsContext', () => ({
   useProjects: () => ({ projects: [] }),
 }));

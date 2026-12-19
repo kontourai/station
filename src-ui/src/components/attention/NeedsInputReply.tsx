@@ -3,6 +3,7 @@ import type {
   AttentionRequestReference,
   NeedsInputAttentionItem,
 } from '@kontourai/station-contracts/attention';
+import { requestInstanceKey } from '@kontourai/station-contracts/attention-request-instance';
 import {
   ENGINE_CAPABILITY_MATRICES,
   resolveComposerImageSupport,
@@ -20,6 +21,7 @@ import { useRef, useState } from 'react';
 import type { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useModelImageSupport } from '../../contexts/ModelCapabilitiesContext';
 import { useComposerAttachments } from '../../hooks/useComposerAttachments';
+import { useCaptureInboxDecision } from '../../hooks/useRecordInboxDecision';
 import { inlineComposerAttachments } from '../../lib/attachment-staging-queue';
 import type {
   ComposerAttachmentStageSnapshot,
@@ -39,19 +41,24 @@ type Scope = NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
 export function NeedsInputReply({
   item,
   scope,
+  onAnswered,
 }: {
   item: NeedsInputAttentionItem & { inputReference: AttentionRequestReference };
   scope: Scope;
+  onAnswered?: () => void;
 }) {
   useDecisionSurface('needs-input-reply');
   const [reference] = useState(item.inputReference);
   const [text, setText] = useState('');
   const [attachments, setAttachments] = useState<FileAttachment[]>([]);
   const [stages, setStages] = useState<ComposerAttachmentStageSnapshot[]>([]);
+  const submitting = useRef(false);
   const [attempt, setAttempt] = useState<ForegroundMessageInput | null>(null);
   const [sent, setSent] = useState(false);
   const textarea = useRef<HTMLTextAreaElement>(null);
+  const replyRef = useRef<HTMLFormElement>(null);
   const client = useQueryClient();
+  const captureDecision = useCaptureInboxDecision();
   const changed =
     reference.threadId !== item.inputReference.threadId ||
     reference.requestId !== item.inputReference.requestId ||
@@ -122,9 +129,14 @@ export function NeedsInputReply({
         throw new Error(
           'This request or your Station access changed. Open the chat before answering.',
         );
-      return sendExecutionMessage(scope.apiBase, input, {
+      const record = captureDecision(requestInstanceKey(item), scope);
+      await sendExecutionMessage(scope.apiBase, input, {
         requestScope: scope,
       });
+      return record;
+    },
+    onSettled: () => {
+      submitting.current = false;
     },
     onError: (error) => {
       if (
@@ -134,9 +146,11 @@ export function NeedsInputReply({
       )
         setAttempt(null);
     },
-    onSuccess: async () => {
+    onSuccess: async (record) => {
       if (!scope.isCurrent()) return;
       setSent(true);
+      onAnswered?.();
+      record('Answer sent.');
       setText('');
       setAttachments([]);
       setStages([]);
@@ -152,12 +166,15 @@ export function NeedsInputReply({
       !context ||
       !scope.isCurrent() ||
       changed ||
+      submitting.current ||
       mutation.isPending ||
       sent ||
       composer.sendBlockedReason
     )
       return;
     if (attempt) {
+      replyRef.current?.focus({ preventScroll: true });
+      submitting.current = true;
       mutation.mutate(attempt);
       return;
     }
@@ -196,6 +213,8 @@ export function NeedsInputReply({
           ? { attachments: inlineComposerAttachments(attachments) }
           : {}),
     };
+    replyRef.current?.focus({ preventScroll: true });
+    submitting.current = true;
     setAttempt(input);
     mutation.mutate(input);
   };
@@ -219,6 +238,8 @@ export function NeedsInputReply({
   return (
     <form
       className="attention-answer input-reply"
+      tabIndex={-1}
+      ref={replyRef}
       onSubmit={(event) => {
         event.preventDefault();
         submit();
