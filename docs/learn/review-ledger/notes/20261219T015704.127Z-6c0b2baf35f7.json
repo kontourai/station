@@ -1,0 +1,7 @@
+{
+  "revision": "e3eb49884b56c637ef39d33dcface64022afcd53",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Browse older third-party conversations: the browser now lists every engine and shows the host's refusal naming the engine to turn on, checked against ExternalSessionHistory.tsx, its tests and the refusal text in external-session-history-settings.ts; All engines reads only consented engines per the listing route.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat/ExternalSessionHistory.tsx"]}
+  ]
+}
