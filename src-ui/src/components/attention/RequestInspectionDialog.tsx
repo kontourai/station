@@ -435,7 +435,7 @@ export function useExactRequestDecision(
  * each session grant the request published. Every allow, once or for the
  * session, waits for the full request content; Deny never does.
  */
-export function ExactDecisionActions({
+function ExactDecisionActions({
   decision,
   answer,
   size,
