@@ -8,7 +8,7 @@ import {
 import { describeStationFailure } from '../../utils/stationFailure';
 import { Button } from '../Button';
 import { Dialog } from '../Dialog';
-import { LazyBoundary, LazyBoundaryError } from '../LazyBoundary';
+import { LazyBoundary } from '../LazyBoundary';
 import { ErrorState, SkeletonBlock } from '../state';
 
 const loadRemoteReader = () =>
@@ -55,11 +55,10 @@ function RemoteSessionReaderShell({
     };
   }, [connections, attempt]);
   const close = () => remoteSessionReaderStore.close(request);
-  const station =
-    owner?.attempt === attempt && owner.station?.isCurrent()
-      ? owner.station
-      : undefined;
-  const dialog = (body: React.ReactNode) => (
+  const resolved = owner?.attempt === attempt ? owner : undefined;
+  const station = resolved?.station;
+  const retry = () => setAttempt((n) => n + 1);
+  return (
     <Dialog
       title={request.title}
       subtitle={`On ${request.environmentLabel} · Read only`}
@@ -67,40 +66,32 @@ function RemoteSessionReaderShell({
       size="lg"
       onClose={close}
     >
-      {body}
-    </Dialog>
-  );
-  if (station)
-    return (
-      <LazyBoundary
-        load={loadRemoteReader}
-        shareAcrossMounts
-        componentProps={{ request, station, onClose: close }}
-        pending={dialog(<SkeletonBlock label="Opening remote session" />)}
-        unavailable={(onRetry) =>
-          dialog(
-            <LazyBoundaryError
-              onRetry={onRetry}
-              surface={{ id: 'remote-session', label: 'remote session' }}
-            />,
-          )
-        }
-      />
-    );
-  return dialog(
-    <div data-testid="remote-session-reader-connecting">
-      {!connections || (owner?.attempt === attempt && owner.error) ? (
-        <ErrorState
-          title="Station unavailable"
-          description={describeStationFailure(owner?.error).body}
-          action={
-            <Button onClick={() => setAttempt((n) => n + 1)}>Retry</Button>
-          }
+      {station?.isCurrent() ? (
+        <LazyBoundary
+          load={loadRemoteReader}
+          shareAcrossMounts
+          surface={{ id: 'remote-session', label: 'remote session' }}
+          componentProps={{ request, station, retry }}
+          pending={<SkeletonBlock label="Opening remote session" />}
         />
       ) : (
-        <SkeletonBlock label="Connecting to this Station" />
+        <div data-testid="remote-session-reader-connecting">
+          {!connections || resolved ? (
+            <ErrorState
+              title="Station unavailable"
+              description={
+                resolved?.error
+                  ? describeStationFailure(resolved.error).body
+                  : undefined
+              }
+              action={<Button onClick={retry}>Retry</Button>}
+            />
+          ) : (
+            <SkeletonBlock label="Connecting to this Station" />
+          )}
+        </div>
       )}
-    </div>,
+    </Dialog>
   );
 }
 

@@ -243,3 +243,121 @@ test('network loss clears the roster, invalidates old actions and reconnects as 
   await tick(15_000);
   expect(commands.map((row) => row.command)).toEqual(['show', 'hide']);
 });
+
+async function typingVisit(consent = true) {
+  const allowed = { ...roster, canType: true };
+  read = () => ok(allowed);
+  change = (command) =>
+    ok(command === 'hide' ? allowed : { ...allowed, leaseId });
+  mount();
+  await tick();
+  latest!.show(consent);
+  await tick();
+  expect(latest?.visible).toBe(true);
+}
+test('typing is separately opt-in per visit, throttled across roster updates and stopped on idle', async () => {
+  await typingVisit(false);
+  expect(latest?.onTyping).toBeUndefined();
+  latest!.setTyping(true);
+  const activity = latest!.onTyping!;
+  expect(commands).toHaveLength(1);
+  for (let i = 0; i < 6; i++) {
+    activity(true);
+    await tick(500);
+  }
+  await observer.refresh();
+  expect(latest!.onTyping).toBe(activity);
+  await tick(2000);
+  const base = {
+    command: 'typing',
+    leaseId,
+    generation,
+    visitId: commands[0].visitId,
+  };
+  expect(commands.slice(1)).toEqual([
+    { ...base, typing: true, sequence: 1 },
+    { ...base, typing: true, sequence: 2 },
+    { ...base, typing: false, sequence: 3 },
+  ]);
+  latest!.hide();
+  await tick();
+  latest!.show();
+  await tick();
+  activity(true);
+  await tick(4000);
+  expect(latest?.onTyping).toBeUndefined();
+  expect(commands.map((item) => item.command)).toEqual([
+    'show',
+    'typing',
+    'typing',
+    'typing',
+    'hide',
+    'show',
+  ]);
+});
+test('the latest stop supersedes delayed activity and stays independent of reply and visibility', async () => {
+  await typingVisit();
+  const delayed = delayedResponse();
+  const activity = latest!.onTyping!;
+  change = () => delayed.promise;
+  activity(true);
+  await tick();
+  change = () => new Response(null, { status: 404 });
+  activity(false);
+  await tick();
+  delayed.resolve(new Response(null, { status: 404 }));
+  await tick(4000);
+  expect(commands.slice(1)).toMatchObject([
+    { typing: true, sequence: 1 },
+    { typing: false, sequence: 2 },
+  ]);
+  expect(latest!.visible).toBe(true);
+  expect(latest!.onTyping).toBe(activity);
+});
+test.each(['permission', 'disable', 'blur'])(
+  'stops on %s, preserving presence and ignoring stale typing callbacks after revocation',
+  async (reason) => {
+    await typingVisit();
+    const activity = latest!.onTyping!;
+    activity(true);
+    await tick();
+    if (reason === 'permission') {
+      read = () => ok(roster);
+      await observer.refresh();
+    } else if (reason === 'disable') latest!.setTyping(false);
+    else window.dispatchEvent(new Event('blur'));
+    if (reason !== 'blur') activity(true);
+    await tick(5000);
+    expect(commands.slice(1)).toMatchObject([
+      { typing: true, sequence: 1 },
+      { typing: false, sequence: 2 },
+    ]);
+    expect(latest!.visible).toBe(true);
+    if (reason !== 'blur') expect(latest!.onTyping).toBeUndefined();
+  },
+);
+test('ending a visit hides it immediately and never renews typing on resume', async () => {
+  await typingVisit();
+  const activity = latest!.onTyping!;
+  activity(true);
+  await tick();
+  window.dispatchEvent(new Event('pagehide'));
+  window.dispatchEvent(new Event('pageshow'));
+  activity(true);
+  await tick(15000);
+  expect(commands.map((item) => item.command)).toEqual([
+    'show',
+    'typing',
+    'hide',
+  ]);
+  expect(latest?.onTyping).toBeUndefined();
+});
+test('a missing remote stop expires locally after five seconds without erasing the roster', async () => {
+  read = () => ok({ ...roster, people: [{ ...other, typing: true }] });
+  mount();
+  await tick(4999);
+  expect(latest?.roster.people[0]?.typing).toBe(true);
+  await tick(1);
+  expect(latest?.roster.people).toEqual([other]);
+  expect(commands).toEqual([]);
+});

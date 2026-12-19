@@ -707,9 +707,7 @@ test('member pages through its authorized history, keeps rows on page failure, a
   expect(
     await screen.findByText('shared', { selector: 'strong' }),
   ).toBeTruthy();
-  fireEvent.click(
-    screen.getByRole('button', { name: 'Load earlier messages' }),
-  );
+  fireEvent.click(screen.getByRole('button', { name: 'Load more messages' }));
   // Another failed read on this page offers a Retry too: ask the history's.
   const historyFailure = (
     await screen.findByText("Couldn't load more history.")

@@ -306,6 +306,13 @@ test('discovery lists only exact installed local model tags without loading a mo
       models: [
         entry,
         { ...entry, name: 'unrelated' },
+        { ...entry, name: 'ambiguous', model: 'ambiguous' },
+        {
+          ...entry,
+          name: 'ambiguous',
+          model: 'ambiguous',
+          remote_model: 'remote',
+        },
         {
           ...entry,
           name: 'offsite',

@@ -126,6 +126,7 @@ describe('AgentEditorForm', () => {
   test('an unavailable shared model policy remains inspectable without offering execution', () => {
     agentConnections = [];
     const form = createForm({
+      project: 'scout',
       execution: {
         agentConnectionId: '',
         modelConnectionId: 'offline',
@@ -137,7 +138,11 @@ describe('AgentEditorForm', () => {
         },
       },
     });
-    render(<AgentEditorForm {...baseProps({ form, engineKind: 'model' })} />);
+    render(
+      <NavigationProvider>
+        <AgentEditorForm {...baseProps({ form, engineKind: 'model' })} />
+      </NavigationProvider>,
+    );
     const disclosure = screen.getByRole('button', { name: 'View 2 models' });
     expect(disclosure.getAttribute('aria-expanded')).toBe('false');
     fireEvent.click(disclosure);
@@ -149,6 +154,11 @@ describe('AgentEditorForm', () => {
     );
     expect(screen.getByText('writer:latest')).toBeTruthy();
     expect(screen.getByText('offline:7b')).toBeTruthy();
+    expect(
+      screen
+        .getByRole('link', { name: 'Manage models in Project settings' })
+        .getAttribute('href'),
+    ).toBe('/projects/scout/edit#agents');
     expect(screen.getByText(/Shared Task agents preview/)).toBeTruthy();
     expect(screen.getByRole('combobox', { name: 'Provider' })).toHaveProperty(
       'disabled',

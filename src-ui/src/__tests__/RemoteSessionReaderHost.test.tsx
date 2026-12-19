@@ -1,7 +1,14 @@
 // @vitest-environment jsdom
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, render, screen, within } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { PreviewProvider } from '../contexts/PreviewContext';
 import { ToastProvider } from '../contexts/ToastContext';
@@ -17,12 +24,12 @@ vi.mock('../connections/StationConnectionsContext', () => ({
 }));
 
 const sdk = vi.hoisted(() => ({
-  capable: true,
+  capability: vi.fn(),
   fetchRemoteSessionHistory: vi.fn(),
 }));
 vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@kontourai/station-sdk')>()),
-  readRemoteSessionHistoryCapability: async () => sdk.capable,
+  readRemoteSessionHistoryCapability: sdk.capability,
   fetchRemoteSessionHistory: sdk.fetchRemoteSessionHistory,
 }));
 
@@ -72,6 +79,7 @@ function openReader() {
 const STATION = conversationConnection('host');
 
 beforeEach(() => {
+  sdk.capability.mockResolvedValue(true);
   registry.resolve.mockResolvedValue({
     connection: STATION,
     release: registry.release,
@@ -79,11 +87,12 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  cleanup();
   registry.resolve.mockReset();
   registry.release.mockReset();
   const open = remoteSessionReaderStore.getSnapshot();
   if (open) act(() => remoteSessionReaderStore.close(open));
-  sdk.capable = true;
+  sdk.capability.mockReset();
   sdk.fetchRemoteSessionHistory.mockReset();
 });
 
@@ -148,7 +157,7 @@ describe('RemoteSessionReaderHost', () => {
   });
 
   test('a Station without the capability says so and reads nothing', async () => {
-    sdk.capable = false;
+    sdk.capability.mockResolvedValue(false);
     renderHost();
     openReader();
     expect(
@@ -180,6 +189,46 @@ describe('RemoteSessionReaderHost', () => {
       .textContent;
     expect(shown).not.toContain('raw diagnostic');
     expect(shown).toBe('Try again in a moment.');
+  });
+
+  test('keeps the dialog closable and releases a stale connection before retrying', async () => {
+    const release = vi.fn();
+    registry.resolve.mockResolvedValueOnce({
+      connection: { ...STATION, isCurrent: () => false },
+      release,
+    });
+    sdk.capability.mockResolvedValue(false);
+    renderHost();
+    expect(registry.resolve).not.toHaveBeenCalled();
+    openReader();
+    const close = screen.getByRole('button', { name: 'Close remote session' });
+    await screen.findByText('Station unavailable');
+    expect(sdk.capability).not.toHaveBeenCalled();
+    expect(sdk.fetchRemoteSessionHistory).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await screen.findByTestId('remote-session-unsupported');
+    expect(release).toHaveBeenCalledTimes(1);
+    expect(registry.resolve).toHaveBeenCalledTimes(2);
+    fireEvent.click(close);
+    expect(remoteSessionReaderStore.getSnapshot()).toBeNull();
+    expect(registry.release).toHaveBeenCalledTimes(1);
+  });
+
+  test('a Station switch during the capability check prevents the history read', async () => {
+    let current = true;
+    registry.resolve.mockResolvedValueOnce({
+      connection: { ...STATION, isCurrent: () => current },
+      release: registry.release,
+    });
+    sdk.capability.mockImplementationOnce(async () => {
+      current = false;
+      return true;
+    });
+    renderHost();
+    openReader();
+    await screen.findByText('Station unavailable');
+    expect(sdk.capability).toHaveBeenCalledTimes(1);
+    expect(sdk.fetchRemoteSessionHistory).not.toHaveBeenCalled();
   });
 
   test('without a resolvable Station the reader reads nothing and offers a retry', async () => {

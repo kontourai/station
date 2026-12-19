@@ -82,6 +82,7 @@ test('binds account and publication in headers only, without using the app beare
     );
     const headers = new Headers(init?.headers);
     expect(headers.has('Authorization')).toBe(false);
+    expect(headers.get('X-Station-Typing')).toBe('1');
     expect(
       JSON.parse(decodeURIComponent(headers.get('X-Station-Presence')!)),
     ).toEqual({
@@ -101,6 +102,11 @@ test.each([
   { unexpected: 'private' },
   { selfLabel: undefined },
   { canPublish: false },
+  { canType: false },
+  { canPublish: false, selfLabel: undefined, canType: true },
+  { people: [{ ...person, typing: false }] },
+  { people: [{ ...person, typing: 'text' }] },
+  { people: [{ ...person, typing: true, caret: 3 }] },
   { people: [{ ...person, principalId }] },
   { people: [{ ...person, label: 'guest@example.org' }] },
   { people: [person, person] },
@@ -183,6 +189,9 @@ test.each([true, false])(
       await vi.waitFor(() => expect(document).toHaveBeenCalledOnce());
       expect(changed).toHaveBeenCalledOnce();
       expect(
+        new Headers(fetch.mock.calls[0]?.[1]?.headers).has('X-Station-Typing'),
+      ).toBe(false);
+      expect(
         new Headers(fetch.mock.calls[0]?.[1]?.headers).has(
           'X-Station-Presence',
         ),
@@ -206,3 +215,65 @@ test.each([true, false])(
     );
   },
 );
+
+test('typing requires a positive sequence and the exact live lease without any text or caret fields', async () => {
+  const active = {
+    ...view,
+    canType: true,
+    people: [{ ...person, typing: true }],
+  };
+  const approved = { ...active, leaseId };
+  const typing = {
+    command: 'typing',
+    generation,
+    visitId,
+    leaseId,
+    typing: true,
+    sequence: 1,
+  } as const;
+  const transport = vi
+    .fn<typeof globalThis.fetch>()
+    .mockResolvedValueOnce(ok(active))
+    .mockResolvedValueOnce(ok(approved))
+    .mockResolvedValueOnce(ok(approved))
+    .mockResolvedValueOnce(ok({ ...approved, leaseId: visitId }))
+    .mockResolvedValueOnce(ok({ ...view, leaseId }));
+  vi.stubGlobal('fetch', transport);
+  const options = { principalId };
+  for (const patch of [
+    { text: 'secret' },
+    { caret: 1 },
+    { sequence: 0 },
+    { sequence: 1.1 },
+    { sequence: Number.MAX_SAFE_INTEGER + 1 },
+    { typing: 0 },
+    { leaseId: undefined },
+  ]) {
+    await expect(
+      changeProjectSharedTaskPresence(
+        apiBase,
+        shared,
+        { ...typing, ...patch } as typeof typing,
+        options,
+      ),
+    ).rejects.toThrow();
+  }
+  expect(transport).not.toHaveBeenCalled();
+  await expect(
+    readProjectSharedTaskPresence(apiBase, shared, options),
+  ).resolves.toEqual(active);
+  for (const command of [typing, { ...typing, typing: false, sequence: 2 }]) {
+    await expect(
+      changeProjectSharedTaskPresence(apiBase, shared, command, options),
+    ).resolves.toEqual(approved);
+    const init = transport.mock.calls[transport.mock.calls.length - 1]?.[1];
+    expect(JSON.parse(String(init?.body))).toEqual(command);
+    expect(new Headers(init?.headers).get('X-Station-Typing')).toBe('1');
+  }
+  await expect(
+    changeProjectSharedTaskPresence(apiBase, shared, typing, options),
+  ).rejects.toThrow(/Mismatched/);
+  await expect(
+    changeProjectSharedTaskPresence(apiBase, shared, typing, options),
+  ).rejects.toThrow(/Mismatched/);
+});

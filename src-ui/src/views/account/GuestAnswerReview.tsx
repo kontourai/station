@@ -1,3 +1,4 @@
+import type { ProjectSharedTaskSummary } from '@kontourai/station-contracts/project-shared-task';
 import {
   normalizeTaskReviewText,
   parseTaskReviewAnchor,
@@ -34,13 +35,15 @@ import {
   SparkleGlyph,
 } from '../../components/icons/Glyph';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
+import { GuestReviewLink } from './GuestReviewLink';
 import { GuestReviewSelection, type ReviewAgent } from './GuestReviewSelection';
 import type { GuestAgentRead } from './GuestTaskAgent';
+import { discussionLink } from './guest-review-link';
 
 type AgentReply = NonNullable<SharedAnswerReviewThread['agentReplies']>[number];
 type LocateReply = (
   reply: AgentReply,
-) => { number: number; open(): void } | undefined;
+) => { number: number; open(threadId: string): void } | undefined;
 
 type Quote = Extract<SharedAnswerReviewAnchor, { kind: 'text-quote' }>;
 type Target =
@@ -115,6 +118,7 @@ const labels = {
 
 export function GuestAnswerReview({
   apiBase,
+  shared,
   task,
   reference,
   principalId,
@@ -124,10 +128,13 @@ export function GuestAnswerReview({
   text,
   editor,
   agent,
+  readOnly = false,
   locate,
+  restoreThread,
   children,
 }: {
   apiBase: string;
+  shared: ProjectSharedTaskSummary;
   task: SharedTaskIdentity;
   reference: SharedResultRef;
   principalId: string;
@@ -137,14 +144,22 @@ export function GuestAnswerReview({
   text: string;
   editor: ReturnType<typeof useAnswerReviewDraft>;
   agent?: ReviewAgent;
+  readOnly?: boolean;
+  restoreThread?: {
+    threadId: string;
+    history: RefObject<HTMLFieldSetElement | null>;
+  };
   locate: LocateReply;
   children: ReactNode;
 }) {
   const visit = useId();
   const [adding, setAdding] = useState(false);
+  const [missingLink, setMissingLink] = useState<string>();
   const add = useRef<HTMLButtonElement>(null);
   const [choosing, setChoosing] = useState(false);
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(!!restoreThread);
+  const restore = useRef(restoreThread);
+  const returnedThread = useRef<HTMLElement>(null);
   const [selection, setSelection] = useState<Quote>();
   const field = useRef<HTMLTextAreaElement>(null);
   const sending = useRef(false);
@@ -161,14 +176,40 @@ export function GuestAnswerReview({
     refetchInterval: expanded && !busy && !uncertain ? 5000 : false,
   });
   const threads = reviews.isSuccess ? reviews.data : undefined;
+  async function copyTarget(threadId: string) {
+    // Recheck the signed-in reader and exact publication before handing
+    // anything to the clipboard, including on a long-open comments panel.
+    setMissingLink(undefined);
+    const checked = await reviews.refetch();
+    if (
+      checked.isSuccess &&
+      checked.data.some((thread) => thread.threadId === threadId)
+    )
+      return discussionLink(shared, reference, threadId);
+    setMissingLink(threadId);
+  }
   useEffect(() => {
-    if (!open || !threads) return;
+    if (
+      missingLink &&
+      threads?.some((thread) => thread.threadId === missingLink)
+    )
+      setMissingLink(undefined);
+  }, [missingLink, threads]);
+  useEffect(() => {
+    if (!open || !threads || !restore.current) return;
+    // A late review must not pull focus out of a draft.
+    if (restore.current.history.current?.contains(document.activeElement))
+      returnedThread.current?.focus();
+    restore.current = undefined;
+  }, [open, threads]);
+  useEffect(() => {
+    if (readOnly || !open || !threads) return;
     function capture() {
       setSelection(selectedQuote(root.current, text));
     }
     document.addEventListener('selectionchange', capture);
     return () => document.removeEventListener('selectionchange', capture);
-  }, [open, root, text, threads]);
+  }, [readOnly, open, root, text, threads]);
   function start(next: Target) {
     change(next, () => {
       setAdding(next.kind === 'comment');
@@ -190,7 +231,7 @@ export function GuestAnswerReview({
   const disabled =
     busy || !!uncertain || stale || (!body && target.kind !== 'reopened');
   async function post() {
-    if (disabled || sending.current || !open || !threads) return;
+    if (readOnly || disabled || sending.current || !open || !threads) return;
     sending.current = true;
     setBusy(true);
     const operationId = randomCorrelationId();
@@ -294,7 +335,7 @@ export function GuestAnswerReview({
   return (
     <>
       <div className="guest-agent__row guest-agent__actions">
-        {(threads || retry) && (
+        {((threads && (!readOnly || !!count)) || retry) && (
           <Button
             variant="ghost"
             aria-expanded={threads ? expanded : undefined}
@@ -311,7 +352,7 @@ export function GuestAnswerReview({
                 : 'Comments'}
           </Button>
         )}
-        {selection && threads && (
+        {!readOnly && selection && threads && (
           <Button
             variant="secondary"
             disabled={busy}
@@ -323,6 +364,13 @@ export function GuestAnswerReview({
         )}
         {!(selection && threads) && children}
       </div>
+      {(missingLink ||
+        (restoreThread &&
+          (reviews.isError ||
+            (threads &&
+              !threads.some(
+                (item) => item.threadId === restoreThread.threadId,
+              ))))) && <p role="status">This discussion is unavailable.</p>}
       {threads && (
         <section
           className="guest-review"
@@ -334,17 +382,23 @@ export function GuestAnswerReview({
             <Thread
               key={thread.threadId}
               thread={thread}
+              getLink={() => copyTarget(thread.threadId)}
+              returnRef={
+                thread.threadId === restoreThread?.threadId
+                  ? returnedThread
+                  : undefined
+              }
               locate={locate}
               index={index}
               principalId={principalId}
               busy={busy}
-              start={start}
+              start={readOnly ? undefined : start}
             >
-              {current === thread ? composer : null}
+              {!readOnly && current === thread ? composer : null}
             </Thread>
           ))}
-          {composing && !current && composer}
-          {!!count && (
+          {!readOnly && composing && !current && composer}
+          {!readOnly && !!count && (
             <div className="guest-agent__row guest-agent__actions">
               {!composing && (
                 <Button
@@ -371,28 +425,33 @@ export function GuestAnswerReview({
           )}
         </section>
       )}
-      {agent && open && (choosing || (agent.recovery && threads)) && (
-        <GuestReviewSelection
-          agent={agent}
-          principalId={principalId}
-          threads={threads ?? []}
-          text={text}
-          refresh={async () => {
-            const checked = await reviews.refetch();
-            return checked.isSuccess ? checked.data : undefined;
-          }}
-          close={() => {
-            agent.recovery?.clear();
-            setChoosing(false);
-          }}
-        />
-      )}
+      {!readOnly &&
+        agent &&
+        open &&
+        (choosing || (agent.recovery && threads)) && (
+          <GuestReviewSelection
+            agent={agent}
+            principalId={principalId}
+            threads={threads ?? []}
+            text={text}
+            refresh={async () => {
+              const checked = await reviews.refetch();
+              return checked.isSuccess ? checked.data : undefined;
+            }}
+            close={() => {
+              agent.recovery?.clear();
+              setChoosing(false);
+            }}
+          />
+        )}
     </>
   );
 }
 
 function Thread({
   thread,
+  getLink,
+  returnRef,
   locate,
   index,
   principalId,
@@ -401,16 +460,23 @@ function Thread({
   children,
 }: {
   thread: SharedAnswerReviewThread;
+  getLink(): Promise<string | undefined>;
+  returnRef?: RefObject<HTMLElement | null>;
   locate: LocateReply;
   index: number;
   principalId: string;
   busy: boolean;
-  start(target: Target): void;
+  start?(target: Target): void;
   children: ReactNode;
 }) {
   const { threadId, events, state, anchor } = thread;
   return (
-    <article aria-label={`Thread ${index + 1} · ${state}`}>
+    <article
+      ref={returnRef}
+      tabIndex={returnRef ? -1 : undefined}
+      aria-current={returnRef ? 'location' : undefined}
+      aria-label={`Thread ${index + 1} · ${state}`}
+    >
       {anchor.kind === 'text-quote' && <blockquote>{anchor.exact}</blockquote>}
       {events.map((event, i) => {
         const actor = event.actorId === principalId ? 'You' : 'Teammate';
@@ -451,7 +517,7 @@ function Thread({
                 tone="link"
                 variant="ghost"
                 disabled={busy}
-                onClick={publication.open}
+                onClick={() => publication.open(threadId)}
               >
                 View answer {publication.number}
               </Button>
@@ -461,10 +527,12 @@ function Thread({
       })}
       {children ?? (
         <div className="guest-agent__row guest-agent__actions">
-          {state === 'open' ? (
+          <GuestReviewLink number={index + 1} getLink={getLink} />
+          {!start ? null : state === 'open' ? (
             <>
               <Button
                 variant="ghost"
+                size="sm"
                 disabled={busy}
                 aria-label={`Reply to thread ${index + 1}`}
                 onClick={() => start({ kind: 'reply', threadId })}
@@ -473,6 +541,7 @@ function Thread({
               </Button>
               <Button
                 variant="ghost"
+                size="sm"
                 disabled={busy}
                 onClick={() => start({ kind: 'resolved', threadId })}
               >
@@ -482,6 +551,7 @@ function Thread({
           ) : (
             <Button
               variant="ghost"
+              size="sm"
               disabled={busy}
               onClick={() => start({ kind: 'reopened', threadId })}
             >

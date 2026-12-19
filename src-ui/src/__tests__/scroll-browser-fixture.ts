@@ -76,7 +76,13 @@ export async function scrollBrowserFixture(
   const page: Page = await context.newPage();
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
-  await page.route('http://station.test/**', (route) => {
+  // Opt in to a secure context for browser APIs such as Web Crypto.
+  // Keep both origins local to intercepted fixture requests.
+  const origin =
+    pageOptions.baseURL === 'https://station.test'
+      ? pageOptions.baseURL
+      : 'http://station.test';
+  await page.route(`${origin}/**`, (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path === '/')
       return route.fulfill({
@@ -93,7 +99,7 @@ export async function scrollBrowserFixture(
     return route.abort();
   });
   await beforeNavigate?.(page);
-  await page.goto('http://station.test/');
+  await page.goto(`${origin}/`);
   if (css) await page.addStyleTag({ content: css });
   return { browser, page, errors };
 }
