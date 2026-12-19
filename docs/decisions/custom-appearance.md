@@ -251,7 +251,12 @@ of those elements the page has.
 on, with descriptions: the sidebar, the three dock regions (`data-region`),
 the chat header, the transcript, a person's and an agent's message, the
 composer, a dialog panel, a menu and a button. Class names are not part of
-the contract.
+the contract. The two message hooks sit on different elements. An agent's
+message is its row, the text and its footer. A person's message is the bubble
+itself: the row around it only lays the bubble and its controls out, so a
+theme that filled the row drew an empty slab beside the bubble
+(`MessageBubble.tsx`; `chat-message-appearance.browser.test.tsx` renders
+both).
 
 ## Recovery and pre-paint
 
@@ -328,7 +333,7 @@ the cache; a network failure keeps it.
   `decision-surfaces.test.tsx`: permission request, tool approval, URL input
   request, proposed change, exact request, device pairing, needs-input reply,
   terminal run, job, automation and check-back proposals, approval mode,
-  notifications with actions, account and Agent approval defaults, memory
+  notifications with a command, account and Agent approval defaults, memory
   review, people roles, access tokens). The rest are one-line calls verified
   by review only. A new decision surface that forgets the hook is not
   suspended.

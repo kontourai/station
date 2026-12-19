@@ -249,6 +249,18 @@ A flick up opens Full, a moderate flick down moves down one level and never
 closes an open dock, and a fast flick down collapses it. The resize grip's
 arrow keys move one level for keyboards and assistive technology.
 
+The top edge of a phone dock is a grab band: a solid full-width strip
+(`--dock-grip-band`, 8px) with the grip centred in it, there at every size, at
+rest and during a drag, and tinted with the brand colour while dragged or
+focused. The bar's 44px row starts under the band, so the grip never lies over
+the title or the controls, and the band's grab area reaches up over the page
+rather than down over them. On a short touch window (540px or less in height,
+such as a phone held sideways), where the bar is 45px, the band is 4px and lies
+over the row's top edge. A full-screen dock hides the page under
+it; a drag down from full screen paints the page again for the length of the
+drag, still inert, so the dock uncovers the page and not a blank
+([`DockShell.css`](../../src-ui/src/components/chat-dock/DockShell.css)).
+
 **Full screen chat** and **Restore chat size** in the bar, the region bar's
 maximize control and the `dock.maximize` chord share one toggle
 ([`useDockShellChrome.ts`](../../src-ui/src/hooks/useDockShellChrome.ts)).
@@ -471,7 +483,8 @@ appears on hover or keyboard focus. Open Search from its icon or the narrow head
 and shares the desktop Chats list's scope and history preferences. It stays mounted
 behind a conversation, retaining its search and list position. While reading a
 chat, **Chats** in Chat actions opens the same list. The phone dock centers
-**Chats** when collapsed without a chat selected and aligns it left as the dock opens. **Browse all conversations**
+**Chats** whenever its collapsed bar names the list, with or without a chat open
+behind the list, and aligns it left as the dock opens. **Browse all conversations**
 opens the saved conversation list.
 Project choice belongs to the start composer on phone and desktop; the dock
 header has no project picker, including while empty or showing Chats.
@@ -491,9 +504,18 @@ and expands inline to edit effort and speed or check the context window.
 Controls wrap when labels need more room. New chats use [ComposerRunControl](../../src-ui/src/components/ComposerRunControl.tsx).
 On phones, replies put attachments and draft actions in `+`, with the Agent
 mark and Mic beside the text; Send takes Mic's place once there is a draft, and
-Stop shows during a turn. The bar sits a small inset in from the screen edges. During a turn, typing moves Stop beside
+Stop shows during a turn. With Station Voice on, that one mic opens a Voice
+menu (**Dictate**, and **Talk with** the agent's name) instead of standing
+beside a separate Talk control. The bar sits a small inset in from the screen edges. During a turn, typing moves Stop beside
 Queue or Steer above the draft. Project chat headers offer Coding when available.
-Attach, mic and Start share the new-chat action row. Targets remain at least 44px; picker menus are edge
+The new-chat composer's controls are one row at every width from 320px:
+Attach, voice and More, then Agent & model, then Start with its whole label.
+Agent & model gives up its width first: it shows the model's short name
+(**GLM-5.4** for `zai-coding-plan/GLM-5.4`), and where even that does not fit
+it shows its marks alone and the location line under the box says **Uses** and
+the model. A removable chip, a second start action or **Sign in and start**
+moves the start actions to a second row
+([design](../design/chat-composer.md)). Targets remain at least 44px; picker menus are edge
 sheets on phones with their own
 scrolling list. Creation controls remain outside the scrolling lists. The mobile Chats list presents
 Input/Approval compactly and keeps reasons readable in full through details;

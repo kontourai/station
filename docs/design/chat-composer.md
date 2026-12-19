@@ -1270,7 +1270,12 @@ other cut to one line with the full text as its tooltip). Who stopped it comes
 from Station's `session.stop-settled` record and the recovery abort's marker,
 not from the reason text. Recovery's restart notice is dropped under a row that
 already says "Station restarted mid-turn"; a partial answer keeps it as its own
-line. That notice (or
+line. Where it shows, the notice is one of Station's transcript markers, not a
+message: **Interrupted when Station restarted**, or **Interrupted when the
+agent exited** with "Nothing is running now." when the engine process ended
+under a Station that kept running. Any other stored reason reads
+**Interrupted**, with the stored text folded behind **What Station recorded**
+(`interruptionMarker`). That notice (or
 the row that took its place) offers **Continue** while the latest row carries
 the same interruption, the transcript has caught up, the conversation can take
 a send, and nothing is running or waiting to send. Continue sends a fixed
@@ -1288,9 +1293,17 @@ starts it; the outbox may replay an unanswered tap under the same key, as it
 does any send. Behind the separate `continue-unattended-after-restart`
 preview, Station itself may send that note for Task-dispatched or delegated
 work after a restart (#4512), under the same key, so a tap after it joins the
-same turn. Its turn, sent with Station's internal origin, renders as Station's
-row labelled **Continued after restart** (`stationRestartContinuation`), and
-like any newer row it retires the Continue action. A row without answer text has no Basis chip. The pill's state changes animate its width with
+same turn. The note is Station's fixed text whoever sent it, so its row is
+never drawn as a message the person typed: it is a marker labelled
+**Continued after restart** (**Continued after the agent exited** for the
+engine-ended note), with the note folded behind one line, "Station asked the
+agent to check its work first", or for Station's own send
+(`stationRestartContinuation`) "Station continued this work and asked the agent
+to check it first" (`interruptedContinuationNote`). When that turn is recorded
+right after the notice, the notice is dropped and the one marker states both
+facts. A person's Continue that this device could not send, or cannot confirm,
+keeps its bubble, where Retry and Discard are. Like any newer row, the
+continuation retires the Continue action. A row without answer text has no Basis chip. The pill's state changes animate its width with
 the shared motion token, while the clock reserves a stable text column. A running
 tool call's label carries a highlight moving through its text; settled calls
 and approval requests stay still. The streaming row's "Working · <tool>" line
@@ -1590,8 +1603,12 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
    context) are not composer actions: they are rows of the dock header's More menu
    and of the phone's Actions sheet.
    With both `side-chats` and `chat-workspace` enabled, the shared chat header
-   lists **Open a side chat** under **This chat**, with **Re-reads this chat** as
-   its hint. The leading slot shows the side chat's **Back to …** link. With
+   lists **Open a side chat** in its menu's **Continue elsewhere** group, with
+   **Re-reads this chat** as its hint. A chat with no finished reply has nothing
+   for a side chat to re-read, so the header leaves the row out until there is
+   one (`buildChatActions`); any other reason it cannot run, such as an
+   automation chat, keeps the row, disabled. The leading slot shows the side
+   chat's **Back to …** link. With
    only `side-chats` enabled, `SideChatMenuRow` renders the action in the
    composer menu. The desktop header and the phone's Actions sheet provide the
    return action. Both headers use `SideChatBackLink` when they display that

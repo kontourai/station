@@ -2692,7 +2692,14 @@ end times), `task_resume_expired`, `task_resume_conflict`,
 `task_resume_dispatch_reserved`, `task_resume_turn_running` or
 `task_resume_limit` (20 per Task incarnation); `503` `task_resume_unavailable`
 when the Task store cannot be read. `PATCH /api/tasks/:taskId/status` still
-refuses every move out of `done` and `canceled`.
+refuses every move out of `done` and `canceled`. A Task's status is a person's
+to change, so that route also answers `403` `task_status_person_only` to a
+request Station can attribute to an agent: Station's internal principal, its
+agent-tool origin marker or caller credential under a person's credential, or
+another Station's delegation device
+([`agentAttributableRequest`](../../src-server/security/person-authorship.ts)).
+An agent that runs the `station` CLI from an unconfined shell under the
+operator's own credential carries no marker and is not refused.
 
 New snapshots store their Task creation identity and, for admitted Session
 declarations, the declaration's Session/event/turn/tool identities privately.

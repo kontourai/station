@@ -1408,8 +1408,12 @@ while an already queued turn can still reach the conversation inbox at
 the next start. Standing Agent routines also require the original active
 scheduler claim, current home access and matching instructions and notes.
 The inbox refuses a routine whose claim has settled.
-`isStationRestartContinuationTurn` marks a continued Task or delegation
-turn **Continued after restart** in the transcript. Evidence for the continuation:
+`isTurnInterruptedContinuationTurn` marks every turn started under the
+Continue key (`turnInterruptedContinuation`), whoever sent it, and
+`isStationRestartContinuationTurn` the ones Station sent itself
+(`stationRestartContinuation`). The transcript draws both as the marker
+**Continued after restart**, not as the person's message; the second says
+Station continued the work. Evidence for the continuation:
 `restart-continuation.test.ts` (real service, inbox and production start port
 across two restarts) and `MessageBubble.stationRestartContinuation.test.tsx`. Evidence: `turn-dispatch-origin.test.ts` (real service and event
 store, early engine start), `client-origin-propagation.test.ts`,
