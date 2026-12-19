@@ -5,6 +5,7 @@ import { expect, test } from 'vitest';
 import { resolveCssImports } from '../../../../../tests/helpers/css-cascade-fixture';
 import { waitForPickerPaint } from '../../../__tests__/approval-picker-fixture';
 import { scrollBrowserFixture } from '../../../__tests__/scroll-browser-fixture';
+import { COORDINATOR_PRODUCT_NAME } from '../../../lib/productNames';
 
 // The server cuts a derived title at 120 characters, mid-word.
 const TITLE =
@@ -36,7 +37,7 @@ const actions = [
     chatCommands:[
       {key:'put-in-orbit', label:'Put in Orbit…', onSelect:noop},
       {key:'private-memory', label:'Private memory', haspopup:'dialog', onSelect:noop},
-      {key:'coordinator-designate', label:'Make this Houston', onSelect:noop},
+      {key:'coordinator-designate', label:${JSON.stringify(`Make this ${COORDINATOR_PRODUCT_NAME}`)}, onSelect:noop},
     ],
     phone:{onNewChat:noop, openProject:{name:'Station', onSelect:noop}},
     onOpenInChats:noop,
@@ -226,7 +227,7 @@ test('the phone chat menu fits one screen, on one grid, at 390px in both themes'
         'Switch agent…',
         'Start fresh context…',
         'Private memory',
-        'Make this Houston',
+        `Make this ${COORDINATOR_PRODUCT_NAME}`,
       ]);
       for (const row of agentRows) {
         expect(

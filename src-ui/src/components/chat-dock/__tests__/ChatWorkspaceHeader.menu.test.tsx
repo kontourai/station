@@ -16,6 +16,7 @@ import { createRef } from 'react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { NavigationProvider } from '../../../contexts/NavigationContext';
 import type { DockShellChrome } from '../../../hooks/useDockShellChrome';
+import { COORDINATOR_PRODUCT_NAME } from '../../../lib/productNames';
 
 vi.mock('../../../hooks/useKeyboardShortcut', () => ({
   useShortcutDisplay: () => '',
@@ -86,7 +87,7 @@ function dockRows(
           },
           {
             key: 'coordinator-designate',
-            label: 'Make this Houston',
+            label: `Make this ${COORDINATOR_PRODUCT_NAME}`,
             onSelect: on('houston'),
           },
         ],
@@ -308,7 +309,7 @@ describe('each folded group holds its own rows, one group open at a time', () =>
       'Switch agent…',
       'Start fresh context…',
       'Private memory',
-      'Make this Houston',
+      `Make this ${COORDINATOR_PRODUCT_NAME}`,
     ]);
     // A chat's Station tools are its Agent's (#6067); the menu adds none.
     expect(
