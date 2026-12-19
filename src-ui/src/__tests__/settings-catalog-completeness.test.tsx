@@ -1368,6 +1368,82 @@ describe('settings catalog completeness', () => {
     expect(retry).toHaveBeenCalledTimes(1);
   });
 
+  // #207: a cold start with the Station unreachable failed the config read
+  // and every section showed "Unable to load settings", hiding the settings
+  // this device stores itself.
+  test('a failed config read keeps this device’s Chat settings usable and says the Station’s chat rows could not load', async () => {
+    const retry = vi.fn();
+    configSnapshot = {
+      config: null,
+      dataUpdatedAt: 0,
+      error: new Error('config read failed'),
+      retry,
+    };
+    deviceChatSettings = { ...deviceChatSettings, chatShowReasoning: false };
+    window.history.replaceState({}, '', '/settings?view=chat');
+
+    const { container } = await renderSettings();
+
+    expect(container.querySelector('.settings__skeleton')).toBeNull();
+    const chat = container.querySelector('#section-chat') as HTMLElement;
+    expect(chat).toBeTruthy();
+    // No Station default is claimed while the Station's settings are unread.
+    expect(chat.textContent).not.toContain('Station default');
+    // The Station's own chat rows say they could not load, in the section,
+    // with a way back; they are not silently dropped.
+    expect(
+      within(chat).getByText("Couldn't load Station chat settings"),
+    ).toBeTruthy();
+    expect(screen.queryByLabelText('Default chat font size')).toBeNull();
+    fireEvent.click(within(chat).getByRole('button', { name: 'Retry' }));
+    expect(retry).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('switch', { name: 'Show reasoning' }));
+    expect(setDeviceSetting.mock.calls).toEqual([['chatShowReasoning', true]]);
+  });
+
+  test('a failed config read answers a search for a Station chat row with the failure, not nothing', async () => {
+    configSnapshot = {
+      config: null,
+      dataUpdatedAt: 0,
+      error: new Error('config read failed'),
+      retry: vi.fn(),
+    };
+    window.history.replaceState({}, '', '/settings?view=chat');
+    await renderSettings();
+    fireEvent.change(
+      screen.getByRole('searchbox', { name: 'Filter settings' }),
+      { target: { value: 'chat title model' } },
+    );
+    expect(
+      await screen.findByText("Couldn't load Station chat settings"),
+    ).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy();
+  });
+
+  test('a failed config read on a mixed page renders the device section beside the Station failure', async () => {
+    const retry = vi.fn();
+    configSnapshot = {
+      config: null,
+      dataUpdatedAt: 0,
+      error: new Error('config read failed'),
+      retry,
+    };
+    window.history.replaceState({}, '', '/settings?view=advanced');
+
+    const { container } = await renderSettings();
+
+    expect(screen.getByText('Unable to load settings')).toBeTruthy();
+    expect(container.querySelector('#section-developer-tools')).toBeTruthy();
+    expect(
+      screen.getByRole('switch', { name: 'Enable developer tools' }),
+    ).toBeTruthy();
+    expect(
+      container.querySelector('[aria-label="This Station settings"]'),
+    ).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(retry).toHaveBeenCalledTimes(1);
+  });
+
   test('an in-flight config read still renders the skeleton, not a failure', async () => {
     configSnapshot = { config: null, dataUpdatedAt: 0 };
 

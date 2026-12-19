@@ -3180,8 +3180,9 @@ See `docs/reference/verification-receipts.md` for the field-by-field table.
 
 `ci:fast` is bounded diagnostic feedback, not completion evidence: it has a
 fifteen-minute coordinator deadline, uses `STATION_CI_FAST_BASE` (default
-`origin/main`) in its request identity, runs the affected selection before a
-fixed bounded static invariant set. A selector exit 3 is reported as a
+`origin/main`) in its request identity, runs a cheap early ratchet
+(state-primitives) before the affected selection, then a fixed bounded
+static invariant set. A selector exit 3 is reported as a
 diagnostic defer after those invariants, never completion evidence; the
 separately phase-attested `full-regression` gate remains required. Its
 20-unit scheduler reservation overlaps the 80-unit full test phase, so
@@ -3603,6 +3604,11 @@ arguments and an optional `--grep=pattern` after `--`. The runner rejects specs
 outside the selected manifest bucket, keeps manifest order, uses the same
 temporary-instance startup and cleanup, and pins every child command to the
 Node executable that validated the parent runner.
+`./station start` always rebuilds before it is ready, and the runner bounds it
+at two minutes. On a loaded host, set `STATION_E2E_STARTUP_DEADLINE_MS` to a
+positive integer of milliseconds to allow a longer build; a malformed value
+fails the run before Station starts. It is a liveness bound, not a
+performance budget.
 
 The [E2E coverage matrix](e2e-coverage-matrix.md) maps the primary app
 surfaces to the specs that cover them, and the

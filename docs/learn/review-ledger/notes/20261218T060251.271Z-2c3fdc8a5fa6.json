@@ -1,0 +1,13 @@
+{
+  "revision": "bd5bacc6339767ee4156396e926ccd83c030afb3",
+
+  "notes": [
+    {"path":"docs/architecture.md","note":"#6653 type-only change: StationRuntime's agentTools/globalToolRegistry maps are typed ITool instead of VoltAgent Tool and the unused Tool import is removed. Searched every citing page for IStreamChunk, IAgentFramework, AgentBundle, CreateAgentOptions, IMemory, TextStreamPart and tool-registry claims; none describe these types, and no runtime behavior, route, setting or wire output changed.","inputs":["src-server/runtime/agents/runtime-agent-builder.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"#6653 type-only change: StationRuntime's agentTools/globalToolRegistry maps are typed ITool instead of VoltAgent Tool and the unused Tool import is removed. Searched every citing page for IStreamChunk, IAgentFramework, AgentBundle, CreateAgentOptions, IMemory, TextStreamPart and tool-registry claims; none describe these types, and no runtime behavior, route, setting or wire output changed.","inputs":["src-server/runtime/agents/runtime-agent-builder.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"#6653 type-only change: StationRuntime's agentTools/globalToolRegistry maps are typed ITool instead of VoltAgent Tool and the unused Tool import is removed. Searched every citing page for IStreamChunk, IAgentFramework, AgentBundle, CreateAgentOptions, IMemory, TextStreamPart and tool-registry claims; none describe these types, and no runtime behavior, route, setting or wire output changed.","inputs":["src-server/runtime/agents/runtime-agent-builder.ts"]},
+
+    {"path":"docs/reference/config.md","note":"#6653 type-only change: StationRuntime's agentTools/globalToolRegistry maps are typed ITool instead of VoltAgent Tool and the unused Tool import is removed. Searched every citing page for IStreamChunk, IAgentFramework, AgentBundle, CreateAgentOptions, IMemory, TextStreamPart and tool-registry claims; none describe these types, and no runtime behavior, route, setting or wire output changed.","inputs":["src-server/runtime/agents/runtime-agent-builder.ts"]}
+  ]
+}

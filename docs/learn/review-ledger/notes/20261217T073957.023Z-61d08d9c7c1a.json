@@ -1,0 +1,7 @@
+{
+  "revision": "aeeb5486ce165a5bc2cbb2143ba60c3837273d37",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"#4807: pinned the new Seatbelt kernel leg for link replacement. Checked testing.md's seatbelt-kernel profile description: where the legs run and how the profile classifies exactly the registered tests are unchanged.","inputs":["scripts/required-test-profiles.json"]}
+  ]
+}

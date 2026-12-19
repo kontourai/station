@@ -6,7 +6,13 @@ import { nextTabIndex } from '../../utils/tab-navigation';
 import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 import { usePaneHeadSlots } from '../../workspace-panes/PaneHeadSlots';
 import { ACPChatPanel } from '../acp-connections/ACPChatPanel';
-import { AgentGlyph, MessageGlyph, PlayGlyph } from '../icons/Glyph';
+import {
+  AgentGlyph,
+  ArrowDownGlyph,
+  ArrowUpGlyph,
+  MessageGlyph,
+  PlayGlyph,
+} from '../icons/Glyph';
 import { StatusChip } from '../StatusChip';
 import { TerminalPanel } from './TerminalPanel';
 import type { TerminalTab } from './types';
@@ -270,7 +276,8 @@ export function CodingTerminalPanel({
           // typing the keycap back in.
           title={`${terminalOpen ? 'Hide' : 'Show'} terminal`}
         >
-          {terminalOpen ? '▾ Hide' : '▴ Show'}
+          {terminalOpen ? <ArrowDownGlyph /> : <ArrowUpGlyph />}
+          {terminalOpen ? 'Hide' : 'Show'}
         </button>
       )}
     </div>

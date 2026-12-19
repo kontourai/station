@@ -15,6 +15,10 @@ import {
 } from '@kontourai/station-sdk/client';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useReducer, useRef } from 'react';
+import type {
+  HomeRemoteReadError,
+  HomeRemoteReadState,
+} from '../../components/home/HomeRecentWorkSection';
 import {
   type ListRefresh,
   refreshListQueries,
@@ -50,6 +54,7 @@ import {
 import type { NavigationView } from '../../types';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { withConversationInventory } from './conversation-inventory-facts';
+import { useHomeTaskStatus } from './home-task-status-loader';
 import {
   buildHomeWorkItems,
   type HomeWorkItem,
@@ -99,7 +104,8 @@ interface HomeWorkData {
   retryWork: () => void;
   refreshWork: ListRefresh;
   workUpdating: boolean;
-  remoteReadError?: { description?: string; retry?: () => void };
+  remoteReadError?: HomeRemoteReadError;
+  remoteRead: HomeRemoteReadState;
   remoteUnavailable: NonNullable<
     ReturnType<typeof useRemoteSessionsQuery>['data']
   >['unavailable'];
@@ -126,6 +132,7 @@ function useHomeWorkData(): HomeWorkData {
   const sessions = useOrchestrationSessionsQuery();
   const inventory = useConversationInventoryQuery();
   const tasks = useTasksQuery();
+  const taskStatus = useHomeTaskStatus(tasks.data);
   const remoteSessions = useRemoteSessionsQuery(stationViewReadQueryOptions);
   const remoteError = remoteSessions.error;
   const remoteAccessRefused = isStationReadAccessRefusal(remoteError);
@@ -144,6 +151,12 @@ function useHomeWorkData(): HomeWorkData {
           retry: remoteAccessRefused
             ? undefined
             : () => void remoteSessions.refetch(),
+          facts: remoteAccessRefused
+            ? undefined
+            : [
+                remoteSessions.dataUpdatedAt,
+                describeStationFailure(remoteError).title,
+              ],
         }
       : undefined;
   const agents = useAgents();
@@ -176,6 +189,7 @@ function useHomeWorkData(): HomeWorkData {
       chats: {},
       sessions: sessions.data ?? [],
       tasks: tasks.data ?? [],
+      taskStatus: taskStatus.status,
       retainTaskChildren: true,
       agents,
       chatItems: openChatItems,
@@ -195,6 +209,7 @@ function useHomeWorkData(): HomeWorkData {
     resolveModelLabel,
     sessions.data,
     tasks.data,
+    taskStatus.status,
   ]);
   const factSources = useMemo(
     () => ({ tasks: tasks.data ?? [], remoteEnvironments, inventoryById }),
@@ -203,11 +218,17 @@ function useHomeWorkData(): HomeWorkData {
   const workFacts = useWorkFacts(workItems, sessions.data ?? [], factSources);
   const workLoading =
     workItems.length === 0 &&
-    (sessions.isLoading || tasks.isLoading || inventory.isLoading);
+    (sessions.isLoading ||
+      tasks.isLoading ||
+      taskStatus.pending ||
+      inventory.isLoading);
   const workError =
     workItems.length === 0 &&
     !workLoading &&
-    (sessions.isError || tasks.isError || inventory.isError);
+    (sessions.isError ||
+      tasks.isError ||
+      taskStatus.failed ||
+      inventory.isError);
   // Rows held from an earlier answer say how old they are. A read that failed
   // over held rows dates the rows by its own last answer; offline, by the
   // oldest of the three.
@@ -290,6 +311,10 @@ function useHomeWorkData(): HomeWorkData {
       inventory.isFetching ||
       remoteSessions.isFetching,
     remoteReadError,
+    remoteRead: {
+      answered: remoteSessionsResult !== undefined,
+      succeeded: remoteSessions.isSuccess,
+    },
     remoteUnavailable: remoteSessionsResult?.unavailable ?? [],
     remoteAuthenticationRequired:
       remoteSessionsResult?.authenticationRequired ?? [],

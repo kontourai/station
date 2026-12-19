@@ -1,0 +1,11 @@
+{
+  "revision": "23afe9ea75c1b8224f8e251ba8acf8d5b0e06bd4",
+
+  "notes": [
+    {"path":"docs/design/outside-agent-mcp-r3-evidence.md","note":"Test-only: two source-upgrade guidance tests now expect the unit's checkout launcher (/srv/station/station) instead of station on PATH, matching the #4238 remedy. The citing pages make no claim about which launcher source-upgrade guidance names; deployment.md's reinstall statement concerns semantic config refusal and is unaffected.","inputs":["packages/cli/src/__tests__/lifecycle.test.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Test-only: two source-upgrade guidance tests now expect the unit's checkout launcher (/srv/station/station) instead of station on PATH, matching the #4238 remedy. The citing pages make no claim about which launcher source-upgrade guidance names; deployment.md's reinstall statement concerns semantic config refusal and is unaffected.","inputs":["packages/cli/src/__tests__/lifecycle.test.ts"]},
+
+    {"path":"docs/reference/outside-agent-oauth.md","note":"Test-only: two source-upgrade guidance tests now expect the unit's checkout launcher (/srv/station/station) instead of station on PATH, matching the #4238 remedy. The citing pages make no claim about which launcher source-upgrade guidance names; deployment.md's reinstall statement concerns semantic config refusal and is unaffected.","inputs":["packages/cli/src/__tests__/lifecycle.test.ts"]}
+  ]
+}

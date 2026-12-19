@@ -242,8 +242,11 @@ export function approvalRetiredBy(
  * #2316: a card whose request can no longer be answered, or was settled as
  * cancelled: it never ran, and says so ("Cancelled") rather than reading as a
  * call with "No result recorded".
+ *
+ * #6170: `settledAt` (the settling event's time) ends the call when nothing
+ * else has, so its tool group's duration has an end.
  */
-function retireApprovalCard(part: MessagePart): void {
+function retireApprovalCard(part: MessagePart, settledAt: string): void {
   // #3390: a request record closed with no decision reads as cancelled,
   // the same outcome `request.resolved` would record for it.
   if (part.inputRequestRecord) {
@@ -252,6 +255,7 @@ function retireApprovalCard(part: MessagePart): void {
   }
   part.needsApproval = false;
   part.cancelled = true;
+  part.completedAt ??= settledAt;
   if (part.state === 'awaiting-approval') part.state = 'cancelled';
 }
 
@@ -1170,7 +1174,7 @@ function createRuntimeMessageProjection(
         // The pending-requests strip's rule (`pendingRequestRows.ts`): an
         // asynchronous question outlives the end of its turn.
         if (open.nonblocking && ev.method === 'turn.completed') continue;
-        retireApprovalCard(open.part);
+        retireApprovalCard(open.part, ev.createdAt);
         openApprovalParts.delete(key);
       }
     }
@@ -1896,9 +1900,11 @@ function createRuntimeMessageProjection(
         } else if (target) {
           target.needsApproval = false;
           if (ev.status === 'approved') target.approvalStatus = 'user-approved';
-          else if (ev.status === 'denied')
+          else if (ev.status === 'denied') {
             target.approvalStatus = 'user-denied';
-          else retireApprovalCard(target);
+            // #6170: a denied call never runs; the denial ends it.
+            target.completedAt ??= ev.createdAt;
+          } else retireApprovalCard(target, ev.createdAt);
         }
         break;
       }

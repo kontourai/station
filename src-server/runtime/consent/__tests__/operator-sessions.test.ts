@@ -754,26 +754,31 @@ describe('operator sign-in and device-bound reads (#3257 S3)', () => {
     },
   );
 
-  test.each(['absent', 'junk'] as const)(
-    'invalid bearer failures with an %s operator cookie share the ordinary limiter and audit',
-    async (cookie) => {
+  test.each([
+    ['absent', 'junk'],
+    ['absent', 'absent'],
+    ['junk', 'junk'],
+    ['junk', 'absent'],
+  ] as const)(
+    'invalid bearer failures with an %s operator cookie share the ordinary limiter and audit (next request: %s cookie)',
+    async (cookie, nextCookie) => {
       const h = await build();
-      const headers = {
+      const withCookie = (state: 'absent' | 'junk') => ({
         origin: APP,
         authorization: 'Bearer garbage',
-        ...(cookie === 'junk'
-          ? { cookie: '__Host-station-operator=junk' }
-          : {}),
-      };
+        ...(state === 'junk' ? { cookie: '__Host-station-operator=junk' } : {}),
+      });
+      const headers = withCookie(cookie);
       for (let attempt = 0; attempt < 10; attempt++) {
         expect(
           (await h.api.request('/api/pairing/devices', { headers })).status,
         ).toBe(401);
       }
       // Both a cookie-charged budget and one tripped without a cookie must
-      // refuse the next request before returning a session-specific failure.
+      // refuse the next request, with or without a cookie (#4104), before
+      // returning a session-specific failure.
       const limited = await h.api.request('/api/pairing/devices', {
-        headers: { ...headers, cookie: '__Host-station-operator=junk' },
+        headers: withCookie(nextCookie),
       });
       expect(limited.status).toBe(429);
       expect(limited.headers.get('Retry-After')).toBe('60');
@@ -794,6 +799,82 @@ describe('operator sign-in and device-bound reads (#3257 S3)', () => {
       );
     },
   );
+
+  test('#4104: a stale bearer beside a live operator session is served every time, never counted as a failure', async () => {
+    const h = await build();
+    const signed = await h.signIn();
+    const headers = {
+      origin: APP,
+      authorization: 'Bearer garbage',
+      cookie: signed.cookie,
+    };
+    for (let attempt = 0; attempt < 11; attempt++) {
+      expect(
+        (await h.api.request('/api/pairing/devices', { headers })).status,
+      ).toBe(200);
+    }
+    expect(
+      h.audit.mock.calls.filter(
+        ([record]) =>
+          (record as { event?: string }).event === 'station.auth.failure' ||
+          (record as { event?: string }).event === 'station.auth.rate_limited',
+      ),
+    ).toEqual([]);
+  });
+
+  test('#4104: a served operator-session request clears failures charged before it', async () => {
+    const h = await build();
+    const signed = await h.signIn();
+    const invalid = { origin: APP, authorization: 'Bearer garbage' };
+    for (let attempt = 0; attempt < 9; attempt++) {
+      expect(
+        (await h.api.request('/api/pairing/devices', { headers: invalid }))
+          .status,
+      ).toBe(401);
+    }
+    expect(
+      (
+        await h.api.request('/api/pairing/devices', {
+          headers: { ...invalid, cookie: signed.cookie },
+        })
+      ).status,
+    ).toBe(200);
+    // A full fresh budget: ten more failures before the limiter trips.
+    for (let attempt = 0; attempt < 10; attempt++) {
+      expect(
+        (await h.api.request('/api/pairing/devices', { headers: invalid }))
+          .status,
+      ).toBe(401);
+    }
+    expect(
+      (await h.api.request('/api/pairing/devices', { headers: invalid }))
+        .status,
+    ).toBe(429);
+  });
+
+  test('#4104: a recognized Device refused by its expired operator session clears the limiter as an ordinary refusal does', async () => {
+    const h = await build();
+    const signed = await h.signIn();
+    h.clock.now += OPERATOR_SESSION_IDLE_MS;
+    const invalid = { origin: APP, authorization: 'Bearer garbage' };
+    for (let attempt = 0; attempt < 9; attempt++) {
+      expect(
+        (await h.api.request('/api/pairing/devices', { headers: invalid }))
+          .status,
+      ).toBe(401);
+    }
+    const refused = await h.read(signed.cookie);
+    expect(refused.status).toBe(403);
+    expect(await refused.json()).toMatchObject({
+      error: { code: 'operator_session_required' },
+    });
+    for (let attempt = 0; attempt < 10; attempt++) {
+      expect(
+        (await h.api.request('/api/pairing/devices', { headers: invalid }))
+          .status,
+      ).toBe(401);
+    }
+  });
 
   test('background polls validate expiry without extending idle time; a user read extends it', async () => {
     const h = await build();
@@ -1247,6 +1328,36 @@ describe('operator sign-in and device-bound reads (#3257 S3)', () => {
       });
       expect(onAccountUnauthorized).toHaveBeenCalledOnce();
       expect(onUnauthorized).not.toHaveBeenCalled();
+    },
+  );
+
+  test.each([
+    ['GET', '/api/pairing/devices'],
+    ['DELETE', '/api/pairing/devices/:second'],
+  ] as const)(
+    '#4104: an alias bearer with no continuation and no operator cookie gets the account refusal on %s %s',
+    async (method, template) => {
+      const h = await build();
+      const alias = h.pairing.issueRelayCredentialAlias(
+        h.first.credential,
+        h.first.device.id,
+      );
+      const path = template.replace(':second', h.second.device.id);
+      const response = await h.api.request(path, {
+        method,
+        headers: { origin: APP, authorization: `Bearer ${alias.credential}` },
+      });
+      expect(response.status).toBe(401);
+      expect(response.headers.get('X-Station-Authentication-Failure')).toBe(
+        'account',
+      );
+      expect(await response.json()).toEqual({
+        error: { code: 'account_authentication_required' },
+      });
+      expect(
+        h.pairing.listDevices().find((d) => d.id === h.second.device.id)
+          ?.revokedAt,
+      ).toBeNull();
     },
   );
 

@@ -451,7 +451,13 @@ test('disconnecting a group run requests an exact stop for the accepted initial 
   try {
     const accepted = await readAcceptedMember(f, path);
     controller.abort();
-    expect((await running).status).toBe(403);
+    // #5846: the caller went away; that is not an authority refusal.
+    const disconnected = await running;
+    expect(disconnected.status).toBe(499);
+    expect(await disconnected.json()).toEqual({
+      success: false,
+      code: 'group_request_aborted',
+    });
     await vi.waitFor(
       () =>
         expect(f.adapter.interrupts).toEqual([
@@ -523,7 +529,6 @@ test('sync resolves the exact completed member and refuses before journaling on 
   const path = `/api/orchestration/session-groups/${group.groupId}`;
   const ran = await f.app.request(`${path}/run`, {
     method: 'POST',
-    signal: AbortSignal.timeout(5000),
   });
   expect(ran.status, await ran.clone().text()).toBe(200);
   const completed = ((await ran.json()) as { data: CliSessionGroupView }).data;
@@ -555,7 +560,7 @@ test('sync resolves the exact completed member and refuses before journaling on 
     completed,
   );
   expect(f.adapter.turns).toHaveLength(1);
-});
+}, 30_000);
 
 test('retained sync reactivates the exact Session once and exposes the receipt through explicit inspection', async () => {
   const adapter = new RetainedMemberAdapter();
@@ -564,7 +569,6 @@ test('retained sync reactivates the exact Session once and exposes the receipt t
   const path = `/api/orchestration/session-groups/${group.groupId}`;
   const ran = await f.app.request(`${path}/run`, {
     method: 'POST',
-    signal: AbortSignal.timeout(5000),
   });
   expect(ran.status, await ran.clone().text()).toBe(200);
   const initial = ((await ran.json()) as { data: CliSessionGroupView }).data

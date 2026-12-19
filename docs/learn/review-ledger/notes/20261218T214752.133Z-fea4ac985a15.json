@@ -1,0 +1,7 @@
+{
+  "revision": "80a1e636f5f0d397634507d62a26b0d1cb9f525c",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Checked the shared-task-presence row against GuestTaskPresence.tsx and SharedTaskAgentSetup.tsx: guests start hidden, choose Show me here, and only repliers can turn on Show when I’m typing.","inputs":["docs/user/settings.md","src-ui/src/views/account/GuestTaskPresence.tsx","src-ui/src/views/project-settings/SharedTaskAgentSetup.tsx","src-ui/src/views/account/GuestAnswerReview.tsx","src-ui/src/views/account/__tests__/GuestTaskAgent.test.tsx"]}
+  ]
+}

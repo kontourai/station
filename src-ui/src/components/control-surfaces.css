@@ -1044,7 +1044,9 @@
   /* Mobile Safari zooms the whole page when an editable control below 16px
      receives focus. Keep browser/user pinch zoom enabled and prevent only
      that focus-triggered jump. Attribute/not selectors intentionally outrank
-     compact component classes without an !important override. */
+     compact component classes without an !important override. index.css
+     carries the same floor for phone-sized screens, so pages that never load
+     this sheet keep it; this copy adds wider coarse-pointer screens. */
   :root
     :is(
       input:not([type]),

@@ -17,6 +17,7 @@ import {
   humanPrincipal,
   type PrincipalRef,
 } from '@kontourai/station-contracts/principal';
+import type { ProjectSharedTaskPresence } from '@kontourai/station-contracts/project-shared-task';
 import {
   isSharedResultRef,
   type SharedResultRef,
@@ -1387,6 +1388,7 @@ test('two paired contributors publish and refine an approved agent answer throug
       },
     },
   });
+  let installed = false;
   const sent: string[] = [];
   const transport = vi.fn<typeof fetch>(async (url, init) => {
     if (
@@ -1394,7 +1396,7 @@ test('two paired contributors publish and refine an approved agent answer throug
       init?.method === 'GET'
     )
       return Response.json({
-        models: [{ name: modelId, model: modelId, size: 100 }],
+        models: installed ? [{ name: modelId, model: modelId, size: 100 }] : [],
       });
     if (
       String(url) !== `${DEFAULT_OLLAMA_BASE_URL}/v1/chat/completions` ||
@@ -1454,10 +1456,14 @@ test('two paired contributors publish and refine an approved agent answer throug
   });
   expect(transport).not.toHaveBeenCalled();
   await f.featurePreviews.setEnabled('shared-task-agents', true);
+  // No eligible model and no prior publication. No history to offer.
+  expect((await f.request(alice, capabilities)).status).toBe(404);
+  installed = true;
   const offered = await read<SharedWorkCapability>(alice, capabilities);
   expect(offered).toMatchObject({
     kind: 'available',
     mode: 'model-only',
+    definitionBinding: 'required',
     agents: [{ agentId, modelIds: [modelId] }],
     context: { title: f.task.title },
   });
@@ -1471,6 +1477,7 @@ test('two paired contributors publish and refine an approved agent answer throug
     agentId,
     modelId,
     expectedActorId: alice.principal.id,
+    expectedDefinitionFingerprint: offered.agents[0]!.definitionFingerprint,
     prompt: 'First private scheduling request',
     target: { kind: 'new-thread' },
     context: {
@@ -1503,7 +1510,13 @@ test('two paired contributors publish and refine an approved agent answer throug
   };
   // This prompt fits the wire limit but exceeds the compact journal limit.
   const oversized = { ...input, prompt: '\u0001'.repeat(12000) };
+  const { expectedDefinitionFingerprint: _choice, ...legacy } = input;
   for (const [reason, intent] of [
+    [
+      'definition',
+      { ...input, expectedDefinitionFingerprint: `sha256:${'a'.repeat(64)}` },
+    ],
+    ['definition', legacy],
     ['context', stale],
     ['capacity', oversized],
   ] as const)
@@ -1530,6 +1543,18 @@ test('two paired contributors publish and refine an approved agent answer throug
     replayed: false,
     record: { requesterId: alice.principal.id },
   });
+  expect(
+    (
+      await f.request(
+        alice,
+        requests,
+        post({
+          ...input,
+          expectedDefinitionFingerprint: `sha256:${'b'.repeat(64)}`,
+        }),
+      )
+    ).status,
+  ).toBe(404);
   expect(await read(bob, requests)).toMatchObject({ records: [] });
   const published = async (
     reader: typeof alice,
@@ -1574,6 +1599,137 @@ test('two paired contributors publish and refine an approved agent answer throug
     (await f.request(bob, result({ ...first, sequence: first.sequence + 1 })))
       .status,
   ).toBe(404);
+  const reviewPath = (reference: SharedResultRef, id?: string) =>
+    result(reference).replace(
+      '?',
+      `/review${id ? `/${encodeURIComponent(id)}` : ''}?`,
+    );
+  const options = (person: typeof alice, body?: object) => ({
+    ...(body ? post(body) : {}),
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Station-Review-Actor': encodeURIComponent(person.principal.id),
+    },
+  });
+  const review = reviewPath(first);
+  await f.featurePreviews.setEnabled('task-review', false);
+  const disabledComments = await f.request(bob, review, options(bob));
+  expect(disabledComments.status).toBe(404);
+  expect(await disabledComments.json()).toMatchObject({
+    code: 'feature_preview_disabled',
+    previewId: 'task-review',
+  });
+  await f.featurePreviews.setEnabled('task-review', true);
+  expect(await read(bob, review, options(bob))).toEqual({
+    reference: first,
+    threads: [],
+  });
+  const comment = {
+    anchor: {
+      kind: 'text-quote',
+      start: 10,
+      end: 12,
+      exact: '10',
+      prefix: 'Friday at ',
+      suffix: '.',
+    },
+    operationId: 'clarify-time',
+    body: 'Which time zone?',
+  };
+  for (const [path, init] of [
+    [review, options(alice, comment)],
+    [review, post(comment)],
+    [
+      review,
+      options(bob, { ...comment, anchor: { ...comment.anchor, exact: '11' } }),
+    ],
+    [
+      reviewPath({ ...first, sequence: first.sequence + 1 }),
+      options(bob, comment),
+    ],
+  ] as const)
+    expect((await f.request(bob, path, init)).status).toBe(404);
+  const opened = await read<{ thread: { threadId: string } }>(
+    bob,
+    review,
+    options(bob, comment),
+  );
+  expect(opened).toMatchObject({
+    reference: first,
+    thread: {
+      anchor: comment.anchor,
+      state: 'open',
+      events: [
+        { kind: 'comment', actorId: bob.principal.id, body: comment.body },
+      ],
+    },
+  });
+  expect(await read(bob, review, options(bob, comment))).toEqual(opened);
+  // Even an admitted response must not escape after a preview cycle.
+  const held = await f.request(bob, review, options(bob));
+  expect(held.status).toBe(200);
+  await f.featurePreviews.setEnabled('task-review', false);
+  await f.featurePreviews.setEnabled('task-review', true);
+  await expect(held.text()).rejects.toThrow(/authorization ended/);
+  const thread = reviewPath(first, opened.thread.threadId);
+  const reply = {
+    kind: 'reply',
+    operationId: 'answer-zone',
+    body: 'Denver time.',
+  };
+  expect(await read(alice, thread, options(alice, reply))).toMatchObject({
+    thread: {
+      events: [
+        { actorId: bob.principal.id },
+        { actorId: alice.principal.id, body: reply.body },
+      ],
+    },
+  });
+  expect(
+    await read(
+      bob,
+      thread,
+      options(bob, {
+        kind: 'resolved',
+        operationId: 'done',
+        reason: 'Confirmed',
+      }),
+    ),
+  ).toMatchObject({ thread: { state: 'resolved' } });
+  const selected = {
+    threadId: opened.thread.threadId,
+    ordinal: 1,
+    body: comment.body,
+  };
+  const requestReview = {
+    ...input,
+    operationId: 'review-zone',
+    prompt: 'Address the selected feedback.',
+    target: { kind: 'thread', thread: accepted.record.thread },
+    context: { ...input.context, results: [first] },
+    review: [selected],
+  };
+  expect(await read(alice, requests, post(requestReview))).toEqual({
+    version: TASK_ROOM_SHARED_WORK_VERSION,
+    kind: 'not-sent',
+    reason: 'context',
+    expectedActorId: alice.principal.id,
+    projectId: f.project.id,
+    taskId: f.task.id,
+    taskCreatedAt: f.task.createdAt,
+    operationId: requestReview.operationId,
+    inputDigest: hash('sha256', canonicalJson(requestReview)),
+  });
+  expect(await read(alice, requests)).toMatchObject({
+    records: [{ operationId: input.operationId }],
+  });
+  const reopened = await read(
+    alice,
+    thread,
+    options(alice, { kind: 'reopened', operationId: 'again' }),
+  );
+  expect(reopened).toMatchObject({ thread: { state: 'open' } });
+  expect(sent).toHaveLength(1);
   const next = await read(
     bob,
     requests,
@@ -1591,6 +1747,25 @@ test('two paired contributors publish and refine an approved agent answer throug
     record: { requesterId: bob.principal.id, thread: accepted.record.thread },
   });
   const revised = await published(alice, bob, 2);
+  expect(await read(bob, reviewPath(revised), options(bob))).toEqual({
+    reference: revised,
+    threads: [],
+  });
+  expect(
+    (
+      await f.request(
+        bob,
+        reviewPath(revised, opened.thread.threadId),
+        options(bob, reply),
+      )
+    ).status,
+  ).toBe(404);
+  expect(await read(alice, review, options(alice))).toMatchObject({
+    reference: first,
+    threads: [{ threadId: opened.thread.threadId, state: 'open' }],
+  });
+  expect(sent[1]).not.toContain(comment.body);
+  expect(sent[1]).not.toContain(reply.body);
   expect(revised.turnId).not.toEqual(first.turnId);
   expect(revised.sessionId).toBe(first.sessionId);
   expect(await read(alice, result(revised))).toEqual({
@@ -1601,6 +1776,85 @@ test('two paired contributors publish and refine an approved agent answer throug
   expect(sent[1]).toContain('Friday at 10.');
   expect(sent[1]).toContain('Add am or pm.');
   expect(sent[1]).not.toContain(input.prompt);
+  for (const candidate of [
+    { ...requestReview, review: [{ ...selected, body: 'forged' }] },
+    { ...requestReview, context: { ...input.context, results: [revised] } },
+    { ...requestReview, review: [selected, selected] },
+    { ...requestReview, target: { kind: 'new-thread' } },
+  ])
+    expect((await f.request(alice, requests, post(candidate))).status).toBe(
+      404,
+    );
+  await f.featurePreviews.setEnabled('task-review', false);
+  expect((await f.request(alice, requests, post(requestReview))).status).toBe(
+    404,
+  );
+  await f.featurePreviews.setEnabled('task-review', true);
+  expect(sent).toHaveLength(2);
+  // A lost acceptance followed by a same-key retry can produce only one reply.
+  const lost = await f.request(alice, requests, post(requestReview));
+  expect(lost.status).toBe(200);
+  await lost.body?.cancel();
+  expect(await read(alice, requests, post(requestReview))).toMatchObject({
+    kind: 'accepted',
+    replayed: true,
+  });
+  const addressed = await published(bob, alice, 3);
+  expect(sent).toHaveLength(3);
+  const { messages } = JSON.parse(sent[2]!);
+  expect(messages).toEqual([
+    { role: 'system', content: 'Answer briefly in English.' },
+    { role: 'user', content: expect.any(String) },
+  ]);
+  expect(JSON.parse(messages[1].content)).toEqual({
+    brief: {
+      title: offered.context.title,
+      description: offered.context.description,
+      text: offered.context.text,
+    },
+    selectedAnswers: ['Friday at 10.'],
+    selectedComments: 'Selected review comments:\n1. "Which time zone?"',
+    request: requestReview.prompt,
+  });
+  expect(sent[2]).not.toContain(reply.body);
+  expect(sent[2]).not.toContain(selected.threadId);
+  expect(sent[2]).not.toContain(bob.principal.id);
+  for (const person of [alice, bob]) {
+    expect(await read(person, review, options(person))).toMatchObject({
+      reference: first,
+      threads: [
+        {
+          threadId: selected.threadId,
+          agentReplies: [
+            {
+              reference: addressed,
+              agentId,
+              requesterId: alice.principal.id,
+              ordinals: [1],
+            },
+          ],
+        },
+      ],
+    });
+  }
+  expect(await read(bob, reviewPath(revised), options(bob))).toEqual({
+    reference: revised,
+    threads: [],
+  });
+  await read(
+    bob,
+    thread,
+    options(bob, {
+      kind: 'resolved',
+      operationId: 'after-publication',
+      reason: 'Time updated',
+    }),
+  );
+  expect(await read(alice, requests, post(requestReview))).toMatchObject({
+    kind: 'accepted',
+    replayed: true,
+    record: { state: 'placed' },
+  });
   const decisions = `${room}/agent-decisions/shared?${share}`;
   const approve = (
     reference: SharedResultRef,
@@ -1610,7 +1864,7 @@ test('two paired contributors publish and refine an approved agent answer throug
     canApprove: false,
     accepted: [],
   });
-  expect((await approve(revised)).status).toBe(404);
+  expect((await approve(addressed)).status).toBe(404);
   await f.membership.service.changeMember(
     f.scope,
     bob.principal.id,
@@ -1618,30 +1872,32 @@ test('two paired contributors publish and refine an approved agent answer throug
     { role: 'admin', status: 'active' },
     authority,
   );
+  const heldDecisions = await f.request(bob, decisions);
+  expect(heldDecisions.status).toBe(200);
   await f.featurePreviews.setEnabled('task-review', false);
-  expect((await approve(revised)).status).toBe(404);
+  expect((await approve(addressed)).status).toBe(404);
   await f.featurePreviews.setEnabled('task-review', true);
+  await expect(heldDecisions.text()).rejects.toThrow(/authorization ended/);
   expect((await approve(first)).status).toBe(404);
+  expect((await approve(revised)).status).toBe(404);
   expect(
-    (await approve({ ...revised, contentDigest: first.contentDigest })).status,
+    (await approve({ ...addressed, contentDigest: first.contentDigest }))
+      .status,
   ).toBe(404);
-  expect((await approve(revised, alice.principal.id)).status).toBe(404);
+  expect((await approve(addressed, alice.principal.id)).status).toBe(404);
   expect(await read(bob, decisions)).toEqual({
     canApprove: true,
     accepted: [],
   });
-  const acceptRevision = () =>
+  const acceptLatest = () =>
     read(
       bob,
       decisions,
-      post({ expectedActorId: bob.principal.id, reference: revised }),
+      post({ expectedActorId: bob.principal.id, reference: addressed }),
     );
-  const [receipt, replay] = await Promise.all([
-    acceptRevision(),
-    acceptRevision(),
-  ]);
+  const [receipt, replay] = await Promise.all([acceptLatest(), acceptLatest()]);
   expect(receipt).toEqual({
-    reference: revised,
+    reference: addressed,
     approverId: bob.principal.id,
     acceptedAt: expect.any(String),
   });
@@ -1653,6 +1909,50 @@ test('two paired contributors publish and refine an approved agent answer throug
   expect(
     (await f.request(alice, decisions.replace(share, 'share=old'))).status,
   ).toBe(404);
+  const history = {
+    version: TASK_ROOM_SHARED_WORK_VERSION,
+    kind: 'unavailable',
+    reason: 'agent',
+  };
+  installed = false;
+  expect(await read(alice, capabilities)).toEqual(history);
+  installed = true;
+  await f.loader.updateAgent(agentId, {
+    execution: { modelConnectionId: providerId },
+  });
+  const calls = transport.mock.calls.length;
+  expect(await read(bob, capabilities)).toEqual(history);
+  expect(await read(bob, publications)).toHaveLength(3);
+  expect(await read(alice, decisions)).toEqual({
+    canApprove: false,
+    accepted: [receipt],
+  });
+  expect(await read(bob, result(first))).toEqual({
+    reference: first,
+    markdown: 'Friday at 10.',
+  });
+  expect(await read(bob, review, options(bob))).toMatchObject({
+    reference: first,
+    threads: [
+      { threadId: selected.threadId, agentReplies: [{ reference: addressed }] },
+    ],
+  });
+  expect(
+    (
+      await f.request(
+        alice,
+        requests,
+        post({ ...input, operationId: 'after-turn-off' }),
+      )
+    ).status,
+  ).toBe(404);
+  expect(transport).toHaveBeenCalledTimes(calls);
+  await f.featurePreviews.setEnabled('shared-task-agents', false);
+  for (const path of [capabilities, publications, result(first)])
+    expect((await f.request(bob, path)).status).toBe(404);
+  await f.featurePreviews.setEnabled('shared-task-agents', true);
+  const delayed = await f.request(bob, review, options(bob));
+  expect(delayed.status).toBe(200);
   await f.membership.service.changeMember(
     f.scope,
     bob.principal.id,
@@ -1660,9 +1960,15 @@ test('two paired contributors publish and refine an approved agent answer throug
     { role: 'viewer', status: 'active' },
     authority,
   );
-  expect((await approve(revised)).status).toBe(404);
+  await expect(delayed.text()).rejects.toThrow(/authorization ended/);
+  for (const path of [capabilities, publications])
+    expect((await f.request(bob, path)).status).toBe(404);
+  expect((await f.request(bob, review, options(bob))).status).toBe(404);
+  expect((await f.request(bob, thread, options(bob, reply))).status).toBe(404);
+  expect((await approve(addressed)).status).toBe(404);
   expect((await f.request(bob, decisions)).status).toBe(404);
   expect((await f.request(bob, result(revised))).status).toBe(404);
+  expect((await f.request(bob, result(addressed))).status).toBe(404);
   // Membership still admits ordinary history. Shared answers must go through
   // the current publication and execute checks even after a role downgrade.
   for (const path of [
@@ -1685,13 +1991,14 @@ test('two paired contributors publish and refine an approved agent answer throug
     { role: 'viewer', status: 'revoked' },
     authority,
   );
-  expect((await approve(revised)).status).toBe(404);
+  expect((await approve(addressed)).status).toBe(404);
   for (const path of [
     capabilities,
     requests,
     publications,
     decisions,
     result(first),
+    result(addressed),
   ]) {
     expect((await f.request(bob, path)).status, path).toBe(404);
   }
@@ -1699,7 +2006,7 @@ test('two paired contributors publish and refine an approved agent answer throug
     reference: first,
     markdown: 'Friday at 10.',
   });
-  expect(sent).toHaveLength(2);
+  expect(sent).toHaveLength(3);
 }, 60000);
 
 test('a signed-in Project member can open a published lesson until membership or source sharing ends', async () => {
@@ -1855,3 +2162,104 @@ test('a signed-in Project member can open a published lesson until membership or
     data: { projectId: f.project.id, lessons: [] },
   });
 });
+
+test('shared Task presence starts hidden, requires each guest’s consent and drops revoked people immediately', async () => {
+  const f = await fixture();
+  const [alice, bob] = f.people;
+  if (!alice || !bob) throw new Error('Expected two signed-in people');
+  const path = `/api/projects/${f.project.slug}/shared-work/${f.task.id}/presence?share=${f.publication.shareId}`;
+  const preview = 'shared-task-presence';
+  const presence = (person: typeof alice, command?: object) =>
+    f.request(person, path, {
+      method: command ? 'POST' : 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Station-Typing': '1',
+        'X-Station-Presence': encodeURIComponent(
+          JSON.stringify({
+            principalId: person.principal.id,
+            project: f.scope,
+            task: { id: f.task.id, createdAt: f.task.createdAt },
+          }),
+        ),
+      },
+      body: command ? JSON.stringify(command) : undefined,
+    });
+  const read = async (person: typeof alice, command?: object) => {
+    const response = await presence(person, command);
+    expect(
+      response.status,
+      response.ok ? undefined : await response.text(),
+    ).toBe(200);
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
+    const { data } = (await response.json()) as {
+      data: ProjectSharedTaskPresence;
+    };
+    expect(data.shareId).toBe(f.publication.shareId);
+    return data;
+  };
+  const disabled = await presence(alice);
+  expect(disabled.status).toBe(404);
+  expect(await disabled.json()).toMatchObject({
+    code: 'feature_preview_disabled',
+    previewId: preview,
+  });
+  await f.featurePreviews.setEnabled(preview, true);
+  const first = await read(alice);
+  expect(first).toMatchObject({ canPublish: true, people: [] });
+  expect((await read(bob)).people).toEqual([]);
+  const show = {
+    command: 'show',
+    generation: first.generation,
+    visitId: crypto.randomUUID(),
+  };
+  expect((await presence(bob, show)).status).toBe(404);
+  const shown = await read(alice, show);
+  expect(shown.leaseId).toBeTruthy();
+  const visible = await read(bob);
+  expect(visible.people).toEqual([
+    { key: expect.any(String), label: first.selfLabel },
+  ]);
+  expect(JSON.stringify(visible)).not.toContain(alice.principal.id);
+  expect(JSON.stringify(visible)).not.toContain(shown.leaseId!);
+  expect(shown.canType).toBe(true);
+  const signal = {
+    ...show,
+    command: 'typing',
+    leaseId: shown.leaseId,
+    typing: true,
+    sequence: 1,
+  };
+  await read(alice, signal);
+  expect((await read(bob)).people).toEqual([
+    { ...visible.people[0], typing: true },
+  ]);
+  await read(alice, { ...signal, typing: false, sequence: 2 });
+  expect((await presence(alice, signal)).status).toBe(404);
+  expect((await read(bob)).people).toEqual(visible.people);
+  expect((await read(alice)).people).toEqual([]);
+  await read(alice, { ...show, command: 'hide', leaseId: shown.leaseId });
+  expect((await read(bob)).people).toEqual([]);
+  await read(alice, { ...show, visitId: crypto.randomUUID() });
+  expect((await read(bob)).people).toHaveLength(1);
+  await f.featurePreviews.setEnabled(preview, false);
+  expect((await presence(bob)).status).toBe(404);
+  await f.featurePreviews.setEnabled(preview, true);
+  expect((await read(bob)).people).toEqual([]);
+  expect((await presence(alice, show)).status).toBe(404);
+  await read(alice, {
+    ...show,
+    generation: (await read(alice)).generation,
+    visitId: crypto.randomUUID(),
+  });
+  expect((await read(bob)).people).toHaveLength(1);
+  await f.membership.service.changeMember(
+    f.scope,
+    alice.principal.id,
+    1,
+    { role: 'contributor', status: 'revoked' },
+    authority,
+  );
+  expect((await read(bob)).people).toEqual([]);
+  expect((await presence(alice)).status).toBe(404);
+}, 60000);

@@ -6,7 +6,11 @@ import {
   recallQuery,
 } from '../recall-ranking.js';
 
-function rankedPassages(query: string, bodies: string[]) {
+function rankedPassages(
+  query: string,
+  bodies: string[],
+  splitAt = bodies.length,
+) {
   const records = bodies.map(
     (body, index): KitRecord => ({
       id: `record-${index}`,
@@ -21,7 +25,10 @@ function rankedPassages(query: string, bodies: string[]) {
   );
   const plan = recallQuery(query);
   return rankMatches(
-    matchRootRecords('r', records, plan),
+    [
+      ...matchRootRecords('r', records.slice(0, splitAt), plan),
+      ...matchRootRecords('other', records.slice(splitAt), plan),
+    ],
     plan,
     records.length,
     bodies.join('').length,
@@ -174,4 +181,204 @@ test('a split word can start with a single letter or a whole word', () => {
       'Server handbook.',
     ]),
   ).toEqual(['Back up the server.']);
+});
+
+test.each([
+  [
+    'How many market stalls opened?',
+    'Market stalls opened on May 8. See permit GF-202.',
+    'We opened 16 market stalls.',
+  ],
+  [
+    'What is the frame rate of monitor B?',
+    'Monitor C runs at a frame rate of 75 fps.',
+    'Monitor B supports 60 frames per second.',
+  ],
+  [
+    'What changed in the firmware r12?',
+    'The firmware r120 changed the bootloader.',
+    'Firmware r12 changed the keyboard layout.',
+  ],
+  [
+    'How much elevation does the creek trail gain?',
+    'The creek trail has two lookout decks.',
+    'The creek trail gains 120 meters.',
+  ],
+  [
+    'How many riders joined the cycle tour?',
+    'The cycle tour riders met on May 18, 2025 at 4 pm. We booked six vans.',
+    'The cycle tour had eleven local riders.',
+  ],
+  [
+    'How many tickets were sold for the concert?',
+    'Concert tickets cost $16 and sold for two weeks.',
+    'Concert sales reached 52 tickets.',
+  ],
+  [
+    'How many miles is the canyon trail?',
+    'The canyon trail is open six days a week.',
+    'The canyon trail runs for three miles.',
+  ],
+  [
+    'How much water does the tank hold?',
+    'The water tank needs cleaning every two weeks.',
+    'The water tank holds 30 litres.',
+  ],
+  [
+    'What does a day pass cost?',
+    'Day pass orders close at noon.',
+    'A day pass costs €10.',
+  ],
+  [
+    'How much does a Lake View shuttle pass cost?',
+    'An airport shuttle pass costs $14.',
+    'The Lake shuttle pass costs $8.',
+  ],
+  [
+    'What is the loyalty discount?',
+    'Loyalty members spend $5 per visit.',
+    'Loyalty members save 15%.',
+  ],
+  [
+    'When did the art studio open?',
+    'Plans to open the art studio await approval.',
+    'The art studio opened last spring.',
+  ],
+  [
+    'How big is ledger.csv?',
+    'Keep two copies of ledger.csv.',
+    'The export ledger.csv occupies 1.2 MB.',
+  ],
+  [
+    'Which release includes the fix for UI-49?',
+    'UI-49 appears on browser 15 with three tabs.',
+    'UI-49 was fixed in v6.',
+  ],
+  [
+    'Which version fixed UI-49?',
+    'UI-49 affects browser 15 with three tabs.',
+    'UI-49 shipped in 2.1.0.',
+  ],
+  [
+    'What is the printer serial number?',
+    'Printer serial number pending. Ordered two printers.',
+    'The printer serial number is AX478B.',
+  ],
+  [
+    'Which platform does the airport train leave from?',
+    'The airport train leaves at 16:30.',
+    'The airport train leaves from track 6B.',
+  ],
+  [
+    'What sample rate is used for narration?',
+    'Narration needs 16 bits per sample.',
+    'Record narration at a sample rate of 48 kHz.',
+  ],
+])(
+  'keeps the requested value and rejects a related note for %s',
+  (query, missing, answer) => {
+    expect(rankedPassages(query, [missing, answer])).toEqual([answer]);
+  },
+);
+
+test.each([
+  [
+    'How many clients attended the workshop?',
+    'Workshop attendance totaled twelve customers.',
+  ],
+  ['What version of Python is installed?', 'Python 3 is installed.'],
+  [
+    'How do I change the file size limit?',
+    'Change the file size limit under Settings.',
+  ],
+  ['Where is the serial number?', 'The serial number is under the battery.'],
+])('keeps paraphrases and procedural lookups for %s', (query, answer) => {
+  expect(rankedPassages(query, [answer])).toEqual([answer]);
+});
+
+test.each([
+  [
+    'Who handles volunteer registration?',
+    'Volunteer registration starts next Friday.',
+    'Volunteer registration goes through Janice.',
+  ],
+  [
+    'Who repaired the rear gate?',
+    'The rear gate was repaired last month.',
+    'The rear gate was repaired by the grounds team.',
+  ],
+  [
+    'Who is leading the orchard expansion?',
+    'Orchard expansion timeline. The nursery owner is Lou.',
+    'Orchard expansion. Lead: Priya.',
+  ],
+  [
+    'Who reported the login issue for WEB-786?',
+    'WEB-786 login issue. The report opens in a separate window.',
+    'WEB-786 login issue. Reporter: @jj.',
+  ],
+  [
+    'Who approved the building permit?',
+    'The building permit is awaiting approval.',
+    'The safety committee approved the building permit.',
+  ],
+  [
+    'Who composed the movie theme?',
+    'The movie theme needs clearance. Nora is editing the credits.',
+    'The movie theme was written by Alejandro.',
+  ],
+  [
+    'What is the name of my driving instructor?',
+    'My driving instructor expects me on Tuesday.',
+    'My driving instructor is Élodie.',
+  ],
+  [
+    'Who won the regional finals?',
+    'The regional finals start at 7:15 on 2025-06-03.',
+    'The Eagles took first place at the regional finals.',
+  ],
+])(
+  'distinguishes actors and outcomes from plans for %s',
+  (query, missing, answer) => {
+    expect(rankedPassages(query, [missing, answer])).toEqual([answer]);
+  },
+);
+
+test('a second passage can share a vehicle identifier only inside the same source and one step away', () => {
+  const query = 'Which dock serves the Summit shuttle?';
+  const schedule = 'The Summit shuttle uses vehicle BT-87.';
+  const vehicle = 'Vehicle BT-87 departs from dock six. Backup is BT-88.';
+  const backup = 'Vehicle BT-88 departs from dock nine.';
+  const notes = [schedule, vehicle, backup];
+  expect(rankedPassages(query, notes).sort()).toEqual(
+    [schedule, vehicle].sort(),
+  );
+  expect(rankedPassages(query, notes, 1)).toEqual([schedule]);
+});
+
+test('a second passage must match more than the shared object name', () => {
+  const query = 'Where is the signed guide for the Palma access token?';
+  const policy = 'Palma access uses a Marlin token.';
+  const guide = 'Marlin token handover. Find the signed guide in the vault.';
+  expect(
+    rankedPassages(query, [
+      policy,
+      guide,
+      'Marlin token expires monthly.',
+    ]).sort(),
+  ).toEqual([policy, guide].sort());
+});
+
+test('the action alone does not answer a question about a different subject', () => {
+  const booked = 'Book a blue cabin by the lake.';
+  const allowed = 'Bring a camping stove.';
+  expect(rankedPassages('Which dentist did I book?', [booked])).toEqual([]);
+  expect(
+    rankedPassages('Can I bring a dog on the night train?', [allowed]),
+  ).toEqual([]);
+  expect(rankedPassages('Which cabin did I book?', [booked])).toEqual([booked]);
+  expect(rankedPassages('Can I bring a camping stove?', [allowed])).toEqual([
+    allowed,
+  ]);
+  expect(rankedPassages('book', [booked])).toEqual([booked]);
 });

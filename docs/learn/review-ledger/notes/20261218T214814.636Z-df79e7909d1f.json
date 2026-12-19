@@ -1,0 +1,7 @@
+{
+  "revision": "80a1e636f5f0d397634507d62a26b0d1cb9f525c",
+
+  "notes": [
+    {"path":"packages/monument/README.md","note":"Checked after runtime-routes.ts added shared Task model dependencies to the Agent routes. Station Control session wiring this README relies on is unchanged.","inputs":["packages/monument/README.md","src-server/runtime/routes/runtime-routes.ts"]}
+  ]
+}

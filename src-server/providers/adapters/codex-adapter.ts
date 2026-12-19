@@ -4039,8 +4039,9 @@ export class CodexAdapter implements ProviderAdapterShape {
         },
         // archive#3451 fix round D2: tracked so a forced teardown that has to
         // force-reject this RPC can tell it apart from an abandoned interrupt
-        // targeting a DIFFERENT (earlier) turn.
-        { turnId: targetTurnId },
+        // targeting a DIFFERENT (earlier) turn. #776: its `finally` below
+        // settles the open approvals, so a teardown door leaves them to it.
+        { turnId: targetTurnId, settlesApprovals: true },
       );
     } finally {
       // #2316: settle the interrupted turn's open approvals whether or not the

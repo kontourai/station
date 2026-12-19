@@ -771,7 +771,7 @@ requires current transport and account authority, the exact Task/share and
 Project incarnation, and the member action. `view` admits reads and presence,
 `discuss` admits messages, and `edit` admits edit planning. The account-bound
 allowlist does not admit document batch settlement, attachments, review, memory
-or agent-request leaves in this slice. Discovery reports message and document
+or personal agent requests. Discovery reports message and document
 write availability. A captured membership revision fences delayed effects and
 stream delivery; post-commit membership notifications close stale streams, with
 the 15-second idle check retained. The `task-collaboration` preview reveals
@@ -838,12 +838,29 @@ origin requires a server-recorded admission in the private request journal;
 a client turn prefix alone is insufficient. Abandoned publication holds expire
 after 30 seconds. Each answer pass opens history once and truncates oversized
 text precisely at a code-point boundary within both string and body byte limits.
-The Project shared-work projection continues to publish human messages and the
-document; it excludes agent answers and private execution metadata. The direct
-personal Task room's admitted members can read its published history, including
-room-published agent answers; private Session access remains separate.
-Invited/public agent execution and actual-provider acceptance remain separate
-qualification scopes.
+Shared-work history includes human messages. The Brief has its own document
+read. Shared agent answers require [separate execute checks](../../reference/api.md#shared-task-agent-requests)
+and stay out of general member history. Private Sessions remain separate.
+
+The guest header uses an independent, default-off
+[shared Task presence service](../../../src-server/services/projects/shared-task-presence.ts).
+The [history watch](../../../src-server/routes/projects/shared-task-change-stream.ts)
+sends empty hints. The [guest client](../../../src-ui/src/views/account/guest-task-presence.ts)
+reads a fresh roster, checks the current account and renews only a confirmed
+visit. The [dialog](../../../src-ui/src/views/account/GuestTaskPresence.tsx)
+shows publication-specific labels. The service retains visits in memory and
+rechecks both the observer and each visible person. Ordinary Task room joins,
+past message authors and Project membership never populate this roster.
+
+Only the [human reply box](../../../src-ui/src/views/account/GuestTaskReply.tsx)
+signals typing. After a separate opt-in for a visible visit, the client sends
+a boolean on focused edits, at most once every 2.5 seconds while typing
+continues. It stops on blur, send, empty text or 2.5 seconds of inactivity.
+Restored drafts, Agent prompts and answer comments do not signal. The
+server expires activity after five seconds independently of the 30-second
+visit. The [account check](../../../src-ui/src/views/account/guest-account-authority.ts)
+can group simultaneous checks for the same host and person only before
+dispatch. A check after a response always needs a fresh read.
 
 Immutable output review uses the same room history, rather than a second
 feedback journal. [TaskOutputModule](../../../src-server/services/projects/task-output-module.ts)

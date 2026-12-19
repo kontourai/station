@@ -79,6 +79,7 @@ function request(
     taskCreatedAt: task.taskCreatedAt,
     operationId: 'op',
     agentId: 'editor',
+    expectedDefinitionFingerprint: `sha256:${'a'.repeat(64)}`,
     modelId: 'selected-model',
     target: { kind: 'thread', thread },
     prompt: 'Give the answer a better title.',
@@ -99,7 +100,7 @@ function request(
       shareId: 'share',
       agent: { generation: 1 },
       compute: { generation: 1 },
-      definitionFingerprint: 'authored',
+      definitionFingerprint: `sha256:${'a'.repeat(64)}`,
       computeDigest: 'approved',
       thread,
       standing: { id: `standing-${actorId}` },
@@ -174,6 +175,7 @@ test('independent writers reserve each author once and replay exact published by
   for (const patch of [
     { prompt: 'Altered request' },
     { agentId: 'other' },
+    { expectedDefinitionFingerprint: `sha256:${'b'.repeat(64)}` },
     { modelId: 'replacement' },
     { target: { kind: 'new-thread' } as const },
     {
@@ -390,6 +392,37 @@ test('a personal submission and reply preserve the private reservation without p
   expect(
     await new TaskRoomWorkModule(file).reserveShared(request()),
   ).toMatchObject({ kind: 'reserved', replayed: true });
+});
+
+test('legacy reservations still replay but cannot authorize a new unbound request', async () => {
+  const file = path();
+  const input = request();
+  expect(await new TaskRoomWorkModule(file).reserveShared(input)).toMatchObject(
+    { kind: 'reserved' },
+  );
+  const stored = JSON.parse(await readFile(file, 'utf8'));
+  const [row] = stored.shared;
+  const { expectedDefinitionFingerprint: _choice, ...intent } = input.intent;
+  row.original.intent = intent;
+  row.original.inputDigest = await taskRoomModelOptionsDigest(intent);
+  row.originalDigest = await taskRoomModelOptionsDigest(row.original);
+  await writeFile(file, JSON.stringify(stored));
+  const reopened = new TaskRoomWorkModule(file);
+  expect(await reopened.reserveShared({ ...input, intent })).toMatchObject({
+    kind: 'reserved',
+    replayed: true,
+    inputDigest: row.original.inputDigest,
+  });
+  expect(
+    await reopened.reserveShared({
+      ...input,
+      intent: { ...intent, operationId: 'new' },
+    }),
+  ).toEqual({
+    kind: 'refused',
+    reason: 'definition',
+  });
+  expect(JSON.parse(await readFile(file, 'utf8'))).toEqual(stored);
 });
 
 test('damaged retained bytes and unreadable source context cannot overwrite journal history', async () => {

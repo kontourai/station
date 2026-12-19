@@ -11,10 +11,6 @@ import type { LanguageModelV3 } from '@ai-sdk/provider';
 import { currentAgentTurn } from '@kontourai/agent-runtime';
 import type { AgentSpec } from '@kontourai/station-contracts/agent';
 import type { ConversationPromptTokenBreakdown } from '@kontourai/station-contracts/conversation-context-boundary';
-import type {
-  MCPConnection,
-  MCPLocalConnectionCustody,
-} from '@kontourai/station-shared/mcp';
 import {
   Agent,
   type AgentHooks,
@@ -31,19 +27,13 @@ import {
   type UIMessage,
   wrapLanguageModel,
 } from 'ai';
-import type { FileMemoryAdapter } from '../../adapters/file/memory-adapter.js';
 import { createPromptOnlyMemoryView } from '../../adapters/file/memory-adapter-prompt-view.js';
 import { resolveMaxSteps } from '../../constants.js';
-import type { ConfigLoader } from '../../domain/config-loader.js';
-import type { ConversationMemoryStorage } from '../../domain/conversation-memory-storage.js';
 import { gateStationAgentRuns } from '../../security/managed-engine-limits.js';
 import {
   publicAgentIdFromRuntimeKey,
   runtimeAgentKey,
 } from '../../services/agents/runtime-agent-identity.js';
-import type { ApprovalRegistry } from '../../services/approvals/approval-registry.js';
-import type { MCPToolProvenanceGeneration } from '../../services/orchestration/mcp-tool-provenance.js';
-import type { IntegrationSecretResolver } from '../../services/secrets/secret-binding-administration.js';
 import { stationDenial } from '../agents/denial-message.js';
 import {
   bindDurableAgent,
@@ -85,8 +75,12 @@ import {
   getBuiltinVendedToolIdentity,
 } from '../tools/vended-tool-compat.js';
 import type {
+  AgentBundle,
   AgentCreationConfig,
+  AgentCreationOptions,
+  AgentToolLoadOptions,
   IAgent,
+  IAgentFramework,
   IAgentHooks,
   IGenerateResult,
   IMemory,
@@ -98,6 +92,7 @@ import type {
   ModelInputMessage,
   ToolCallContext,
   ToolCallDenial,
+  UnmappedStreamParts,
 } from '../types.js';
 import {
   GENERIC_TOOL_FAILURE_MESSAGE,
@@ -127,55 +122,6 @@ import {
   toolSchemaWithPurpose,
 } from './tool-purpose.js';
 import { toVoltAgentStorage } from './voltagent-storage.js';
-
-// ── Result bundle from agent creation ──────────────────
-
-export interface AgentBundle {
-  agent: IAgent;
-  tools: ITool[];
-  memoryAdapter: FileMemoryAdapter;
-  fixedTokens: { systemPromptTokens: number; mcpServerTokens: number };
-}
-
-// ── Extended creation options (runtime passes these in) ─
-
-export interface CreateAgentOptions {
-  processedPrompt: string | (() => string);
-  templatePrompt?: StationTemplatePrompt;
-  memoryAdapter: FileMemoryAdapter;
-  configLoader: ConfigLoader;
-  mcpConfigs: Map<string, MCPConnection>;
-  mcpCustody: MCPLocalConnectionCustody;
-  mcpConnectionStatus: Map<string, { connected: boolean; error?: string }>;
-  integrationMetadata: Map<
-    string,
-    { type: string; transport?: string; toolCount?: number }
-  >;
-  toolNameMapping: Map<
-    string,
-    {
-      original: string;
-      normalized: string;
-      server: string | null;
-      tool: string;
-    }
-  >;
-  toolNameReverseMapping: Map<string, string>;
-  mcpToolProvenanceGeneration?: MCPToolProvenanceGeneration;
-  approvalRegistry: ApprovalRegistry;
-  agentFixedTokens: Map<
-    string,
-    { systemPromptTokens: number; mcpServerTokens: number }
-  >;
-  memoryAdapters: Map<string, FileMemoryAdapter>;
-  logger: any;
-  /** Actually-bound Station listener port used in OAuth redirect registration. */
-  serverPort: number;
-  guardTools?: (tools: ITool[]) => ITool[];
-  runtimeOwnedStation?: boolean;
-  /** Runtime-composed only; never exposed through ToolDef/configuration. */
-  integrationSecretResolver?: IntegrationSecretResolver;
-}
 
 // ── IAgent wrapper around VoltAgent Agent ──────────────
 
@@ -230,7 +176,7 @@ export function normalizeVoltAgentToolErrors(
         // A denial marked policy-denied but NOT composed here is still
         // badged and still redacted — fail-closed on authorship.
         const badge =
-          output.policyDenied === true ? { policyDenied: true } : {};
+          output.policyDenied === true ? { policyDenied: true as const } : {};
         const { output: _rawOutput, ...outward } = chunk;
         if (
           output.stationComposedReason === true &&
@@ -419,6 +365,23 @@ export function appendObservedToolDenials(
       yield { type: 'finish', finishReason: TOOL_DENIED_FINISH_REASON };
     }
   })();
+}
+
+/**
+ * #6653: where VoltAgent's native parts (the AI SDK's `TextStreamPart` plus
+ * VoltAgent's `input-guardrail-blocked`) enter Station's `IStreamChunk`. The
+ * parts are forwarded as they are, so nothing changes at runtime; the
+ * parameter type is the check. It accepts the stream only while every part
+ * Station types by name still fits its variant and every other part is a
+ * listed pass-through, and otherwise names the parts that do not.
+ */
+function stationStreamFromVoltAgent<P>(
+  stream: AsyncIterable<P> &
+    ([UnmappedStreamParts<P>] extends [never]
+      ? unknown
+      : { unmappedStreamParts: UnmappedStreamParts<P> }),
+): AsyncIterable<IStreamChunk> {
+  return stream as AsyncIterable<unknown> as AsyncIterable<IStreamChunk>;
 }
 
 async function* bindVoltAgentToolPurposes(
@@ -827,7 +790,7 @@ class VoltAgentWrapper implements IAgent {
       fullStream: appendObservedToolDenials(
         normalizeVoltAgentToolErrors(
           bindVoltAgentToolPurposes(
-            result.fullStream as AsyncIterable<IStreamChunk>,
+            stationStreamFromVoltAgent(result.fullStream),
             this.purposeEnabledToolNames,
           ),
         ),
@@ -1431,13 +1394,22 @@ function stationVoltModel(model: LanguageModelV3): LanguageModelV3 {
   );
 }
 
-export class VoltAgentFramework {
+/** The same test as the former `model?.specificationVersion === 'v3'`. */
+function isLanguageModelV3(model: unknown): model is LanguageModelV3 {
+  return (
+    typeof model === 'object' &&
+    model !== null &&
+    (model as { specificationVersion?: unknown }).specificationVersion === 'v3'
+  );
+}
+
+export class VoltAgentFramework implements IAgentFramework {
   constructor(private readonly promptPolicy?: StationAgentPromptPolicy) {}
   async createAgent(
     slug: string,
     spec: AgentSpec,
     config: AgentCreationConfig,
-    opts: CreateAgentOptions,
+    opts: AgentCreationOptions,
   ): Promise<AgentBundle> {
     const selectedModel = await this.createModel(spec, config);
     const model =
@@ -1591,21 +1563,7 @@ export class VoltAgentFramework {
   async loadTools(
     slug: string,
     spec: AgentSpec,
-    opts: Pick<
-      CreateAgentOptions,
-      | 'configLoader'
-      | 'mcpConfigs'
-      | 'mcpCustody'
-      | 'mcpConnectionStatus'
-      | 'integrationMetadata'
-      | 'toolNameMapping'
-      | 'toolNameReverseMapping'
-      | 'mcpToolProvenanceGeneration'
-      | 'integrationSecretResolver'
-      | 'logger'
-      | 'serverPort'
-      | 'runtimeOwnedStation'
-    >,
+    opts: AgentToolLoadOptions,
   ): Promise<ITool[]> {
     const loaded = (await MCPManager.loadAgentTools(
       slug,
@@ -1633,7 +1591,7 @@ export class VoltAgentFramework {
   async createModel(
     spec: AgentSpec,
     config: AgentCreationConfig,
-  ): Promise<any> {
+  ): Promise<LanguageModelV3> {
     const binding = await resolveManagedModelBinding(spec, {
       appConfig: config.appConfig,
       listProviderConnections: config.listProviderConnections,
@@ -1661,19 +1619,9 @@ export class VoltAgentFramework {
     return model;
   }
 
-  async createTempAgent(opts: {
-    purpose: 'agent-run' | 'utility';
-    agentId?: string;
-    name: string;
-    instructions: string | (() => string);
-    templatePrompt?: StationTemplatePrompt;
-    model: any;
-    tools?: ITool[];
-    maxSteps?: number;
-    memoryAdapter?: ConversationMemoryStorage;
-    hooks?: IAgentHooks;
-    durable?: { home: string; slug: string; definition: string };
-  }): Promise<IAgent> {
+  async createTempAgent(
+    opts: Parameters<IAgentFramework['createTempAgent']>[0],
+  ): Promise<IAgent> {
     // archive#914: without a memory the framework falls back to its own in-process
     // `InMemoryStorageAdapter`, so the agent reads a conversation history that
     // is neither durable nor the one Station persists — every turn arrived at
@@ -1693,10 +1641,10 @@ export class VoltAgentFramework {
           opts.instructions,
           opts.templatePrompt,
         ),
-        model:
-          opts.model?.specificationVersion === 'v3'
-            ? stationVoltModel(opts.model)
-            : opts.model,
+        model: isLanguageModelV3(opts.model)
+          ? stationVoltModel(opts.model)
+          : // Another engine's model object; VoltAgent receives it as before.
+            (opts.model as LanguageModelV3),
         // Temp/default agents bypass persisted-agent loading, but must still
         // register hand-rolled Station tools as real Volt tools.
         tools: normalizedTools,

@@ -26,6 +26,7 @@ import { ReturnGlyph } from '../icons/Glyph';
 import { ReadStatusNote } from '../inbox-row/ReadStatusNote';
 import { WorkGroupLabel } from '../inbox-row/WorkGroupLabel';
 import { HideableHeldReadNote } from '../notifications/HideableHeldReadNote';
+import { useWarningVisibility } from '../notifications/hidden-warnings';
 import {
   type ListRefresh,
   ListRefreshActions,
@@ -58,6 +59,30 @@ const LIVE_LANES: readonly {
 const FINISHED_HEADING_ID = 'home-recently-finished-heading';
 const SNOOZED_HEADING_ID = 'home-snoozed-shelf-heading';
 
+/** The remote work read failed; local work stays on screen. */
+export interface HomeRemoteReadError {
+  description?: string;
+  retry?: () => void;
+  /**
+   * What the failure is, for hiding it until it changes: the retained
+   * answer's time and the classified failure. Absent for a refusal, whose
+   * notice is the way to get access and cannot be hidden.
+   */
+  facts?: readonly unknown[];
+}
+
+/**
+ * What the remote work read has answered. A refetch resets a read with no
+ * answer to pending and clears its error, so only a success confirms a
+ * recovery; until then a hidden choice is kept.
+ */
+export interface HomeRemoteReadState {
+  /** A successful answer is held (its unavailable environments are current). */
+  answered: boolean;
+  /** The latest answer succeeded. */
+  succeeded: boolean;
+}
+
 interface HomeRecentWorkSectionProps {
   /** The section's element id, the page's skip target. */
   id?: string;
@@ -82,8 +107,10 @@ interface HomeRecentWorkSectionProps {
     failedReads?: readonly unknown[];
   };
   agents: readonly SessionIconAgent[];
-  remoteReadError?: { description?: string; retry?: () => void };
-  remoteUnavailable: { environmentName: string }[];
+  remoteReadError?: HomeRemoteReadError;
+  /** Absent: no answer is known, so no hidden choice is forgotten. */
+  remoteRead?: HomeRemoteReadState;
+  remoteUnavailable: { environmentId: string; environmentName: string }[];
   remoteAuthenticationRequired: { environmentName: string }[];
   onOpen: (task: HomeWorkItem) => void;
   onRetry: () => void;
@@ -187,24 +214,14 @@ export function HomeRecentWorkSection(props: HomeRecentWorkSectionProps) {
       </div>
       <div ref={listRef}>
         <ListRefreshPull surfaceRef={listRef} refresh={props.refresh}>
-          {props.remoteReadError && (
-            <ErrorState
-              variant="compact"
-              title="Remote work unavailable"
-              description={props.remoteReadError.description}
-              action={
-                props.remoteReadError.retry && (
-                  <Button
-                    variant="secondary"
-                    onClick={props.remoteReadError.retry}
-                  >
-                    Retry remote work
-                  </Button>
-                )
-              }
-            />
-          )}
-          <RemoteUnavailableNote environments={props.remoteUnavailable} />
+          <RemoteReadFailure
+            error={props.remoteReadError}
+            succeeded={props.remoteRead?.succeeded === true}
+          />
+          <RemoteUnavailableNote
+            environments={props.remoteUnavailable}
+            answered={props.remoteRead?.answered === true}
+          />
           <RemoteAuthenticationRequiredNote
             environments={props.remoteAuthenticationRequired}
           />
@@ -247,20 +264,90 @@ function RemoteAuthenticationRequiredNote({
   );
 }
 
+function RemoteReadFailure({
+  error,
+  succeeded,
+}: {
+  error?: HomeRemoteReadError;
+  succeeded: boolean;
+}) {
+  const { hidden, onHide } = useWarningVisibility(
+    'home-remote-work',
+    !error
+      ? succeeded
+        ? null
+        : undefined
+      : error.facts && {
+          label: 'Remote work could not be read',
+          fingerprint: JSON.stringify(error.facts),
+        },
+  );
+  if (!error || hidden) return null;
+  return (
+    <ErrorState
+      variant="compact"
+      title="Remote work unavailable"
+      description={error.description}
+      action={
+        (error.retry || onHide) && (
+          <>
+            {error.retry && (
+              <Button variant="secondary" onClick={error.retry}>
+                Retry remote work
+              </Button>
+            )}
+            {onHide && (
+              <Button variant="ghost" size="sm" onClick={onHide}>
+                Hide until it changes
+              </Button>
+            )}
+          </>
+        )
+      }
+    />
+  );
+}
+
 function RemoteUnavailableNote({
   environments,
+  answered,
 }: {
-  environments: { environmentName: string }[];
+  environments: { environmentId: string; environmentName: string }[];
+  answered: boolean;
 }) {
-  if (environments.length === 0) return null;
+  const { hidden, onHide } = useWarningVisibility(
+    'home-remote-unavailable',
+    // The list comes from the last successful answer; with none held it is
+    // unknown, not empty.
+    !answered
+      ? undefined
+      : environments.length === 0
+        ? null
+        : {
+            label: 'Remote environments are unavailable',
+            // The environments, not their names: a rename is the same fact.
+            fingerprint: JSON.stringify(
+              environments.map(({ environmentId }) => environmentId).sort(),
+            ),
+          },
+  );
+  if (environments.length === 0 || hidden) return null;
   const message =
     environments.length === 1
       ? `${environments[0].environmentName} is unavailable right now — showing local work only for it.`
       : `${environments.length} remote environments are unavailable right now — showing local work only for them.`;
   return (
-    <p className="home-view__remote-note" role="status">
-      {message}
-    </p>
+    <div className="home-view__remote-note">
+      <span role="status">{message}</span>
+      {onHide && (
+        <>
+          {' '}
+          <Button variant="ghost" tone="link" size="sm" onClick={onHide}>
+            Hide until it changes
+          </Button>
+        </>
+      )}
+    </div>
   );
 }
 

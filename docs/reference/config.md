@@ -476,7 +476,8 @@ Diagnostics chooses its rendering from the request's bound owner authority:
 or [owner-device standing](../security/remote-access-threat-model.md#owner-device-standing-2026-11-02),
 not from a caller-supplied query or the socket address alone. That locality is
 minted through local-grant secret possession or a qualifying same-machine
-UI-bootstrap exchange. Pairing codes, access requests, operator credentials,
+UI-bootstrap exchange. With the `pinned-local-host` Feature Preview,
+[host enrollment](api.md#enroll-a-local-client-preview) mints it too. Pairing codes, access requests, operator credentials,
 and remote browser bootstrap do not by themselves earn it. UI-bootstrap keeps
 its distinct mint kind and does not gain the consent broker's local-grant
 approval authority.

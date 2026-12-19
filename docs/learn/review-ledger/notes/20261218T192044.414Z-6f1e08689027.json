@@ -1,0 +1,7 @@
+{
+  "revision": "0358a0844977f6fb083eaa06ac084788c9f0b79e",
+
+  "notes": [
+    {"path":"docs/architecture/modules/plugins.md","note":"runtime-service-bootstrap.ts now passes saveNative (backed by agent-registry's saveNativeEngineConnection) to both agent-registry ports for ConnectionService's native engine connection saves. The page's bootstrap claims (loader composition into SkillService/ConfigLoader, shared provider-publication authority) and plugin engine-connection removal do not involve native connection saves, so they still hold.","inputs":["docs/architecture/modules/plugins.md","src-server/runtime/bootstrap/runtime-service-bootstrap.ts"]}
+  ]
+}

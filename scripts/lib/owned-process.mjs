@@ -277,11 +277,16 @@ export function executeOwnedProcess(
       if (runtime.platform === 'win32')
         return spawnOptions.treeSettled?.(child.pid) !== true;
       if (child.pid === undefined) return false;
+      const kill = runtime.kill ?? ((pid, value) => process.kill(pid, value));
       try {
-        process.kill(-child.pid, 0);
+        kill(-child.pid, 0);
         return true;
       } catch (error) {
-        return error?.code === 'EPERM';
+        // Only ESRCH establishes that the group is gone. EPERM names a live
+        // group this process may not signal, and any other probe failure is
+        // unknown: neither may report settlement or let termination skip its
+        // signal (#4811).
+        return error?.code !== 'ESRCH';
       }
     },
     terminate: () =>

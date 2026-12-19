@@ -39,7 +39,12 @@ import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 import { BackgroundTaskActivity } from '../chat/BackgroundTaskActivity';
 import { ChildWorkIdentity } from '../chat/ChildWorkIdentity';
 import { DelegatedWorkCard } from '../chat/DelegatedWorkCard';
-import { AgentGlyph, ArrowRightGlyph, TerminalGlyph } from '../icons/Glyph';
+import {
+  AgentGlyph,
+  ArrowDownGlyph,
+  ArrowRightGlyph,
+  TerminalGlyph,
+} from '../icons/Glyph';
 import './BackgroundTasksSheet.css';
 import { StatusChip } from '../StatusChip';
 
@@ -363,7 +368,7 @@ export function TaskRow({
           />
         )}
         <span className="background-tasks-sheet__chevron" aria-hidden="true">
-          {opens ? <ArrowRightGlyph /> : expanded ? '▾' : '▸'}
+          {expanded && !opens ? <ArrowDownGlyph /> : <ArrowRightGlyph />}
         </span>
       </button>
       {expanded && !opens && (

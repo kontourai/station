@@ -828,8 +828,10 @@ import {
   getRuntimeAuthenticatedRequestPrincipal,
   getRuntimeNativeDeviceProofPrincipal,
   isBoundRuntimeOwner,
+  isDesktopOperatorMintKind,
   isLoopbackAuthority,
   isRuntimeRequestPrincipalCurrent,
+  logRuntimeSecurityAudit,
   parseStrictBearer,
   principalHasOwnerAuthority,
   RUNTIME_CREDENTIAL_AUTHORITY_VAR,
@@ -895,6 +897,7 @@ import { TurnPatchComments } from '../../services/checkpoints/turn-patch-comment
 import { appHomeActive } from '../../services/connections/connection-env.js';
 import type { ConnectionService } from '../../services/connections/connection-service.js';
 import { lanDiscoveryFor } from '../../services/connections/lan-discovery.js';
+import { pinnedHostListenerFor } from '../../services/connections/pinned-host-listener.js';
 import type { ProviderService } from '../../services/connections/provider-service.js';
 import { createStationRoutesResolver } from '../../services/connections/station-routes.js';
 import { createTailscaleRunner } from '../../services/connections/tailscale-serve-exposure.js';
@@ -1122,6 +1125,7 @@ import { resolveProjectWorkspacePath } from '../../services/projects/project-wor
 import { createProjectWorktreeSizer } from '../../services/projects/project-worktree-sizes.js';
 import type { ProposedChangeService } from '../../services/projects/proposed-change-service.js';
 import { orchestrationSessionWorkspaceDirectory } from '../../services/projects/session-workspace-directory.js';
+import { createSharedTaskPresence } from '../../services/projects/shared-task-presence.js';
 import { createTaskBasisAppReadModule } from '../../services/projects/task-basis-app-read-module.js';
 import type { StationBasisCompositionInvariantError } from '../../services/projects/task-basis-module.js';
 import { createTaskBasisRuntimeComposition } from '../../services/projects/task-basis-runtime-composition.js';
@@ -1385,6 +1389,7 @@ import {
   scheduledDedicatedStartPort,
 } from './conversation-start-ports.js';
 import { createFullAccessRefusalIdentity } from './full-access-refusal-identity.js';
+import { configureHostEnrollmentRoutes } from './host-enrollment-routes.js';
 import { composeOpenFactoryRunService } from './open-factory-run-composition.js';
 import {
   configurePairingEndpointCheckRoute,
@@ -2184,6 +2189,7 @@ export function configureRuntimeRoutes(
   });
   let projectTaskRoomRuntime: ProjectTaskRoomRuntime | undefined;
   let reviewEnabled = () => false;
+  let sharedReviewModule: TaskReviewModule | undefined;
   let sharedAgentHost: ReturnType<typeof createSharedTaskHost> | undefined;
   let keepAnswersInBrief: (() => boolean) | undefined;
   let taskCaptureService: TaskBrowserCapture | undefined;
@@ -2420,11 +2426,7 @@ export function configureRuntimeRoutes(
     classifyPairedDeviceActivity: classifyRuntimePairedDeviceActivity,
     originPolicy,
     audit: (record: RuntimeSecurityAuditRecord) =>
-      record.reason === 'route_scope_unmapped'
-        ? context.logger.error('Route missing pairing-scope table entry', {
-            ...record,
-          })
-        : context.logger.warn('Remote authentication denied', { ...record }),
+      logRuntimeSecurityAudit(context.logger, record),
   };
   // This must run before every public, bespoke, and credential-protected
   // mount below. Personal mode has no configured registry and is unchanged.
@@ -3749,6 +3751,19 @@ export function configureRuntimeRoutes(
       relayEnrollment: context.relayEnrollment,
     },
   );
+  // #6019: the Station app and CLI on this computer enroll over the pinned
+  // listener. The routes refuse every caller until that listener exists.
+  configureHostEnrollmentRoutes(context.app, {
+    pairing: context.environmentSecurityService.devicePairing,
+    listener: () => pinnedHostListenerFor(context.configLoader),
+    audit: (record) =>
+      context.logger.warn(
+        record.event === 'station.host_enrollment.issued'
+          ? 'Host enrollment issued a credential'
+          : 'Host enrollment refused',
+        { ...record },
+      ),
+  });
   // station#1423. ONE service instance for both families: the operator mints
   // and revokes through the authenticated `/api/shares` mount below, and the
   // share holder reads through the public route registered here. Two
@@ -5422,6 +5437,16 @@ export function configureRuntimeRoutes(
       async () =>
         (await context.configLoader.loadAppConfig()).defaultApprovalMode,
       toolLibrary.reviewAgentTools,
+      {
+        actor: toolLibrary.actor,
+        generation: () =>
+          sharedAgentHost?.enabled()
+            ? context.featurePreviews.generation('shared-task-agents')
+            : undefined,
+        providers: context.storageAdapter,
+        generations: () =>
+          context.orchestrationEventStore?.sharedComputeGenerations(),
+      },
     ),
   );
   context.app.route(
@@ -8034,6 +8059,7 @@ export function configureRuntimeRoutes(
         return answers;
       },
     });
+    sharedReviewModule = taskReviewModule;
     context.app.route(
       '/api/tasks',
       createTaskWriteBackRoutes({
@@ -8144,7 +8170,11 @@ export function configureRuntimeRoutes(
     );
     context.app.route(
       '/api/tasks',
-      sharedTaskHttp(() => sharedAgentHost),
+      sharedTaskHttp(() => sharedAgentHost, {
+        module: taskReviewModule,
+        enabled: () => reviewEnabled(),
+        generation: () => context.featurePreviews.generation('task-review'),
+      }),
     );
     const taskAnswerHandoff = context.featurePreviews.bind({
       id: 'task-answer-handoff',
@@ -9182,7 +9212,10 @@ export function configureRuntimeRoutes(
     !isHostedTenantExecutionRequired()
   ) {
     sharedAgentHost = createSharedTaskHost({
-      reviewEnabled: () => reviewEnabled(),
+      review: sharedReviewModule && {
+        module: sharedReviewModule,
+        current: () => reviewEnabled(),
+      },
       events: context.orchestrationEventStore,
       room: projectTaskRoomRuntime,
       agents: context.agentService,
@@ -11253,9 +11286,13 @@ export function configureRuntimeRoutes(
       recordingLimiter,
       // #1970: the managed device hub and its helpers, read live.
       // #1973: every SSH device host's local forward and host hub port too.
+      // #6019: and the pinned local listener, whose port is chosen at bind.
       extraListenerPorts: () => [
         ...(deviceToolchainService?.listeningPorts() ?? []),
         ...(deviceHostRegistry?.listeningPorts() ?? []),
+        ...[pinnedHostListenerFor(context.configLoader).port()].filter(
+          (port): port is number => port !== undefined,
+        ),
       ],
       ...(liveSurfaceRegistry
         ? {
@@ -11728,9 +11765,57 @@ export function configureRuntimeRoutes(
       '/api/projects/:slug/shared-work/*',
       primeSharedTaskPrincipal,
     );
+    let presence: ReturnType<typeof createSharedTaskPresence> | undefined;
+    if (
+      context.deploymentAuthentication &&
+      !isHostedTenantExecutionRequired()
+    ) {
+      const preview = context.featurePreviews.bind({
+        id: 'shared-task-presence',
+        label: 'Shared Task presence',
+        description:
+          'Let guests choose to show when they are here. Other members see a participant label while the Task is open.',
+      });
+      const host = createSharedTaskPresence({
+        enabled: () =>
+          !isHostedTenantExecutionRequired() &&
+          preview.select({ enabled: () => true, disabled: () => false }),
+        generation: () =>
+          context.featurePreviews.generation('shared-task-presence'),
+        owners: {
+          accounts: context.deploymentAuthentication.service,
+          pairing: context.environmentSecurityService.devicePairing,
+        },
+        access: taskMemberAdmission,
+        mayAccess: (request, method, slug, taskId) =>
+          runtimeRequestPrincipalMayAccessHttpRoute(
+            request,
+            context.environmentSecurityService,
+            {
+              method,
+              path: `/api/projects/${encodeURIComponent(slug)}/shared-work/${encodeURIComponent(taskId)}/presence`,
+            },
+          ),
+      });
+      const unsubscribe = context.featurePreviews.subscribe((id) => {
+        if (id === 'shared-task-presence') host.refresh();
+      });
+      const leave = context.projectMembership.subscribe(() => host.refresh());
+      registerConversationDeliveryShutdown(context.orchestrationService, {
+        name: 'sharedTaskPresence',
+        stop() {
+          unsubscribe();
+          leave();
+          host.stop();
+        },
+        idle: async () => {},
+      });
+      presence = host;
+    }
     context.app.route(
       '/api/projects',
       createProjectSharedTaskRoutes({
+        presence,
         service: sharedTasks,
         room: projectTaskRoomRuntime,
         scope: (request, slug) =>
@@ -15731,6 +15816,7 @@ export function configureRuntimeRoutes(
   context.app.route(
     '/api/knowledge',
     createKnowledgeRecordRoutes({
+      scopedRecallEnabled,
       store: context.knowledgeStoreProvider,
       guardReadResponse: guardKnowledgeReadResponse,
       mayUseRoot: async (request, rootId, action) =>
@@ -20414,10 +20500,10 @@ export function configureDevicePairingHostRoutes(
           const localGrant =
             actor?.authority === 'device-credential' &&
             actor.locality === 'home-possession' &&
-            actor.mintKind === 'local-grant' &&
+            isDesktopOperatorMintKind(actor.mintKind) &&
             pairing.credentialLocality(actor.credential) ===
               'home-possession' &&
-            pairing.credentialMintKind(actor.credential) === 'local-grant';
+            pairing.isLocalGrantMintedCredential(actor.credential);
           if (isHostedTenantExecutionRequired()) {
             return c.json({ error: 'person_binding_unavailable' }, 409);
           }
@@ -20546,7 +20632,7 @@ export function configureDevicePairingHostRoutes(
             actor.locality === 'home-possession' &&
             pairing.credentialLocality(actor.credential) ===
               'home-possession' &&
-            (pairing.credentialMintKind(actor.credential) === 'local-grant' ||
+            (pairing.isLocalGrantMintedCredential(actor.credential) ||
               pairing.credentialMayManagePairing(actor.credential));
           // Owner-device standing: the owner's own device approves
           // device-use grants exactly as the host-issued browser does.

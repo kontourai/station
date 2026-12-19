@@ -56,6 +56,14 @@ export interface PendingRpcRequest {
    * RPC method leaves it `undefined`.
    */
   turnId?: string;
+  /**
+   * #776: this request's own settlement cancels the session's open approvals
+   * (the parent `turn/interrupt`, whose #2316 `finally` writes the cancel
+   * reply). An unexpected-teardown door that rejects it leaves the approvals
+   * to that reply rather than resolving them first, so #2880 still records
+   * the reply's delivery.
+   */
+  settlesApprovals?: boolean;
 }
 
 /**
@@ -138,6 +146,14 @@ export interface CodexSessionRecord extends CodexUsageLimitState {
   /** A native ID reused by another request stays unattributed (null). */
   turnInvocationIds: Map<string, string | null>;
   pendingApprovals: Map<string, PendingApprovalRequest>;
+  /**
+   * #776: a teardown door found an approval-settling `turn/interrupt` in
+   * flight and left the open approvals to its #2316 cancel reply. Every
+   * later door (a reap's own `exit`, a stdin error before the session
+   * unregisters) leaves them too, since the rejected interrupt's `finally`
+   * has not necessarily run yet.
+   */
+  approvalsLeftToInterrupt?: boolean;
   /**
    * Tool-level session grants from `acceptForSession` (mirrors
    * claude-adapter/station-agent-adapter `approvedTools`). Station's own

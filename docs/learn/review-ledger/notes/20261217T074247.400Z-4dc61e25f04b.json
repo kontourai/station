@@ -1,0 +1,9 @@
+{
+  "revision": "1fb73578873ac90a9a736e2cc55650db7d463336",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"#776: added a teardown-door approval settlement test. Checked development.md and connections.md citations: they reference the suite as evidence and make no claim this changes.","inputs":["src-server/providers/__tests__/codex-adapter.test.ts"]},
+
+    {"path":"docs/guides/development.md","note":"#776: added a teardown-door approval settlement test. Checked development.md and connections.md citations: they reference the suite as evidence and make no claim this changes.","inputs":["src-server/providers/__tests__/codex-adapter.test.ts"]}
+  ]
+}

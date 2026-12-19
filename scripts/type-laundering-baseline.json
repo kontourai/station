@@ -533,12 +533,6 @@
     {
       "file": "src-server/routes/connections/acp.ts",
       "rule": "as-any",
-      "fingerprint": "b2e8d4d02dff965324185344f01c6bdb169f606de7601b561b3c0a28dbb4da83",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/routes/connections/acp.ts",
-      "rule": "as-any",
       "fingerprint": "1d546de3628c771c6c720285ac1646d8d2a989db8aa2d96f741d67defd92ae8f",
       "reason": "legacy-cast"
     },
@@ -903,30 +897,6 @@
       "reason": "legacy-cast"
     },
     {
-      "file": "src-server/runtime/conversation/stream-orchestrator.ts",
-      "rule": "as-unknown",
-      "fingerprint": "8a05901749ab266732dfc9cbadbeeaaf197e29e0c588f4a14e4c4d678579476e",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/runtime/conversation/stream-orchestrator.ts",
-      "rule": "as-any",
-      "fingerprint": "a292eda330a10ed9e5049484b4a4ef18ed9154d87495cc0337fbd78b8e9de074",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/runtime/conversation/stream-orchestrator.ts",
-      "rule": "as-unknown",
-      "fingerprint": "8a05901749ab266732dfc9cbadbeeaaf197e29e0c588f4a14e4c4d678579476e",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/runtime/conversation/stream-orchestrator.ts",
-      "rule": "as-any",
-      "fingerprint": "a292eda330a10ed9e5049484b4a4ef18ed9154d87495cc0337fbd78b8e9de074",
-      "reason": "legacy-cast"
-    },
-    {
       "file": "src-server/runtime/conversation/ui-block-provenance.ts",
       "rule": "as-unknown",
       "fingerprint": "1c915c64c41cf6bb17d46d0f5c74381038027c54754330e0263a79edd2121fab",
@@ -941,31 +911,7 @@
     {
       "file": "src-server/runtime/frameworks/strands-adapter.ts",
       "rule": "as-any",
-      "fingerprint": "e2aa51fb501c18dc323bb5c1130bc6bf82e7cac9245626cecf64f833e863caee",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/runtime/frameworks/strands-adapter.ts",
-      "rule": "as-any",
-      "fingerprint": "2170f8f3ac23b030287cd9e5fe8b1494faff2be760e429f808b4d502aa0e1661",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/runtime/frameworks/strands-adapter.ts",
-      "rule": "as-any",
       "fingerprint": "73bbb2356b9f8959cdd511f288c7f3b802068c9b0ffc98d441ed45b0d5e61222",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/runtime/frameworks/strands-adapter.ts",
-      "rule": "as-any",
-      "fingerprint": "457f2d9299263ddb254f89631123f1cb72d9412ee5efdb70c2a50d58ffd34f26",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/runtime/frameworks/strands-adapter.ts",
-      "rule": "as-any",
-      "fingerprint": "239217bace81dfb796b15c210aea6722a1d3a77616c49f4737506337204346dc",
       "reason": "legacy-cast"
     },
     {
@@ -1104,12 +1050,6 @@
       "file": "src-server/runtime/routes/runtime-routes.ts",
       "rule": "as-any",
       "fingerprint": "b60cc91fdb49867e756f239e65644e09c839d446dd239c51a63c21635d49949b",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/runtime/streaming/handlers/ToolCallHandler.ts",
-      "rule": "as-unknown",
-      "fingerprint": "38968e6d6b355c5ebd6ad2294f8cf6671d2014f979af24d53f1c1b85dae6b901",
       "reason": "legacy-cast"
     },
     {

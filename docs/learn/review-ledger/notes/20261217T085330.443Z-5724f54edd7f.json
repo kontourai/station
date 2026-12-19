@@ -1,0 +1,63 @@
+{
+  "revision": "8fe3c6a5c21141b03550e7a823479d0eca954959",
+
+  "notes": [
+    {"path":"docs/reference/agent-plugins.md","note":"#391: reworded the settings-change guard sentence: it warns only for fields the request changed (new, or a value that differs from the stored one), checked against changedSettingKeys in plugin-config-routes.ts and its full-value-save route test.","inputs":["docs/reference/agent-plugins.md","src-server/routes/plugins/plugin-config-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"#391 review follow-up: the settings-change guard now warns only for keys that are new or whose value differs from the stored one (isDeepStrictEqual), because the settings UI resends every stored value with each edit. Withholding is unchanged. The agent-plugins reference is updated in this change; the module map, API reference and custom-branding example make no settings-guard warning claim.","inputs":["src-server/routes/plugins/plugin-config-routes.ts"]},
+
+    {"path":"docs/reference/agent-plugins.md","note":"#391 review follow-up: the settings-change guard now warns only for keys that are new or whose value differs from the stored one (isDeepStrictEqual), because the settings UI resends every stored value with each edit. Withholding is unchanged. The agent-plugins reference is updated in this change; the module map, API reference and custom-branding example make no settings-guard warning claim.","inputs":["src-server/routes/plugins/plugin-config-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"#391 review follow-up: the settings-change guard now warns only for keys that are new or whose value differs from the stored one (isDeepStrictEqual), because the settings UI resends every stored value with each edit. Withholding is unchanged. The agent-plugins reference is updated in this change; the module map, API reference and custom-branding example make no settings-guard warning claim.","inputs":["src-server/routes/plugins/plugin-config-routes.ts"]},
+
+    {"path":"examples/custom-branding/README.md","note":"#391 review follow-up: the settings-change guard now warns only for keys that are new or whose value differs from the stored one (isDeepStrictEqual), because the settings UI resends every stored value with each edit. Withholding is unchanged. The agent-plugins reference is updated in this change; the module map, API reference and custom-branding example make no settings-guard warning claim.","inputs":["src-server/routes/plugins/plugin-config-routes.ts"]},
+
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"#5846 review follow-up: only moved the CLIENT_CLOSED_REQUEST_STATUS constant above the read-model limit's doc comment; no behavior change. No cited claim depends on constant order.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"#5846 review follow-up: only moved the CLIENT_CLOSED_REQUEST_STATUS constant above the read-model limit's doc comment; no behavior change. No cited claim depends on constant order.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture.md","note":"#5846 review follow-up: only moved the CLIENT_CLOSED_REQUEST_STATUS constant above the read-model limit's doc comment; no behavior change. No cited claim depends on constant order.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"#5846 review follow-up: only moved the CLIENT_CLOSED_REQUEST_STATUS constant above the read-model limit's doc comment; no behavior change. No cited claim depends on constant order.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"#5846 review follow-up: only moved the CLIENT_CLOSED_REQUEST_STATUS constant above the read-model limit's doc comment; no behavior change. No cited claim depends on constant order.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"#5846 review follow-up: only moved the CLIENT_CLOSED_REQUEST_STATUS constant above the read-model limit's doc comment; no behavior change. No cited claim depends on constant order.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"#5846 review follow-up: only moved the CLIENT_CLOSED_REQUEST_STATUS constant above the read-model limit's doc comment; no behavior change. No cited claim depends on constant order.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/acp.md","note":"#5846 review follow-up: only moved the CLIENT_CLOSED_REQUEST_STATUS constant above the read-model limit's doc comment; no behavior change. No cited claim depends on constant order.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"#5846 review follow-up: only moved the CLIENT_CLOSED_REQUEST_STATUS constant above the read-model limit's doc comment; no behavior change. No cited claim depends on constant order.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"#5846 review follow-up: only moved the CLIENT_CLOSED_REQUEST_STATUS constant above the read-model limit's doc comment; no behavior change. No cited claim depends on constant order.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"#5846 review follow-up: only moved the CLIENT_CLOSED_REQUEST_STATUS constant above the read-model limit's doc comment; no behavior change. No cited claim depends on constant order.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"#5846 review follow-up: only moved the CLIENT_CLOSED_REQUEST_STATUS constant above the read-model limit's doc comment; no behavior change. No cited claim depends on constant order.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"#5846 review follow-up: only moved the CLIENT_CLOSED_REQUEST_STATUS constant above the read-model limit's doc comment; no behavior change. No cited claim depends on constant order.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/api.md","note":"#5846 review follow-up: only moved the CLIENT_CLOSED_REQUEST_STATUS constant above the read-model limit's doc comment; no behavior change. No cited claim depends on constant order.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/config.md","note":"#5846 review follow-up: only moved the CLIENT_CLOSED_REQUEST_STATUS constant above the read-model limit's doc comment; no behavior change. No cited claim depends on constant order.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"#5846 review follow-up: only moved the CLIENT_CLOSED_REQUEST_STATUS constant above the read-model limit's doc comment; no behavior change. No cited claim depends on constant order.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"#5846 review follow-up: only moved the CLIENT_CLOSED_REQUEST_STATUS constant above the read-model limit's doc comment; no behavior change. No cited claim depends on constant order.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"#5846 review follow-up: only moved the CLIENT_CLOSED_REQUEST_STATUS constant above the read-model limit's doc comment; no behavior change. No cited claim depends on constant order.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"#5846 review follow-up: only moved the CLIENT_CLOSED_REQUEST_STATUS constant above the read-model limit's doc comment; no behavior change. No cited claim depends on constant order.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"#5846 review follow-up: only moved the CLIENT_CLOSED_REQUEST_STATUS constant above the read-model limit's doc comment; no behavior change. No cited claim depends on constant order.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"#5846 review follow-up: only moved the CLIENT_CLOSED_REQUEST_STATUS constant above the read-model limit's doc comment; no behavior change. No cited claim depends on constant order.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"#5846 review follow-up: only moved the CLIENT_CLOSED_REQUEST_STATUS constant above the read-model limit's doc comment; no behavior change. No cited claim depends on constant order.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"#5846 review follow-up: only moved the CLIENT_CLOSED_REQUEST_STATUS constant above the read-model limit's doc comment; no behavior change. No cited claim depends on constant order.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"packages/monument/README.md","note":"#5846 review follow-up: only moved the CLIENT_CLOSED_REQUEST_STATUS constant above the read-model limit's doc comment; no behavior change. No cited claim depends on constant order.","inputs":["src-server/routes/orchestration/orchestration.ts"]}
+  ]
+}

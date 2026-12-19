@@ -1,0 +1,7 @@
+{
+  "revision": "32476f2c8215d98c142f4ab930ea8f5c24b7c669",
+
+  "notes": [
+    {"path":"docs/design/native-capabilities.md","note":"Repointed the desktop activation adapter link to tauriPluginActivation.ts after activation moved into the Tauri adapter chunk. Ports still go only to locally installed in-process bundles when the host reports audio-input-activity as permission-required. The activity port now asks the notification plugin for permission directly; device notifications still need their own approval. The web adapter keeps every capability except share intake unsupported.","inputs":["docs/design/native-capabilities.md","src-ui/src/core/desktopPluginActivation.ts","src-ui/src/platform/native/__tests__/audioActivity.test.ts","src-ui/src/platform/native/audioActivity.ts","src-ui/src/platform/native/types.ts","src-ui/src/platform/native/web.ts","src-ui/src/platform/native/tauriPluginActivation.ts"]}
+  ]
+}

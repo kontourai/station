@@ -2,7 +2,10 @@
 import { type Context, Hono } from 'hono';
 import { ZodError, z } from 'zod';
 import { readBoundedRequestBody } from '../../security/bounded-request-body.js';
-import { getRuntimeAuthenticatedRequestPrincipal } from '../../security/runtime-request-security.js';
+import {
+  getRuntimeAuthenticatedRequestPrincipal,
+  isDesktopOperatorMintKind,
+} from '../../security/runtime-request-security.js';
 import { ConsentCommitRefusedError } from '../../services/consent/consent-transactions.js';
 import type { OutsideAgentConsentService } from '../../services/outside-agent/consent-service.js';
 import { OutsideOAuthRefusal } from '../../services/outside-agent/oauth-records.js';
@@ -148,7 +151,7 @@ export function registerOutsideAgentConsentRoutes(
         principal?.authority !== 'device-credential' ||
         !principal.deviceId ||
         principal.deviceKind === 'delegation' ||
-        principal.mintKind === 'local-grant'
+        isDesktopOperatorMintKind(principal.mintKind)
       )
         return next();
       const channel = deps.service.channel;

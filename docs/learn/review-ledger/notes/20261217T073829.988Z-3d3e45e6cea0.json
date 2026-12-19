@@ -1,0 +1,7 @@
+{
+  "revision": "aeeb5486ce165a5bc2cbb2143ba60c3837273d37",
+
+  "notes": [
+    {"path":"docs/design/connections-onboarding.md","note":"#5045: the containment predicate treats an absolute relative path as outside and only a first segment of exactly '..' as leaving the parent. Checked connections-onboarding's global-config refusal guard description: still accurate (into or across a boundary, by real path, before mkdir).","inputs":["src-server/providers/adapters/claude-skills-materialization.ts"]}
+  ]
+}

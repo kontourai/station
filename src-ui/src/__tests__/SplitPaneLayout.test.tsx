@@ -829,6 +829,39 @@ describe('SplitPaneLayout', () => {
     await waitFor(() => expect(document.activeElement).toBe(row));
   });
 
+  test('narrowing under an open modal dialog leaves focus in the dialog (#6597)', () => {
+    function ModalHarness() {
+      return (
+        <>
+          <div role="dialog" aria-modal="true" aria-label="Import skills">
+            <button type="button">Choose file</button>
+          </div>
+          <SplitPaneLayout
+            label="skills"
+            title="Skills"
+            items={[{ id: 'alpha', name: 'Alpha' }]}
+            selectedId="alpha"
+            onSelect={vi.fn()}
+            onDeselect={vi.fn()}
+            onSearch={vi.fn()}
+          >
+            <div>Alpha detail</div>
+          </SplitPaneLayout>
+        </>
+      );
+    }
+
+    const { rerender } = render(<ModalHarness />);
+    const inDialog = screen.getByRole('button', { name: 'Choose file' });
+    inDialog.focus();
+
+    isMobileMock.mockReturnValue(true);
+    rerender(<ModalHarness />);
+
+    expect(screen.getByRole('button', { name: '← Back to list' })).toBeTruthy();
+    expect(document.activeElement).toBe(inDialog);
+  });
+
   test('closing the preserved detail on desktop abandons its chain before a later mobile direct open', async () => {
     isMobileMock.mockReturnValue(true);
     function BreakpointCloseHarness() {

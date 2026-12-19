@@ -1,0 +1,7 @@
+{
+  "revision": "c60ca5d832769e6ec7d097b9661badf9ee49e1f6",
+
+  "notes": [
+    {"path":"examples/registry/README.md","note":"kontour.json still has six versioned external listings (meeting-notes moved to tag meeting-notes-v1.2.0); the README's count, offline browsing and Project Board package claims still hold; no change.","inputs":["examples/registry/README.md","examples/registry/kontour.json"]}
+  ]
+}

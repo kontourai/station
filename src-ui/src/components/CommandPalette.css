@@ -1,3 +1,5 @@
+@import url("./Keycap.css");
+
 .command-palette-overlay {
   position: fixed;
   top: 0;
@@ -201,24 +203,6 @@
   border-bottom: 1px solid var(--border-primary);
   color: var(--text-secondary);
   font-size: var(--k-text-sm);
-}
-
-/* The one keycap: a row's chord, the Esc hint at the search field's end and the
-   footer's keys. Its line is tight, so with its border it is shorter than the
-   row's own text line and a row with a chord is the height of a row without
-   one (the font's normal line made it two pixels taller). */
-.command-palette__key {
-  flex: 0 0 auto;
-  min-width: 1.5em;
-  padding: 0 var(--k-space-1);
-  line-height: 1;
-  border: 1px solid var(--k-line);
-  border-radius: var(--k-radius-sm);
-  background: var(--k-panel-raised);
-  color: var(--k-text-muted);
-  font-family: var(--k-font-mono);
-  font-size: var(--k-text-sm);
-  text-align: center;
 }
 
 /* The palette's own keys, its footer (not rendered for a coarse pointer or on

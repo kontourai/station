@@ -114,6 +114,12 @@ export function useWarningVisibility(
 
   return {
     hidden,
+    /**
+     * A hidden choice is stored. While the fact is unobserved (`undefined`) a
+     * caller can keep that warning hidden until the next answer says whether
+     * it changed.
+     */
+    stored: storedFingerprint !== undefined,
     onHide: key && fact && canChangeStoredChoice ? hide : undefined,
   };
 }
