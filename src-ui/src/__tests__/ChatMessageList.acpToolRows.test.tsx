@@ -195,7 +195,6 @@ function TranscriptHarness({ session }: { session: ChatSession }) {
       suppressStreamingRow={transcript.openTurnProjected}
       fontSize={13}
       showReasoning={false}
-      showToolDetails={false}
     />
   );
 }

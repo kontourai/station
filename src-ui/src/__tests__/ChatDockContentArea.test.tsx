@@ -142,8 +142,6 @@ describe('ChatDockContentArea', () => {
         projects={[]}
         chatFontSize={14}
         dockHeight={400}
-        showReasoning={false}
-        showToolDetails={false}
         modelSupportsAttachments={false}
         fileAttachmentsSupported={false}
         modelProviders={[]}
@@ -267,8 +265,6 @@ function ContentArea({
       projects={[]}
       chatFontSize={14}
       dockHeight={400}
-      showReasoning={false}
-      showToolDetails={false}
       modelSupportsAttachments={false}
       fileAttachmentsSupported={false}
       modelProviders={[]}

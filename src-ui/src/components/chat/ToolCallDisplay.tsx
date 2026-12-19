@@ -1,4 +1,5 @@
 import type { McpAppPreviewReference } from '@kontourai/station-contracts/board';
+import type { EngineToolActivity } from '@kontourai/station-contracts/engine-tool-phrases';
 import type { AllowedApprovalDecision } from '@kontourai/station-contracts/input-request';
 import { parseMcpToolRef } from '@kontourai/station-contracts/layout';
 import { runtimeEventContentForDisplay } from '@kontourai/station-contracts/runtime-event-content';
@@ -22,20 +23,28 @@ import { useRevealOnce } from '../../hooks/useRevealOnce';
 import { formatBytes } from '../../utils/formatBytes';
 import { attentionWord } from '../../views/home/work-status';
 import {
+  AgentGlyph,
   ArrowDownGlyph,
   ArrowRightGlyph,
+  CameraGlyph,
+  ChecklistGlyph,
   DiscardGlyph,
   DocumentGlyph,
   EditGlyph,
+  GlobeGlyph,
   PauseGlyph,
   PlugGlyph,
+  QuestionGlyph,
   SearchGlyph,
+  SparkleGlyph,
   TerminalGlyph,
+  TimeGlyph,
 } from '../icons/Glyph';
 import { StationMarkGlyph } from '../icons/StationMarkGlyph';
 import { LazyBoundary } from '../LazyBoundary';
 import { StatusChip } from '../StatusChip';
 import { SkeletonBlock } from '../state';
+import { Tag } from '../Tag';
 import { OutgoingSessionMessage } from './agent-message/OutgoingSessionMessage';
 import { hasStationControlCallRow } from './agent-message/station-control-calls';
 import {
@@ -62,12 +71,14 @@ import { TranscriptAppTools } from './TranscriptAppTools';
 import {
   callLabel,
   classifyToolCall,
+  engineToolActivityOf,
   isToolCallActive,
   isToolCallAwaitingApproval,
   TOOL_CALL_OUTCOME_WORDS,
   type ToolCallKind,
   toolCallOutcomes,
   toolCallPhase,
+  toolCallServerLabel,
 } from './tool-call-labels';
 import type { ToolCallLike } from './tool-call-runs';
 import { toolDisplayView } from './tool-display-view';
@@ -177,15 +188,39 @@ const KIND_GLYPH: Record<
   other: PlugGlyph,
 };
 
+/** An engine built-in's own glyph, in place of the generic plug. */
+const ACTIVITY_GLYPH: Record<
+  EngineToolActivity,
+  React.ComponentType<{ className?: string }>
+> = {
+  plan: ChecklistGlyph,
+  'plan-mode': ChecklistGlyph,
+  'web-fetch': GlobeGlyph,
+  'web-search': GlobeGlyph,
+  skill: SparkleGlyph,
+  'tool-load': SparkleGlyph,
+  subagent: AgentGlyph,
+  question: QuestionGlyph,
+  background: TerminalGlyph,
+  input: TerminalGlyph,
+  resource: DocumentGlyph,
+  image: CameraGlyph,
+  time: TimeGlyph,
+};
+
 /** The row's kind glyph: decorative, except Station's mark, named "Station". */
 export function ToolCallGlyph({
   kind,
+  activity,
   className,
 }: {
   kind: ToolCallKind;
+  /** An engine built-in's activity, for `other` calls. */
+  activity?: EngineToolActivity;
   className?: string;
 }) {
-  const Glyph = KIND_GLYPH[kind];
+  const Glyph =
+    kind === 'other' && activity ? ACTIVITY_GLYPH[activity] : KIND_GLYPH[kind];
   return kind === 'station' ? (
     <span
       className={`${className} tool-call__glyph--station`}
@@ -323,6 +358,8 @@ function ToolCallRow({
     () => callLabel(kind, toolName, args, phase, { server, sessionTitle }),
     [kind, toolName, args, phase, server, sessionTitle],
   );
+  const serverLabel = toolCallServerLabel(toolName, server);
+  const activity = engineToolActivityOf(toolName, server);
 
   const hasArgs =
     typeof args === 'string'
@@ -349,7 +386,14 @@ function ToolCallRow({
 
   const lineContent = (
     <>
-      <ToolCallGlyph kind={kind} className="tool-call__glyph" />
+      <ToolCallGlyph
+        kind={kind}
+        activity={activity}
+        className="tool-call__glyph"
+      />
+      {/* Another server's tool names its server first: "GitHub · Created
+          pull request". */}
+      {serverLabel && <Tag className="tool-call__server">{serverLabel}</Tag>}
       {/* Right-to-left words isolated, as in the details, so the label and
           the details show the same word order. */}
       <span

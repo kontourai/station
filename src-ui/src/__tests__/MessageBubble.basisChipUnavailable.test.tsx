@@ -109,7 +109,6 @@ describe('MessageBubble Basis chip when its chunk fails to load', () => {
           agents={[]}
           chatFontSize={14}
           showReasoning={false}
-          showToolDetails={false}
           onCopy={() => {}}
         />
       </QueryClientProvider>,

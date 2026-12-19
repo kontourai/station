@@ -184,8 +184,11 @@ interface ChatMessageListProps {
   fontSize: number;
   /** Discrete dock/viewport height used to re-anchor before the resized frame paints. */
   layoutHeight?: number;
-  showReasoning: boolean;
-  showToolDetails: boolean;
+  /**
+   * Read-only readers (a record, the first-run sample, child work) hide
+   * reasoning; every live chat shows it.
+   */
+  showReasoning?: boolean;
   /** Override rendering for specific messages. Return a ReactNode to replace default, or null to use MessageBubble. */
   renderOverride?: (msg: ChatMessage, idx: number) => React.ReactNode | null;
   /** Content drawn under a default-rendered message, or null for none. */
@@ -522,8 +525,7 @@ function ChatMessageListComponent({
   suppressStreamingRow,
   fontSize,
   layoutHeight,
-  showReasoning,
-  showToolDetails,
+  showReasoning = true,
   renderOverride,
   renderAfterMessage,
   emptyState,
@@ -2971,7 +2973,6 @@ function ChatMessageListComponent({
       agents={agents}
       chatFontSize={fontSize}
       showReasoning={showReasoning}
-      showToolDetails={showToolDetails}
       onCopy={handleCopy}
       onForkFromTurn={onForkFromTurn}
       continuesTurn={
@@ -3131,12 +3132,12 @@ function ChatMessageListComponent({
   );
 
   const renderToolCall = useCallback(
-    (part: ChatContentPart, index: number, expanded?: boolean) =>
+    (part: ChatContentPart, index: number) =>
       renderTranscriptToolCall(part, index, {
         sessionId: activeSession.replay
           ? undefined
           : (activeSession.currentSessionId ?? activeSession.id),
-        showDetails: showToolDetails || expanded,
+        showDetails: true,
         onApprove:
           !activeSession.replay &&
           !approvalsHeld &&
@@ -3155,7 +3156,6 @@ function ChatMessageListComponent({
             : undefined,
       }),
     [
-      showToolDetails,
       handleToolApproval,
       activeSession.id,
       activeSession.currentSessionId,

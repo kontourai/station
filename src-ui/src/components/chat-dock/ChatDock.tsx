@@ -1325,10 +1325,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const {
     chatFontSize,
     setChatFontSize,
-    showReasoning,
-    setShowReasoning,
-    showToolDetails,
-    setShowToolDetails,
     showChatSettings,
     setShowChatSettings,
     showNewChatModal,
@@ -5593,14 +5589,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
             ? activeSession.currentSessionId
             : undefined,
           switchAgent,
-          reasoning: {
-            shown: showReasoning,
-            onToggle: () => setShowReasoning(!showReasoning),
-          },
-          toolDetails: {
-            shown: showToolDetails,
-            onToggle: () => setShowToolDetails(!showToolDetails),
-          },
           onOpenSettings: () => navigate('/settings', { view: 'chat' }),
           usage: activeSession.conversationId && <ChatDetailsUsage />,
         }
@@ -7858,8 +7846,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                     chatFontSize={chatFontSize}
                                     dockHeight={dockHeight}
                                     showContextMeter={contextMeterShown}
-                                    showReasoning={showReasoning}
-                                    showToolDetails={showToolDetails}
                                     modelSupportsAttachments={
                                       modelSupportsAttachments
                                     }
@@ -8309,8 +8295,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                   sideChatsEnabled,
                   chatFontSize,
                   defaultFontSize,
-                  showReasoning,
-                  showToolDetails,
                   autoHideEnabled,
                   onReplayConversation:
                     chatWorkspace || activeSession?.replay || !hostConversation
@@ -8357,8 +8341,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                   // controller resolves, opens, and binds this row as one command.
                   onSessionPickerSelect: openConversationForDock,
                   onChatFontSizeChange: setChatFontSize,
-                  onShowReasoningChange: setShowReasoning,
-                  onShowToolDetailsChange: setShowToolDetails,
                   onAutoHideChange: setAutoHideEnabled,
                 }}
                 pending={null}

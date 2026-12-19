@@ -1,3 +1,10 @@
+import { toolNamePhrase } from '@kontourai/station-contracts/engine-tool-phrases';
+import {
+  type StationToolPhase,
+  stationToolOf,
+  stationToolPhrase,
+} from '@kontourai/station-contracts/station-tool-phrases';
+
 /**
  * Whether `value` is a programmatic tool NAME (`shell_exec`, `Bash`,
  * `mcp__github__create_issue`, `github/create-issue`) rather than display
@@ -34,4 +41,24 @@ export function formatToolName(value: unknown): string {
   if (trimmed === 'html_preview') return 'static PNG preview';
   if (trimmed === 'html_render') return 'interactive HTML publishing';
   return trimmed.replace(isProgrammaticToolName(trimmed) ? /_+/g : /\s+/g, ' ');
+}
+
+/**
+ * A tool known only by its name (a live status line carries no arguments), in
+ * words: Station's own phrase, an engine built-in's or another server's
+ * ("Updating the plan", "Creating issue"), else the humanized name.
+ * `phrase` says the text carries its own verb, so a caller drops its "Running".
+ */
+export function toolNameWords(
+  name: unknown,
+  phase: StationToolPhase,
+): { text: string; phrase: boolean } {
+  const toolName = typeof name === 'string' ? name : undefined;
+  const station = stationToolOf(toolName);
+  const text =
+    (station && stationToolPhrase(station.tool, phase)) ||
+    toolNamePhrase(toolName, phase);
+  return text
+    ? { text, phrase: true }
+    : { text: formatToolName(name), phrase: false };
 }

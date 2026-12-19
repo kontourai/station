@@ -6,7 +6,7 @@ import {
   backgroundWorkRunningLabel,
 } from '../../utils/background-work-label';
 import { retryActivityLabel } from '../../utils/chat-activity';
-import { formatToolName } from '../../utils/chat-progress';
+import { toolNameWords } from '../../utils/chat-progress';
 import { openTurnStartedAtMs } from '../../utils/conversation-activity';
 import { parseEpochMs } from '../../utils/parseEpochMs';
 import { turnToolsRunning } from '../../utils/turn-tools-running';
@@ -227,8 +227,8 @@ export function deriveChatStatus(
     input.showRunningTool && running
       ? activity?.runningTools?.at(-1)
       : undefined;
-  const toolName = runningTool && formatToolName(runningTool.name);
-  const tool = toolName && toolName[0].toUpperCase() + toolName.slice(1);
+  const words = runningTool && toolNameWords(runningTool.name, 'running');
+  const tool = words && (words.phrase ? words.text : capitalize(words.text));
   let label = running
     ? runningLabel
     : input.activityHint?.kind === 'thinking'
@@ -262,4 +262,8 @@ export function deriveChatStatus(
     details,
     action: 'details',
   };
+}
+
+function capitalize(text: string): string {
+  return text ? `${text[0]!.toUpperCase()}${text.slice(1)}` : text;
 }

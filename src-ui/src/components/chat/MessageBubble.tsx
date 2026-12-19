@@ -232,8 +232,8 @@ interface MessageBubbleProps {
   showAgentProfiles?: boolean;
   agents: AgentData[];
   chatFontSize: number;
-  showReasoning: boolean;
-  showToolDetails: boolean;
+  /** False only for read-only readers; see `ChatMessageList`. */
+  showReasoning?: boolean;
   onCopy: (text: string) => void;
   onForkFromTurn?: (source: ForkTurnSource) => void;
   /** The previous row belongs to the same turn (a steer, or the rest of a
@@ -291,8 +291,7 @@ function MessageBubbleComponent({
   showAgentProfiles,
   agents,
   chatFontSize,
-  showReasoning,
-  showToolDetails,
+  showReasoning = true,
   onCopy,
   onForkFromTurn,
   continuesTurn = false,
@@ -1340,7 +1339,6 @@ function MessageBubbleComponent({
             textContent={textContent}
             chatFontSize={chatFontSize}
             showReasoning={showReasoning}
-            showToolDetails={showToolDetails}
             isStreamingMessage={false}
             callerAccess={activeSession.callerAccess}
           />
@@ -1508,7 +1506,6 @@ function MessageBubbleComponent({
               }
               chatFontSize={chatFontSize}
               showReasoning={showReasoning}
-              showToolDetails={showToolDetails}
               isStreamingMessage={isStreamingMessage}
               callerAccess={activeSession.callerAccess}
               foldWork={foldWork}

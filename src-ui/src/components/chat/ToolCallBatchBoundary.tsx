@@ -176,10 +176,13 @@ export function ToolCallBatchBoundary<P extends ToolCallLike>({
   run,
   renderCall,
   renderInterlude,
+  live,
 }: {
   run: ToolCallRun<P>;
   renderCall: (part: P, index: number, expanded?: boolean) => ReactNode;
   renderInterlude?: (part: P, index: number) => ReactNode;
+  /** See `ToolCallBatchProps.live`. */
+  live?: boolean;
 }) {
   // Read once per mount: a boundary that mounted before the chunk loaded
   // keeps its lazy path, so it is not unmounted and remounted (losing an open
@@ -193,6 +196,7 @@ export function ToolCallBatchBoundary<P extends ToolCallLike>({
       renderCall,
       renderInterlude,
       disclosure,
+      live,
     });
   const condensed = (onRetry?: () => void) => (
     <CondensedRun
@@ -210,7 +214,7 @@ export function ToolCallBatchBoundary<P extends ToolCallLike>({
   return (
     <LazyBoundary<ToolCallBatchProps<P>>
       load={loadToolCallBatch}
-      componentProps={{ run, renderCall, renderInterlude, disclosure }}
+      componentProps={{ run, renderCall, renderInterlude, disclosure, live }}
       pending={condensed()}
       // A chunk that cannot load keeps the run on one line; opening it shows
       // every call and retries the import.

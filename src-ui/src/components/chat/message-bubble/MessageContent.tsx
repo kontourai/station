@@ -81,8 +81,8 @@ interface MessageContentProps {
   pagedHistoryRowKey?: string;
   textContent: string;
   chatFontSize: number;
-  showReasoning: boolean;
-  showToolDetails: boolean;
+  /** False only for read-only readers; see `ChatMessageList`. */
+  showReasoning?: boolean;
   isStreamingMessage: boolean;
   /**
    * Phone transcript, settled turn: all of the turn's tool work — and the
@@ -524,8 +524,7 @@ function MessageContentComponent({
   pagedHistoryRowKey,
   textContent,
   chatFontSize,
-  showReasoning,
-  showToolDetails,
+  showReasoning = true,
   isStreamingMessage,
   foldWork = false,
   onToolApproval,
@@ -551,10 +550,10 @@ function MessageContentComponent({
     [textContent],
   );
   const approvalsHeld = useContext(ApprovalsHeldContext);
-  const renderToolCall: PartRenderer = (part, index, expanded) =>
+  const renderToolCall: PartRenderer = (part, index) =>
     renderTranscriptToolCall(part, index, {
       sessionId,
-      showDetails: showToolDetails || expanded,
+      showDetails: true,
       // #2316: a durably bound request can be answered from any row. An
       // unbound request must still be on the live row.
       onApprove:
@@ -616,7 +615,6 @@ function areMessageContentPropsEqual(
     previous.textContent === next.textContent &&
     previous.chatFontSize === next.chatFontSize &&
     previous.showReasoning === next.showReasoning &&
-    previous.showToolDetails === next.showToolDetails &&
     previous.isStreamingMessage === next.isStreamingMessage &&
     previous.foldWork === next.foldWork &&
     previous.pagedHistoryRowKey === next.pagedHistoryRowKey &&

@@ -61,7 +61,6 @@ describe('tool-call batches in their first frame', () => {
         textContent=""
         chatFontSize={14}
         showReasoning={false}
-        showToolDetails={false}
         isStreamingMessage={false}
       />,
     );
@@ -121,7 +120,6 @@ describe('tool-call batches in their first frame', () => {
       textContent: '',
       chatFontSize: 14,
       showReasoning: false,
-      showToolDetails: false,
       isStreamingMessage: false,
     };
     const view = render(
@@ -159,7 +157,6 @@ describe('tool-call batches in their first frame', () => {
         textContent=""
         chatFontSize={14}
         showReasoning={false}
-        showToolDetails={false}
         isStreamingMessage={false}
         contentParts={[call('a', 'git status'), call('b', 'git log -3')]}
       />,

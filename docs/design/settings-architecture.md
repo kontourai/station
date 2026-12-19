@@ -430,7 +430,9 @@ and no Settings row at all (`chat-show-reasoning`, `chat-show-tool-details`,
 surface for `chat-show-reasoning`, `chat-show-tool-details` and
 `chat-dock-auto-hide`; `diff-style` and `diff-wrap` were never on it, and were
 reachable only from `DiffPanel`'s own style toggle and Wrap button, which write
-the same two device keys. The panel keeps the handful someone changes
+the same two device keys. (`chat-show-reasoning` and `chat-show-tool-details`
+were later retired: reasoning rows are headlined and expand inline, and every
+tool row expands.) The panel keeps the handful someone changes
 mid-conversation and links to the section for the rest; every one of these
 surfaces writes the same device-settings key through the same store, so none of
 them holds a copy of another's state.
@@ -817,7 +819,9 @@ connection/model draft must be completed before Save.
    `dockSlotPlacement` in `DEVICE_SETTINGS_REGISTRY`) with explicit per-session
    URL-param override semantics (§3 S4); the save-model convention is
    recorded in §4.1 and every existing single-control surface audited
-   against it.
+   against it. `chatShowReasoning` and `chatShowToolDetails` were later
+   retired; the account-preferences server still accepts both in a patch
+   and drops them, so an older client's other changes save.
 5. **Naming and cross-links. Partially shipped (station#2679).** The three
    Knowledge surfaces are named My knowledge store / Project knowledge /
    Knowledge infrastructure (renamed in first-release slice 2.17 to Your knowledge, Project knowledge and Knowledge); Notifications and every other in-app Settings

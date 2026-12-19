@@ -103,7 +103,6 @@ function renderStreamingRow({
         }}
         fontSize={14}
         showReasoning={showReasoning}
-        showToolDetails
       />
     </QueryClientProvider>,
   );
@@ -143,20 +142,22 @@ describe('the streaming row renders reasoning through ReasoningSection', () => {
     await waitFor(() =>
       expect(screen.getByText('Here is the answer.')).toBeTruthy(),
     );
-    expect(
-      screen
-        .getByRole('button', { name: 'Reasoning · 9 words' })
-        .getAttribute('aria-expanded'),
-    ).toBe('false');
-    expect(screen.queryByText(REASONING)).toBeNull();
+    // Closed, the row leads with the step's headline (here all of it).
+    const closed = screen.getByRole('button', {
+      name: `Reasoning: ${REASONING} · 9 words`,
+    });
+    expect(closed.getAttribute('aria-expanded')).toBe('false');
+    expect(document.querySelector('.reasoning-section__body')).toBeNull();
   });
 
   test('on a phone reasoning stays collapsed until opened', () => {
     viewport.isMobile = true;
     renderStreamingRow({ parts: [reasoningPart], showReasoning: true });
-    const summary = screen.getByRole('button', { name: 'Reasoning · 9 words' });
+    const summary = screen.getByRole('button', {
+      name: `Reasoning: ${REASONING} · 9 words`,
+    });
     expect(summary.getAttribute('aria-expanded')).toBe('false');
-    expect(screen.queryByText(REASONING)).toBeNull();
+    expect(document.querySelector('.reasoning-section__body')).toBeNull();
   });
 
   test('the show-reasoning setting off hides it', () => {

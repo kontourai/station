@@ -412,6 +412,33 @@ describe('ChatStatusPill', () => {
       );
     },
   );
+
+  test('a running engine built-in or other-server tool is named in words', () => {
+    const pill = (name: string) => {
+      const view = render(
+        <ChatStatusPill
+          status={deriveChatStatus({
+            ...base,
+            turnLive: true,
+            showRunningTool: true,
+            activity: {
+              ...openTurn,
+              runningTools: [
+                { name, callId: name, startedAt: '2026-09-29T00:01:00Z' },
+              ],
+            },
+          })}
+        />,
+      );
+      const text = document.querySelector(
+        '.chat-status-pill__label',
+      )?.textContent;
+      view.unmount();
+      return text;
+    };
+    expect(pill('TodoWrite')).toBe('Working · Updating the plan');
+    expect(pill('mcp__github__create_issue')).toBe('Working · Creating issue');
+  });
 });
 
 test.each([

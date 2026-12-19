@@ -208,7 +208,6 @@ describe('MCPToolUIFrame', () => {
               textContent=""
               chatFontSize={14}
               showReasoning={false}
-              showToolDetails={false}
               isStreamingMessage={false}
             />
             <RightRegion />
@@ -388,7 +387,6 @@ describe('MCPToolUIFrame', () => {
             textContent=""
             chatFontSize={14}
             showReasoning={false}
-            showToolDetails={false}
             isStreamingMessage={false}
             foldWork
           />
@@ -593,7 +591,13 @@ describe('MCPToolUIFrame', () => {
           },
         ]);
       });
-      expect(screen.getByText('Used engine-only/read')).toBeTruthy();
+      // Another server's tool: its server as a tag, its own verb as the label.
+      expect(document.querySelector('.tool-call__server')?.textContent).toBe(
+        'Engine Only',
+      );
+      expect(document.querySelector('.tool-call__label')?.textContent).toBe(
+        'Read',
+      );
       expect(
         screen.queryByText(
           /MCP UI unsupported|MCP server unavailable|Couldn't load the MCP UI/,
@@ -2988,7 +2992,6 @@ function renderTranscriptCalls(
         textContent=""
         chatFontSize={14}
         showReasoning={false}
-        showToolDetails={false}
         isStreamingMessage={false}
         foldWork={foldWork}
       />

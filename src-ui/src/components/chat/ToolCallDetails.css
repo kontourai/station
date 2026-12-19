@@ -51,3 +51,9 @@
 .tool-call__raw[open] > summary {
   margin-bottom: 6px;
 }
+
+/* Another server's name beside its tool's label ("GitHub"): never squeezed
+   by a long label, which takes the ellipsis instead. */
+.tool-call__server {
+  flex-shrink: 0;
+}
