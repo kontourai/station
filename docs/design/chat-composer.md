@@ -1003,14 +1003,21 @@ message. Anything that takes room between the transcript and the composer (a
 notice card such as "Couldn't check this chat", the pending list, a banner),
 a shorter transcript, a next-turn or composer notice, scheduled notes or
 Scroll to bottom keep the row in the composer, so the status never covers a
-card or its controls and a short dock spends no line on room for it. A busy
-row above the transcript (**Reading this chat's record**, marked
-`aria-busy="true"`) counts toward the 240px, since its height goes to the
-transcript when the read answers. The decision is then the same before and
-after the read, and the status row's room does not arrive with the answer
-and lift every row (`placeStatusRow` in
-[ChatInputArea](../../src-ui/src/components/chat/ChatInputArea.tsx)). While the
-row is back in the composer, the desktop turn rail's bottom step comes down.
+card or its controls and a short dock spends no line on room for it. A
+conversation that is still opening is decided the same way: its empty
+transcript's loading status (marked `aria-busy="true"`), which the rows
+replace in place, stands in for the transcript. The end therefore already
+keeps the room when the rows arrive, instead of taking it a frame later and
+lifting every row (`placeStatusRow` in
+[ChatInputArea](../../src-ui/src/components/chat/ChatInputArea.tsx)). The
+chat-record read (**Reading this chat's record**) takes no line while the
+transcript shows rows or its loading status: it is then a visually hidden
+status with that name, so the record answering moves nothing. Only when the
+transcript has no rows and is not loading is it a visible placeholder row, and
+the status row then stays in the composer
+([ConversationBody](../../src-ui/src/components/conversation/ConversationBody.tsx)).
+While the row is back in the composer, the desktop turn rail's bottom step
+comes down.
 The transcript keeps its end's room, so the reader leaving the end moves no row.
 The reader can leave the end by scrolling up or by opening a row that grows
 past the viewport. On touch, **Scroll to bottom** appears once the latest user

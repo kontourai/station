@@ -2346,9 +2346,23 @@ function LiveConversationBody({
       {historyFailure &&
         displayedTranscriptMessages.length > 0 &&
         historyFailureNotice}
-      {sessionRecordPending && (
-        <SkeletonList count={1} label="Reading this chat's record" />
-      )}
+      {sessionRecordPending &&
+        (transcriptDisplayed || showLoadingSkeleton ? (
+          // With the conversation on screen, or the transcript already
+          // showing that it is loading, the read is said, not drawn: a
+          // placeholder row above them moved the whole transcript up when
+          // the record answered (a phone reopening a chat).
+          <div
+            className="sr-only"
+            role="status"
+            aria-busy="true"
+            aria-label="Reading this chat's record"
+          >
+            Reading this chat's record
+          </div>
+        ) : (
+          <SkeletonList count={1} label="Reading this chat's record" />
+        ))}
       {sessionRecordUnreadable && (
         <ErrorState
           variant="compact"
