@@ -337,7 +337,7 @@
     "src-ui/src/components/chat/TaskProposalCard.tsx": {
       "title-case": 1
     },
-    "src-ui/src/components/chat/ToolCallDisplay.tsx": {
+    "src-ui/src/components/chat/ToolCallDetails.tsx": {
       "title-case": 1
     },
     "src-ui/src/components/chat/TranscriptAppTools.tsx": {
