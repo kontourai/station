@@ -66,6 +66,7 @@ import {
 import {
   readInstalledServiceRun,
   resolveInstalledServiceRemedy,
+  type ServiceInstallConfiguration,
   type ServiceInstallRemedy,
   shellArgument,
 } from './service-remedy.js';
@@ -1007,6 +1008,29 @@ interface StaleServiceManifest {
   unitManifestReason?: string;
   unitManifestState: 'absent' | 'present' | 'unreadable';
   unitPath: string;
+  /**
+   * The unit's own `--port`, `--ui-port` and `--host` flags, as the unit
+   * spells them, for a refusal that cannot read them from a manifest.
+   */
+  unitRunFlags: string[];
+}
+
+/**
+ * The listening flags an installed unit runs with, shell-quoted, in the order
+ * renderServiceCommand writes them. A reinstall from another home would not
+ * carry them over (#4238).
+ */
+function unitListeningFlags(
+  configuration: ServiceInstallConfiguration,
+): string[] {
+  const flags: string[] = [];
+  if (typeof configuration.serverPort === 'number')
+    flags.push(`--port=${configuration.serverPort}`);
+  if (typeof configuration.uiPort === 'number')
+    flags.push(`--ui-port=${configuration.uiPort}`);
+  if (typeof configuration.host === 'string')
+    flags.push(`--host=${shellArgument(configuration.host)}`);
+  return flags;
 }
 
 /**
@@ -1018,6 +1042,23 @@ function staleManifestRemoval(stale: StaleServiceManifest): string | null {
   return stale.unitManifestState === 'present'
     ? `rm -- ${shellArgument(stale.manifestPath)}`
     : null;
+}
+
+/**
+ * What a bare `service install` from this home changes about the installed
+ * unit: it takes this home's ports and host and no allowed origins, so the
+ * refusal names the unit's own values to pass instead (#4238).
+ */
+function reinstallChanges(stale: StaleServiceManifest): string {
+  const kept = [
+    ...stale.unitRunFlags,
+    ...stale.allowedOrigins.map(
+      (origin) => `--allowed-origin=${shellArgument(origin)}`,
+    ),
+  ];
+  return kept.length === 0
+    ? "on this home's ports and host, with no allowed origins"
+    : `on this home's ports and host, with no allowed origins, unless you pass the installed unit's ${kept.join(' ')}`;
 }
 
 /** Whether both paths name one existing file (device and inode). */
@@ -1099,6 +1140,7 @@ function findStaleServiceManifest(
     ...(unitManifestReason === undefined ? {} : { unitManifestReason }),
     unitManifestState,
     unitPath: manifest.unitPath,
+    unitRunFlags: unitListeningFlags(installed.configuration),
   };
 }
 
@@ -1958,7 +2000,7 @@ export async function runServiceCommand(
         ? `${refusal} Pass --base=${unitHome} to ${action} the installed service.`
         : // Without a manifest there, start and stop from that home cannot
           // converge either; only these two commands resolve the unit.
-          `${refusal} ${staleManifest.unitManifestPath} is ${staleManifest.unitManifestState === 'absent' ? 'missing' : 'unreadable'}, so --base=${unitHome} cannot start or stop it either. Either reinstall it from this home with \`service install --instance=${shellArgument(instanceId)}\` (the unit then runs from ${lifecycle.baseDir}), or remove the installed unit with \`service uninstall --instance=${shellArgument(instanceId)} --base=${unitHome}\`.`,
+          `${refusal} ${staleManifest.unitManifestPath} is ${staleManifest.unitManifestState === 'absent' ? 'missing' : 'unreadable'}, so --base=${unitHome} cannot start or stop it either. Either reinstall it from this home with \`service install --instance=${shellArgument(instanceId)}\` (the unit then runs from ${lifecycle.baseDir}, ${reinstallChanges(staleManifest)}), or remove the installed unit with \`service uninstall --instance=${shellArgument(instanceId)} --base=${unitHome}\`.`,
     );
     process.exitCode = 1;
     return;

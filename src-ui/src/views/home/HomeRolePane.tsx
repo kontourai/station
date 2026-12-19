@@ -12,6 +12,7 @@ import {
   resolveClientTrustedPluginLayout,
   selectClientWorkspacePaneRenderer,
 } from '../../workspace-panes/workspacePaneRendererSelection';
+import { useWorkspaceHomeRoleGrantRequest } from '../plugin-management/useWorkspaceHomeRoleGrantRequest';
 import {
   describeWorkspaceHomeProjectionField,
   WORKSPACE_HOME_PROJECTION_FIELDS,
@@ -150,6 +151,55 @@ function HomeRoleFallback({
   );
 }
 
+/**
+ * The approved Home is fine; Home itself gained information its approval
+ * never covered (a widened projection is a new grant). Says so plainly,
+ * names the new information, and opens the same isolated review the
+ * plugin's Home role section opens, so granting again happens here.
+ */
+function HomeRoleWiderApprovalNotice({
+  grant,
+  unapproved,
+  onRevoke,
+  builtinHome,
+}: {
+  grant: WorkspaceHomeRoleGrant;
+  unapproved: readonly string[];
+  onRevoke: () => void;
+  builtinHome: ReactNode;
+}) {
+  const pluginId = grant.descriptor.provenance.pluginId ?? '';
+  const { requestGrant, pendingPaneId, error } =
+    useWorkspaceHomeRoleGrantRequest(pluginId);
+  return (
+    <>
+      <div className="home-role-fallback" role="status">
+        <p className="home-role-fallback__reason">
+          “{grant.descriptor.name}” is waiting on a wider approval, so Station
+          is showing the built-in Home. Home now also shows:{' '}
+          {unapproved.join('; ')}.
+        </p>
+        {error && <p className="home-role-fallback__reason">{error}</p>}
+        <div className="home-role-fallback__actions">
+          {pluginId && (
+            <Button
+              variant="primary"
+              onClick={() => void requestGrant(grant.descriptor.id)}
+              disabled={pendingPaneId !== null}
+              pending={pendingPaneId !== null}
+              pendingLabel="Waiting for review…"
+            >
+              Review and grant
+            </Button>
+          )}
+          <Button onClick={onRevoke}>Keep the built-in Home</Button>
+        </div>
+      </div>
+      {builtinHome}
+    </>
+  );
+}
+
 function HomeRoleBar({
   grant,
   onRevoke,
@@ -277,11 +327,9 @@ export function HomeRolePane({
       (field) => !grant.projectionFields.includes(field),
     ).map(describeWorkspaceHomeProjectionField);
     return (
-      <HomeRoleFallback
+      <HomeRoleWiderApprovalNotice
         grant={grant}
-        reason={`Home now carries information the approval did not cover (${unapproved.join(
-          '; ',
-        )}). Granting the Home role again would cover it.`}
+        unapproved={unapproved}
         onRevoke={onRevoke}
         builtinHome={builtinHome}
       />

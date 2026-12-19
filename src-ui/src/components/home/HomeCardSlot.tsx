@@ -7,7 +7,6 @@ import type { NavigationView } from '../../types';
 import { useHomeCardDismissals } from '../../utils/home-card-dismissals';
 import { LazyBoundary } from '../LazyBoundary';
 import { SkeletonBlock } from '../state';
-import { UsageSharingPrompt } from '../UsageSharingPrompt';
 import {
   USAGE_TELEMETRY_SNOOZE_DURATION_MS,
   type UsageTelemetryDisclosureState,
@@ -15,6 +14,12 @@ import {
 } from '../UsageTelemetryDisclosure';
 
 const loadSuggestion = () => import('./HomeSuggestion');
+// The usage-sharing card shows only once its read says a choice is due, so its
+// prompt loads then rather than before Home paints.
+const loadUsageSharingPrompt = () =>
+  import('../UsageSharingPrompt').then((module) => ({
+    default: module.UsageSharingPrompt,
+  }));
 
 /**
  * Home's one card under the composer, and never more than one. In order:
@@ -144,11 +149,11 @@ function UsageSharingCard({
   const { data } = usage;
   if (!data) return null;
   return (
-    <UsageSharingPrompt
-      card
-      data={data}
-      onClose={onClose}
-      onDecided={onSettled}
+    <LazyBoundary
+      load={loadUsageSharingPrompt}
+      surface={{ id: 'usage-sharing', label: 'the usage-sharing choice' }}
+      pending={<SkeletonBlock count={1} label="Loading usage sharing" />}
+      componentProps={{ card: true, data, onClose, onDecided: onSettled }}
     />
   );
 }

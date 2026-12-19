@@ -13,6 +13,7 @@ import { PageRow } from '../../components/PageRow';
 import { PageSectionGroup } from '../../components/PageSection';
 import {
   describeReadFailure,
+  describeWriteFailure,
   Empty,
   ErrorState,
   SkeletonBlock,
@@ -194,7 +195,7 @@ function ScopedOutsideClients({
     <ErrorState
       variant="compact"
       title="Could not prepare the review"
-      description={describeReadFailure(review.error)}
+      description={describeWriteFailure(review.error, 'prepare the review')}
     />
   );
   const reviewButton = review.data && !settled && (

@@ -51,7 +51,6 @@ import { resolveDevicePresentation } from './device-presentation.js';
 import type {
   CapabilityState,
   ConfiguredProvider,
-  SystemBuildProvenance,
   SystemRecommendation,
   SystemStatusDeps,
 } from './system-route-types.js';
@@ -60,15 +59,6 @@ export { readBuildProvenance } from './build-provenance.js';
 
 export const STATUS_PREREQUISITES_CACHE_TTL_MS = 60_000;
 export const STATUS_PREREQUISITES_REFRESH_BUDGET_MS = 2_000;
-const E2E_BUILD_PROVENANCE: SystemBuildProvenance = {
-  fullSha: '0123456789abcdef0123456789abcdef01234567',
-  shortSha: '0123456',
-  branch: 'e2e',
-  builtAt: '2026-01-01T00:00:00.000Z',
-  ageSeconds: 0,
-  instanceId: 'e2e',
-  bootId: '00000000-0000-4000-8000-000000000000',
-};
 
 /**
  * The literal every producer writes when it could not determine a value —
@@ -979,9 +969,10 @@ export function createStatusDiscoveryCache(
         prerequisites,
         developerServices,
       ] = await Promise.all([
-        // The Ollama probe ends with this scan's budget: a request still open
-        // would otherwise run beside the next scan's.
-        booleanProbe(checkBedrockCredentials()),
+        // The Ollama probe and the credential wait end with this scan's
+        // budget: a request or timer still open would otherwise run beside the
+        // next scan's (#5831).
+        booleanProbe(checkBedrockCredentials({ signal: controller.signal })),
         Promise.all([
           observePresence('kiro-cli'),
           observePresence('codex'),
@@ -1230,7 +1221,10 @@ export function createSystemStatusRoutes(deps: SystemStatusDeps) {
     const homeRecovery = deps.getHomeRecovery?.();
     const e2eReady = process.env.STATION_E2E_SYSTEM_STATUS_READY === '1';
     const e2eFirstRun = process.env.STATION_E2E_FIRST_RUN === '1';
-    const build = e2eReady ? E2E_BUILD_PROVENANCE : readBuildProvenance();
+    // #156: build provenance is the running build's in every mode, so this
+    // route and `/identity` always describe the same Station. Only readiness
+    // is a fixture below, and the payload says so (`readinessFixture`).
+    const build = readBuildProvenance();
     if (e2eReady) {
       systemOps.add(1, { op: 'get_status' });
       recordOnboardingRecommendation({
@@ -1302,6 +1296,9 @@ export function createSystemStatusRoutes(deps: SystemStatusDeps) {
         ...(build ? { build } : {}),
         devicePresentation,
         ready: true,
+        // The readiness above is the browser-test fixture, not an
+        // observation of this host.
+        readinessFixture: 'e2e' as const,
       });
     }
 

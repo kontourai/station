@@ -6,6 +6,11 @@ import { PROVIDER_FAILURE_KINDS } from '../../packages/contracts/src/provider-fa
 
 const root = resolve(import.meta.dirname, '../..');
 const exclusions = {
+  'src-server/routes/knowledge/knowledge-index-routes.ts:NO_EMBEDDING_PROVIDER_CODE':
+    [
+      'no_embedding_provider',
+      'Request refusal (#5915): a knowledge index rebuild, search or migration request answers 400 with this code when no embedding provider is configured; no turn, start or engine failure.',
+    ],
   'src-server/routes/connections/engine-setup-actions.ts:OPERATOR_ONLY_CODE': [
     'operator_only',
     'Authorization refusal: the engine installer routes answer anyone but the Station operator with this code, so a client shows nothing; no turn, start or engine failure.',

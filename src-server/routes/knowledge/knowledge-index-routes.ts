@@ -107,6 +107,17 @@ interface RebuildRootReport {
 const NO_EMBEDDER_ERROR =
   'No embedding provider connection is configured — enable one before rebuilding or migrating the knowledge index';
 
+/** The machine code on every "no usable embedding provider" 400 (#5915).
+ * Callers branch on this code, never on `NO_EMBEDDER_ERROR`'s words, so the
+ * sentence can be reworded without breaking them. */
+const NO_EMBEDDING_PROVIDER_CODE = 'no_embedding_provider';
+
+const NO_EMBEDDER_REFUSAL = {
+  success: false,
+  code: NO_EMBEDDING_PROVIDER_CODE,
+  error: NO_EMBEDDER_ERROR,
+} as const;
+
 // biome-ignore lint/suspicious/noControlCharactersInRegex: deliberately matching control characters to reject them from rootId
 const ROOT_ID_CONTROL_CHAR_PATTERN = /[\x00-\x1f]/;
 
@@ -211,8 +222,7 @@ export function createKnowledgeIndexRoutes(deps: KnowledgeIndexRouteDeps) {
       if (requestedRootId && deps.previewDisabledForRoot?.(requestedRootId))
         return c.json(MEMORY_PREVIEW_DISABLED, 404);
       const embedder = deps.getEmbedder();
-      if (!embedder)
-        return c.json({ success: false, error: NO_EMBEDDER_ERROR }, 400);
+      if (!embedder) return c.json(NO_EMBEDDER_REFUSAL, 400);
       const rootIds = requestedRootId
         ? [requestedRootId]
         : (await deps.store.listRoots()).map((root) => root.id);
@@ -639,8 +649,7 @@ export function createKnowledgeIndexRoutes(deps: KnowledgeIndexRouteDeps) {
               : undefined,
           );
       }
-      if (!embedder)
-        return c.json({ success: false, error: NO_EMBEDDER_ERROR }, 400);
+      if (!embedder) return c.json(NO_EMBEDDER_REFUSAL, 400);
       // Agent and CLI searches use both rankings when the current host can
       // lease direct reads. Filters and explicit index requests stay strict.
       const directRoots = [...visibleRoots.values()].filter(canReadDirectly);
@@ -870,7 +879,7 @@ export function createKnowledgeIndexRoutes(deps: KnowledgeIndexRouteDeps) {
     try {
       const embedder = deps.getEmbedder();
       if (!embedder) {
-        return c.json({ success: false, error: NO_EMBEDDER_ERROR }, 400);
+        return c.json(NO_EMBEDDER_REFUSAL, 400);
       }
 
       const body = (await c.req.json().catch(() => ({}))) as {

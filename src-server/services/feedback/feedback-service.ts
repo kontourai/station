@@ -54,7 +54,47 @@ export interface FeedbackStore {
   summary: FeedbackSummary | null;
   /** Hash of the full summary prompt; absent on legacy stores. */
   summaryBasis?: string;
+  /**
+   * Durable analysis epoch, shared by every process using this store (#203).
+   * Clear analysis bumps it; an analysis publishes only while it still holds
+   * the epoch it started from. Absent on legacy stores, read as 0.
+   */
+  analysisEpoch?: number;
 }
+
+function analysisEpochOf(data: FeedbackStore): number {
+  return data.analysisEpoch ?? 0;
+}
+
+/**
+ * What a summary is computed from: each analyzed rating's identity, verdict
+ * and analysis. A summary publishes only while the store still holds this
+ * exact input, so a rating re-rated, removed or cleared by another process
+ * during the summary call is never misreported by a stale summary (#203).
+ */
+function summaryInputDigest(data: FeedbackStore): string {
+  return JSON.stringify(
+    data.ratings
+      .filter(hasFeedbackAnalysis)
+      .map((rating) => [rating.id, rating.rating, rating.analysis])
+      .sort(([left], [right]) => left.localeCompare(right)),
+  );
+}
+
+function recordAnalysisComplete(
+  summary: FeedbackSummary | null,
+  startedAt: number,
+): void {
+  feedbackOps.add(1, {
+    operation: 'analyze-complete',
+    reinforceCount: String(summary?.reinforce.length || 0),
+    avoidCount: String(summary?.avoid.length || 0),
+    durationMs: String(Date.now() - startedAt),
+  });
+}
+
+/** Publication attempts before an analysis gives way to concurrent writers. */
+const ANALYSIS_PUBLISH_ATTEMPTS = 3;
 
 export type AnalyzeCallback = (prompt: string) => Promise<string>;
 
@@ -490,18 +530,17 @@ ${avoid || '(none identified yet)'}
     try {
       feedbackOps.add(1, { operation: 'analyze' });
       const analyzeStart = Date.now();
-      await this.runMiniAnalysis(generation);
-      if (generation !== this.analysisGeneration) return null;
-      await this.runFullAnalysis(generation);
-      if (generation !== this.analysisGeneration) return null;
+      // The durable epoch this run belongs to: a clear from any process
+      // sharing the store supersedes it, like a same-process generation bump.
+      const epoch = analysisEpochOf(this.store.read());
+      for (const phase of [this.runMiniAnalysis, this.runFullAnalysis]) {
+        const outcome = await phase.call(this, generation, epoch);
+        if (outcome === 'superseded' || generation !== this.analysisGeneration)
+          return null;
+      }
       this.lastAnalyzedAt = Date.now();
       const summary = this.getSummary();
-      feedbackOps.add(1, {
-        operation: 'analyze-complete',
-        reinforceCount: String(summary?.reinforce.length || 0),
-        avoidCount: String(summary?.avoid.length || 0),
-        durationMs: String(Date.now() - analyzeStart),
-      });
+      recordAnalysisComplete(summary, analyzeStart);
       return summary;
     } catch (error) {
       if (generation !== this.analysisGeneration) return null;
@@ -549,36 +588,91 @@ ${avoid || '(none identified yet)'}
     };
   }
 
-  private async runMiniAnalysis(generation: number): Promise<void> {
-    if (!this.analyzeFn) return;
-
-    const data = this.store.read();
-    if (!data.ratings.some(needsFeedbackAnalysis)) return;
-
-    const analyzed = await runMiniFeedbackAnalysis(this.analyzeFn, data);
-    if (generation !== this.analysisGeneration) return;
-    // Re-read AFTER the await. No await separates this read from the write,
-    // so the fold is atomic against other in-process writers.
-    this.store.write(
-      this.foldAnalyzedRatings(analyzed.ratings, this.store.read()),
-    );
+  /**
+   * Publishes an analysis result onto the CURRENT store, never a snapshot.
+   * `apply` sees a fresh capture and returns the next store, or `undefined`
+   * to publish nothing. No await separates the capture from the write, so
+   * this is atomic against in-process writers; against another process, the
+   * capture's file identity is re-checked immediately before the atomic
+   * write, and a store changed in between is captured again (#203). A store
+   * that keeps changing wins: the analysis publishes nothing. There is no
+   * cross-process lock, so a write another process makes after that check
+   * and before this rename can still be replaced: the window is narrowed to
+   * two synchronous filesystem calls, not closed.
+   */
+  private publishAnalysis(
+    apply: (current: FeedbackStore) => FeedbackStore | undefined,
+  ): boolean {
+    for (let attempt = 0; attempt < ANALYSIS_PUBLISH_ATTEMPTS; attempt += 1) {
+      const captured = this.store.capture();
+      const next = apply(captured.data);
+      if (!next) return false;
+      try {
+        captured.assertCurrent();
+      } catch {
+        continue;
+      }
+      this.store.write(next);
+      return true;
+    }
+    return false;
   }
 
-  private async runFullAnalysis(generation: number): Promise<void> {
-    if (!this.analyzeFn) return;
+  private async runMiniAnalysis(
+    generation: number,
+    epoch: number,
+  ): Promise<'superseded' | 'done'> {
+    if (!this.analyzeFn) return 'done';
 
     const data = this.store.read();
+    if (analysisEpochOf(data) !== epoch) return 'superseded';
+    if (!data.ratings.some(needsFeedbackAnalysis)) return 'done';
+
+    const analyzed = await runMiniFeedbackAnalysis(this.analyzeFn, data);
+    if (generation !== this.analysisGeneration) return 'superseded';
+    let superseded = false;
+    this.publishAnalysis((current) => {
+      if (analysisEpochOf(current) !== epoch) {
+        superseded = true;
+        return undefined;
+      }
+      return this.foldAnalyzedRatings(analyzed.ratings, current);
+    });
+    return superseded ? 'superseded' : 'done';
+  }
+
+  private async runFullAnalysis(
+    generation: number,
+    epoch: number,
+  ): Promise<'superseded' | 'done'> {
+    if (!this.analyzeFn) return 'done';
+
+    const data = this.store.read();
+    if (analysisEpochOf(data) !== epoch) return 'superseded';
+    const input = summaryInputDigest(data);
     const update = await runFullFeedbackAnalysis({
       analyze: this.analyzeFn,
       data,
       maxReinforce: this.maxReinforce,
       maxAvoid: this.maxAvoid,
     });
-    if (update && generation === this.analysisGeneration) {
+    if (!update) return 'done';
+    if (generation !== this.analysisGeneration) return 'superseded';
+    let superseded = false;
+    this.publishAnalysis((current) => {
+      if (analysisEpochOf(current) !== epoch) {
+        superseded = true;
+        return undefined;
+      }
+      // A partial input change (an analyzed rating re-rated, removed or
+      // analyzed differently meanwhile) publishes nothing: the summary would
+      // describe ratings the store no longer holds. The next run recomputes.
+      if (summaryInputDigest(current) !== input) return undefined;
       // Spread the CURRENT store, not `data`: ratings submitted during the
       // analysis above must survive the summary write (archive#2900).
-      this.store.write({ ...this.store.read(), ...update });
-    }
+      return { ...current, ...update };
+    });
+    return superseded ? 'superseded' : 'done';
   }
 
   clearAnalysis(): void {
@@ -586,6 +680,8 @@ ${avoid || '(none identified yet)'}
     this.lastAnalyzedAt = null;
     const data = this.store.read();
     this.store.write({
+      // Every process's in-flight analysis loses its claim to publish.
+      analysisEpoch: analysisEpochOf(data) + 1,
       ratingEvidence: data.ratingEvidence,
       ratings: data.ratings.map((rating) => ({
         ...rating,

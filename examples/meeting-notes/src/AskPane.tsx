@@ -30,13 +30,16 @@ import { Empty, ErrorState, Skeleton } from './state';
  * never collide with a registered root's `id` (`root:...`-prefixed). */
 const ALL_ROOTS_VALUE = '__all__';
 
-/** Matches `NO_EMBEDDER_ERROR`'s exact wording in
- * `src-server/routes/knowledge-index-routes.ts` — the same honest-400
- * convention `/index/rebuild`/`/migrate` already use. */
+/** The stable code on the knowledge routes' "no usable embedding provider"
+ * 400 (`/index/search`, `/index/rebuild`, `/migrate`). The SDK keeps it on
+ * the rejected `StationHttpError`; branch on it, never on the sentence,
+ * which the server may reword (#5915). */
+const NO_EMBEDDING_PROVIDER_CODE = 'no_embedding_provider';
+
 function isNoEmbedderError(error: unknown): boolean {
   return (
     error instanceof Error &&
-    error.message.includes('No embedding provider connection is configured')
+    (error as { code?: unknown }).code === NO_EMBEDDING_PROVIDER_CODE
   );
 }
 

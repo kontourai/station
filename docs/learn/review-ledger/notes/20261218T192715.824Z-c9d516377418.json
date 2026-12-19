@@ -1,0 +1,7 @@
+{
+  "revision": "0358a0844977f6fb083eaa06ac084788c9f0b79e",
+
+  "notes": [
+    {"path":"docs/plans/memory-and-sources.md","note":"The page cites knowledge-index.routes.test.ts as evidence for pinned and ordinary search over the same SQLite index. This PR's test diff only adds code 'no_embedding_provider' assertions to the no-embedder cases; the pinned-search tests are untouched.","inputs":["docs/plans/memory-and-sources.md","src-server/routes/knowledge/__tests__/knowledge-index.routes.test.ts"]}
+  ]
+}

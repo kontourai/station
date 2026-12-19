@@ -15,6 +15,12 @@ Settings row from the [command palette](../guides/keyboard-shortcuts.md#command-
 | Browser & devices | **Advanced** | On this Station, per Project for the Browser rows |
 | Device hosts | **Advanced** | On this Station |
 
+When Station can't load its settings, for example when you open the app
+offline, the settings saved on this device stay usable: Appearance, Chat,
+Keyboard shortcuts and Developer tools keep working. Where a page holds
+settings saved on the Station, it says they couldn't load and offers
+**Retry**.
+
 Search for **quiet hours** to set a delivery window, or **text size** to
 adjust it in place. In Chat and Appearance, search shows only matching
 controls. If the only match needs a different device, Settings tells you
@@ -820,7 +826,11 @@ With **Hide warnings until they change** enabled, choose **Hide until it
 changes** on a supported warning. For example, you can hide a stale checkout
 warning while you work. The warning returns when Station observes a change
 in the checkout. When you hide an allowance warning, the last reading stays
-labeled if Station has one.
+labeled if Station has one. A hidden Chats refresh warning returns when a
+different list fails or the failed list's last answer changes; refreshing the
+other lists leaves it hidden. A hidden remote work or model list warning
+returns when its failure, environments or models change. Remote work you aren't
+allowed to read keeps its access steps and can't be hidden.
 
 Station saves the choice on this device for the signed-in person and Station.
 Each device grant has its own hidden choices. Changing its granted scopes

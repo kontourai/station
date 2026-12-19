@@ -44,15 +44,6 @@
   white-space: nowrap;
 }
 
-.app-toolbar__palette-entry-chord {
-  flex: 0 0 auto;
-  padding: 0 var(--k-space-1);
-  border: 1px solid var(--k-line);
-  border-radius: var(--k-radius-sm);
-  font-family: var(--k-font-mono);
-  font-size: var(--k-text-sm);
-}
-
 /* On a divided toolbar the search glyph fits with the connection actions. */
 [data-fold-posture="folded"][data-fold-axis="vertical"]
   .app-toolbar__palette-entry:not(.app-toolbar__palette-entry--compact) {

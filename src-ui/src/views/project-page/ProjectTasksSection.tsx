@@ -43,6 +43,7 @@ import {
 } from '../../components/refresh/ListRefresh';
 import {
   describeReadFailure,
+  describeWriteFailure,
   Empty,
   ErrorState,
   READ_FAILURE_FALLBACK,
@@ -188,7 +189,7 @@ function taskDispatchErrorMessage(
   worktree: ReturnType<typeof taskWorktreeDispatchFailure>,
 ): string {
   if (worktree) return worktree.message;
-  const detail = describeReadFailure(error);
+  const detail = describeWriteFailure(error, 'start the Task');
   return detail === READ_FAILURE_FALLBACK ? 'Couldn’t start the Task.' : detail;
 }
 
@@ -452,7 +453,7 @@ export function ProjectTasksSection({
         });
       } catch (error) {
         setStarterLaunchProblem('unavailable');
-        setStarterLaunchReason(describeReadFailure(error));
+        setStarterLaunchReason(describeWriteFailure(error, 'start the Task'));
         return;
       }
       if (launched.state !== 'started') {
@@ -631,7 +632,7 @@ export function ProjectTasksSection({
             toastStore.show(guidance);
           } else {
             toastStore.show(
-              `Couldn’t mark the Task done. ${describeReadFailure(error)}`,
+              `Couldn’t mark the Task done. ${describeWriteFailure(error, 'mark the Task done')}`,
             );
           }
         } finally {
@@ -676,7 +677,7 @@ export function ProjectTasksSection({
         },
       });
     } catch (error) {
-      setStartFromWorkItemError(describeReadFailure(error));
+      setStartFromWorkItemError(describeWriteFailure(error, 'start the Task'));
       return;
     }
     // The item's open Task is in another Project: say so here, and stay on

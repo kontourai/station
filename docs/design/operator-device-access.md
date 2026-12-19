@@ -1000,7 +1000,7 @@ record was updated later; these were already owner decisions.
 | # | Change |
 |---|---|
 | D4 | Absolute limit changed to **12 hours**; idle stays **15 minutes without operator activity**. Every privileged action still requires fresh passkey step-up, with no window. Automatic/background refreshes validate expiry but do not extend idle time. |
-| D5 | One host confirmation admits up to two enrollments within five minutes. **Not yet implemented:** S2b consumes confirmation after one passkey; tracked in [#4100](https://github.com/kontourai/station/issues/4100). An operator may still hold several passkeys. |
+| D5 | One host confirmation admits up to two enrollments within five minutes, each with its own single-use challenge; the request is consumed after the second ([#4100](https://github.com/kontourai/station/issues/4100)). An operator may still hold several passkeys. |
 
 The owner clarified the S3 read boundary: the host-scoped
 `__Host-station-operator` cookie can reach the app origin on the same hostname.

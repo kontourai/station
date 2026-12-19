@@ -59,6 +59,16 @@ Before promotion, verify busy and idle turns, cancellation, policy refusal, offl
 signed builds across supported desktop platforms. See the
 [managed host guide](desktop-build.md#app-only-host-download-preview).
 
+**Desktop input activity (preview)** is owned by the desktop maintainers.
+Review by 2027-03-17. It starts off. A supporting app such as Meeting Notes
+can offer **Watch for meetings** in Capture. Each session requires confirmation
+in the main Station window. The [native adapter](../design/native-capabilities.md#desktop-input-activity)
+checks input activity about every two seconds while watching, including when
+the user leaves the pane. Turning off the switch, unloading the app, changing
+Station or quitting ends the watch. No background service is installed. Before
+promotion, verify consent, revocation, missed and false reminders, notification
+delivery and resource use on signed macOS, Windows and Linux builds.
+
 ## Bind the real consumer
 
 The [registry](../../src-server/services/feature-previews/feature-preview-registry.ts)

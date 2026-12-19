@@ -490,6 +490,118 @@ describe('DiscordGatewayService', () => {
     expect(service.getGatewayStatus().state).not.toBe('connected');
   });
 
+  function reconnectingGateway(options: {
+    reconnectDelayMs: number;
+    maxReconnectDelayMs?: number;
+    random: () => number;
+  }) {
+    const directory = home();
+    new DiscordGatewayConfigurationStore(directory).write(
+      configuration({ enabled: true, token: 'test-token' }),
+    );
+    const sockets: FakeSocket[] = [];
+    const service = new DiscordGatewayService({
+      homeDir: directory,
+      logger: silentLogger,
+      ...options,
+      socketFactory: () => {
+        const socket = new FakeSocket();
+        sockets.push(socket);
+        return socket;
+      },
+    });
+    return { service, sockets };
+  }
+
+  test.each([4004, 4010, 4011, 4012, 4013, 4014])(
+    'stops reconnecting and reports why after fatal close code %i',
+    async (code) => {
+      vi.useFakeTimers();
+      const { service, sockets } = reconnectingGateway({
+        reconnectDelayMs: 5,
+        random: () => 1,
+      });
+      service.start();
+      sockets[0].emit('close', code);
+      await vi.advanceTimersByTimeAsync(10 * 60_000);
+
+      expect(sockets).toHaveLength(1);
+      expect(service.getGatewayStatus()).toEqual({
+        state: 'failed',
+        reason: expect.stringContaining(
+          `Discord closed the gateway with code ${code}`,
+        ),
+      });
+      expect(service.getGatewayStatus().reason).toContain(
+        'Station stopped reconnecting',
+      );
+      expect(silentLogger.warn).toHaveBeenCalledWith(
+        expect.stringContaining(`fatal code ${code}`),
+      );
+
+      // An explicit restart is the operator's retry; it clears the fatal state.
+      await service.stop();
+      service.start();
+      expect(sockets).toHaveLength(2);
+      expect(service.getGatewayStatus().reason).not.toContain(
+        'stopped reconnecting',
+      );
+      await service.stop();
+    },
+  );
+
+  test('backs off exponentially up to the cap on retryable closes and resets after READY', async () => {
+    vi.useFakeTimers();
+    const { service, sockets } = reconnectingGateway({
+      reconnectDelayMs: 100,
+      maxReconnectDelayMs: 400,
+      random: () => 1,
+    });
+    service.start();
+
+    // Retryable close codes (abnormal closure, Discord's unknown error) keep
+    // reconnecting, each wait twice the last until the cap.
+    const expectedDelays = [100, 200, 400, 400];
+    for (const [index, delay] of expectedDelays.entries()) {
+      sockets[index].emit('close', index % 2 === 0 ? 1006 : 4000);
+      await vi.advanceTimersByTimeAsync(delay - 1);
+      expect(sockets).toHaveLength(index + 1);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(sockets).toHaveLength(index + 2);
+    }
+
+    sockets[4].emit(
+      'message',
+      JSON.stringify({ op: 0, t: 'READY', d: { session_id: 'gateway-a' } }),
+    );
+    expect(service.getGatewayStatus()).toMatchObject({ state: 'connected' });
+    sockets[4].emit('close', 1006);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(sockets).toHaveLength(6);
+    await service.stop();
+  });
+
+  test('jitters each reconnect wait between half and all of its backoff step', async () => {
+    vi.useFakeTimers();
+    const { service, sockets } = reconnectingGateway({
+      reconnectDelayMs: 100,
+      maxReconnectDelayMs: 400,
+      random: () => 0,
+    });
+    service.start();
+    sockets[0].emit('close', 1006);
+    await vi.advanceTimersByTimeAsync(49);
+    expect(sockets).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(sockets).toHaveLength(2);
+    sockets[1].emit('close', 1006);
+    await vi.advanceTimersByTimeAsync(99);
+    expect(sockets).toHaveLength(2);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(sockets).toHaveLength(3);
+    await service.stop();
+  });
+
   test('starts only mapped, granted channel-bound turns and records the real dispatch handle for relay', async () => {
     const directory = home();
     new DiscordGatewayConfigurationStore(directory).write(

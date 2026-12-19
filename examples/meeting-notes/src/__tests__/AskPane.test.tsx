@@ -142,10 +142,12 @@ describe('AskPane', () => {
   });
 
   test('renders an honest NO_EMBEDDER error state with a fix affordance', async () => {
+    // #5915: identified by the refusal's stable code, whatever its words.
     searchImpl.mockRejectedValue(
-      new Error(
-        'No embedding provider connection is configured — enable one before rebuilding or migrating the knowledge index',
-      ),
+      Object.assign(new Error('No search model is ready.'), {
+        status: 400,
+        code: 'no_embedding_provider',
+      }),
     );
 
     renderAskPane();
@@ -162,6 +164,25 @@ describe('AskPane', () => {
 
     fireEvent.click(screen.getByTestId('mn-ask-configure-embedder'));
     expect(navigateMock).toHaveBeenCalledWith('/connections/models');
+  });
+
+  test('a refusal without the no_embedding_provider code is a plain search failure, whatever its words', async () => {
+    searchImpl.mockRejectedValue(
+      Object.assign(
+        new Error('No embedding provider connection is configured'),
+        { status: 400, code: 'invalid_query' },
+      ),
+    );
+
+    renderAskPane();
+
+    fireEvent.change(screen.getByTestId('mn-ask-query'), {
+      target: { value: 'anything' },
+    });
+    fireEvent.click(screen.getByTestId('mn-ask-submit'));
+
+    await waitFor(() => expect(screen.getByText('Search failed')).toBeTruthy());
+    expect(screen.queryByText('No embedding model configured')).toBeNull();
   });
 
   test('renders an honest empty state when a query has zero matching excerpts', async () => {

@@ -327,6 +327,36 @@ grant results retain the existing exact-grant retirement/quarantine path.
 Compilation and focused host tests do not establish installed iOS delivery,
 mobile storage behavior or a completed collaborator journey.
 
+## Desktop input activity
+
+The optional `audio-input-activity` report entry advertises `permission-required`
+when the host can query local metadata. Missing entries disable the SDK feature.
+The [desktop activation adapter](../../src-ui/src/platform/native/tauriPluginActivation.ts)
+supplies the ports only to locally installed in-process bundles. Web, mobile,
+remote profiles, frames and drafts receive no activity port. In-process code
+shares the main window's trust domain. The native dialog therefore names Station
+and loaded apps together. An asserted plugin ID cannot isolate that code.
+
+The [native command](../../src-desktop/src/audio_activity.rs) checks the main
+window and requires an affirmative dialog for each new watch. The opaque grant
+expires after 90 seconds without a sample. The [SDK adapter](../../src-ui/src/platform/native/audioActivity.ts)
+requests a snapshot about every two seconds, releases the grant on cancellation
+and forwards only browser and communication input flags. It opens no audio
+stream and sends no device, process, tab or meeting identifiers to the plugin.
+Recording and device notifications require their own choices.
+
+- [macOS](../../src-desktop/src/audio_activity/macos.rs) uses Core Audio process
+  input activity where that property exists.
+- [Windows](../../src-desktop/src/audio_activity/windows.rs) reads active shared
+  capture sessions. Unattributed and shared WebView processes are omitted.
+- [Linux](../../src-desktop/src/audio_activity/linux.rs) checks the user's local
+  [PipeWire graph](../../src-desktop/src/audio_activity/linux/pipewire.rs) with
+  `/usr/bin/pw-dump` or uses `/usr/bin/pactl` with JSON support on PulseAudio.
+  Only running device sources count. Filtered or virtual inputs can be missed.
+
+The flags are hints. App names can be spoofed, unknown apps are ignored and
+muting can interrupt the signal. No access decision may depend on this data.
+
 ## Least privilege and threat boundary
 
 `src-desktop/capabilities/default.json` grants the typed event bridge plus the

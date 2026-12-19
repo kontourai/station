@@ -3,11 +3,12 @@ import type {
   OrchestrationSessionSummary,
   TaskRecord,
 } from '@kontourai/station-sdk';
-import { describe, expect, test } from 'vitest';
+import { beforeAll, describe, expect, test } from 'vitest';
 import { inboxRowChips } from '../components/inbox-row/inbox-row-chips';
 import { createDefaultChatState } from '../contexts/active-chats-state';
 import { buildOutgoingUserMessage } from '../hooks/useActiveChatSessions.helpers';
 import { orchestrationLifecycleLabel } from '../utils/session-state';
+import { loadHomeTaskStatus } from '../views/home/home-task-status-loader';
 import {
   buildActiveChatTaskItems,
   buildHomeWorkItems,
@@ -16,6 +17,13 @@ import {
   type HomeWorkItem,
 } from '../views/home/home-view-model';
 import { buildWorkFacts } from '../views/home/work-facts';
+
+// Durable Tasks are worded by a derivation Home loads once Tasks arrive
+// (`home-task-status-loader.test.tsx` covers that wait); these tests read
+// the loaded wording.
+beforeAll(async () => {
+  await loadHomeTaskStatus();
+});
 
 describe('buildHomeWorkItems', () => {
   test.each([false, true])(
@@ -860,7 +868,8 @@ describe('buildHomeWorkItems', () => {
         id: 'task-1',
         kind: 'task',
         title: 'Persisted Task',
-        kindLabel: 'Task · In progress',
+        // The Tasks board's word for a Task whose run finished (#5057).
+        kindLabel: 'Task · Agent finished',
         projectLabel: 'project-alpha',
         agentLabel: 'Task',
         modelLabel: 'Model unavailable',

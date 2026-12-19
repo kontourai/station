@@ -7,6 +7,10 @@ import {
 import { useState } from 'react';
 import { Button } from '../components/Button';
 import { ErrorState } from '../components/state';
+import {
+  useNavigation,
+  useNavigationActions,
+} from '../contexts/NavigationContext';
 import { SDKAdapter } from '../core/SDKAdapter';
 import { LayoutRenderer } from '../layouts';
 import { describeStationFailure } from '../utils/stationFailure';
@@ -27,7 +31,9 @@ export function PersonalBoardView({ boardSlug }: { boardSlug: string }) {
   } = usePersonalLayoutQuery(boardSlug);
   const [refreshKey, setRefreshKey] = useState(0);
   const [authoring, setAuthoring] = useState(false);
-  const [activeTabId, setActiveTabId] = useState<string | undefined>();
+  const activeTabId = useNavigation((state) => state.activeTab);
+  const { updateParams } = useNavigationActions();
+  const setActiveTabId = (tab: string) => updateParams({ tab });
 
   const layout = layoutWorkspaceShape(board, {
     annotateAgentRef: (item) => item,

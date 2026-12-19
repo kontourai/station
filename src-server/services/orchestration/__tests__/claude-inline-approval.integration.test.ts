@@ -21,6 +21,7 @@ import {
 import { toolRequestSessionGrantFromPayload } from '@kontourai/station-shared/tool-request-preview';
 import { Hono } from 'hono';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { createDiagnosticsRoutes } from '../../../routes/system/diagnostics.js';
 import { createChildDelegationContext } from '../../../runtime/agents/delegation.js';
 import {
@@ -1109,5 +1110,176 @@ describe('#2316 inline approval card → Claude adapter', () => {
         false,
       );
     }
+  });
+});
+
+/**
+ * #4057: on a stamped Claude turn the execution coordinator credits an event
+ * to the turn only when it names the send's invocation. A permission wait,
+ * its answer, and the turn's tool and content events carry it, so the
+ * turn-stall watch pauses for the person and counts the turn's progress.
+ */
+describe('#4057 Claude turn events reach the turn-stall watch', () => {
+  const STALL_WINDOW_MS = 100;
+  // Registered first, so its removal runs after the store closes below.
+  const makeTempDir = trackTempDirs();
+  let eventStore: EventStore;
+  let adapter: ClaudeAdapter;
+
+  function liveQuery() {
+    const pending: unknown[] = [];
+    let wake: (() => void) | undefined;
+    let closed = false;
+    return {
+      push(message: unknown) {
+        pending.push(message);
+        wake?.();
+      },
+      async *[Symbol.asyncIterator]() {
+        for (;;) {
+          while (pending.length === 0) {
+            if (closed) return;
+            await new Promise<void>((resolve) => {
+              wake = resolve;
+            });
+          }
+          yield pending.shift();
+        }
+      },
+      interrupt: vi.fn().mockResolvedValue(undefined),
+      supportedModels: vi.fn().mockResolvedValue([]),
+      close: vi.fn(() => {
+        closed = true;
+        wake?.();
+      }),
+      setModel: vi.fn().mockResolvedValue(undefined),
+      setPermissionMode: vi.fn().mockResolvedValue(undefined),
+      applyFlagSettings: vi.fn().mockResolvedValue(undefined),
+    };
+  }
+
+  beforeEach(() => {
+    eventStore = new EventStore(
+      join(makeTempDir('claude-turn-stall-'), 'orchestration.sqlite'),
+    );
+    adapter = new ClaudeAdapter();
+  });
+
+  afterEach(async () => {
+    await adapter.stopSession('claude-stall').catch(() => undefined);
+    mockQuery.mockReset();
+    eventStore.close();
+  });
+
+  test('a permission wait past the window is not a stall; the turn is watched again once answered, and its tool progress counts', async () => {
+    const query = liveQuery();
+    mockQuery.mockReturnValue(query);
+    const service = new OrchestrationService({
+      adapterRegistry: {
+        register() {},
+        get: (provider) => (provider === 'claude' ? adapter : undefined),
+        list: () => [adapter],
+      },
+      eventBus: new EventBus(),
+      eventStore,
+      loadAgentExecutionConfig: async () => ({
+        turnStallWindowMs: STALL_WINDOW_MS,
+      }),
+      logger: { debug: vi.fn(), warn: vi.fn() },
+    });
+    const threadId = 'claude-stall';
+    await service.dispatch(
+      {
+        type: 'startSession',
+        input: {
+          threadId,
+          provider: 'claude',
+          agent: { slug: 'stall-agent' },
+          metadata: { agentSlug: 'stall-agent' },
+        },
+      },
+      { userId: 'owner-user' },
+    );
+    const persisted = () =>
+      eventStore.listEvents(threadId).map(({ payload }) => payload);
+    const silence = async () =>
+      (
+        await service.listSessionReadModel(INTERNAL_SESSION_READ_SCOPE, {
+          purpose: 'session-list',
+        })
+      ).find((session) => session.threadId === threadId)?.turnProgress
+        ?.progressSilence;
+    const pastWindow = () =>
+      new Promise((resolve) => setTimeout(resolve, STALL_WINDOW_MS * 3));
+
+    await service.dispatch({
+      type: 'sendTurn',
+      input: { threadId, input: 'list the files' },
+    });
+    const started = await eventually(() =>
+      persisted().find((event) => event.method === 'turn.started'),
+    );
+    expect(started.invocationId).toEqual(expect.any(String));
+    const own = { turnId: started.turnId, invocationId: started.invocationId };
+
+    const canUseTool = sessionCanUseTool();
+    if (typeof canUseTool !== 'function')
+      throw new Error('the Claude adapter did not hand the SDK canUseTool');
+    const permission = canUseTool(
+      'Bash',
+      { command: 'ls' },
+      {
+        signal: new AbortController().signal,
+        toolUseID: 'toolu-stall-1',
+        suggestions: [],
+      },
+    );
+    const opened = await eventually(() =>
+      persisted().find((event) => event.method === 'request.opened'),
+    );
+    if (opened.method !== 'request.opened') throw new Error('unreachable');
+
+    // A person takes longer than the window to answer: not a stall.
+    await pastWindow();
+    expect(await silence()).toBeUndefined();
+    expect(opened).toMatchObject(own);
+
+    await service.dispatch({
+      type: 'respondToRequest',
+      threadId,
+      requestId: opened.requestId,
+      expectedRequestEventId: opened.eventId,
+      decision: 'accept',
+    });
+    await expect(permission).resolves.toMatchObject({ behavior: 'allow' });
+    expect(
+      await eventually(() =>
+        persisted().find((event) => event.method === 'request.resolved'),
+      ),
+    ).toMatchObject({ requestId: opened.requestId, ...own });
+
+    // Answered, the turn is watched again: a silent window is observed.
+    await pastWindow();
+    expect(await silence()).toBeDefined();
+
+    // The turn's tool progress names its send and counts as progress.
+    query.push({
+      type: 'tool_progress',
+      tool_use_id: 'toolu-stall-1',
+      tool_name: 'Bash',
+      parent_tool_use_id: null,
+      elapsed_time_seconds: 1,
+      uuid: 'progress-1',
+      session_id: 'native-session',
+    });
+    expect(
+      await eventually(() =>
+        persisted().find((event) => event.method === 'tool.progress'),
+      ),
+    ).toMatchObject(own);
+    const deadline = Date.now() + 5000;
+    while ((await silence()) !== undefined && Date.now() < deadline)
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(await silence()).toBeUndefined();
   });
 });

@@ -10,6 +10,7 @@ import {
   type ChatDockInboxPanelProps,
 } from './ChatDockInboxPanel';
 import './ChatsSplit.css';
+import { Keycap } from '../Keycap';
 
 export function ChatsSplit(props: ChatDockInboxPanelProps) {
   const [open, setOpen] = useState(true);
@@ -98,17 +99,17 @@ export function ChatsSplit(props: ChatDockInboxPanelProps) {
           <>
             {previous && previous !== 'Not set' && (
               <span>
-                <kbd>{previous}</kbd> Previous chat
+                <Keycap>{previous}</Keycap> Previous chat
               </span>
             )}
             {next && next !== 'Not set' && (
               <span>
-                <kbd>{next}</kbd> Next chat
+                <Keycap>{next}</Keycap> Next chat
               </span>
             )}
             {needsYou && needsYou !== 'Not set' && (
               <span>
-                <kbd>{needsYou}</kbd> Next that needs you
+                <Keycap>{needsYou}</Keycap> Next that needs you
               </span>
             )}
           </>
@@ -122,7 +123,7 @@ export function ChatsSplit(props: ChatDockInboxPanelProps) {
         >
           {showKeys && shortcut && shortcut !== 'Not set' && (
             <>
-              <kbd>{shortcut}</kbd>{' '}
+              <Keycap>{shortcut}</Keycap>{' '}
             </>
           )}
           {open ? 'Hide chats' : 'Show chats'}

@@ -1,0 +1,13 @@
+{
+  "revision": "aeeb5486ce165a5bc2cbb2143ba60c3837273d37",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"#5047: canonicalHome is iterative and fails with a bounded, path-free error when no ancestor exists. Checked citing pages (module map, agent-runtime context, contracts, session API): binding derivation and privacy claims still hold.","inputs":["src-server/providers/adapters/native-resume-binding.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"#5047: canonicalHome is iterative and fails with a bounded, path-free error when no ancestor exists. Checked citing pages (module map, agent-runtime context, contracts, session API): binding derivation and privacy claims still hold.","inputs":["src-server/providers/adapters/native-resume-binding.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"#5047: canonicalHome is iterative and fails with a bounded, path-free error when no ancestor exists. Checked citing pages (module map, agent-runtime context, contracts, session API): binding derivation and privacy claims still hold.","inputs":["src-server/providers/adapters/native-resume-binding.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"#5047: canonicalHome is iterative and fails with a bounded, path-free error when no ancestor exists. Checked citing pages (module map, agent-runtime context, contracts, session API): binding derivation and privacy claims still hold.","inputs":["src-server/providers/adapters/native-resume-binding.ts"]}
+  ]
+}

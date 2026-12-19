@@ -362,7 +362,25 @@ type PendingRequest = {
   /** #3390: the form an `AskUserQuestion` opened, answered with content. */
   inputRequest?: InputRequestForm;
   eventId: string;
+  /**
+   * #4057: the stamped send's turn the request opened in, when it names one.
+   * Its `request.resolved` keeps it, so the execution coordinator credits
+   * the resolution to that turn and the stall watch resumes it.
+   */
+  origin?: { turnId: string; invocationId: string };
 };
+
+/** #4057: the stamped send running `turnId`, when Station's send opened it. */
+function claudeTurnOrigin(
+  record: Pick<ClaudeSessionRecord, 'sdkTurns'>,
+  turnId: string,
+): { turnId: string; invocationId: string } | undefined {
+  const running = record.sdkTurns?.running;
+  const invocationId = running?.startEvent?.invocationId;
+  return running?.turnId === turnId && invocationId !== undefined
+    ? { turnId, invocationId }
+    : undefined;
+}
 
 type ClaudeAgentSdk = typeof import('@anthropic-ai/claude-agent-sdk');
 let claudeAgentSdk: Promise<ClaudeAgentSdk> | undefined;
@@ -3857,6 +3875,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
       provider: this.provider,
       threadId,
       createdAt: new Date().toISOString(),
+      ...pending.origin,
       requestId,
       method: 'request.resolved',
       status: 'cancelled',
@@ -4253,6 +4272,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
       provider: this.provider,
       threadId,
       createdAt: new Date().toISOString(),
+      ...pending.origin,
       requestId,
       method: 'request.resolved',
       status:
@@ -5640,19 +5660,26 @@ export class ClaudeAdapter implements ProviderAdapterShape {
         }
         const requestId = crypto.randomUUID();
         const eventId = crypto.randomUUID();
+        // #3071: names the turn only for a request the turn ITSELF is
+        // waiting on (the main thread's). A turn's abort settles the
+        // requests that name it, for every reader of the log. A subagent's
+        // request names no turn: a background subagent can outlive the
+        // turn, a stop included, so the turn's abort must not close it.
+        const requestTurnId =
+          !options.agentID && record.activeTurnId
+            ? record.activeTurnId
+            : undefined;
+        // #4057: and the send's invocation with it (as `publish` stamps).
+        const origin =
+          requestTurnId === undefined
+            ? undefined
+            : claudeTurnOrigin(record, requestTurnId);
         this.publish({
           eventId,
           provider: this.provider,
           threadId: input.threadId,
           createdAt: new Date().toISOString(),
-          // #3071: names the turn only for a request the turn ITSELF is
-          // waiting on (the main thread's). A turn's abort settles the
-          // requests that name it, for every reader of the log. A subagent's
-          // request names no turn: a background subagent can outlive the
-          // turn, a stop included, so the turn's abort must not close it.
-          ...(!options.agentID && record.activeTurnId
-            ? { turnId: record.activeTurnId }
-            : {}),
+          ...(requestTurnId !== undefined ? { turnId: requestTurnId } : {}),
           requestId,
           method: 'request.opened',
           requestType: 'approval',
@@ -5716,6 +5743,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
             ...(ruleGrant ? { ruleGrant } : {}),
             eventId,
             ...(inputRequest ? { inputRequest } : {}),
+            ...(origin ? { origin } : {}),
           });
           // #2316: the SDK aborts this callback when the call it gates is
           // abandoned; the request is then settled, never left answerable.
@@ -6383,13 +6411,31 @@ export class ClaudeAdapter implements ProviderAdapterShape {
     });
   }
 
-  private publish(event: CanonicalRuntimeEvent): void {
+  private publish(incoming: CanonicalRuntimeEvent): void {
+    const event = this.stampTurnOrigin(incoming);
     if (event.method === 'session.exited')
       this.options.revokeStationControlCallerToken?.(event.threadId);
     // chat-host-images: which launch this exit ends, taken now (see
     // `stampLaunchExit`).
     stampLaunchExit(event);
     this.events.push(event);
+  }
+
+  /**
+   * #4057: an event that names the turn a stamped send opened carries that
+   * send's invocation, as the other adapters' origin spread does. The
+   * execution coordinator credits an event to a stamped turn only when it
+   * names the invocation, so without it the turn's tool calls, content and
+   * permission waits are invisible to the turn-stall watch. An event naming
+   * another turn (a tool call that outlived its turn) or no turn is left as
+   * it is, so it is never credited to the running send.
+   */
+  private stampTurnOrigin(event: CanonicalRuntimeEvent): CanonicalRuntimeEvent {
+    if (event.invocationId !== undefined || event.turnId === undefined)
+      return event;
+    const record = this.sessions.get(event.threadId);
+    const origin = record && claudeTurnOrigin(record, event.turnId);
+    return origin ? { ...event, invocationId: origin.invocationId } : event;
   }
 
   private requireSession(threadId: string): ClaudeSessionRecord {
