@@ -1,0 +1,7 @@
+{
+  "revision": "0358a0844977f6fb083eaa06ac084788c9f0b79e",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"The inbox-swipe.browser.test.tsx change only aligns the Task fixture with how the dock derives Task status wording and changes no product behavior. The Task Inbox actions text (View questions, Reply, Snooze, Mark reviewed, swipe on phone) is unaffected.","inputs":["docs/user/getting-started.md","src-ui/src/__tests__/inbox-swipe.browser.test.tsx"]}
+  ]
+}

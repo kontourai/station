@@ -1,0 +1,7 @@
+{
+  "revision": "0358a0844977f6fb083eaa06ac084788c9f0b79e",
+
+  "notes": [
+    {"path":"docs/architecture/modules/knowledge.md","note":"knowledge-index-routes.ts now adds code 'no_embedding_provider' to the three no-embedder 400 responses, and the route tests assert it; the page never describes that 400 body, and its search-route, rebuild and route-test claims still hold. runtime-service-bootstrap.ts only adds a saveNative registry port for engine connections, and runtime-routes.ts only moves security-audit logging into logRuntimeSecurityAudit, so the provider-construction and loopback Knowledge MCP admission claims are unchanged.","inputs":["docs/architecture/modules/knowledge.md","src-server/runtime/routes/runtime-routes.ts","src-server/runtime/bootstrap/runtime-service-bootstrap.ts","src-server/routes/knowledge/knowledge-index-routes.ts","src-server/routes/knowledge/__tests__/knowledge-index.routes.test.ts"]}
+  ]
+}

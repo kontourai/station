@@ -5,6 +5,7 @@ import {
 import { KERNEL_RESERVED_SHORTCUTS } from '../../contexts/kernelReservedShortcuts';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { SearchGlyph } from '../icons/Glyph';
+import { Keycap } from '../Keycap';
 
 const LABEL = 'Search or run a command';
 
@@ -59,11 +60,13 @@ export function CommandPaletteEntry() {
         <span className="app-toolbar__palette-entry-label">{LABEL}</span>
       )}
       {chord && ' '}
-      {chord && <kbd className="app-toolbar__palette-entry-chord">{chord}</kbd>}
+      {chord && (
+        <Keycap className="app-toolbar__palette-entry-chord">{chord}</Keycap>
+      )}
       {pendingChord && (
-        <kbd className="app-toolbar__palette-entry-chord app-toolbar__palette-entry-chord--pending">
+        <Keycap className="app-toolbar__palette-entry-chord app-toolbar__palette-entry-chord--pending">
           {pendingChord}
-        </kbd>
+        </Keycap>
       )}
     </button>
   );

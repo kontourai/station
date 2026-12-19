@@ -831,6 +831,77 @@ describe('registry-backed enriched Agent routes', () => {
     expect(codex.toolsConfig).toBeUndefined();
   });
 
+  test('an engine the managed policy disallows, with no Agent of its own, is refused with the policy sentence, not the enable hint (#6095)', async () => {
+    const { installManagedEngineLimits } = await import(
+      '../../../security/managed-engine-limits.js'
+    );
+    const { parseManagedPolicyDocument, summarizeManagedPolicy } = await import(
+      '@kontourai/station-contracts/managed-policy'
+    );
+    const parsed = parseManagedPolicyDocument({
+      schemaVersion: 1,
+      organization: 'Acme',
+      limits: { engines: { allowed: ['claude', 'station-agent'] } },
+    });
+    if (!parsed.ok) throw new Error(JSON.stringify(parsed.problems));
+    installManagedEngineLimits({
+      document: parsed.document,
+      summary: summarizeManagedPolicy(parsed.document),
+    });
+    try {
+      // The connection inspector reads a disallowed engine as turned off.
+      const { app } = setup({
+        getRuntimeConnections: vi.fn().mockResolvedValue([
+          {
+            id: 'codex',
+            type: 'codex',
+            name: 'Codex',
+            status: 'ready',
+            enabled: false,
+            engineId: 'codex',
+          },
+        ]),
+      });
+      const body = await json(await app.request('/'));
+      const codex = body.data.find((agent: any) => agent.slug === 'codex');
+      expect(codex).toMatchObject({
+        available: false,
+        unavailableFix: { kind: 'policy', target: 'codex' },
+      });
+      expect(codex.unavailableReason).toContain(
+        "Acme's policy manages which engines run on this computer: codex is not allowed",
+      );
+      expect(codex.unavailableReason).not.toMatch(/Enable this engine/);
+      expect(codex.enable).toBeUndefined();
+    } finally {
+      installManagedEngineLimits(null);
+    }
+  });
+
+  test('control: an engine the person turned off, with no Agent of its own, keeps the authored-Agent reason', async () => {
+    const { app } = setup({
+      getRuntimeConnections: vi.fn().mockResolvedValue([
+        {
+          id: 'codex',
+          type: 'codex',
+          name: 'Codex',
+          status: 'ready',
+          enabled: false,
+          engineId: 'codex',
+        },
+      ]),
+    });
+    const body = await json(await app.request('/'));
+    const codex = body.data.find((agent: any) => agent.slug === 'codex');
+    expect(codex).toMatchObject({
+      available: false,
+      unavailableFix: { kind: 'engine-disabled', target: 'codex' },
+    });
+    expect(codex.unavailableReason).toMatch(
+      /no authored Agent definition.*creating an Agent/i,
+    );
+  });
+
   test('withholds the enable signal when the alias has no bound engine connection (#3027)', async () => {
     // `enable` promises a concrete connection to bind the created Agent to;
     // with the connection gone from the runtime inventory there is nothing

@@ -1,0 +1,7 @@
+{
+  "revision": "0358a0844977f6fb083eaa06ac084788c9f0b79e",
+
+  "notes": [
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"service.ts only expands the stale-manifest reinstall refusal with the unit's --port/--ui-port/--host/--allowed-origin flags, which the StationInstanceReconciler section does not describe. claude-adapter.ts stamps the turn invocationId on events, codex-adapter-transport.ts settles pending approvals at unexpected teardown, index.ts moves StationRuntime construction inside the startup-failure try, and runtime-routes.ts refactors audit logging; none contradicts the workload-notice delivery, startup or lock claims.","inputs":["docs/architecture/modules/runtime-and-infra.md","src-server/runtime/routes/runtime-routes.ts","src-server/providers/adapters/claude-adapter.ts","src-server/providers/adapters/codex-adapter-transport.ts","src-server/index.ts","packages/cli/src/commands/service.ts"]}
+  ]
+}

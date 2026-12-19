@@ -3,8 +3,17 @@
  */
 
 import { act, renderHook } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { TERMINAL_LINGER_MS } from '../views/home/home-lane-model';
+import { loadHomeTaskStatus } from '../views/home/home-task-status-loader';
 import {
   buildHomeWorkItems,
   type HomeWorkItem,
@@ -35,6 +44,13 @@ function liveOf<T extends HomeWorkItem>(lanes: {
 }): T[] {
   return [...lanes.needsYou, ...lanes.running, ...lanes.idle];
 }
+
+// Durable Tasks are worded by a derivation Home loads once Tasks arrive
+// (`home-task-status-loader.test.tsx` covers that wait); these tests read
+// the loaded wording.
+beforeAll(async () => {
+  await loadHomeTaskStatus();
+});
 
 describe('useHomeWorkLanes', () => {
   beforeEach(() => {

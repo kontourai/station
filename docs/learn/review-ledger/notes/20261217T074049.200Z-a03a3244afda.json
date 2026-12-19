@@ -1,0 +1,7 @@
+{
+  "revision": "aeeb5486ce165a5bc2cbb2143ba60c3837273d37",
+
+  "notes": [
+    {"path":"docs/design/approval-posture-server-ordered.md","note":"#4807: Seatbelt residuals now state that each hidden path is denied as named and resolved, kernel-tested against a link replaced by rename. Checked the bubblewrap section's matching claim and the seatbelt.ts implementation.","inputs":["docs/design/approval-posture-server-ordered.md"]}
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "revision": "d6e5007970bdca7b772a30d1f4658c75cf6c9753",
+
+  "notes": [
+    {"path":"docs/design/pane-relationships.md","note":"Checked the mobile sheet's forward focus swap change (it now leaves focus in an open aria-modal dialog that does not contain the sheet) against every citing page: none describes that focus move, and list/detail layout, headings, skeletons and breakpoints are unchanged.","inputs":["src-ui/src/components/SplitPaneLayout.tsx"]},
+
+    {"path":"docs/design/shell-skeletons.md","note":"Checked the mobile sheet's forward focus swap change (it now leaves focus in an open aria-modal dialog that does not contain the sheet) against every citing page: none describes that focus move, and list/detail layout, headings, skeletons and breakpoints are unchanged.","inputs":["src-ui/src/components/SplitPaneLayout.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the mobile sheet's forward focus swap change (it now leaves focus in an open aria-modal dialog that does not contain the sheet) against every citing page: none describes that focus move, and list/detail layout, headings, skeletons and breakpoints are unchanged.","inputs":["src-ui/src/components/SplitPaneLayout.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the mobile sheet's forward focus swap change (it now leaves focus in an open aria-modal dialog that does not contain the sheet) against every citing page: none describes that focus move, and list/detail layout, headings, skeletons and breakpoints are unchanged.","inputs":["src-ui/src/components/SplitPaneLayout.tsx"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"Checked the mobile sheet's forward focus swap change (it now leaves focus in an open aria-modal dialog that does not contain the sheet) against every citing page: none describes that focus move, and list/detail layout, headings, skeletons and breakpoints are unchanged.","inputs":["src-ui/src/components/SplitPaneLayout.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Checked the mobile sheet's forward focus swap change (it now leaves focus in an open aria-modal dialog that does not contain the sheet) against every citing page: none describes that focus move, and list/detail layout, headings, skeletons and breakpoints are unchanged.","inputs":["src-ui/src/components/SplitPaneLayout.tsx"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Checked the mobile sheet's forward focus swap change (it now leaves focus in an open aria-modal dialog that does not contain the sheet) against every citing page: none describes that focus move, and list/detail layout, headings, skeletons and breakpoints are unchanged.","inputs":["src-ui/src/components/SplitPaneLayout.tsx"]}
+  ]
+}

@@ -455,18 +455,72 @@ describe('System Routes', () => {
         codex: false,
         claude: false,
       });
-      expect(body.build).toEqual({
-        fullSha: '0123456789abcdef0123456789abcdef01234567',
-        shortSha: '0123456',
-        branch: 'e2e',
-        builtAt: '2026-01-01T00:00:00.000Z',
-        ageSeconds: 0,
-        instanceId: 'e2e',
-        bootId: '00000000-0000-4000-8000-000000000000',
-      });
+      // The readiness is the fixture, and the payload says so.
+      expect(body.readinessFixture).toBe('e2e');
     } finally {
       delete process.env.STATION_E2E_SYSTEM_STATUS_READY;
     }
+  });
+
+  describe('#156: /status and /identity describe the same Station in every mode', () => {
+    const IDENTITY_ENV = {
+      STATION_BUILD_SHA: 'abcdef0123456789abcdef0123456789abcdef01',
+      STATION_INSTANCE_ID: 'status-identity-agree',
+      STATION_BOOT_ID: '22222222-2222-4222-8222-222222222222',
+    };
+    const stubMode = (e2e: string | undefined) => {
+      vi.stubEnv('STATION_E2E_SYSTEM_STATUS_READY', e2e ?? '');
+      // No identity unless a case supplies one, whatever the host set.
+      for (const key of Object.keys(IDENTITY_ENV)) vi.stubEnv(key, '');
+    };
+    afterEach(() => {
+      vi.unstubAllEnvs();
+    });
+
+    test.each([
+      ['browser test mode', '1'],
+      ['ordinary mode', undefined],
+    ])(
+      '%s: the status build is the identity route’s build',
+      async (_mode, e2e) => {
+        stubMode(e2e);
+        for (const [key, value] of Object.entries(IDENTITY_ENV))
+          vi.stubEnv(key, value);
+        const app = createSystemRoutes(createMockDeps() as any, mockLogger);
+        const identityResponse = await app.request('/identity');
+        expect(identityResponse.status).toBe(200);
+        const identity = await json(identityResponse);
+        const status = await json(await app.request('/status'));
+        expect(status.build).toMatchObject({
+          fullSha: identity.sha,
+          instanceId: identity.instanceId,
+          bootId: identity.bootId,
+        });
+        if (e2e) expect(status.readinessFixture).toBe('e2e');
+        else expect(status).not.toHaveProperty('readinessFixture');
+      },
+    );
+
+    test.each([
+      ['browser test mode', '1'],
+      ['ordinary mode', undefined],
+    ])(
+      '%s: a missing identity stays missing on both routes',
+      async (_mode, e2e) => {
+        stubMode(e2e);
+        const app = createSystemRoutes(createMockDeps() as any, mockLogger);
+        const identityResponse = await app.request('/identity');
+        expect(identityResponse.status).toBe(503);
+        expect(await json(identityResponse)).toEqual({
+          ready: false,
+          status: 'identity_unavailable',
+        });
+        const status = await json(await app.request('/status'));
+        expect(status.build?.fullSha).toBeUndefined();
+        expect(status.build?.instanceId).toBeUndefined();
+        expect(status.build?.bootId).toBeUndefined();
+      },
+    );
   });
 
   test('GET /status reports the server endpoint identity the host supplies (#2551)', async () => {

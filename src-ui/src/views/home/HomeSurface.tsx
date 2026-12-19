@@ -245,6 +245,7 @@ export function HomeSurface({
       workHeld={model.workHeld}
       agents={model.agents}
       remoteReadError={model.remoteReadError}
+      remoteRead={model.remoteRead}
       remoteUnavailable={model.remoteUnavailable}
       remoteAuthenticationRequired={model.remoteAuthenticationRequired}
       onOpen={model.continueWork}

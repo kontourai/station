@@ -203,6 +203,7 @@ export function NotConnectedEngineDetail({
               connectionId={connection.id}
               engineName={connection.name}
               onSignedIn={() => onRepairingChange('recheck')}
+              pageLevel
             />
           </PageSection>
         </div>

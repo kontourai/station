@@ -1,0 +1,11 @@
+{
+  "revision": "d6e5007970bdca7b772a30d1f4658c75cf6c9753",
+
+  "notes": [
+    {"path":"docs/glossary.md","note":"The contracts reference gained one sentence naming pullRequestWording in the Compatibility section. Citing pages route to the reference and make no claim about that section's content.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The contracts reference gained one sentence naming pullRequestWording in the Compatibility section. Citing pages route to the reference and make no claim about that section's content.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"The contracts reference gained one sentence naming pullRequestWording in the Compatibility section. Citing pages route to the reference and make no claim about that section's content.","inputs":["docs/reference/contracts.md"]}
+  ]
+}

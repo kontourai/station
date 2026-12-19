@@ -2688,8 +2688,9 @@ describe('CommandPalette regrouped (navigation-22)', () => {
     await screen.findByRole('list', { name: 'Palette keys' });
     const keycaps = Array.from(document.querySelectorAll('kbd'));
     expect(keycaps.length).toBeGreaterThan(4);
+    // The palette's `command-palette__key` is the shared Keycap rule's alias.
     for (const keycap of keycaps) {
-      expect(keycap.className).toBe('command-palette__key');
+      expect(['keycap', 'command-palette__key']).toContain(keycap.className);
     }
   });
 

@@ -44,15 +44,6 @@
   white-space: nowrap;
 }
 
-.app-toolbar__palette-entry-chord {
-  flex: 0 0 auto;
-  padding: 0 var(--k-space-1);
-  border: 1px solid var(--k-line);
-  border-radius: var(--k-radius-sm);
-  font-family: var(--k-font-mono);
-  font-size: var(--k-text-sm);
-}
-
 /* Holds the keycap's width only: hidden from sight and from the
    accessibility tree, and the pill's name is its own aria-label. */
 .app-toolbar__palette-entry-chord--pending {

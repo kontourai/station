@@ -33,8 +33,9 @@ import {
   within,
 } from '@testing-library/react';
 import { createRef } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { snoozeChoices } from '../components/inbox-row/snooze-presets';
+import { loadHomeTaskStatus } from '../views/home/home-task-status-loader';
 
 vi.mock('../contexts/ProjectsContext', () => ({
   useProjects: () => ({ projects: [{ slug: 'alpha', name: 'Alpha' }] }),
@@ -195,6 +196,13 @@ function expectSharedRowAnatomy(root: ParentNode) {
   expect(root.querySelector('.inbox-row__word')?.textContent).toBe('Idle');
   expect(root.querySelector('.inbox-row__time')?.textContent).toBe('1m ago');
 }
+
+// Durable Tasks are worded by a derivation Home loads once Tasks arrive
+// (`home-task-status-loader.test.tsx` covers that wait); these tests read
+// the loaded wording.
+beforeAll(async () => {
+  await loadHomeTaskStatus();
+});
 
 describe('shared inbox rows render in both hosts (station#3312)', () => {
   it('retains the inbox search and list position while the conversation is shown', () => {
@@ -1755,7 +1763,8 @@ it.each([0, 1, 2])(
     expect(
       within(lane).getAllByRole('button', { name: 'Open task One outcome' }),
     ).toHaveLength(1);
-    expect(within(lane).getByText('In progress')).toBeTruthy();
+    // The Tasks board's word: the Task names no run of its own (#5057).
+    expect(within(lane).getByText('Not started')).toBeTruthy();
     if (count)
       expect(
         within(lane).getByRole('button', {

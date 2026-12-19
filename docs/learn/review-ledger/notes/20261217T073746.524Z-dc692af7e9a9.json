@@ -1,0 +1,17 @@
+{
+  "revision": "aeeb5486ce165a5bc2cbb2143ba60c3837273d37",
+
+  "notes": [
+    {"path":"docs/design/connections-onboarding.md","note":"#776: Codex's unexpected-teardown doors now publish request.resolved (cancelled) for open approvals, as stopSession does. Checked citing pages: the session API and CLI claims that a request is pending until request.resolved and that every opened request resolves remain accurate, now also on unexpected exit.","inputs":["src-server/providers/adapters/codex-adapter-transport.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"#776: Codex's unexpected-teardown doors now publish request.resolved (cancelled) for open approvals, as stopSession does. Checked citing pages: the session API and CLI claims that a request is pending until request.resolved and that every opened request resolves remain accurate, now also on unexpected exit.","inputs":["src-server/providers/adapters/codex-adapter-transport.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"#776: Codex's unexpected-teardown doors now publish request.resolved (cancelled) for open approvals, as stopSession does. Checked citing pages: the session API and CLI claims that a request is pending until request.resolved and that every opened request resolves remain accurate, now also on unexpected exit.","inputs":["src-server/providers/adapters/codex-adapter-transport.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"#776: Codex's unexpected-teardown doors now publish request.resolved (cancelled) for open approvals, as stopSession does. Checked citing pages: the session API and CLI claims that a request is pending until request.resolved and that every opened request resolves remain accurate, now also on unexpected exit.","inputs":["src-server/providers/adapters/codex-adapter-transport.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"#776: Codex's unexpected-teardown doors now publish request.resolved (cancelled) for open approvals, as stopSession does. Checked citing pages: the session API and CLI claims that a request is pending until request.resolved and that every opened request resolves remain accurate, now also on unexpected exit.","inputs":["src-server/providers/adapters/codex-adapter-transport.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"#776: Codex's unexpected-teardown doors now publish request.resolved (cancelled) for open approvals, as stopSession does. Checked citing pages: the session API and CLI claims that a request is pending until request.resolved and that every opened request resolves remain accurate, now also on unexpected exit.","inputs":["src-server/providers/adapters/codex-adapter-transport.ts"]}
+  ]
+}

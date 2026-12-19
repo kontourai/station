@@ -5,6 +5,7 @@ import type { SessionChildWork } from './child-work.js';
 import type { ClientOrigin, ClientOriginSender } from './client-origin.js';
 import type { ConnectionRecoveryProjection } from './connection-recovery.js';
 import type { ConversationPullRequestLinkObservation } from './conversation-pull-request-links.js';
+import { displayText } from './display-text.js';
 import type { HarnessQuestionAnswers } from './harness-questions.js';
 import type {
   AllowedApprovalDecision,
@@ -515,22 +516,19 @@ export const FULL_ACCESS_REFUSAL_DEVICE_NAME_MAX = 64;
 
 /**
  * Untrusted text (a device name, a conversation title) made safe to show as
- * one line: control, format and separator characters are removed (no
- * terminal escapes, no bidirectional overrides or isolates, no zero-width
- * characters), whitespace is collapsed, and the result is bounded to `max`
- * code points. Markup is left as text; a client renders it as plain text.
- * Returns '' when nothing visible remains.
+ * one line, the same as every other approval and label surface shows it
+ * (#3417): `displayText` (bidi controls and invisible characters removed, so
+ * no reordering and no hidden text; controls, terminal escapes included,
+ * turned into spaces so words never merge; ZWJ kept, so an emoji sequence
+ * stays whole; whitespace collapsed), bounded to `max` code points. Markup is
+ * left as text; a client renders it as plain text. Returns '' when nothing
+ * visible remains.
  */
 export function sanitizeUntrustedDisplayText(
   value: string,
   max: number,
 ): string {
-  const cleaned = value
-    .replace(/[\t\n\v\f\r\p{Zl}\p{Zp}]/gu, ' ')
-    .replace(/[\p{Cc}\p{Cf}]/gu, '')
-    .replace(/\s+/gu, ' ')
-    .trim();
-  return Array.from(cleaned).slice(0, max).join('').trim();
+  return Array.from(displayText(value)).slice(0, max).join('').trim();
 }
 
 /**

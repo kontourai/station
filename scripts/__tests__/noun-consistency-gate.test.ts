@@ -484,11 +484,24 @@ describe('noun-consistency-gate', () => {
       for (const source of [
         "const D = { id: 'x', label: () => 'Plugins' };",
         'const D = { title: "Registry" };',
-        "const D = { name: 'Connections' };",
         'export const V = () => <button aria-label="Connections" />;',
+        'export const V = () => <button aria-label={"Connections"} />;',
         "export const V = () => <Row accessibleLabel={'Plugins'} />;",
         'export const V = () => <span className="x">Registry</span>;',
+        'export const V = () => <span>Plugins</span>;',
         'export const V = () => <span>\n  Plugins\n</span>;',
+        // #5817: forms the text scan missed.
+        'export const V = () => <button>{"Plugins"}</button>;',
+        "const D = { label: (count: number) => 'Plugins' };",
+        "const D = { label: (t) => { return 'Registry'; } };",
+        "const D = { label: 'Plugins ' };",
+        "const D = { title: wide ? 'Connections' : 'Apps' };",
+        'export const V = () => <button><p>Plugins</p></button>;',
+        // Forms the text scan caught and the tree pass must keep.
+        "const label = 'Plugins';",
+        "const pageTitle = () => 'Registry';",
+        "class D { get label() { return 'Connections'; } }",
+        "const D = { get title() { return 'Plugins'; } };",
       ])
         expect(
           scanShellDestinationNames(
@@ -506,8 +519,17 @@ describe('noun-consistency-gate', () => {
         'export const V = () => <span>Reload plugins</span>;',
         'export const V = () => <span>Plugins are packages</span>;',
         'export const V = () => <span>Connections to this Station</span>;',
+        'export const V = () => <p>Connections keep your Station working.</p>;',
         "// label: () => 'Plugins'\nconst x = 1;",
         '/* <span>Registry</span> */\nconst x = 1;',
+        // #5817: what the text scan wrongly reported.
+        'export const V = () => <p>Connections</p>;',
+        "const D = { name: 'Connections' };",
+        "const D = { label: 'plugins' };",
+        "const message = '<span>Plugins</span>';",
+        "const name = 'Connections';",
+        "const label = 'Apps';",
+        "class D { get name() { return 'Plugins'; } }",
       ])
         expect(
           scanShellDestinationNames(
@@ -516,6 +538,22 @@ describe('noun-consistency-gate', () => {
           ),
           source,
         ).toEqual([]);
+    });
+
+    it('reports the file and line of a registry destination renamed to a retired word', () => {
+      const registry = 'src-ui/src/app-shell/destination-registry.ts';
+      const source = readFileSync(registry, 'utf8');
+      const renamed = source.replace(
+        "label: () => 'Apps'",
+        "label: () => 'Plugins'",
+      );
+      expect(renamed).not.toBe(source);
+      const line = renamed
+        .slice(0, renamed.indexOf("label: () => 'Plugins'"))
+        .split('\n').length;
+      expect(scanShellDestinationNames(registry, renamed)).toEqual([
+        { file: registry, line, snippet: "label: () => 'Plugins'" },
+      ]);
     });
 
     it('is run by the gate over the shell files it is given', () => {

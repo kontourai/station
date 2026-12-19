@@ -3401,7 +3401,7 @@ describe('ConnectionService', () => {
   // the engine is registered, so a failed settings write registers nothing:
   // the engine is never left registered on default (on) settings.
   describe('a native engine saved as turned off', () => {
-    const buildService = (updateAppConfig: any) => {
+    const buildService = (updateAppConfig: any, saveNative?: any) => {
       const providerService = {
         listProviderConnections: vi.fn(() => []),
         saveProviderConnection: vi.fn(),
@@ -3442,7 +3442,12 @@ describe('ConnectionService', () => {
         undefined,
         [],
         undefined,
-        { load: async () => registry, register, unregister: vi.fn() },
+        {
+          load: async () => registry,
+          register,
+          unregister: vi.fn(),
+          saveNative,
+        },
       );
       return { service, register, registry, getPrerequisites };
     };
@@ -3482,28 +3487,60 @@ describe('ConnectionService', () => {
       expect(getPrerequisites).not.toHaveBeenCalled();
     });
 
-    test('has its settings put back when its registration is then refused', async () => {
+    // #5832: the registry refuses inside the same registry state as the
+    // write, before it, so a refused save has nothing to put back.
+    test('writes nothing when its registry refuses it, and never puts settings back', async () => {
       const writes: any[] = [];
       const updateAppConfig = vi.fn(async (updates: any) => {
         writes.push(updates);
         return { defaultModel: 'claude-sonnet', ...updates };
       });
-      const { service, register } = buildService(updateAppConfig);
-      register.mockRejectedValue(
-        new Error('The registry changed while this was being saved.'),
-      );
+      const saveNative = vi.fn(async () => {
+        throw new Error('Engine connection already bound to another runtime.');
+      });
+      const { service, register } = buildService(updateAppConfig, saveNative);
 
       await expect(service.saveConnection(turnedOff as any)).rejects.toThrow(
-        /registry changed/,
+        /already bound/,
       );
 
-      expect(register).toHaveBeenCalledTimes(1);
-      expect(writes).toHaveLength(2);
+      expect(saveNative).toHaveBeenCalledWith('claude', expect.any(Function));
+      expect(writes).toEqual([]);
+      expect(register).not.toHaveBeenCalled();
+    });
+
+    test('writes its settings through the registry, once, before the registry registers it', async () => {
+      const writes: any[] = [];
+      const updateAppConfig = vi.fn(async (updates: any) => {
+        writes.push(updates);
+        return { defaultModel: 'claude-sonnet', ...updates };
+      });
+      const order: string[] = [];
+      const saveNative = vi.fn(
+        async (id: string, writeSettings: () => Promise<void>) => {
+          order.push('check');
+          await writeSettings();
+          order.push(`written:${writes.length}`);
+          built.registry.engineConnections.push({ id: id as never });
+          built.registry.defaultAgents.push({
+            id: agentId(id),
+            kind: 'engine-connection',
+            engineConnectionId: id as never,
+          });
+          order.push('register');
+        },
+      );
+      const built = buildService(updateAppConfig, saveNative);
+      const { service, register } = built;
+
+      await service.saveConnection(turnedOff as any);
+
+      expect(order).toEqual(['check', 'written:1', 'register']);
+      expect(writes).toHaveLength(1);
       expect(writes[0].agentConnections.claude).toMatchObject({
         enabled: false,
       });
-      // The first save had no settings map at all: the rollback leaves none.
-      expect(writes[1]).toEqual({ agentConnections: undefined });
+      expect(register).not.toHaveBeenCalled();
     });
   });
   // #4515 fix round 1: listing the engines (what Connections shows) must not
