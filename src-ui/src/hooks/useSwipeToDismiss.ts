@@ -16,7 +16,7 @@ const DISMISS_FRACTION = 0.35;
 const FLING_PX_PER_MS = 0.5;
 const MIN_FLING_PX = 32;
 /** The token of the slide-out transition in NotificationContainer.css. */
-export const SWIPE_DISMISS_EXIT = '--motion-fast' as const;
+const SWIPE_DISMISS_EXIT = '--motion-fast' as const;
 
 export function useSwipeToDismiss(enabled: boolean, onDismiss: () => void) {
   const [offset, setOffset] = useState<number | null>(null);

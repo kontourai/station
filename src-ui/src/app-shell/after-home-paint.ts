@@ -7,7 +7,7 @@ export function markHomeStartPainted(): void {
   homePaint.dispatchEvent(new Event('paint'));
 }
 
-export function afterHomeStartPaint(callback: () => void): () => void {
+function afterHomeStartPaint(callback: () => void): () => void {
   if (painted) {
     callback();
     return () => {};
