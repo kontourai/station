@@ -28,7 +28,11 @@ beforeEach(async () => {
     });
     request.on('end', () => {
       response.setHeader('content-type', 'application/json');
-      if (request.method === 'PUT' && request.url === '/config/app') {
+      if (
+        request.method === 'PUT' &&
+        new URL(request.url ?? '/', 'http://station.test').pathname ===
+          '/config/app'
+      ) {
         puts.push(body);
         response.statusCode = 403;
         response.end(
