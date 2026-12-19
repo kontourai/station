@@ -95,14 +95,14 @@ describe('presentOpenRequest for a tool approval', () => {
         requestType: 'approval',
         title: 'Allow shell',
         description:
-          'A OpenCode subagent asks to shell. Station could not allow this automatically: reply broke',
+          'An OpenCode subagent asks to shell. Station could not allow this automatically: reply broke',
         payload: {
           toolName: 'shell',
           rawInput: { command: 'git status' },
         },
       }).body,
     ).toBe(
-      'A OpenCode subagent asks to shell. Station could not allow this automatically: reply broke — git status',
+      'An OpenCode subagent asks to shell. Station could not allow this automatically: reply broke — git status',
     );
     expect(
       presentOpenRequest({

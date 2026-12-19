@@ -42,7 +42,29 @@ describe('a legacy dedicated automation chat is renamed by its next run', () => 
     store.close();
   });
 
+  /**
+   * A chat started before #5863 kept its first prompt's words as its stored
+   * title (title derivation now names the automation instead, so the legacy
+   * row is written the way those Stations still hold it).
+   */
+  function storeLegacyTitles(): void {
+    (
+      store as unknown as {
+        db: { prepare(sql: string): { run(...args: unknown[]): unknown } };
+      }
+    ).db
+      .prepare(
+        `UPDATE orchestration_conversation_history
+         SET title = substr(title_seed, 1, 79) || '…', title_source = 'prompt'
+         FROM (SELECT ? AS title_seed)
+         WHERE thread_id IN (?, ?)`,
+      )
+      .run(legacySeed, ROOT, CHILD);
+  }
+  let legacySeed = '';
+
   function seedConversation(firstPrompt: string): void {
+    legacySeed = firstPrompt.replace(/\s+/g, ' ');
     store.upsertSession({
       provider: 'claude',
       threadId: ROOT,
@@ -68,6 +90,7 @@ describe('a legacy dedicated automation chat is renamed by its next run', () => 
       turnId: 'turn-1',
       prompt: firstPrompt,
     } as never);
+    if (firstPrompt.startsWith('[Station] ')) storeLegacyTitles();
   }
 
   /** A later run landed on a continuation Session, which inherits the title. */
@@ -103,6 +126,7 @@ describe('a legacy dedicated automation chat is renamed by its next run', () => 
       turnId: 'turn-2',
       prompt: NEWER_PREAMBLE,
     } as never);
+    storeLegacyTitles();
   }
 
   function listedTitle(): { title: string; titleSource?: string } {

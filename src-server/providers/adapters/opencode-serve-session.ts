@@ -3161,7 +3161,7 @@ export class OpenCodeNativeSession {
     const shown = openCodeAskPreviewInput(action, resources);
     const asker = own
       ? this.deps.engineName
-      : `A ${this.deps.engineName} subagent`;
+      : `${/^[aeiou]/i.test(this.deps.engineName) ? 'An' : 'A'} ${this.deps.engineName} subagent`;
     // Where the input carries the resources in a field approval surfaces
     // preview (a command, a file), the description does not repeat them:
     // only a subagent's ask says whose it is.

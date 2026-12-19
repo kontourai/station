@@ -291,6 +291,10 @@ import { WorkspaceStationState } from '../notifications/StationConditions';
 import { SkillShortcutRegistrar } from '../SkillShortcutRegistrar';
 import { SplitPaneCompanion } from '../SplitPaneCompanion';
 import { ErrorState, SkeletonBlock } from '../state';
+import {
+  OPEN_APPROVAL_CHAT_EVENT,
+  type RevealApprovalDetail,
+} from '../status/approvalReveal';
 import { ActiveWorkBackground } from './ActiveWorkBackground';
 import type { ActiveWorkPanel } from './ActiveWorkContextFrame';
 import { OwningAutomations } from './AutomationOwnerTag';
@@ -1733,6 +1737,26 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     conversationConnection,
     conversationAgents,
   } = chatView;
+  // The person asked to go to an approval's chat (the queue card): when it
+  // is this dock's chat, covered by the phone's Chats list, uncover it.
+  useEffect(() => {
+    if (!mobileInboxShown || !activeSession) return;
+    const threads = new Set(
+      [
+        activeSession.id,
+        activeSession.conversationId,
+        activeSession.currentSessionId,
+        activeSession.conversationActivity?.openTurn?.threadId,
+      ].filter((id): id is string => Boolean(id)),
+    );
+    const onOpen = (event: Event) => {
+      const threadId = (event as CustomEvent<RevealApprovalDetail>).detail
+        ?.threadId;
+      if (threadId && threads.has(threadId)) closeMobileInbox();
+    };
+    window.addEventListener(OPEN_APPROVAL_CHAT_EVENT, onOpen);
+    return () => window.removeEventListener(OPEN_APPROVAL_CHAT_EVENT, onOpen);
+  }, [mobileInboxShown, activeSession, closeMobileInbox]);
   // station#1301 slice 1: the active session's running-background-task count,
   // for the tab bar's badge and the Background tasks rows' labels.
   const backgroundTasksRunningCount = useChatBackgroundTasksRunningCount(

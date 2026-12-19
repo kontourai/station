@@ -19,6 +19,7 @@ import {
   toolRequestPreviewFromPayload,
 } from '@kontourai/station-shared/tool-request-preview';
 import { toolPurposeView } from '../../components/chat/tool-display-view';
+import { openApprovalChat } from '../../components/status/approvalReveal';
 import type { StationStateScope } from '../../connections/station-state';
 import {
   activeChatsStore,
@@ -238,6 +239,12 @@ function showApprovalToast(
     navigationStore.navigate('/', {
       chat: chat?.conversationId ?? event.threadId,
       dock: 'open',
+    });
+    // The chat may already be the dock's, covered by the phone's Chats list:
+    // uncover it and bring the request's card into view.
+    void openApprovalChat({
+      requestId: event.requestId,
+      threadId: event.threadId,
     });
   };
   // A decision answers in place: the person stays where they are, and the
