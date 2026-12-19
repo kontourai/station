@@ -234,27 +234,19 @@ const INBOX_HOVER_CLOSE_DELAY_MS = 180;
 function useInboxRowHoverCard() {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const timeout = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(
-    () => () => {
-      clearTimeout(timeout.current);
-    },
-    [],
-  );
-  const open = useCallback((node: HTMLElement) => {
-    clearTimeout(timeout.current);
-    setAnchor(node);
-  }, []);
+  const cancelHoverTimer = useCallback(() => clearTimeout(timeout.current), []);
+  useEffect(() => cancelHoverTimer, [cancelHoverTimer]);
   const close = useCallback(() => {
-    clearTimeout(timeout.current);
+    cancelHoverTimer();
     setAnchor(null);
-  }, []);
-  const cancelHoverTimer = useCallback(() => {
-    clearTimeout(timeout.current);
-  }, []);
-  const onPointerEnter = useCallback(
-    (event: React.PointerEvent<HTMLElement>) => {
+  }, [cancelHoverTimer]);
+  return {
+    anchor,
+    close,
+    cancelHoverTimer,
+    onPointerEnter(event: React.PointerEvent<HTMLElement>) {
       if (event.pointerType === 'touch' || event.pointerType === 'pen') return;
-      clearTimeout(timeout.current);
+      cancelHoverTimer();
       if (anchor) return;
       const target = event.currentTarget;
       timeout.current = setTimeout(
@@ -262,38 +254,19 @@ function useInboxRowHoverCard() {
         INBOX_HOVER_OPEN_DELAY_MS,
       );
     },
-    [anchor],
-  );
-  // Keep the card open while the pointer crosses the gap beside the row.
-  const onPointerLeave = useCallback(() => {
-    clearTimeout(timeout.current);
-    if (anchor) timeout.current = setTimeout(close, INBOX_HOVER_CLOSE_DELAY_MS);
-  }, [anchor, close]);
-  // focusin/focusout bubble, so a focus move BETWEEN the row's own controls
-  // (open button → snooze) must not close the card: only a focus leaving the
-  // row entirely does.
-  const onFocus = useCallback(
-    (event: React.FocusEvent<HTMLElement>) => {
-      open(event.currentTarget);
+    // Keep the card open while the pointer crosses the gap beside the row.
+    onPointerLeave() {
+      cancelHoverTimer();
+      if (anchor)
+        timeout.current = setTimeout(close, INBOX_HOVER_CLOSE_DELAY_MS);
     },
-    [open],
-  );
-  const onBlur = useCallback(
-    (event: React.FocusEvent<HTMLElement>) => {
-      if (event.currentTarget.contains(event.relatedTarget as Node)) return;
-      close();
+    onFocus(event: React.FocusEvent<HTMLElement>) {
+      cancelHoverTimer();
+      setAnchor(event.currentTarget);
     },
-    [close],
-  );
-  return {
-    anchor,
-    open,
-    close,
-    onPointerEnter,
-    onPointerLeave,
-    cancelHoverTimer,
-    onFocus,
-    onBlur,
+    onBlur(event: React.FocusEvent<HTMLElement>) {
+      if (!event.currentTarget.contains(event.relatedTarget)) close();
+    },
   };
 }
 
@@ -867,8 +840,10 @@ export function InboxRow({
   onDetailsOpenChange,
 }: InboxRowProps) {
   // The slug maps belong to the host; peer facts must not borrow its artwork.
-  const projectIcon = facts?.station ? undefined : suppliedProjectIcon;
-  const projectAccent = facts?.station ? undefined : suppliedProjectAccent;
+  const peer = item.delegationEnvironmentKind === 'peer';
+  const remoteProject = Boolean(peer || item.environmentId || facts?.station);
+  const projectIcon = remoteProject ? undefined : suppliedProjectIcon;
+  const projectAccent = remoteProject ? undefined : suppliedProjectAccent;
   const identity = workIdentityMarks(item, agents);
   // #3159: a row whose conversation a message may reference is a drag source.
   const referenceable = useReferenceableConversations();
@@ -876,7 +851,7 @@ export function InboxRow({
   const hover = useInboxRowHoverCard();
   // Only this Station's own conversations: a remote row reads elsewhere.
   const prefetch = useTranscriptWindowPrefetch(
-    item.environmentId || facts?.station ? undefined : item.conversationId,
+    remoteProject ? undefined : item.conversationId,
   );
   const hoverCardId = useId();
   const statusId = useId();
@@ -909,11 +884,9 @@ export function InboxRow({
   // The ONE status read (#3042): the line here and the lane this row was
   // filed under come from the same function.
   const status = useObservedWorkStatus(item, now, facts);
-  const peer = item.delegationEnvironmentKind === 'peer';
   const claims = useSessionWorkClaims(
     peer || facts?.hostDetails === false ? {} : item,
   );
-  const remoteProject = Boolean(peer || item.environmentId || facts?.station);
   const station = facts?.station?.label ?? item.environmentLabel;
   const stationLabel = peer ? pairedStationName(station) : station;
   const readOnlyTask =
@@ -947,6 +920,8 @@ export function InboxRow({
   // cover the menu and the composer and catch their clicks.
   const hoverQuiet = useRef(false);
   const menuOpen = useRef(false);
+  const canPreview = () =>
+    tooltip && !context && !detailsOpen && !hoverQuiet.current;
   const onMenuOpenChange = (open: boolean) => {
     menuOpen.current = open;
     if (open) {
@@ -983,11 +958,15 @@ export function InboxRow({
   };
   const composerDraftSessionId =
     hasUnsentDraft && item.chatSessionId ? item.chatSessionId : undefined;
+  const activate = () => {
+    hover.close();
+    onActivate(item);
+  };
   const actions = inboxRowActions({
     task: readOnlyTask,
     title: item.title,
     now,
-    open: () => onActivate(item),
+    open: activate,
     done: done
       ? {
           done: done.done,
@@ -1106,19 +1085,22 @@ export function InboxRow({
       .filter(Boolean)
       .join(' ') || undefined;
   const summary = compact || actionsInDetails;
+  const projectProps = {
+    item,
+    statusId,
+    contextLabel,
+    folder: Boolean(directoryContext),
+    projectAccent,
+    projectIcon,
+    hasUnsentDraft,
+  };
   const projectLine = (
     <InboxRowProjectLine
-      item={item}
-      statusId={statusId}
-      contextLabel={contextLabel}
-      folder={Boolean(directoryContext)}
+      {...projectProps}
       compact={summary}
-      projectAccent={projectAccent}
-      projectIcon={projectIcon}
       remoteProject={remoteProject}
       readOnlyTask={readOnlyTask}
       stationLabel={summary ? stationLabel : undefined}
-      hasUnsentDraft={hasUnsentDraft}
     >
       <IdentityMarks identity={identity} size={16} fallbackTitle={agentText} />
       {chrome === 'hover' && identity.marks.length > 0 ? (
@@ -1231,8 +1213,7 @@ export function InboxRow({
       }}
       onPointerEnter={(event) => {
         prefetch.onPointerEnter(event);
-        if (tooltip && !context && !detailsOpen && !hoverQuiet.current)
-          hover.onPointerEnter(event);
+        if (canPreview()) hover.onPointerEnter(event);
       }}
       onPointerLeave={() => {
         prefetch.onPointerLeave();
@@ -1241,13 +1222,7 @@ export function InboxRow({
       }}
       onFocus={(event) => {
         prefetch.onFocus();
-        if (
-          tooltip &&
-          !context &&
-          !detailsOpen &&
-          !hoverQuiet.current &&
-          event.target.matches(':focus-visible')
-        )
+        if (canPreview() && event.target.matches(':focus-visible'))
           hover.onFocus(event);
       }}
       onBlur={(event) => {
@@ -1314,9 +1289,9 @@ export function InboxRow({
         aria-pressed={selectedIds ? selectedIds.has(item.id) : undefined}
         aria-current={isCurrent ? 'true' : undefined}
         onClick={() =>
-          selectedIds && onSelectRow ? onSelectRow(item) : onActivate(item)
+          selectedIds && onSelectRow ? onSelectRow(item) : activate()
         }
-        {...(!chatList?.option && referenceable?.ids.has(item.id)
+        {...(!peer && !chatList?.option && referenceable?.ids.has(item.id)
           ? {
               draggable: true,
               onDragStart: (event: React.DragEvent<HTMLElement>) =>
@@ -1347,17 +1322,7 @@ export function InboxRow({
             readOnlyTask={readOnlyTask}
             station={stationLabel ?? facts?.chatBinding?.stationName}
             title={<InboxRowTitle title={item.title} pinned={pinned} />}
-            project={
-              <InboxRowProjectLine
-                item={item}
-                statusId={statusId}
-                contextLabel={contextLabel}
-                projectIcon={projectIcon}
-                projectAccent={projectAccent}
-                folder={Boolean(directoryContext)}
-                hasUnsentDraft={hasUnsentDraft}
-              />
-            }
+            project={<InboxRowProjectLine {...projectProps} />}
           />
         ) : summary && size !== 'slim' ? (
           <>

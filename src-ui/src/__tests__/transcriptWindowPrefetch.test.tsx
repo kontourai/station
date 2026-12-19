@@ -55,7 +55,7 @@ function item(conversationId: string): HomeWorkItem {
   } as unknown as HomeWorkItem;
 }
 
-function renderRows(ids: string[]) {
+function renderRows(ids: string[], overrides?: Partial<HomeWorkItem>) {
   return render(
     <QueryClientProvider client={new QueryClient()}>
       <TranscriptPrefetchTargetProvider
@@ -64,7 +64,7 @@ function renderRows(ids: string[]) {
         {ids.map((id) => (
           <InboxRow
             key={id}
-            item={item(id)}
+            item={{ ...item(id), ...overrides }}
             isCurrent={false}
             isSnoozed={false}
             now={NOW}
@@ -133,6 +133,20 @@ describe('inbox row transcript prefetch', () => {
     });
     vi.useRealTimers();
     clearTranscriptWindowCache();
+  });
+
+  test('a paired task without Station details never prefetches the recipient conversation on the host', async () => {
+    renderRows(['receiver-id'], {
+      delegationEnvironmentKind: 'peer',
+      orchestrationThreadId: 'sender-record',
+    });
+    const [row] = rows();
+    fireEvent.pointerEnter(row!, { pointerType: 'mouse' });
+    fireEvent.focusIn(row!);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(TRANSCRIPT_PREFETCH_DWELL_MS);
+    });
+    expect(fetchConversationWindow).not.toHaveBeenCalled();
   });
 
   test('a dwell reads the window once into the cache; a short pass reads nothing', async () => {
