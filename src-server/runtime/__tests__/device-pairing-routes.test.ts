@@ -25,7 +25,6 @@ import {
   PUBLIC_DEVICE_PAIRING_UI_BOOTSTRAP_PATH,
 } from '@kontourai/station-contracts';
 import { humanPrincipal } from '@kontourai/station-contracts/principal';
-import { Hono } from 'hono';
 import {
   ensureWindowsDirectoriesTrusted,
   runWindowsTrustCommand,
