@@ -1,0 +1,7 @@
+{
+  "revision": "ce6fce865638765bc1a578f2e566de9e6bc99a42",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Placed the @ menu paragraphs (#6606) beside main's # menu paragraph (#6626) and named the @ chats in the shared ranking rule: checked MentionAutocomplete.tsx (host-ordered files, held answer while pending, Files then Chats), chatMentionCandidates.ts (rankSearchResults from AutocompleteSelector, inventory 100, local message-search hits), ComposerMentionChips.tsx (file and pull request chips remove on tap, chat chip opens with a separate x) and composer-mentions.ts (# @ and arrow glyphs).","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat/chat.css","src-ui/src/components/chat/ChatInputArea.tsx","src-ui/src/__tests__/ChatInputArea.test.tsx","src-ui/src/__tests__/composer-sizing.browser.test.tsx"]}
+  ]
+}
