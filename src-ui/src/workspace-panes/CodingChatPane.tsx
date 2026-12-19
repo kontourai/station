@@ -1,5 +1,6 @@
 import type { WorkspacePaneAvailability } from '@kontourai/station-contracts/workspace-pane-availability';
 import { useEffect, useLayoutEffect } from 'react';
+import { holdDockTransition } from '../components/chat-dock/hold-dock-transition';
 import { useNavigation } from '../contexts/NavigationContext';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { BrowserPreviewPaneLauncher } from './BrowserPreviewPaneLauncher';
@@ -10,28 +11,6 @@ import {
   useWorkspacePaneHostOpenAction,
   type WorkspacePaneHostOpenAction,
 } from './WorkspacePaneHostOpenContext';
-
-const dockTransitions = new WeakMap<
-  HTMLElement,
-  { duration: string; frame: number }
->();
-
-function holdDockTransition(dock: HTMLElement) {
-  const pending = dockTransitions.get(dock);
-  if (pending) cancelAnimationFrame(pending.frame);
-  const duration =
-    pending?.duration ?? dock.style.getPropertyValue('--dock-transition');
-  dock.style.setProperty('--dock-transition', '0s');
-  const frame = requestAnimationFrame(() => {
-    // Commit the new height while transitions are disabled, then return
-    // manual dock changes to their normal animation.
-    void dock.offsetHeight;
-    if (duration) dock.style.setProperty('--dock-transition', duration);
-    else dock.style.removeProperty('--dock-transition');
-    dockTransitions.delete(dock);
-  });
-  dockTransitions.set(dock, { duration, frame });
-}
 
 /**
  * What the Coding layout's Chat position does besides showing Chat, shared by

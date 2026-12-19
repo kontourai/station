@@ -869,8 +869,9 @@ export function useDockShellChrome({
 
   // Mobile keeps the dock's committed height in lockstep with the persisted
   // snap (Half/Full) whenever open — desktop's continuous drag owns its own
-  // height directly.
-  useEffect(() => {
+  // height directly. A layout effect, so a shell's first correction lands in
+  // the frame its shell holds its height transition off (DockShell).
+  useLayoutEffect(() => {
     if (!publishesDockSlotClearance || !isMobile || !readerIsDockOpen) return;
     const next = effectiveIsDockMaximized ? 'full' : dockSnap;
     if (next === 'collapsed') return;

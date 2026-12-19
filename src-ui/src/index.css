@@ -4661,6 +4661,14 @@ button.tool-call__line:hover {
   transition: border-color var(--motion-base) var(--ease-standard);
 }
 
+/* The composer's loading row takes the field's place in the capsule, and
+   in the phone bar the columns before the controls. */
+.chat-input__capsule > .skeleton-list {
+  flex: 1 1 auto;
+  min-width: 0;
+  grid-column: 1 / 3;
+}
+
 /* The capsule owns the textarea focus indicator, avoiding nested rings. */
 .chat-input__capsule:has(textarea:focus) {
   outline: 2px solid var(--accent-primary);
@@ -8159,6 +8167,14 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
    and no flex-shrink so the identity block is the only thing that gives ground.
    Duplicating the whole button treatment here cost ~280 gzip bytes of the entry
    stylesheet for no behavioural gain. */
+/* The header's loading bar (ChatDock's pending mobile header, empty) holds
+   the height its 44px controls give the real header, so the dock's content
+   does not drop 44px when the header's chunk arrives. */
+.chat-dock__mobile-header:empty::before {
+  content: "";
+  block-size: var(--touch-target-min, 44px);
+}
+
 .chat-dock__mobile-header-icon {
   position: relative;
   flex: 0 0 auto;

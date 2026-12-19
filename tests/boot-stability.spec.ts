@@ -276,6 +276,23 @@ test('reopening a Project on desktop keeps its overview in place once the splash
   );
 });
 
+test('reopening an open chat on a phone shows the dock at its resting height', async ({
+  page,
+}, info) => {
+  const report = await reopen(page, info, 'conversation', 390, 'light');
+  // The dock mounted at the saved desktop height and its height transition
+  // played the correction to the phone's Half level (320px to 380px, 0.045),
+  // and the header's empty loading bar (5px) grew to the real 49px header,
+  // pushing the chat down 44px (0.022).
+  expect(shiftOf(report, '#chat-dock'), shiftSummary(report)).toBeLessThan(
+    0.005,
+  );
+  expect(
+    shiftOf(report, 'chat-dock__workspace'),
+    shiftSummary(report),
+  ).toBeLessThan(0.005);
+});
+
 test.describe('late side panels', () => {
   // Station's service worker would answer the delayed chunks itself.
   test.use({ serviceWorkers: 'block' });
