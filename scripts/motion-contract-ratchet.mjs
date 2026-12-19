@@ -575,11 +575,8 @@ function main() {
   const declaredTokens = collectDeclaredTokens(files, readFile);
   const findings = [
     ...inspectMotionFiles(files, readFile, declaredTokens),
-    ...inspectKeyframes(
-      files,
-      readFile,
-      IMPORTED_TOKEN_SHEETS.filter((sheet) => existsSync(sheet)),
-    ),
+    // collectDeclaredTokens has already refused a missing kit sheet.
+    ...inspectKeyframes(files, readFile, IMPORTED_TOKEN_SHEETS),
   ];
   const result = evaluateMotionContract(
     findings,
