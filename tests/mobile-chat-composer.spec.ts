@@ -509,6 +509,10 @@ test('ChatDock sends scoped file and conversation references while preserving th
       }),
     ),
   );
+  // The `@` menu's Chats group also asks the server's message search.
+  await page.route(/\/api\/conversations\/search\?/, (route) =>
+    route.fulfill(json({ success: true, data: [], instances: [] })),
+  );
   // Persisted tabs are reconciled against the owning agent's durable catalog
   // during reload. Keep that catalog consistent with the global inventory.
   await page.route(/\/agents\/station\/conversations(?:\?.*)?$/, (route) =>
@@ -680,24 +684,30 @@ test('ChatDock sends scoped file and conversation references while preserving th
   await composer.fill('Review @alpha');
   await expect(page.getByRole('option', { name: /alpha\.ts/ })).toBeVisible();
   await page.getByRole('option', { name: /alpha\.ts/ }).click();
-  await page.getByRole('button', { name: 'Composer actions' }).click();
-  await page.getByRole('menuitem', { name: 'Reference chat…' }).click();
-  const referenceOption = page.getByRole('option', { name: /Earlier work/ });
+  // #6606: the same `@` menu mentions a chat, in its own group.
+  await expect(composer).toBeFocused();
+  await composer.press('End');
+  await composer.pressSequentially('@earl');
+  const mentionMenu = page.getByRole('listbox', {
+    name: 'Mention a file or chat',
+  });
+  const chatsGroup = mentionMenu.getByRole('group', { name: 'Chats' });
+  const referenceOption = chatsGroup.getByRole('option', {
+    name: /Earlier work/,
+  });
   await expect(referenceOption).toBeVisible();
+  await expect(referenceOption).toContainText('other-project');
+  // The open chat is never offered as a reference to itself.
+  await expect(
+    chatsGroup.getByRole('option', { name: /Reference dispatch/ }),
+  ).toHaveCount(0);
   expect(
     (await referenceOption.boundingBox())?.height ?? 0,
   ).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
-  expect(
-    await page
-      .locator('.session-reference-picker__list')
-      .evaluate((element) => getComputedStyle(element).position),
-  ).toBe('static');
-  await referenceOption.dragTo(composer);
-  await expect(
-    page.getByRole('dialog', { name: 'Reference a chat' }),
-  ).toBeHidden();
+  await referenceOption.click();
+  await expect(mentionMenu).toBeHidden();
   await expect(composer).toBeFocused();
-  await expect(composer).toHaveValue('Review @alpha.ts @Earlier work ');
+  await expect(composer).toHaveValue('Review @alpha.ts ↗Earlier work ');
   await expect
     .poll(() =>
       page.evaluate((draftId) => {
@@ -746,7 +756,7 @@ test('ChatDock sends scoped file and conversation references while preserving th
   const restoredComposer = page.locator(
     'textarea[placeholder*="Type a message"]',
   );
-  await expect(restoredComposer).toHaveValue('Review @alpha.ts @Earlier work ');
+  await expect(restoredComposer).toHaveValue('Review @alpha.ts ↗Earlier work ');
   await expect(
     page.getByRole('region', { name: 'Quoted context' }),
   ).toContainText(quote.excerpt);
@@ -777,7 +787,19 @@ test('ChatDock sends scoped file and conversation references while preserving th
       const chips = page.getByRole('list', { name: 'Composer references' });
       const chipsBox = (await chips.boundingBox())!;
       expect(chipsBox.y + chipsBox.height).toBeLessThanOrEqual(textareaBox.y);
-      for (const chip of await chips.getByRole('button').all()) {
+      // A chat chip opens its chat; its own × removes it. Both are full
+      // touch targets.
+      for (const control of [
+        chips.getByRole('link', { name: 'Open chat Earlier work' }),
+        chips.getByRole('button', { name: 'Remove chat Earlier work' }),
+      ]) {
+        const box = (await control.boundingBox())!;
+        expect(box.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+        expect(box.width).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+      }
+      for (const chip of await chips
+        .getByRole('button', { name: /^Remove file mention/ })
+        .all()) {
         const chipBox = (await chip.boundingBox())!;
         expect(chipBox.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
         expect(
@@ -1585,8 +1607,11 @@ test.describe('Visual assistance', () => {
     await closeRunSetup(page);
     await page.getByRole('button', { name: 'Composer actions' }).click();
     await expect(
-      page.getByRole('menuitem', { name: 'Reference chat…' }),
+      page.getByRole('menuitem', { name: 'Mention a file or chat' }),
     ).toBeVisible();
+    await expect(
+      page.getByRole('menuitem', { name: /Reference chat/ }),
+    ).toHaveCount(0);
     await expect(
       page.getByRole('menuitem', { name: 'Ask about a screen…' }),
     ).toHaveCount(0);

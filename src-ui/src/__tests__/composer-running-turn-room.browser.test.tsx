@@ -26,8 +26,7 @@ const composerControls = ({
     const names = [
       'ComposerIconAction',
       'PortableDraftsMenu',
-      'FileMentionAutocomplete',
-      'SessionReferencePicker',
+      'MentionAutocomplete',
       'ComposerAttachmentStrip',
       'SlashCommandSelector',
       'ModelCatalogUnavailableState',

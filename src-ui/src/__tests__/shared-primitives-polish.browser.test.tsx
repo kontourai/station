@@ -66,7 +66,7 @@ function Composer() {
   return <div style={{position:'fixed', bottom: 12, left: 12}}>
     <ComposerActionsMenu triggerRef={ref} commandLauncherDisabled={false} commandLauncherShortcut=""
       onOpenDelegation={noop} onOpenCommandLauncher={noop} onOpenTerminal={noop} onOpenCodingLayout={noop}
-      onOpenHandoff={noop} onOpenContextReset={noop} onOpenConversationReference={noop}
+      onOpenHandoff={noop} onOpenContextReset={noop} onStartMention={noop}
       attachAction={{onSelect: noop}} onOpenSavedDrafts={noop} onClearMessage={noop} />
   </div>;
 }

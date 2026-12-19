@@ -1,0 +1,44 @@
+/* Loaded with the lazy chip row, not at first paint. */
+
+/* A chat chip opens its chat; the × beside it removes the reference. */
+.composer-mentions__reference {
+  display: inline-flex;
+  align-items: stretch;
+  flex: 0 0 auto;
+  border: var(--k-border-thin) solid var(--k-line);
+  border-radius: var(--st-radius-pill);
+  background: var(--k-panel-raised);
+}
+
+.chat-input .composer-mentions__reference > .composer-mentions__open {
+  border: 0;
+  background: transparent;
+  text-decoration: none;
+  white-space: normal;
+}
+
+.composer-mentions__name {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.composer-mentions__remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  border: 0;
+  border-left: var(--k-border-thin) solid var(--k-line);
+  border-radius: 0 var(--st-radius-pill) var(--st-radius-pill) 0;
+  color: var(--k-text-muted);
+  background: transparent;
+}
+
+.composer-mentions__remove:hover,
+.composer-mentions__remove:focus-visible {
+  color: var(--k-text);
+}

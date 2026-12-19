@@ -693,9 +693,6 @@
       "raw-select:select": 1,
       "literal-alert:p": 1
     },
-    "src-ui/src/components/chat/SessionReferencePicker.tsx": {
-      "literal-alert:div": 1
-    },
     "src-ui/src/components/chat/SessionSummaryCard.tsx": {
       "alert-with-action:div": 1,
       "literal-alert:div": 1
