@@ -64,9 +64,9 @@ describe('engineToolPhrase', () => {
   test('words the built-ins whose names read as jargon', () => {
     expect(
       engineToolPhrase('ToolSearch', 'done', {
-        args: { query: 'select:WebFetch,mcp__t3-code__html_preview' },
+        args: { query: 'select:WebFetch,mcp__acme-docs__render_preview' },
       })?.text,
-    ).toBe('Loaded tools WebFetch, html_preview');
+    ).toBe('Loaded tools WebFetch, render_preview');
     expect(
       engineToolPhrase('ToolSearch', 'done', { args: { query: 'slack' } })
         ?.text,

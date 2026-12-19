@@ -18,7 +18,7 @@ import { useWorkFacts } from '../useWorkFacts';
 function runningWith(name: string): OrchestrationSessionSummary {
   const summary = FOLD_FIXTURES.runningTool.summary;
   const activity = summary.conversationActivity!;
-  return {
+  const running: OrchestrationSessionSummary = {
     provider: 'claude',
     threadId: 'T',
     status: 'running',
@@ -34,7 +34,8 @@ function runningWith(name: string): OrchestrationSessionSummary {
       ...activity,
       runningTools: activity.runningTools!.map((tool) => ({ ...tool, name })),
     },
-  } as OrchestrationSessionSummary;
+  };
+  return running;
 }
 
 describe('useWorkFacts — the running tool in words', () => {
