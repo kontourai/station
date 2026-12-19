@@ -1,0 +1,13 @@
+{
+  "revision": "b6e214e148a6b9a0db44bce5ed44e9e8eef1b3f7",
+
+  "notes": [
+    {"path":"docs/guides/feature-previews.md","note":"feature-previews.ts gained the graduated chat-server-log-approval compatibility entry, present only when the route is given a chatLogRequests reader (personal Stations). The catalog's other entries, the PUT refusal and the error handling are unchanged.","inputs":["src-server/routes/system/feature-previews.ts"]},
+
+    {"path":"docs/plans/feature-preview-review.md","note":"feature-previews.ts gained the graduated chat-server-log-approval compatibility entry, present only when the route is given a chatLogRequests reader (personal Stations). The catalog's other entries, the PUT refusal and the error handling are unchanged.","inputs":["src-server/routes/system/feature-previews.ts"]},
+
+    {"path":"docs/user/settings.md","note":"feature-previews.ts gained the graduated chat-server-log-approval compatibility entry, present only when the route is given a chatLogRequests reader (personal Stations). The catalog's other entries, the PUT refusal and the error handling are unchanged.","inputs":["src-server/routes/system/feature-previews.ts"]},
+
+    {"path":"examples/rich-skill-experience/README.md","note":"feature-previews.ts gained the graduated chat-server-log-approval compatibility entry, present only when the route is given a chatLogRequests reader (personal Stations). The catalog's other entries, the PUT refusal and the error handling are unchanged.","inputs":["src-server/routes/system/feature-previews.ts"]}
+  ]
+}
