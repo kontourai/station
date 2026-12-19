@@ -178,7 +178,12 @@ seconds while there was input in the last two minutes or the document shows a
 chat whose turn is running; the second reason renews at most 60 times (one
 hour) since the last input or window focus, counted per document across all
 of its chats and turns, not per turn. Hiding or unloading a document reports
-`hidden` once, and a document that never reported sends nothing. There are caps of 32 documents per device,
+`hidden` once, and a document that never reported sends nothing. A document
+starts reporting in the first idle period after its first view: one that
+opened on Home's composer waits until that composer paints (at most 30
+seconds), so until then it does not quiet the person's other surfaces
+([`AfterFirstView`](../../src-ui/src/app-shell/AfterFirstView.tsx) in
+`App.tsx`). There are caps of 32 documents per device,
 32 operator tabs, and 256 device streams overall. A document beyond a cap does
 not qualify as live.
 

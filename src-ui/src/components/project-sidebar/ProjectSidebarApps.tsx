@@ -131,8 +131,15 @@ export function ProjectSidebarApps({
       {offlineNothingHeld && boards === undefined && !collapsed && (
         <HeldReadNote since={0} />
       )}
+      {/* One row at a row's height: the list answers with rows of that
+          height or a one-line hint, so what follows it barely moves. */}
       {online && isPending && !failure && (
-        <SkeletonList count={2} iconOnly={collapsed} label="Loading apps" />
+        <SkeletonList
+          count={1}
+          compact
+          iconOnly={collapsed}
+          label="Loading apps"
+        />
       )}
       {online && failure && visibleRows.length === 0 && (
         <ReadFailure

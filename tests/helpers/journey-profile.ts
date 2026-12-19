@@ -11,6 +11,7 @@ import { cpus, freemem, platform, release, totalmem } from 'node:os';
 import { join, resolve } from 'node:path';
 import type { Page, TestInfo } from '@playwright/test';
 import { startJourneyHostObservation } from '../../scripts/lib/journey-host-observation.mjs';
+import { summarizeLayoutShifts } from './layout-shift-summary';
 
 const enabled = Boolean(process.env.STATION_JOURNEY_PROFILE_DIR);
 
@@ -73,6 +74,14 @@ export async function installJourneyProfile(page: Page): Promise<void> {
         processingEnd: number;
         interactionId: number;
       }[],
+      layoutShiftSupported:
+        PerformanceObserver.supportedEntryTypes.includes('layout-shift'),
+      layoutShifts: [] as {
+        startTime: number;
+        value: number;
+        hadRecentInput: boolean;
+        sources: { node: string; previous: number[]; current: number[] }[];
+      }[],
     };
     if (!PerformanceObserver.supportedEntryTypes.includes('longtask'))
       throw new Error('Journey profiling requires long-task observation');
@@ -119,6 +128,55 @@ export async function installJourneyProfile(page: Page): Promise<void> {
     inputObserver?.observe(inputOptions);
     Object.defineProperty(state, 'flushInputEvents', {
       value: () => collectInputEvents(inputObserver?.takeRecords() ?? []),
+    });
+    // Layout shift sources name an element by tag, id, test id and classes
+    // only: never its text, so receipts stay content-free like input timing.
+    const describeNode = (node: Node | null | undefined) => {
+      if (!(node instanceof Element)) return node ? node.nodeName : 'unknown';
+      const testId = node.getAttribute('data-testid');
+      return [
+        node.tagName.toLowerCase(),
+        node.id ? `#${node.id}` : '',
+        testId ? `[data-testid=${testId}]` : '',
+        ...[...node.classList].slice(0, 4).map((name) => `.${name}`),
+      ]
+        .join('')
+        .slice(0, 160);
+    };
+    const rect = (value: DOMRectReadOnly) =>
+      [value.x, value.y, value.width, value.height].map(Math.round);
+    const collectLayoutShifts = (entries: PerformanceEntry[]) => {
+      for (const entry of entries) {
+        const shift = entry as PerformanceEntry & {
+          value: number;
+          hadRecentInput: boolean;
+          sources?: readonly {
+            node?: Node | null;
+            previousRect: DOMRectReadOnly;
+            currentRect: DOMRectReadOnly;
+          }[];
+        };
+        state.layoutShifts.push({
+          startTime: shift.startTime,
+          value: shift.value,
+          hadRecentInput: shift.hadRecentInput,
+          sources: (shift.sources ?? []).slice(0, 5).map((source) => ({
+            node: describeNode(source.node),
+            previous: rect(source.previousRect),
+            current: rect(source.currentRect),
+          })),
+        });
+      }
+    };
+    const layoutShiftObserver = state.layoutShiftSupported
+      ? new PerformanceObserver((entries) =>
+          collectLayoutShifts(entries.getEntries()),
+        )
+      : undefined;
+    layoutShiftObserver?.observe({ type: 'layout-shift', buffered: true });
+    Object.defineProperty(state, 'flushLayoutShifts', {
+      value: () =>
+        collectLayoutShifts(layoutShiftObserver?.takeRecords() ?? []),
     });
     (window as any).__stationJourneyProfile = state;
     const existing = (window as any).__REACT_DEVTOOLS_GLOBAL_HOOK__;
@@ -180,6 +238,7 @@ export async function profileJourney(
   workload: Record<string, number>,
   action: () => Promise<void>,
   readEchoMs?: () => number[],
+  readObservations?: () => Record<string, unknown>,
 ): Promise<void> {
   if (!enabled) return action();
   const root = process.cwd();
@@ -191,10 +250,13 @@ export async function profileJourney(
       const state = (window as any).__stationJourneyProfile;
       state?.flushLongTasks();
       state?.flushInputEvents();
+      state?.flushLayoutShifts();
       return {
         ...state,
         snapshotTimeMs: performance.now(),
         documentId: String(performance.timeOrigin),
+        expressiveMotion:
+          document.documentElement.getAttribute('data-motion') === 'expressive',
       };
     });
   await client.send('Performance.enable');
@@ -253,6 +315,20 @@ export async function profileJourney(
           entry.startTime + entry.duration <= endCounters.snapshotTimeMs,
       );
       const inputDurations = inputEvents.map((entry) => entry.duration);
+      const layoutShifts: {
+        startTime: number;
+        value: number;
+        hadRecentInput: boolean;
+        sources: { node: string; previous: number[]; current: number[] }[];
+      }[] = endCounters.layoutShifts.filter(
+        (entry: { startTime: number }) =>
+          entry.startTime >= phaseStartMs &&
+          entry.startTime <= endCounters.snapshotTimeMs,
+      );
+      const layoutStability = summarizeLayoutShifts(
+        endCounters.layoutShiftSupported,
+        layoutShifts,
+      );
       const metricBefore = Object.fromEntries(
         before.metrics.map((metric) => [metric.name, metric.value]),
       );
@@ -315,6 +391,8 @@ export async function profileJourney(
         ),
         buildMode,
         buildProvenanceSha256,
+        // Whether Expressive motion was on while this journey ran.
+        expressiveMotion: Boolean(endCounters.expressiveMotion),
         storageReadsByKey: Object.fromEntries(
           Object.entries(endCounters.readsByKey ?? {})
             .map(([key, value]) => [
@@ -338,6 +416,9 @@ export async function profileJourney(
         })),
         workload,
         ...(passed && readEchoMs ? { composerEchoMs: readEchoMs() } : {}),
+        ...(passed && readObservations
+          ? { observations: readObservations() }
+          : {}),
         elapsedMs,
         inputTiming: {
           supported: endCounters.inputTimingSupported,
@@ -351,6 +432,7 @@ export async function profileJourney(
             inputDurations.length > 0 ? Math.max(...inputDurations) : null,
           events: inputEvents,
         },
+        layoutStability,
         responsiveness: {
           scope: 'final-document',
           phaseStartMs,
