@@ -185,7 +185,12 @@ import {
   promptYN,
   sleepSync,
 } from './platform.js';
-import { getProfileCredentialStore } from './profile-credentials.js';
+import { cliHostTransport } from './pinned-local-host.js';
+import {
+  getProfileCredentialStore,
+  isCliHostCredentialRef,
+  readCliHostCredential,
+} from './profile-credentials.js';
 import { readProfileStore } from './profile-store.js';
 import { refuseStrandsRuntimeEnvironment } from './retired-features-option.js';
 import type { CommandRunner } from './service.js';
@@ -5964,14 +5969,40 @@ export interface RunningTurnsReport {
  */
 function savedInstanceCredential(
   record: Pick<InstanceStateRecord, 'serverPort'>,
-): { apiBase: string; credential: string } | undefined {
+):
+  | {
+      apiBase: string;
+      credential: string;
+      /** Set for a CLI host enrollment, which travels only pinned (#6019). */
+      transport?: ReturnType<typeof cliHostTransport>;
+    }
+  | undefined {
+  const store = getProfileCredentialStore();
   for (const profile of readProfileStore().profiles) {
-    if (!profile.credentialRef) continue;
+    const ref = profile.credentialRef;
+    if (!ref) continue;
     if (!isLoopbackSelfAuthEndpoint(profile.endpoint)) continue;
     const endpoint = new URL(profile.endpoint);
     if (endpoint.protocol !== 'http:') continue;
     if (Number(endpoint.port) !== record.serverPort) continue;
-    const credential = getProfileCredentialStore().get(profile.credentialRef);
+    if (isCliHostCredentialRef(ref)) {
+      let pinned: ReturnType<typeof readCliHostCredential>;
+      try {
+        pinned = readCliHostCredential(ref);
+      } catch {
+        continue;
+      }
+      if (pinned)
+        return {
+          apiBase: endpoint.origin,
+          credential: pinned.credential,
+          transport: cliHostTransport(pinned, endpoint.origin),
+        };
+      continue;
+    }
+    // The Station app's own host enrollment is never read here.
+    if (store.status(ref) === 'unavailable') continue;
+    const credential = store.get(ref);
     if (credential) return { apiBase: endpoint.origin, credential };
   }
   return undefined;
@@ -5991,7 +6022,7 @@ export async function readRunningTurns(
   try {
     const saved = savedInstanceCredential(record);
     if (!saved) return undefined;
-    const response = await fetch(
+    const response = await (saved.transport ?? fetch)(
       `${saved.apiBase}/api/system/core-update/running-turns`,
       {
         redirect: 'error',

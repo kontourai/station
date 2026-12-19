@@ -465,13 +465,22 @@ export function configureApiCredential(
       assertCredentialTransportAllowed(origin);
       setClientCredentialResolver(async () => {
         const healed = await selfHeal();
-        return (
-          healed && {
-            credential: healed.credential,
-            origin: healed.origin,
-            requestAuthority,
-          }
-        );
+        if (!healed) return undefined;
+        // The home can gain an identity key between this choice and the
+        // first request, and self-authorization then enrolls over the
+        // pinned listener. That credential travels only there (#6019).
+        return healed.pinned
+          ? {
+              credential: healed.credential,
+              origin,
+              requestAuthority,
+              transport: cliHostTransport(healed.pinned, origin),
+            }
+          : {
+              credential: healed.credential,
+              origin: healed.origin,
+              requestAuthority,
+            };
       });
       return true;
     }

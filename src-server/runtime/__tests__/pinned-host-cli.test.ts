@@ -431,6 +431,26 @@ describe('#6019 with the preview off, the CLI is unchanged', () => {
     );
   });
 
+  test('a home that gains its identity after the CLI chose the plain path still sends the credential only pinned', async () => {
+    const station = await startStation({ preview: false, localGrant: true });
+    saveLocalStation(station);
+    // The choice is made with no identity key in the home.
+    const apiBase = configureCli();
+    // The Station turns the preview on before the first request.
+    await station.setPreview(true);
+    expect(
+      existsSync(join(station.homeDir, 'security', 'host-identity.crt')),
+    ).toBe(true);
+
+    // Self-authorization enrolls over the pinned listener, and the request
+    // goes there too: the plain listener would refuse a cli-host bearer.
+    expect(await probe(apiBase)).toEqual({
+      status: 200,
+      body: expect.objectContaining({ mintKind: 'cli-host' }),
+    });
+    expect(station.issued.map((event) => event.purpose)).toEqual(['cli']);
+  });
+
   test('station open --print mints its link with the local-grant secret', async () => {
     const station = await startStation({ preview: false, localGrant: true });
     const lines = await openPrint(station);
