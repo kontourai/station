@@ -335,7 +335,7 @@ test('delegated runs count dispatches by destination and latest outcome, scoped 
   expect(screen.getByRole('button', { name: 'Failed 1 run' })).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: '7 days' }));
   expect(
-    screen.getByText('No delegated runs here in this period'),
+    screen.getByText('Nothing in this period matches “This Station”'),
   ).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Clear filter' }));
   expect(screen.getByRole('button', { name: 'Completed 2 runs' })).toBeTruthy();
@@ -346,7 +346,7 @@ test('delegated runs count dispatches by destination and latest outcome, scoped 
   fixture.authorityKey = 'other';
   page.rerender(<UsageViews />);
   fireEvent.click(screen.getByRole('tab', { name: 'Delegated runs' }));
-  expect(screen.getByText('No delegated runs recorded')).toBeTruthy();
+  expect(screen.getByText('Tasks you delegate will appear here.')).toBeTruthy();
   expect(screen.queryByText(/studio/)).toBeNull();
   fixture.fleet = false;
   page.rerender(<UsageViews />);

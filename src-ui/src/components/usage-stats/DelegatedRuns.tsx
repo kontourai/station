@@ -39,6 +39,20 @@ interface Run {
   outcome: string;
 }
 
+function runOutcome(state: OrchestrationSessionSummary['lifecycleState']) {
+  if (!state) return 'Unknown';
+  switch (sessionLifecycleOutcome(state)) {
+    case 'completed':
+      return 'Completed';
+    case 'failed':
+      return 'Failed';
+    case 'cancelled':
+      return 'Canceled';
+    default:
+      return 'Open';
+  }
+}
+
 // A continuation shares its dispatch. Peer task IDs are only unique within
 // that destination. Use the sender's authorized records, never a second copy
 // from the remote inventory or a usage receipt for each turn.
@@ -76,7 +90,6 @@ function selectDelegatedRuns(sessions: OrchestrationSessionSummary[]): Run[] {
       prior.started = started;
       continue;
     }
-    const outcome = lifecycleState && sessionLifecycleOutcome(lifecycleState);
     runs.set(key, {
       station,
       label:
@@ -87,19 +100,77 @@ function selectDelegatedRuns(sessions: OrchestrationSessionSummary[]): Run[] {
             : 'This Station',
       started,
       updated,
-      outcome:
-        outcome === 'completed'
-          ? 'Completed'
-          : outcome === 'failed'
-            ? 'Failed'
-            : outcome === 'cancelled'
-              ? 'Canceled'
-              : lifecycleState
-                ? 'Open'
-                : 'Unknown',
+      outcome: runOutcome(lifecycleState),
     });
   }
   return [...runs.values()];
+}
+
+// Give each destination one stable label across filters and date ranges.
+function destinationLabels(runs: Run[]) {
+  const labels = new Map<string, string>();
+  const stations = new Map<string, Run>();
+  for (const run of runs) {
+    const prior = stations.get(run.station);
+    if (!prior || prior.started < run.started) stations.set(run.station, run);
+  }
+  const reserved = new Set([
+    'This Station',
+    'Everywhere',
+    'Unavailable Station',
+  ]);
+  const used = new Set<string>();
+  for (const key of [...stations.keys()].sort()) {
+    const { label } = stations.get(key)!;
+    const base =
+      key !== 'local' && reserved.has(label) ? `Remote · ${label}` : label;
+    let name = base;
+    let suffix = 2;
+    while (used.has(name)) name = `${base} (${suffix++})`;
+    used.add(name);
+    labels.set(key, name);
+  }
+  return labels;
+}
+
+function groupRuns(
+  runs: Run[],
+  labels: Map<string, string>,
+  station: string,
+  group: string,
+  days: Days,
+  now: number,
+) {
+  const until = (Math.floor(now / MS_PER_DAY) + 1) * MS_PER_DAY;
+  const from = until - days * MS_PER_DAY;
+  const rows = new Map<string, number>();
+  let count = 0;
+  let undated = 0;
+  for (const run of runs) {
+    if (station && station !== run.station) continue;
+    if (!Number.isFinite(run.started)) {
+      undated++;
+      continue;
+    }
+    if (run.started < from || run.started >= until) continue;
+    count++;
+    const key =
+      group === 'Station'
+        ? run.station
+        : group === 'Outcome'
+          ? run.outcome
+          : new Date(run.started).toISOString().slice(0, 10);
+    rows.set(key, (rows.get(key) ?? 0) + 1);
+  }
+  const marks = [...rows]
+    .sort(([a, x], [b, y]) => (group === 'Day' ? a.localeCompare(b) : y - x))
+    .map(([key, value]) => ({
+      key,
+      label: labels.get(key) ?? key,
+      value,
+      measurement: `${value.toLocaleString()} ${value === 1 ? 'run' : 'runs'}`,
+    }));
+  return { count, marks, undated };
 }
 
 export function DelegatedRuns({ days }: { days?: Days }) {
@@ -137,59 +208,19 @@ function RunChart({ scope, days }: { scope: Scope; days?: Days }) {
   if (!query.data)
     return <SkeletonBlock count={2} label="Loading delegated runs" />;
   if (!query.data.length)
-    return <Empty variant="compact" label="No delegated runs recorded" />;
+    return (
+      <Empty variant="compact" label="Tasks you delegate will appear here." />
+    );
 
-  const labels = new Map<string, string>();
-  const stations = new Map<string, Run>();
-  for (const run of query.data) {
-    const prior = stations.get(run.station);
-    if (!prior || prior.started < run.started) stations.set(run.station, run);
-  }
-  const reserved = new Set([
-    'This Station',
-    'Everywhere',
-    'Unavailable Station',
-  ]);
-  const used = new Set<string>();
-  for (const key of [...stations.keys()].sort()) {
-    const { label } = stations.get(key)!;
-    const base =
-      key !== 'local' && reserved.has(label) ? `Remote · ${label}` : label;
-    let name = base;
-    let suffix = 2;
-    while (used.has(name)) name = `${base} (${suffix++})`;
-    used.add(name);
-    labels.set(key, name);
-  }
-  const until = (Math.floor(now / MS_PER_DAY) + 1) * MS_PER_DAY;
-  const from = until - (days ?? period) * MS_PER_DAY;
-  const rows = new Map<string, number>();
-  let count = 0;
-  let undated = 0;
-  for (const run of query.data) {
-    if (station && station !== run.station) continue;
-    if (!Number.isFinite(run.started)) {
-      undated++;
-      continue;
-    }
-    if (run.started < from || run.started >= until) continue;
-    count++;
-    const key =
-      group === 'Station'
-        ? run.station
-        : group === 'Outcome'
-          ? run.outcome
-          : new Date(run.started).toISOString().slice(0, 10);
-    rows.set(key, (rows.get(key) ?? 0) + 1);
-  }
-  const marks = [...rows]
-    .sort(([a, x], [b, y]) => (group === 'Day' ? a.localeCompare(b) : y - x))
-    .map(([key, value]) => ({
-      key,
-      label: labels.get(key) ?? key,
-      value,
-      measurement: `${value.toLocaleString()} ${value === 1 ? 'run' : 'runs'}`,
-    }));
+  const labels = destinationLabels(query.data);
+  const { count, marks, undated } = groupRuns(
+    query.data,
+    labels,
+    station,
+    group,
+    days ?? period,
+    now,
+  );
 
   return (
     <section
@@ -263,12 +294,12 @@ function RunChart({ scope, days }: { scope: Scope; days?: Days }) {
         </>
       ) : station ? (
         <FilteredEmpty
-          query={labels.get(station) ?? ''}
-          title="No delegated runs here in this period"
+          query={labels.get(station) ?? 'Unavailable Station'}
+          noun="this period"
           onClear={() => setStation('')}
         />
       ) : (
-        <Empty variant="compact" label="No delegated runs in this period" />
+        <Empty variant="compact" label="0 delegated runs in this period" />
       )}
       {undated > 0 && <small>{undated} omitted without a start date.</small>}
     </section>
