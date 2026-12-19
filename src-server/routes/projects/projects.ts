@@ -297,6 +297,7 @@ async function registerPluginNamespaces(
 }
 
 interface ProjectRouteDeps {
+  repositoryAcquisitions?: RepositoryAcquisitionService;
   repositoryDiscoveryCurrent?: (request: Request) => boolean;
   identityMutationCurrent?: (
     request: Request,
@@ -658,7 +659,11 @@ export function createProjectRoutes(
       deps.repositoryDiscoveryCurrent,
     ),
   );
-  const acquisitions = new RepositoryAcquisitionService(projectHomeDir);
+  const acquisitions =
+    deps.repositoryAcquisitions ??
+    new RepositoryAcquisitionService(projectHomeDir, () =>
+      projectService.listProjects(),
+    );
   const creationRequests = new ProjectCreationService(
     projectHomeDir,
     storageAdapter,
@@ -666,7 +671,7 @@ export function createProjectRoutes(
   app.route(
     '/',
     createRepositoryAcquisitionRoutes(
-      projectHomeDir,
+      acquisitions,
       deps.repositoryDiscoveryCurrent,
     ),
   );

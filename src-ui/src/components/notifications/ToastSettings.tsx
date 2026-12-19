@@ -1,3 +1,4 @@
+import { INBOX_PATH } from '@kontourai/station-contracts/surface-deep-link';
 import { Select } from '@kontourai/ui/react';
 import { useId } from 'react';
 import { useNavigationActions } from '../../contexts/NavigationContext';
@@ -54,9 +55,9 @@ export function ToastSettings() {
               tone: 'success',
               actions: [
                 {
-                  label: 'Open notifications',
+                  label: 'Open inbox',
                   opensDestination: true,
-                  onClick: () => navigate('/notifications'),
+                  onClick: () => navigate(INBOX_PATH),
                 },
               ],
             })

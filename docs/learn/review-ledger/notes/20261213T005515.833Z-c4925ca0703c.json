@@ -1,0 +1,27 @@
+{
+  "revision": "a8049b7686302581d2d38a2a245677a1e67bb331",
+
+  "notes": [
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Checked the sidebar badge test against the shell design. The badge counts active work and the accessible label separately names work and requests needing a decision.","inputs":["src-ui/src/__tests__/ProjectSidebar.test.tsx"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Reviewed Inbox approval and session request claims. Exact local references use the inspection path and receipt; missing choices on a stored approval do not expose a decision. Agent grant settings and API identities are unchanged.","inputs":["src-ui/src/components/attention/AttentionCard.tsx"]},
+
+    {"path":"docs/reference/session-api.md","note":"Reviewed Inbox approval and session request claims. Exact local references use the inspection path and receipt; missing choices on a stored approval do not expose a decision. Agent grant settings and API identities are unchanged.","inputs":["src-ui/src/components/attention/AttentionCard.tsx"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked the Project member route fixtures against the membership and Agent audience rules. Both Inbox inspection routes refuse member Agent turns before exposing decision controls.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-agent-audience.test.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the Skills Browse guide against the catalogue fixture change. The phone test now supplies the shell attention read while retaining its catalogue width assertions; navigation and skill installation behavior are unchanged.","inputs":["tests/registry.spec.ts"]},
+
+    {"path":"docs/user/skills.md","note":"Checked the Skills Browse guide against the catalogue fixture change. The phone test now supplies the shell attention read while retaining its catalogue width assertions; navigation and skill installation behavior are unchanged.","inputs":["tests/registry.spec.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked the request inspection fixture, guides and archived captures. The synthetic permission event now publishes choices explicitly. The archived media still show inspection without a decision; current wording refers to Approve once and Open chat. Media were not recaptured.","inputs":["tests/helpers/exact-request-backend.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Checked the request inspection fixture, guides and archived captures. The synthetic permission event now publishes choices explicitly. The archived media still show inspection without a decision; current wording refers to Approve once and Open chat. Media were not recaptured.","inputs":["tests/helpers/exact-request-backend.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Checked the request inspection fixture, guides and archived captures. The synthetic permission event now publishes choices explicitly. The archived media still show inspection without a decision; current wording refers to Approve once and Open chat. Media were not recaptured.","inputs":["tests/helpers/exact-request-backend.ts"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Checked the request inspection fixture, guides and archived captures. The synthetic permission event now publishes choices explicitly. The archived media still show inspection without a decision; current wording refers to Approve once and Open chat. Media were not recaptured.","inputs":["tests/helpers/exact-request-backend.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the request inspection fixture, guides and archived captures. The synthetic permission event now publishes choices explicitly. The archived media still show inspection without a decision; current wording refers to Approve once and Open chat. Media were not recaptured.","inputs":["tests/helpers/exact-request-backend.ts"]}
+  ]
+}

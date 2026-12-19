@@ -61,7 +61,8 @@ vi.mock('../../platform/native', () => ({
 vi.mock('../../platform/PlatformProfileContext', () => ({
   usePlatformProfile: () => host.profile,
 }));
-vi.mock('@kontourai/station-connect', () => ({
+vi.mock('@kontourai/station-connect', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@kontourai/station-connect')>()),
   useConnections: () => ({
     connections: [A],
     activeConnection: A,
@@ -70,6 +71,7 @@ vi.mock('@kontourai/station-connect', () => ({
   }),
 }));
 vi.mock('../../contexts/NavigationContext', () => ({
+  navigationStore: { getHistoryIndex: () => 0 },
   useNavigationActions: () => ({ navigate }),
 }));
 // Siblings with their own owners and no notification edge.

@@ -1,0 +1,543 @@
+{
+  "revision": "f818f46f8a8f1263bb77d944d6ae05f309e5e366",
+
+  "notes": [
+    {"path":"docs/architecture/modules/orchestration.md","note":"Checked the local relay producer, strict adapter parser and durable boundary dispatch. The documented 409 requires typed pre-model proof and acknowledged settlement. The loopback SQLite tests exercised both sources, replay across restart and retained uncertainty.","inputs":["docs/architecture/modules/orchestration.md"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the new leaf export, closed diagnostic mapping and non-retryable model-unavailable kind. The diagnostic is a separate fact from refusal custody.","inputs":["docs/reference/contracts.md","packages/contracts/package.json","packages/contracts/package.json#/exports","packages/contracts/src/attention.ts","packages/contracts/src/enriched-agent.ts","packages/contracts/src/orchestration.ts","packages/contracts/src/provider-failure.ts","packages/contracts/src/scheduler.ts","src-server/providers/__tests__/station-agent-adapter.test.ts","src-server/providers/adapter-shape.ts","src-server/routes/orchestration/orchestration.ts","src-server/runtime/routes/runtime-routes.ts","src-server/services/orchestration/orchestration-service.ts","src-server/services/orchestration/session-lifecycle-service.ts","src-ui/src/hooks/useActiveChatSessionMessaging.ts","src-ui/src/utils/chatErrorTranslation.ts","src-ui/src/views/home/work-status.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked foreground and continuation SDK failures against the real routes. A recognized Station response preserves the code and refusal phase, while unproved delivery remains uncertain.","inputs":["docs/reference/sdk.md","packages/contracts/src/provider-failure.ts","packages/sdk/src/client/execution.ts","src-server/providers/adapters/station-agent-adapter.ts","src-server/routes/orchestration/orchestration.ts","src-server/runtime/bootstrap/runtime-initialize.ts","src-server/runtime/routes/runtime-routes.ts","src-server/services/execution-target/execution-target-resolver.ts","src-server/services/orchestration/orchestration-service.ts","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked the foreground and continuation refusal envelopes and the per-agent route. Its proof marker requires the matching authenticated local relay and a pre-model producer.","inputs":["docs/reference/session-api.md","src-server/routes/orchestration/orchestration.ts","src-server/runtime/routes/runtime-routes.ts","src-server/services/execution-target/execution-target-resolver.ts","src-server/services/orchestration/orchestration-service.ts","src-server/services/projects/attention-projection.ts","src-ui/src/components/attention/AttentionCard.tsx","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/glossary.md","note":"Checked the new leaf export, closed diagnostic mapping and non-retryable model-unavailable kind. The diagnostic is a separate fact from refusal custody.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the new leaf export, closed diagnostic mapping and non-retryable model-unavailable kind. The diagnostic is a separate fact from refusal custody.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Checked the new leaf export, closed diagnostic mapping and non-retryable model-unavailable kind. The diagnostic is a separate fact from refusal custody.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked foreground and continuation SDK failures against the real routes. A recognized Station response preserves the code and refusal phase, while unproved delivery remains uncertain.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Checked foreground and continuation SDK failures against the real routes. A recognized Station response preserves the code and refusal phase, while unproved delivery remains uncertain.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"Checked the foreground and continuation refusal envelopes and the per-agent route. Its proof marker requires the matching authenticated local relay and a pre-model producer.","inputs":["docs/reference/session-api.md"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the additive model-provider-ambiguous subpath against its contract file and consumers. Public tooling and existing exports retain their signatures.","inputs":["packages/contracts/package.json"]},
+
+    {"path":"docs/architecture.md","note":"Checked the additive leaf export. Existing package entry points and task-room consumers keep their current bindings.","inputs":["packages/contracts/package.json#/exports"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Checked the additive leaf export. Existing package entry points and task-room consumers keep their current bindings.","inputs":["packages/contracts/package.json#/exports"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the additive leaf export. Existing package entry points and task-room consumers keep their current bindings.","inputs":["packages/contracts/package.json#/exports"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Checked the additive leaf export. Existing package entry points and task-room consumers keep their current bindings.","inputs":["packages/contracts/package.json#/exports"]},
+
+    {"path":"packages/contracts/README.md","note":"Checked the additive leaf export. Existing package entry points and task-room consumers keep their current bindings.","inputs":["packages/contracts/package.json#/exports"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the optional diagnostic and exact turn identity on a failed-session attention item. They add no request authority or raw provider data.","inputs":["packages/contracts/src/attention.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the optional closed diagnostic on the existing model-connection remediation state. Agent rows that do not report ambiguity retain their previous shape.","inputs":["packages/contracts/src/enriched-agent.ts"]},
+
+    {"path":"docs/adr/0012-decorate-session-summaries-with-read-time-answerability.md","note":"Checked the optional closed diagnostic on terminal attribution. Existing lifecycle and answerability fields continue to derive from the same terminal event.","inputs":["packages/contracts/src/orchestration.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the optional closed diagnostic on terminal attribution. Existing lifecycle and answerability fields continue to derive from the same terminal event.","inputs":["packages/contracts/src/orchestration.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Checked the optional closed diagnostic on terminal attribution. Existing lifecycle and answerability fields continue to derive from the same terminal event.","inputs":["packages/contracts/src/orchestration.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked the optional closed diagnostic on terminal attribution. Existing lifecycle and answerability fields continue to derive from the same terminal event.","inputs":["packages/contracts/src/orchestration.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the optional closed diagnostic on terminal attribution. Existing lifecycle and answerability fields continue to derive from the same terminal event.","inputs":["packages/contracts/src/orchestration.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked registry classification and retryability against the coded refusal test. The single added mapping reads model unavailable and cannot offer Retry.","inputs":["packages/contracts/src/provider-failure.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked registry classification and retryability against the coded refusal test. The single added mapping reads model unavailable and cannot offer Retry.","inputs":["packages/contracts/src/provider-failure.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the optional recorded run diagnosis and pause reason code. Historical scheduler records still support their reason string and older schema.","inputs":["packages/contracts/src/scheduler.ts"]},
+
+    {"path":"docs/design/automations.md","note":"Checked the optional recorded run diagnosis and pause reason code. Historical scheduler records still support their reason string and older schema.","inputs":["packages/contracts/src/scheduler.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the optional recorded run diagnosis and pause reason code. Historical scheduler records still support their reason string and older schema.","inputs":["packages/contracts/src/scheduler.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the optional recorded run diagnosis and pause reason code. Historical scheduler records still support their reason string and older schema.","inputs":["packages/contracts/src/scheduler.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Checked the optional recorded run diagnosis and pause reason code. Historical scheduler records still support their reason string and older schema.","inputs":["packages/contracts/src/scheduler.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Checked the optional recorded run diagnosis and pause reason code. Historical scheduler records still support their reason string and older schema.","inputs":["packages/contracts/src/scheduler.ts"]},
+
+    {"path":"docs/guides/agent-development.md","note":"Checked the SDK foreground and continue decoders against actual Station envelopes. The ambiguity phase requires HTTP 400, a failed Station envelope and no indeterminate outcome.","inputs":["packages/sdk/src/client/execution.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Checked the SDK foreground and continue decoders against actual Station envelopes. The ambiguity phase requires HTTP 400, a failed Station envelope and no indeterminate outcome.","inputs":["packages/sdk/src/client/execution.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the SDK foreground and continue decoders against actual Station envelopes. The ambiguity phase requires HTTP 400, a failed Station envelope and no indeterminate outcome.","inputs":["packages/sdk/src/client/execution.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked the SDK foreground and continue decoders against actual Station envelopes. The ambiguity phase requires HTTP 400, a failed Station envelope and no indeterminate outcome.","inputs":["packages/sdk/src/client/execution.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked updated rejection parser coverage for size, deadline, cancellation and normalization. Real loopback, route and SQLite integration supplies separate custody evidence.","inputs":["src-server/providers/__tests__/station-agent-adapter.test.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Checked the typed relay refusal carries a closed model-unavailable classification. Its diagnostic callback runs only after the dispatch makes a custody decision.","inputs":["src-server/providers/adapter-shape.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the typed relay refusal carries a closed model-unavailable classification. Its diagnostic callback runs only after the dispatch makes a custody decision.","inputs":["src-server/providers/adapter-shape.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked that only runtime-created loopback transport with redirects disabled can treat the exact marked 409 as pre-effect. Parser bounds and generic custody survive uncertain responses.","inputs":["src-server/providers/adapters/station-agent-adapter.ts"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Checked that only runtime-created loopback transport with redirects disabled can treat the exact marked 409 as pre-effect. Parser bounds and generic custody survive uncertain responses.","inputs":["src-server/providers/adapters/station-agent-adapter.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked that only runtime-created loopback transport with redirects disabled can treat the exact marked 409 as pre-effect. Parser bounds and generic custody survive uncertain responses.","inputs":["src-server/providers/adapters/station-agent-adapter.ts"]},
+
+    {"path":"docs/guides/commands.md","note":"Checked the additive code on the existing availability projection. Catalog authentication, agent audience and list authorization still use the existing resolver.","inputs":["src-server/routes/agents/enriched-agents.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the additive code on the existing availability projection. Catalog authentication, agent audience and list authorization still use the existing resolver.","inputs":["src-server/routes/agents/enriched-agents.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Checked the additive code on the existing availability projection. Catalog authentication, agent audience and list authorization still use the existing resolver.","inputs":["src-server/routes/agents/enriched-agents.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the additive code on the existing availability projection. Catalog authentication, agent audience and list authorization still use the existing resolver.","inputs":["src-server/routes/agents/enriched-agents.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Checked the additive code on the existing availability projection. Catalog authentication, agent audience and list authorization still use the existing resolver.","inputs":["src-server/routes/agents/enriched-agents.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the provider selection observer is threaded into stored-configuration lookup. Later launch and general request preparation errors cannot establish pre-effect proof.","inputs":["src-server/routes/chat/chat-request-preparation.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked trusted relay matching, both pre-effect seams, broad unmarked catches, model-override ordering and terminal lookup against the loopback route integration. Existing open/stream behavior is outside the new proof branch.","inputs":["src-server/routes/chat/chat.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked trusted relay matching, both pre-effect seams, broad unmarked catches, model-override ordering and terminal lookup against the loopback route integration. Existing open/stream behavior is outside the new proof branch.","inputs":["src-server/routes/chat/chat.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked trusted relay matching, both pre-effect seams, broad unmarked catches, model-override ordering and terminal lookup against the loopback route integration. Existing open/stream behavior is outside the new proof branch.","inputs":["src-server/routes/chat/chat.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked trusted relay matching, both pre-effect seams, broad unmarked catches, model-override ordering and terminal lookup against the loopback route integration. Existing open/stream behavior is outside the new proof branch.","inputs":["src-server/routes/chat/chat.ts"]},
+
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"Checked the two typed Path A refusal responses and relayed refusal dispatch projection. The new code authorizes no new operation; settled or indeterminate custody uses the existing keyed routes.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Checked the two typed Path A refusal responses and relayed refusal dispatch projection. The new code authorizes no new operation; settled or indeterminate custody uses the existing keyed routes.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture.md","note":"Checked the two typed Path A refusal responses and relayed refusal dispatch projection. The new code authorizes no new operation; settled or indeterminate custody uses the existing keyed routes.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Checked the two typed Path A refusal responses and relayed refusal dispatch projection. The new code authorizes no new operation; settled or indeterminate custody uses the existing keyed routes.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the two typed Path A refusal responses and relayed refusal dispatch projection. The new code authorizes no new operation; settled or indeterminate custody uses the existing keyed routes.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the two typed Path A refusal responses and relayed refusal dispatch projection. The new code authorizes no new operation; settled or indeterminate custody uses the existing keyed routes.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Checked the two typed Path A refusal responses and relayed refusal dispatch projection. The new code authorizes no new operation; settled or indeterminate custody uses the existing keyed routes.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/acp.md","note":"Checked the two typed Path A refusal responses and relayed refusal dispatch projection. The new code authorizes no new operation; settled or indeterminate custody uses the existing keyed routes.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked the two typed Path A refusal responses and relayed refusal dispatch projection. The new code authorizes no new operation; settled or indeterminate custody uses the existing keyed routes.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the two typed Path A refusal responses and relayed refusal dispatch projection. The new code authorizes no new operation; settled or indeterminate custody uses the existing keyed routes.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Checked the two typed Path A refusal responses and relayed refusal dispatch projection. The new code authorizes no new operation; settled or indeterminate custody uses the existing keyed routes.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked the two typed Path A refusal responses and relayed refusal dispatch projection. The new code authorizes no new operation; settled or indeterminate custody uses the existing keyed routes.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Checked the two typed Path A refusal responses and relayed refusal dispatch projection. The new code authorizes no new operation; settled or indeterminate custody uses the existing keyed routes.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the two typed Path A refusal responses and relayed refusal dispatch projection. The new code authorizes no new operation; settled or indeterminate custody uses the existing keyed routes.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the two typed Path A refusal responses and relayed refusal dispatch projection. The new code authorizes no new operation; settled or indeterminate custody uses the existing keyed routes.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the two typed Path A refusal responses and relayed refusal dispatch projection. The new code authorizes no new operation; settled or indeterminate custody uses the existing keyed routes.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the two typed Path A refusal responses and relayed refusal dispatch projection. The new code authorizes no new operation; settled or indeterminate custody uses the existing keyed routes.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked the two typed Path A refusal responses and relayed refusal dispatch projection. The new code authorizes no new operation; settled or indeterminate custody uses the existing keyed routes.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"Checked the two typed Path A refusal responses and relayed refusal dispatch projection. The new code authorizes no new operation; settled or indeterminate custody uses the existing keyed routes.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked the two typed Path A refusal responses and relayed refusal dispatch projection. The new code authorizes no new operation; settled or indeterminate custody uses the existing keyed routes.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Checked the two typed Path A refusal responses and relayed refusal dispatch projection. The new code authorizes no new operation; settled or indeterminate custody uses the existing keyed routes.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Checked the two typed Path A refusal responses and relayed refusal dispatch projection. The new code authorizes no new operation; settled or indeterminate custody uses the existing keyed routes.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"Checked the two typed Path A refusal responses and relayed refusal dispatch projection. The new code authorizes no new operation; settled or indeterminate custody uses the existing keyed routes.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Checked the two typed Path A refusal responses and relayed refusal dispatch projection. The new code authorizes no new operation; settled or indeterminate custody uses the existing keyed routes.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture.md","note":"Checked production bootstrap supplies its own server port to the redirect-disabled runtime-local adapter. Peer, injected and other provider transports do not gain settlement proof.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked production bootstrap supplies its own server port to the redirect-disabled runtime-local adapter. Peer, injected and other provider transports do not gain settlement proof.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"Checked production bootstrap supplies its own server port to the redirect-disabled runtime-local adapter. Peer, injected and other provider transports do not gain settlement proof.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/design/strands-migration.md","note":"Checked production bootstrap supplies its own server port to the redirect-disabled runtime-local adapter. Peer, injected and other provider transports do not gain settlement proof.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked production bootstrap supplies its own server port to the redirect-disabled runtime-local adapter. Peer, injected and other provider transports do not gain settlement proof.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked production bootstrap supplies its own server port to the redirect-disabled runtime-local adapter. Peer, injected and other provider transports do not gain settlement proof.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked production bootstrap supplies its own server port to the redirect-disabled runtime-local adapter. Peer, injected and other provider transports do not gain settlement proof.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked production bootstrap supplies its own server port to the redirect-disabled runtime-local adapter. Peer, injected and other provider transports do not gain settlement proof.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked production bootstrap supplies its own server port to the redirect-disabled runtime-local adapter. Peer, injected and other provider transports do not gain settlement proof.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Checked production bootstrap supplies its own server port to the redirect-disabled runtime-local adapter. Peer, injected and other provider transports do not gain settlement proof.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked production bootstrap supplies its own server port to the redirect-disabled runtime-local adapter. Peer, injected and other provider transports do not gain settlement proof.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked production bootstrap supplies its own server port to the redirect-disabled runtime-local adapter. Peer, injected and other provider transports do not gain settlement proof.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Checked production bootstrap supplies its own server port to the redirect-disabled runtime-local adapter. Peer, injected and other provider transports do not gain settlement proof.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/design/local-model-tool-calling.md","note":"Checked the structured persisted ambiguity reason and compatibility string readers. Managed policy, real connection selection and other launchability reasons keep their prior classification.","inputs":["src-server/runtime/plugins/runtime-provider-resolution.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked the structured persisted ambiguity reason and compatibility string readers. Managed policy, real connection selection and other launchability reasons keep their prior classification.","inputs":["src-server/runtime/plugins/runtime-provider-resolution.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the structured persisted ambiguity reason and compatibility string readers. Managed policy, real connection selection and other launchability reasons keep their prior classification.","inputs":["src-server/runtime/plugins/runtime-provider-resolution.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked the structured persisted ambiguity reason and compatibility string readers. Managed policy, real connection selection and other launchability reasons keep their prior classification.","inputs":["src-server/runtime/plugins/runtime-provider-resolution.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the structured persisted ambiguity reason and compatibility string readers. Managed policy, real connection selection and other launchability reasons keep their prior classification.","inputs":["src-server/runtime/plugins/runtime-provider-resolution.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Checked the structured persisted ambiguity reason and compatibility string readers. Managed policy, real connection selection and other launchability reasons keep their prior classification.","inputs":["src-server/runtime/plugins/runtime-provider-resolution.ts"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Checked the narrowly changed enriched-agent availability dependency. It adds a closed diagnostic to existing authorized Agent catalog rows. Sign-in, passkeys, browser preview, device access, replay and project routes do not consult this new field.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Checked the narrowly changed enriched-agent availability dependency. It adds a closed diagnostic to existing authorized Agent catalog rows. Sign-in, passkeys, browser preview, device access, replay and project routes do not consult this new field.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Checked the narrowly changed enriched-agent availability dependency. It adds a closed diagnostic to existing authorized Agent catalog rows. Sign-in, passkeys, browser preview, device access, replay and project routes do not consult this new field.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture.md","note":"Checked the narrowly changed enriched-agent availability dependency. It adds a closed diagnostic to existing authorized Agent catalog rows. Sign-in, passkeys, browser preview, device access, replay and project routes do not consult this new field.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the narrowly changed enriched-agent availability dependency. It adds a closed diagnostic to existing authorized Agent catalog rows. Sign-in, passkeys, browser preview, device access, replay and project routes do not consult this new field.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"Checked the narrowly changed enriched-agent availability dependency. It adds a closed diagnostic to existing authorized Agent catalog rows. Sign-in, passkeys, browser preview, device access, replay and project routes do not consult this new field.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Checked the narrowly changed enriched-agent availability dependency. It adds a closed diagnostic to existing authorized Agent catalog rows. Sign-in, passkeys, browser preview, device access, replay and project routes do not consult this new field.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Checked the narrowly changed enriched-agent availability dependency. It adds a closed diagnostic to existing authorized Agent catalog rows. Sign-in, passkeys, browser preview, device access, replay and project routes do not consult this new field.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Checked the narrowly changed enriched-agent availability dependency. It adds a closed diagnostic to existing authorized Agent catalog rows. Sign-in, passkeys, browser preview, device access, replay and project routes do not consult this new field.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Checked the narrowly changed enriched-agent availability dependency. It adds a closed diagnostic to existing authorized Agent catalog rows. Sign-in, passkeys, browser preview, device access, replay and project routes do not consult this new field.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Checked the narrowly changed enriched-agent availability dependency. It adds a closed diagnostic to existing authorized Agent catalog rows. Sign-in, passkeys, browser preview, device access, replay and project routes do not consult this new field.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"Checked the narrowly changed enriched-agent availability dependency. It adds a closed diagnostic to existing authorized Agent catalog rows. Sign-in, passkeys, browser preview, device access, replay and project routes do not consult this new field.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Checked the narrowly changed enriched-agent availability dependency. It adds a closed diagnostic to existing authorized Agent catalog rows. Sign-in, passkeys, browser preview, device access, replay and project routes do not consult this new field.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Checked the narrowly changed enriched-agent availability dependency. It adds a closed diagnostic to existing authorized Agent catalog rows. Sign-in, passkeys, browser preview, device access, replay and project routes do not consult this new field.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/survey-flow-review.md","note":"Checked the narrowly changed enriched-agent availability dependency. It adds a closed diagnostic to existing authorized Agent catalog rows. Sign-in, passkeys, browser preview, device access, replay and project routes do not consult this new field.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Checked the narrowly changed enriched-agent availability dependency. It adds a closed diagnostic to existing authorized Agent catalog rows. Sign-in, passkeys, browser preview, device access, replay and project routes do not consult this new field.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked the narrowly changed enriched-agent availability dependency. It adds a closed diagnostic to existing authorized Agent catalog rows. Sign-in, passkeys, browser preview, device access, replay and project routes do not consult this new field.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/glossary.md","note":"Checked the narrowly changed enriched-agent availability dependency. It adds a closed diagnostic to existing authorized Agent catalog rows. Sign-in, passkeys, browser preview, device access, replay and project routes do not consult this new field.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Checked the narrowly changed enriched-agent availability dependency. It adds a closed diagnostic to existing authorized Agent catalog rows. Sign-in, passkeys, browser preview, device access, replay and project routes do not consult this new field.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Checked the narrowly changed enriched-agent availability dependency. It adds a closed diagnostic to existing authorized Agent catalog rows. Sign-in, passkeys, browser preview, device access, replay and project routes do not consult this new field.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked the narrowly changed enriched-agent availability dependency. It adds a closed diagnostic to existing authorized Agent catalog rows. Sign-in, passkeys, browser preview, device access, replay and project routes do not consult this new field.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Checked the narrowly changed enriched-agent availability dependency. It adds a closed diagnostic to existing authorized Agent catalog rows. Sign-in, passkeys, browser preview, device access, replay and project routes do not consult this new field.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Checked the narrowly changed enriched-agent availability dependency. It adds a closed diagnostic to existing authorized Agent catalog rows. Sign-in, passkeys, browser preview, device access, replay and project routes do not consult this new field.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Checked the narrowly changed enriched-agent availability dependency. It adds a closed diagnostic to existing authorized Agent catalog rows. Sign-in, passkeys, browser preview, device access, replay and project routes do not consult this new field.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked the narrowly changed enriched-agent availability dependency. It adds a closed diagnostic to existing authorized Agent catalog rows. Sign-in, passkeys, browser preview, device access, replay and project routes do not consult this new field.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Checked the narrowly changed enriched-agent availability dependency. It adds a closed diagnostic to existing authorized Agent catalog rows. Sign-in, passkeys, browser preview, device access, replay and project routes do not consult this new field.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Checked the narrowly changed enriched-agent availability dependency. It adds a closed diagnostic to existing authorized Agent catalog rows. Sign-in, passkeys, browser preview, device access, replay and project routes do not consult this new field.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked the narrowly changed enriched-agent availability dependency. It adds a closed diagnostic to existing authorized Agent catalog rows. Sign-in, passkeys, browser preview, device access, replay and project routes do not consult this new field.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"Checked the narrowly changed enriched-agent availability dependency. It adds a closed diagnostic to existing authorized Agent catalog rows. Sign-in, passkeys, browser preview, device access, replay and project routes do not consult this new field.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Checked the narrowly changed enriched-agent availability dependency. It adds a closed diagnostic to existing authorized Agent catalog rows. Sign-in, passkeys, browser preview, device access, replay and project routes do not consult this new field.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Checked the narrowly changed enriched-agent availability dependency. It adds a closed diagnostic to existing authorized Agent catalog rows. Sign-in, passkeys, browser preview, device access, replay and project routes do not consult this new field.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Checked the narrowly changed enriched-agent availability dependency. It adds a closed diagnostic to existing authorized Agent catalog rows. Sign-in, passkeys, browser preview, device access, replay and project routes do not consult this new field.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Checked the narrowly changed enriched-agent availability dependency. It adds a closed diagnostic to existing authorized Agent catalog rows. Sign-in, passkeys, browser preview, device access, replay and project routes do not consult this new field.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Checked the narrowly changed enriched-agent availability dependency. It adds a closed diagnostic to existing authorized Agent catalog rows. Sign-in, passkeys, browser preview, device access, replay and project routes do not consult this new field.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Checked the narrowly changed enriched-agent availability dependency. It adds a closed diagnostic to existing authorized Agent catalog rows. Sign-in, passkeys, browser preview, device access, replay and project routes do not consult this new field.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the narrowly changed enriched-agent availability dependency. It adds a closed diagnostic to existing authorized Agent catalog rows. Sign-in, passkeys, browser preview, device access, replay and project routes do not consult this new field.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the narrowly changed enriched-agent availability dependency. It adds a closed diagnostic to existing authorized Agent catalog rows. Sign-in, passkeys, browser preview, device access, replay and project routes do not consult this new field.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Checked the narrowly changed enriched-agent availability dependency. It adds a closed diagnostic to existing authorized Agent catalog rows. Sign-in, passkeys, browser preview, device access, replay and project routes do not consult this new field.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the narrowly changed enriched-agent availability dependency. It adds a closed diagnostic to existing authorized Agent catalog rows. Sign-in, passkeys, browser preview, device access, replay and project routes do not consult this new field.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Checked the narrowly changed enriched-agent availability dependency. It adds a closed diagnostic to existing authorized Agent catalog rows. Sign-in, passkeys, browser preview, device access, replay and project routes do not consult this new field.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the narrowly changed enriched-agent availability dependency. It adds a closed diagnostic to existing authorized Agent catalog rows. Sign-in, passkeys, browser preview, device access, replay and project routes do not consult this new field.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked the narrowly changed enriched-agent availability dependency. It adds a closed diagnostic to existing authorized Agent catalog rows. Sign-in, passkeys, browser preview, device access, replay and project routes do not consult this new field.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked the narrowly changed enriched-agent availability dependency. It adds a closed diagnostic to existing authorized Agent catalog rows. Sign-in, passkeys, browser preview, device access, replay and project routes do not consult this new field.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked the narrowly changed enriched-agent availability dependency. It adds a closed diagnostic to existing authorized Agent catalog rows. Sign-in, passkeys, browser preview, device access, replay and project routes do not consult this new field.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/pull-request-guides.md","note":"Checked the narrowly changed enriched-agent availability dependency. It adds a closed diagnostic to existing authorized Agent catalog rows. Sign-in, passkeys, browser preview, device access, replay and project routes do not consult this new field.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Checked the narrowly changed enriched-agent availability dependency. It adds a closed diagnostic to existing authorized Agent catalog rows. Sign-in, passkeys, browser preview, device access, replay and project routes do not consult this new field.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"Checked the narrowly changed enriched-agent availability dependency. It adds a closed diagnostic to existing authorized Agent catalog rows. Sign-in, passkeys, browser preview, device access, replay and project routes do not consult this new field.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/station-sessions-mcp/README.md","note":"Checked the narrowly changed enriched-agent availability dependency. It adds a closed diagnostic to existing authorized Agent catalog rows. Sign-in, passkeys, browser preview, device access, replay and project routes do not consult this new field.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked the observer fires at the saved-config ambiguity decision before catalog lookup or model construction. Existing direct bindings keep their configured provider.","inputs":["src-server/services/connections/provider-service.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the observer fires at the saved-config ambiguity decision before catalog lookup or model construction. Existing direct bindings keep their configured provider.","inputs":["src-server/services/connections/provider-service.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked the observer fires at the saved-config ambiguity decision before catalog lookup or model construction. Existing direct bindings keep their configured provider.","inputs":["src-server/services/connections/provider-service.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Checked the observer fires at the saved-config ambiguity decision before catalog lookup or model construction. Existing direct bindings keep their configured provider.","inputs":["src-server/services/connections/provider-service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the catalog-based typed refusal occurs before dispatch. It keeps unrelated unavailable, refresh, policy and binding decisions on their existing paths.","inputs":["src-server/services/execution-target/execution-target-resolver.ts"]},
+
+    {"path":"docs/design/isolated-agent-runs.md","note":"Checked the catalog-based typed refusal occurs before dispatch. It keeps unrelated unavailable, refresh, policy and binding decisions on their existing paths.","inputs":["src-server/services/execution-target/execution-target-resolver.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked the catalog-based typed refusal occurs before dispatch. It keeps unrelated unavailable, refresh, policy and binding decisions on their existing paths.","inputs":["src-server/services/execution-target/execution-target-resolver.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the catalog-based typed refusal occurs before dispatch. It keeps unrelated unavailable, refresh, policy and binding decisions on their existing paths.","inputs":["src-server/services/execution-target/execution-target-resolver.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked the catalog-based typed refusal occurs before dispatch. It keeps unrelated unavailable, refresh, policy and binding decisions on their existing paths.","inputs":["src-server/services/execution-target/execution-target-resolver.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Checked the catalog-based typed refusal occurs before dispatch. It keeps unrelated unavailable, refresh, policy and binding decisions on their existing paths.","inputs":["src-server/services/execution-target/execution-target-resolver.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the catalog-based typed refusal occurs before dispatch. It keeps unrelated unavailable, refresh, policy and binding decisions on their existing paths.","inputs":["src-server/services/execution-target/execution-target-resolver.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked the catalog-based typed refusal occurs before dispatch. It keeps unrelated unavailable, refresh, policy and binding decisions on their existing paths.","inputs":["src-server/services/execution-target/execution-target-resolver.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Checked the catalog-based typed refusal occurs before dispatch. It keeps unrelated unavailable, refresh, policy and binding decisions on their existing paths.","inputs":["src-server/services/execution-target/execution-target-resolver.ts"]},
+
+    {"path":"docs/adr/0012-decorate-session-summaries-with-read-time-answerability.md","note":"Checked the linked refusal branch writes durable settlement before diagnostic publication. Unavailable settlement and legacy retirement preserve custody. The change does not alter approval inspection or acceptance, and existing request-inspection media is a dated capture.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture.md","note":"Checked the linked refusal branch writes durable settlement before diagnostic publication. Unavailable settlement and legacy retirement preserve custody. The change does not alter approval inspection or acceptance, and existing request-inspection media is a dated capture.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Checked the linked refusal branch writes durable settlement before diagnostic publication. Unavailable settlement and legacy retirement preserve custody. The change does not alter approval inspection or acceptance, and existing request-inspection media is a dated capture.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the linked refusal branch writes durable settlement before diagnostic publication. Unavailable settlement and legacy retirement preserve custody. The change does not alter approval inspection or acceptance, and existing request-inspection media is a dated capture.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"Checked the linked refusal branch writes durable settlement before diagnostic publication. Unavailable settlement and legacy retirement preserve custody. The change does not alter approval inspection or acceptance, and existing request-inspection media is a dated capture.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/approval-posture-server-ordered.md","note":"Checked the linked refusal branch writes durable settlement before diagnostic publication. Unavailable settlement and legacy retirement preserve custody. The change does not alter approval inspection or acceptance, and existing request-inspection media is a dated capture.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Checked the linked refusal branch writes durable settlement before diagnostic publication. Unavailable settlement and legacy retirement preserve custody. The change does not alter approval inspection or acceptance, and existing request-inspection media is a dated capture.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Checked the linked refusal branch writes durable settlement before diagnostic publication. Unavailable settlement and legacy retirement preserve custody. The change does not alter approval inspection or acceptance, and existing request-inspection media is a dated capture.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Checked the linked refusal branch writes durable settlement before diagnostic publication. Unavailable settlement and legacy retirement preserve custody. The change does not alter approval inspection or acceptance, and existing request-inspection media is a dated capture.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/orchestration-decomposition-map.md","note":"Checked the linked refusal branch writes durable settlement before diagnostic publication. Unavailable settlement and legacy retirement preserve custody. The change does not alter approval inspection or acceptance, and existing request-inspection media is a dated capture.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/portable-project-identity.md","note":"Checked the linked refusal branch writes durable settlement before diagnostic publication. Unavailable settlement and legacy retirement preserve custody. The change does not alter approval inspection or acceptance, and existing request-inspection media is a dated capture.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked the linked refusal branch writes durable settlement before diagnostic publication. Unavailable settlement and legacy retirement preserve custody. The change does not alter approval inspection or acceptance, and existing request-inspection media is a dated capture.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the linked refusal branch writes durable settlement before diagnostic publication. Unavailable settlement and legacy retirement preserve custody. The change does not alter approval inspection or acceptance, and existing request-inspection media is a dated capture.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked the linked refusal branch writes durable settlement before diagnostic publication. Unavailable settlement and legacy retirement preserve custody. The change does not alter approval inspection or acceptance, and existing request-inspection media is a dated capture.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Checked the linked refusal branch writes durable settlement before diagnostic publication. Unavailable settlement and legacy retirement preserve custody. The change does not alter approval inspection or acceptance, and existing request-inspection media is a dated capture.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Checked the linked refusal branch writes durable settlement before diagnostic publication. Unavailable settlement and legacy retirement preserve custody. The change does not alter approval inspection or acceptance, and existing request-inspection media is a dated capture.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Checked the linked refusal branch writes durable settlement before diagnostic publication. Unavailable settlement and legacy retirement preserve custody. The change does not alter approval inspection or acceptance, and existing request-inspection media is a dated capture.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Checked the linked refusal branch writes durable settlement before diagnostic publication. Unavailable settlement and legacy retirement preserve custody. The change does not alter approval inspection or acceptance, and existing request-inspection media is a dated capture.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the linked refusal branch writes durable settlement before diagnostic publication. Unavailable settlement and legacy retirement preserve custody. The change does not alter approval inspection or acceptance, and existing request-inspection media is a dated capture.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the linked refusal branch writes durable settlement before diagnostic publication. Unavailable settlement and legacy retirement preserve custody. The change does not alter approval inspection or acceptance, and existing request-inspection media is a dated capture.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the linked refusal branch writes durable settlement before diagnostic publication. Unavailable settlement and legacy retirement preserve custody. The change does not alter approval inspection or acceptance, and existing request-inspection media is a dated capture.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Checked the linked refusal branch writes durable settlement before diagnostic publication. Unavailable settlement and legacy retirement preserve custody. The change does not alter approval inspection or acceptance, and existing request-inspection media is a dated capture.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the linked refusal branch writes durable settlement before diagnostic publication. Unavailable settlement and legacy retirement preserve custody. The change does not alter approval inspection or acceptance, and existing request-inspection media is a dated capture.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked the linked refusal branch writes durable settlement before diagnostic publication. Unavailable settlement and legacy retirement preserve custody. The change does not alter approval inspection or acceptance, and existing request-inspection media is a dated capture.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Checked the linked refusal branch writes durable settlement before diagnostic publication. Unavailable settlement and legacy retirement preserve custody. The change does not alter approval inspection or acceptance, and existing request-inspection media is a dated capture.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked the linked refusal branch writes durable settlement before diagnostic publication. Unavailable settlement and legacy retirement preserve custody. The change does not alter approval inspection or acceptance, and existing request-inspection media is a dated capture.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the linked refusal branch writes durable settlement before diagnostic publication. Unavailable settlement and legacy retirement preserve custody. The change does not alter approval inspection or acceptance, and existing request-inspection media is a dated capture.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Checked the linked refusal branch writes durable settlement before diagnostic publication. Unavailable settlement and legacy retirement preserve custody. The change does not alter approval inspection or acceptance, and existing request-inspection media is a dated capture.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked that attribution carries the code from the selected terminal fact. A positively proved refusal can be terminal without an earlier accepted-turn event.","inputs":["src-server/services/orchestration/session-lifecycle-service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked an early coded refusal diagnostic cannot retire a still-invoking boundary. The same event is only published after a positive custody decision in the real relay integration.","inputs":["src-server/services/orchestration/session-turn-boundary-binding.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"Checked an early coded refusal diagnostic cannot retire a still-invoking boundary. The same event is only published after a positive custody decision in the real relay integration.","inputs":["src-server/services/orchestration/session-turn-boundary-binding.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Checked an early coded refusal diagnostic cannot retire a still-invoking boundary. The same event is only published after a positive custody decision in the real relay integration.","inputs":["src-server/services/orchestration/session-turn-boundary-binding.ts"]},
+
+    {"path":"docs/design/event-store-ledger-migration.md","note":"Checked an early coded refusal diagnostic cannot retire a still-invoking boundary. The same event is only published after a positive custody decision in the real relay integration.","inputs":["src-server/services/orchestration/session-turn-boundary-binding.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"Checked an early coded refusal diagnostic cannot retire a still-invoking boundary. The same event is only published after a positive custody decision in the real relay integration.","inputs":["src-server/services/orchestration/session-turn-boundary-binding.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Checked an early coded refusal diagnostic cannot retire a still-invoking boundary. The same event is only published after a positive custody decision in the real relay integration.","inputs":["src-server/services/orchestration/session-turn-boundary-binding.ts"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Checked the code and turn ID travel together through the terminal fold and retained handoff. Session reader audience, exact open target, dedupe and per-device content gating still apply.","inputs":["src-server/services/orchestration/turn-completion-notifications.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked failed attention uses the selected terminal code and exact failing turn ID under the existing session-reader rules.","inputs":["src-server/services/projects/attention-projection.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Checked failed attention uses the selected terminal code and exact failing turn ID under the existing session-reader rules.","inputs":["src-server/services/projects/attention-projection.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked failed attention uses the selected terminal code and exact failing turn ID under the existing session-reader rules.","inputs":["src-server/services/projects/attention-projection.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the known diagnosis survives the same run settlement that records its error. Status classification, retries and indeterminate settlement remain driven by their existing receipt evidence.","inputs":["src-server/services/scheduling/builtin-scheduler-execution.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Checked the known diagnosis survives the same run settlement that records its error. Status classification, retries and indeterminate settlement remain driven by their existing receipt evidence.","inputs":["src-server/services/scheduling/builtin-scheduler-execution.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the additive failure outcome field. It carries explanation only and does not authorize invocation or retry.","inputs":["src-server/services/scheduling/builtin-scheduler.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked the additive failure outcome field. It carries explanation only and does not authorize invocation or retry.","inputs":["src-server/services/scheduling/builtin-scheduler.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the additive failure outcome field. It carries explanation only and does not authorize invocation or retry.","inputs":["src-server/services/scheduling/builtin-scheduler.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the additive failure outcome field. It carries explanation only and does not authorize invocation or retry.","inputs":["src-server/services/scheduling/builtin-scheduler.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Checked the scheduled failure gets its code from the exact terminal event or typed pre-dispatch refusal. Other failures and uncertainty do not infer a diagnosis from prose.","inputs":["src-server/services/scheduling/scheduled-conversation-runs.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked compatibility of the additive pause reason column and exact run receipt readback. Only matching recorded codes produce a common coded pause; old reason strings remain readable.","inputs":["src-server/services/scheduling/scheduler-ledger.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked compatibility of the additive pause reason column and exact run receipt readback. Only matching recorded codes produce a common coded pause; old reason strings remain readable.","inputs":["src-server/services/scheduling/scheduler-ledger.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Regenerated indexed Station topics from the updated orchestration and reference owners. The generated topic text describes the verified local refusal boundary.","inputs":["src-server/tools/station-docs-content.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked the coded failed-session explanation and its authority-gated Providers action. Existing attention open and acknowledge operations still target the same item.","inputs":["src-ui/src/components/attention/AttentionCard.tsx"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked the coded failed-session explanation and its authority-gated Providers action. Existing attention open and acknowledge operations still target the same item.","inputs":["src-ui/src/components/attention/AttentionCard.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the Provider explanation uses the shared failure notice and existing hover/long-press detail. The recovery link requires verified configuration authority for that Station.","inputs":["src-ui/src/components/chat-dock/ChatInboxHoverCard.tsx"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Checked that known provider ambiguity shows the shared readiness recovery guidance. Other setup reasons continue through their existing controls.","inputs":["src-ui/src/components/chat-start/ChatSetupHelper.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked that known provider ambiguity shows the shared readiness recovery guidance. Other setup reasons continue through their existing controls.","inputs":["src-ui/src/components/chat-start/ChatSetupHelper.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the proved refusal note renders on the original user bubble with its non-retryable state. Existing accepted, waiting and uncertain notes keep their delivery controls.","inputs":["src-ui/src/components/chat/MessageBubble.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Checked the proved refusal note renders on the original user bubble with its non-retryable state. Existing accepted, waiting and uncertain notes keep their delivery controls.","inputs":["src-ui/src/components/chat/MessageBubble.tsx"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Checked the proved refusal note renders on the original user bubble with its non-retryable state. Existing accepted, waiting and uncertain notes keep their delivery controls.","inputs":["src-ui/src/components/chat/MessageBubble.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked durable refusal copy and the queue replay fence. A coded definitive refusal does not expose Retry, while uncertainty follows the retained key path.","inputs":["src-ui/src/components/chat/OutboundQueuedMessages.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Checked durable refusal copy and the queue replay fence. A coded definitive refusal does not expose Retry, while uncertainty follows the retained key path.","inputs":["src-ui/src/components/chat/OutboundQueuedMessages.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked Not sent reflects a confirmed state and the Retry tooltip is shown only when that action is present. The separate cause uses the same bubble column.","inputs":["src-ui/src/components/chat/message-bubble/MessageDeliveryNote.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the pre-send banner uses the Agent catalog diagnostic and the conversation Station, and keeps provider diagnostics out of its visible copy.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the pre-send banner uses the Agent catalog diagnostic and the conversation Station, and keeps provider diagnostics out of its visible copy.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Checked the pre-send banner uses the Agent catalog diagnostic and the conversation Station, and keeps provider diagnostics out of its visible copy.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Checked the pre-send banner uses the Agent catalog diagnostic and the conversation Station, and keeps provider diagnostics out of its visible copy.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked the pre-send banner uses the Agent catalog diagnostic and the conversation Station, and keeps provider diagnostics out of its visible copy.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked a record conversation requires the marked foreground refusal to show Not sent. Other diagnostics retain the existing delivery evidence and uncertainty.","inputs":["src-ui/src/components/conversation/useRecordConversationController.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked a record conversation requires the marked foreground refusal to show Not sent. Other diagnostics retain the existing delivery evidence and uncertainty.","inputs":["src-ui/src/components/conversation/useRecordConversationController.ts"]},
+
+    {"path":"docs/design/station-connection.md","note":"Checked a record conversation requires the marked foreground refusal to show Not sent. Other diagnostics retain the existing delivery evidence and uncertainty.","inputs":["src-ui/src/components/conversation/useRecordConversationController.ts"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked a record conversation requires the marked foreground refusal to show Not sent. Other diagnostics retain the existing delivery evidence and uncertainty.","inputs":["src-ui/src/components/conversation/useRecordConversationController.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked that recovery authorization follows the selected Station. Ready choices, existing composer geometry and successful startup in the dated New Chat capture do not exercise this unavailable-Agent branch.","inputs":["src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked that recovery authorization follows the selected Station. Ready choices, existing composer geometry and successful startup in the dated New Chat capture do not exercise this unavailable-Agent branch.","inputs":["src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Checked that recovery authorization follows the selected Station. Ready choices, existing composer geometry and successful startup in the dated New Chat capture do not exercise this unavailable-Agent branch.","inputs":["src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"Checked that recovery authorization follows the selected Station. Ready choices, existing composer geometry and successful startup in the dated New Chat capture do not exercise this unavailable-Agent branch.","inputs":["src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"Checked that recovery authorization follows the selected Station. Ready choices, existing composer geometry and successful startup in the dated New Chat capture do not exercise this unavailable-Agent branch.","inputs":["src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked that recovery authorization follows the selected Station. Ready choices, existing composer geometry and successful startup in the dated New Chat capture do not exercise this unavailable-Agent branch.","inputs":["src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Checked the toast keeps its session-open action and only exposes provider recovery under verified configuration authority. Terminal deduplication is owned by the existing listener.","inputs":["src-ui/src/components/notifications/NotificationContainer.tsx"]},
+
+    {"path":"docs/reference/shared.md","note":"Checked a detailed coded session-reader alert can offer provider recovery under positive authority. Redacted alerts cannot gain a recovery link and existing author/mute controls keep their scope.","inputs":["src-ui/src/components/notifications/NotificationEnvelopeControls.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Checked the session banner takes the diagnostic from terminal attribution and renders recovery only under matching configuration authority.","inputs":["src-ui/src/components/session-detail/MutableSessionDetail.tsx"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Checked the terminal toast retains its existing session-open callback. Existing toasts use their prior body, timing and dismissal rules.","inputs":["src-ui/src/contexts/ToastContext.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked live terminal notification handling passes the failure code from that event. The same-turn pairing does not infer from any later error.","inputs":["src-ui/src/hooks/orchestration/turnHandlers.ts"]},
+
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"Checked both foreground paths use the SDK evidence and keep uncertain messages fenced. Only proved refusal renders Not sent and suppresses Retry.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked both foreground paths use the SDK evidence and keep uncertain messages fenced. Only proved refusal renders Not sent and suppresses Retry.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/design/ai-ui-bridge-expansion.md","note":"Checked both foreground paths use the SDK evidence and keep uncertain messages fenced. Only proved refusal renders Not sent and suppresses Retry.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked both foreground paths use the SDK evidence and keep uncertain messages fenced. Only proved refusal renders Not sent and suppresses Retry.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/design/offline-outbound-queue.md","note":"Checked both foreground paths use the SDK evidence and keep uncertain messages fenced. Only proved refusal renders Not sent and suppresses Retry.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Checked both foreground paths use the SDK evidence and keep uncertain messages fenced. Only proved refusal renders Not sent and suppresses Retry.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/guides/commands.md","note":"Checked both foreground paths use the SDK evidence and keep uncertain messages fenced. Only proved refusal renders Not sent and suppresses Retry.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked both foreground paths use the SDK evidence and keep uncertain messages fenced. Only proved refusal renders Not sent and suppresses Retry.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked both foreground paths use the SDK evidence and keep uncertain messages fenced. Only proved refusal renders Not sent and suppresses Retry.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked both foreground paths use the SDK evidence and keep uncertain messages fenced. Only proved refusal renders Not sent and suppresses Retry.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"Checked both foreground paths use the SDK evidence and keep uncertain messages fenced. Only proved refusal renders Not sent and suppresses Retry.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked both foreground paths use the SDK evidence and keep uncertain messages fenced. Only proved refusal renders Not sent and suppresses Retry.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"packages/sdk/README.md","note":"Checked both foreground paths use the SDK evidence and keep uncertain messages fenced. Only proved refusal renders Not sent and suppresses Retry.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked marked-provider refusal recognition and the non-retryable durable outbox path. Missing, wrong or indeterminate evidence keeps the claim on the existing custody path.","inputs":["src-ui/src/lib/outboundQueue.ts"]},
+
+    {"path":"docs/design/offline-outbound-queue.md","note":"Checked marked-provider refusal recognition and the non-retryable durable outbox path. Missing, wrong or indeterminate evidence keeps the claim on the existing custody path.","inputs":["src-ui/src/lib/outboundQueue.ts"]},
+
+    {"path":"docs/design/station-connection.md","note":"Checked marked-provider refusal recognition and the non-retryable durable outbox path. Missing, wrong or indeterminate evidence keeps the claim on the existing custody path.","inputs":["src-ui/src/lib/outboundQueue.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked marked-provider refusal recognition and the non-retryable durable outbox path. Missing, wrong or indeterminate evidence keeps the claim on the existing custody path.","inputs":["src-ui/src/lib/outboundQueue.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked coded refusal maps to the one shared explanation regardless of diagnostic text. Historical matching only examines uncoded records.","inputs":["src-ui/src/utils/chatErrorTranslation.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked a diagnostic code alone is not delivery evidence. General error copy can translate, while the send paths require their phase-bearing marked response.","inputs":["src-ui/src/utils/stationFailure.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked a diagnostic code alone is not delivery evidence. General error copy can translate, while the send paths require their phase-bearing marked response.","inputs":["src-ui/src/utils/stationFailure.ts"]},
+
+    {"path":"docs/design/station-connection.md","note":"Checked a diagnostic code alone is not delivery evidence. General error copy can translate, while the send paths require their phase-bearing marked response.","inputs":["src-ui/src/utils/stationFailure.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked a diagnostic code alone is not delivery evidence. General error copy can translate, while the send paths require their phase-bearing marked response.","inputs":["src-ui/src/utils/stationFailure.ts"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked a diagnostic code alone is not delivery evidence. General error copy can translate, while the send paths require their phase-bearing marked response.","inputs":["src-ui/src/utils/stationFailure.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked Home and dock use the same plain failure notice for the selected coded terminal fact. Raw attribution remains the existing fallback and the Home consent field list is unchanged.","inputs":["src-ui/src/views/home/home-view-model.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked Home and dock use the same plain failure notice for the selected coded terminal fact. Raw attribution remains the existing fallback and the Home consent field list is unchanged.","inputs":["src-ui/src/views/home/home-view-model.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked work status displays the same failure notice on the existing Failed row. The row state and running/attention precedence are unchanged.","inputs":["src-ui/src/views/home/work-status.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked work status displays the same failure notice on the existing Failed row. The row state and running/attention precedence are unchanged.","inputs":["src-ui/src/views/home/work-status.ts"]},
+
+    {"path":"docs/glossary.md","note":"Checked work status displays the same failure notice on the existing Failed row. The row state and running/attention precedence are unchanged.","inputs":["src-ui/src/views/home/work-status.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked work status displays the same failure notice on the existing Failed row. The row state and running/attention precedence are unchanged.","inputs":["src-ui/src/views/home/work-status.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked work status displays the same failure notice on the existing Failed row. The row state and running/attention precedence are unchanged.","inputs":["src-ui/src/views/home/work-status.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked work status displays the same failure notice on the existing Failed row. The row state and running/attention precedence are unchanged.","inputs":["src-ui/src/views/home/work-status.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked work status displays the same failure notice on the existing Failed row. The row state and running/attention precedence are unchanged.","inputs":["src-ui/src/views/home/work-status.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked work status displays the same failure notice on the existing Failed row. The row state and running/attention precedence are unchanged.","inputs":["src-ui/src/views/home/work-status.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the desktop and phone continuation fixture uses a real foreground refusal envelope and does not dispatch to a real provider. This evidence covers shown message delivery, separate from the underlying SQLite proof.","inputs":["tests/chat-settings-and-task-notices.spec.ts"]}
+  ]
+}

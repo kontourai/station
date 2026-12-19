@@ -209,7 +209,6 @@ import {
   stationIdentityKey,
 } from '../../lib/newChatIntent';
 import { openingConversationLabel } from '../../lib/notificationStationOpen';
-import { projectCreationRecoveryIdentity } from '../../lib/project-onboarding-recovery';
 import {
   OPEN_PROJECT_CHATS_EVENT,
   type OpenProjectChatsDetail,
@@ -2906,7 +2905,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
           }
           setContinueInProject({
             conversation,
-            ownerKey: projectCreationRecoveryIdentity(requestAuthority),
+            ownerKey: action.projectCreationRecoveryIdentity(requestAuthority),
             sourceProjectSlug,
           });
         }

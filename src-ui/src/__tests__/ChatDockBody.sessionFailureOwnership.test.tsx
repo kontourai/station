@@ -356,10 +356,10 @@ describe('ChatDockBody session-failure ownership (station#3299)', () => {
     expect(screen.queryByTestId('chat-dock-session-failure')).toBeNull();
   });
 
-  test('a cold arrival at a refused first send says nothing ran, not "continue this session"', () => {
+  test('a cold arrival at a refused first send says nothing ran, not "continue this session"', async () => {
     renderDock(buildSession({ messages: [] }), refusedFirstSend());
 
-    const banner = screen.getByTestId('chat-dock-session-failure');
+    const banner = await screen.findByTestId('chat-dock-session-failure');
     expect(banner.textContent).toContain(
       'Station refused the send before it started.',
     );
@@ -367,7 +367,7 @@ describe('ChatDockBody session-failure ownership (station#3299)', () => {
     expect(banner.textContent).not.toContain('continue this session');
   });
 
-  test('cold arrival at a failed session still renders the banner (station#3213 preserved)', () => {
+  test('cold arrival at a failed session still renders the banner (station#3213 preserved)', async () => {
     // Deep link / tab switch: the transcript carries nothing about the
     // failure — the banner is the only surface that can say it.
     const session = buildSession({
@@ -378,7 +378,7 @@ describe('ChatDockBody session-failure ownership (station#3299)', () => {
 
     renderDock(session, failedOrchestrationSession());
 
-    expect(screen.getByTestId('chat-dock-session-failure')).toBeTruthy();
+    expect(await screen.findByTestId('chat-dock-session-failure')).toBeTruthy();
   });
 
   // the exact live shape. `handleRuntimeErrorEvent`
@@ -387,7 +387,7 @@ describe('ChatDockBody session-failure ownership (station#3299)', () => {
   // state, ownership stood down for it, and the reader saw a red Failed chip
   // over a transcript that just stopped. Ownership must follow a VISIBLE
   // element, not a string.
-  test('REPRO: a failure that only exists in the suppressed streaming shell still gets a visible reason', () => {
+  test('REPRO: a failure that only exists in the suppressed streaming shell still gets a visible reason', async () => {
     const session = buildSession({
       status: 'error',
       messages: [
@@ -402,7 +402,7 @@ describe('ChatDockBody session-failure ownership (station#3299)', () => {
 
     renderDock(session, failedOrchestrationSession());
 
-    expect(screen.getByTestId('chat-dock-session-failure')).toBeTruthy();
+    expect(await screen.findByTestId('chat-dock-session-failure')).toBeTruthy();
   });
 
   test.each([

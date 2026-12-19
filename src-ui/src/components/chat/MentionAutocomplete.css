@@ -1,0 +1,47 @@
+/* Loaded with the lazy `@` menu, not at first paint. */
+
+/* The `@` menu's Files and Chats groups (#6606). */
+.mention-picker__group {
+  display: grid;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.mention-picker__group + .mention-picker__group {
+  margin-top: var(--k-space-1);
+  padding-top: var(--k-space-1);
+  border-top: var(--k-border-thin) solid var(--k-line);
+}
+
+.mention-picker__heading {
+  padding: var(--k-space-1) var(--k-space-2);
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+
+.mention-picker__chat-text {
+  display: grid;
+  min-width: 0;
+}
+
+.mention-picker__chat-title,
+.mention-picker__chat-detail {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mention-picker__chat-detail {
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+
+.file-mention-picker__option[aria-disabled="true"] {
+  cursor: not-allowed;
+}
+
+.file-mention-picker__option[aria-disabled="true"] .mention-picker__chat-title {
+  color: var(--k-text-muted);
+}

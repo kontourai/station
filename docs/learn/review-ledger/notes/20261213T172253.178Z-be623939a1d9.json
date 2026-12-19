@@ -1,0 +1,7 @@
+{
+  "revision": "cb1b62da74fae8c9bb4ed8683d508023488fbbe2",
+
+  "notes": [
+    {"path":"docs/reference/contracts.md","note":"Merged the Attention instance and task close-out source references. Checked that request identity and receipt retirement remain scoped to the Attention projection, and kept the upstream GitHub identity read and kept-merge verification references.","inputs":["docs/reference/contracts.md"]}
+  ]
+}

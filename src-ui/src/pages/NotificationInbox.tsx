@@ -1,7 +1,7 @@
 import type { Notification } from '@kontourai/station-contracts/notification';
 import type { AttentionItem } from '@kontourai/station-sdk';
 import { readNotificationEnvelope } from '@kontourai/station-shared/notification-envelope';
-import { type ReactNode, useState } from 'react';
+import { useState } from 'react';
 import { AttentionCard } from '../components/attention/AttentionCard';
 import { unavailableSourcesNotice } from '../components/attention/AttentionSection';
 import {
@@ -15,13 +15,14 @@ import {
   MessageGlyph,
   SettingsGlyph,
 } from '../components/icons/Glyph';
+import { InboxUpdateRows } from '../components/notifications/InboxUpdateRows';
+import { type useInboxUpdateCompletion } from '../components/notifications/inbox-updates';
 import { useInboxContext } from '../components/notifications/inboxContext';
 import {
   attentionKindMark,
   InboxMarkTile,
   notificationMark,
 } from '../components/notifications/inboxPresentation';
-import { NotificationCard } from '../components/notifications/NotificationCard';
 import { usePersonMentions } from '../components/notifications/PersonMentionsSection';
 import {
   snoozeMenuItems,
@@ -38,19 +39,22 @@ import {
 import { Tabs, tabElementId, tabPanelElementId } from '../components/Tabs';
 import type { AttentionInboxController } from '../hooks/useAttentionInbox';
 import { useStackedListDetail } from '../hooks/useIsMobile';
-import { useNotificationAnswerability } from '../hooks/useNotificationAnswerability';
 import { useUnsavedGuard } from '../hooks/useUnsavedGuard';
 import { attentionCountLabel, countPendingAttention } from '../utils/attention';
-import {
-  filterNotificationHistory,
-  hasNotificationHistoryFilters,
-  type NotificationHistoryFilters,
-} from './notificationHistoryFilters';
 import {
   type NotificationRow,
   notificationList,
   notificationRows,
 } from './notificationRows';
+import { PreviewFilters } from './PreviewFilters';
+import {
+  filterNotificationHistory,
+  hasNotificationHistoryFilters,
+  type NotificationHistoryFilters,
+  notificationHistoryCategories,
+  readNotificationHistoryFilters,
+  writeNotificationHistoryFilters,
+} from './previewHistoryFilters';
 import './NotificationInbox.css';
 
 const VIEWS = 'notification-views';
@@ -73,15 +77,9 @@ function rowIcon(row: NotificationRow) {
 
 export function NotificationInbox({
   inbox,
-  attention,
-  activity,
-  pendingTotal,
-  filters,
-  onChange,
-  filterBar,
-  bulkAction,
-  onMarkDone,
-  onDismiss,
+  attention: requests,
+  activity: notices,
+  completion,
   onOpenSettings,
   linked,
   missing,
@@ -90,16 +88,7 @@ export function NotificationInbox({
   inbox: AttentionInboxController;
   attention: AttentionItem[];
   activity: Notification[];
-  pendingTotal: number;
-  filters: NotificationHistoryFilters;
-  onChange: (filters: NotificationHistoryFilters) => void;
-  filterBar: (
-    change: (filters: NotificationHistoryFilters) => void,
-    mentions: Notification[],
-  ) => ReactNode;
-  bulkAction: ReactNode;
-  onMarkDone: (item: AttentionItem) => void;
-  onDismiss: (id: string) => void;
+  completion: ReturnType<typeof useInboxUpdateCompletion>;
   onOpenSettings: () => void;
   linked?: string | null;
   missing?: string;
@@ -121,9 +110,43 @@ export function NotificationInbox({
   };
   const stacked = useStackedListDetail();
   const context = useInboxContext();
-  const answerability = useNotificationAnswerability();
+
   const snooze = useInboxSnooze();
   const { available, feed, mentions, open } = usePersonMentions();
+  const [filters, setFilters] = useState(() =>
+    readNotificationHistoryFilters(new URLSearchParams(window.location.search)),
+  );
+  function onChange(next: NotificationHistoryFilters) {
+    const url = new URL(window.location.href);
+    url.search = writeNotificationHistoryFilters(
+      url.searchParams,
+      next,
+    ).toString();
+    window.history.replaceState(window.history.state, '', url);
+    setFilters(next);
+  }
+  const update = (item: AttentionItem) => ({
+    kind: 'attention' as const,
+    id: item.id,
+    item,
+  });
+  const pendingRequests = requests.filter(
+    (item) => !completion.phase(update(item)),
+  );
+  const pendingTotal = countPendingAttention(pendingRequests);
+  const { items: attention, notifications: activity } =
+    filterNotificationHistory(
+      pendingRequests,
+      notices.filter(
+        (item) =>
+          !completion.phase({ kind: 'notification', id: item.id, item }),
+      ),
+      filters,
+    );
+  const eligible = (item: AttentionItem) =>
+    completion.eligible(update(item)) &&
+    (item.kind !== 'session-failed' || inbox.notificationsComplete);
+  const bulk = attention.filter(eligible).map(update);
   const filtered = hasNotificationHistoryFilters(filters);
   const advanced = Boolean(
     filters.categories.length || filters.from || filters.to,
@@ -186,11 +209,11 @@ export function NotificationInbox({
           context={row.context}
           pendingPairingCount={pendingPairingCount}
           focused={row.key === linked}
-          onMarkDone={(request) => change(() => onMarkDone(request))}
-          markDoneAvailable={
-            item.kind !== 'session-failed' ||
-            (!notificationsQuery.isLoading && !notificationsQuery.error)
+          confirmedDecision={inbox.receiptFor(item)}
+          onMarkDone={(request) =>
+            change(() => completion.offer([update(request)]))
           }
+          markDoneAvailable={eligible(item)}
           menuItems={
             snooze.enabled
               ? snoozeMenuItems(
@@ -214,22 +237,10 @@ export function NotificationInbox({
         </article>
       );
     return (
-      <NotificationCard
-        notification={item}
-        context={row.context}
-        onDismiss={onDismiss}
-        focused={row.key === linked}
-        answerability={answerability(item)}
-        menuItems={
-          snooze.enabled &&
-          item.status !== 'dismissed' &&
-          item.status !== 'actioned'
-            ? snoozeMenuItems(
-                (until) => snooze.notification(item, until),
-                snooze.pending,
-              )
-            : []
-        }
+      <InboxUpdateRows
+        inbox={inbox}
+        completion={completion}
+        rows={[{ kind: 'notification', id: item.id, item }]}
       />
     );
   }
@@ -292,7 +303,17 @@ export function NotificationInbox({
         </div>
       </div>
       <DiscardModal />
-      {expanded && filterBar(changeFilters, mentions)}
+      {expanded && (
+        <PreviewFilters
+          filters={filters}
+          onChange={changeFilters}
+          categories={notificationHistoryCategories(
+            requests,
+            [...notices, ...mentions],
+            filters.categories,
+          )}
+        />
+      )}
       {edit === 'sending' && (
         <p role="status">Waiting for Station to confirm your response…</p>
       )}
@@ -359,9 +380,15 @@ export function NotificationInbox({
             ) : undefined
           }
           sidebarActions={
-            tab === 'attention' && attention.length > 0 && edit === 'clean'
-              ? bulkAction
-              : undefined
+            tab === 'attention' && bulk.length > 0 && edit === 'clean' ? (
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => completion.offer(bulk, true)}
+              >
+                Mark all done
+              </Button>
+            ) : undefined
           }
         >
           {selected && (

@@ -4,6 +4,7 @@ import {
   useHostRequestAuthorityScope,
 } from '../../contexts/ApiBaseContext';
 import { useActiveStationName } from '../../hooks/useActiveStationName';
+import { useIsMobile } from '../../hooks/useIsMobile';
 import { useNewProjectClone } from '../../hooks/useNewProjectClone';
 import type { NewProjectSource } from '../../hooks/useNewProjectDraft';
 import { useNewProjectFormSubmit } from '../../hooks/useNewProjectFormSubmit';
@@ -17,6 +18,7 @@ import {
   ResponsiveDialogSurface,
   ResponsiveSurfaceActions,
 } from '../ResponsiveDialogSurface';
+import { ErrorState, SkeletonBlock } from '../state';
 import { NewProjectCloneSource } from './NewProjectCloneSource';
 import { NewProjectFolderSource } from './NewProjectFolderSource';
 import {
@@ -25,6 +27,7 @@ import {
   NewProjectIdentityField,
 } from './NewProjectFormFields';
 import { NewProjectSourceChoice } from './NewProjectSourceChoice';
+import { NewProjectSteps } from './NewProjectSteps';
 
 type NewProjectModalState = ReturnType<typeof useNewProjectModalState>;
 type FormSubmit = ReturnType<typeof useNewProjectFormSubmit>;
@@ -34,87 +37,30 @@ type Scope = NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
 /** What Create does when nothing else asks for the event: no form to cancel. */
 const NO_EVENT = { preventDefault() {} };
 
-function NewProjectModalHeader({ onClose }: { onClose: () => void }) {
+function NewProjectModalHeader({
+  title,
+  subtitle,
+  onClose,
+}: {
+  title: string;
+  subtitle?: string;
+  onClose?: () => void;
+}) {
   return (
     <div className="new-project-modal__header">
       <div>
         <h3 className="new-project-modal__title" id="new-project-modal-title">
-          New project
+          {title}
         </h3>
-        <p className="new-project-modal__subtitle">
-          A project keeps the chats, tasks and files for one piece of work
-          together.
-        </p>
+        {subtitle && <p className="new-project-modal__subtitle">{subtitle}</p>}
       </div>
-      <ResponsiveDialogCloseButton
-        onClick={onClose}
-        label="Close new project"
-      />
-    </div>
-  );
-}
-
-function NewProjectFormActions({
-  canSubmit,
-  hasCreatedProject,
-  hasRecoveryIntent,
-  hint,
-  label,
-  openCreatedProject,
-  selectForDraft,
-  submitting,
-  onClose,
-}: {
-  canSubmit: boolean;
-  hasCreatedProject: boolean;
-  hasRecoveryIntent: boolean;
-  /** What opens, or why nothing was created. Absent while a saved setup shows its own. */
-  hint?: { text: string; plain: boolean };
-  label: string;
-  openCreatedProject: boolean;
-  selectForDraft: boolean;
-  submitting: boolean;
-  onClose: () => void;
-}) {
-  const saved = openCreatedProject || hasCreatedProject || hasRecoveryIntent;
-  return (
-    <ResponsiveSurfaceActions className="new-project-modal__actions">
-      {hint && (
-        <p className="new-project-modal__hint">
-          {!hint.plain && <InfoGlyph aria-hidden="true" />}
-          {hint.text}
-        </p>
+      {onClose && (
+        <ResponsiveDialogCloseButton
+          onClick={onClose}
+          label="Close new project"
+        />
       )}
-      <Button variant="secondary" onClick={onClose}>
-        Cancel
-      </Button>
-      {/*
-        SHELL-01: Create fired with no acknowledgement at all for the 6-8 s
-        the POST took, which is what invited the double-submit the audit's
-        first pass rendered as an error. The shared `Button`'s `pending`
-        adds the spinner and the refusal, and keeps the label: Create is
-        "Create project" whether or not it is waiting.
-      */}
-      <Button
-        type="submit"
-        variant="primary"
-        pending={submitting}
-        pendingLabel={
-          saved
-            ? openCreatedProject
-              ? selectForDraft
-                ? 'Selecting…'
-                : 'Opening…'
-              : hasCreatedProject
-                ? 'Applying layout…'
-                : undefined
-            : undefined
-        }
-        disabled={!canSubmit}
-      >
-        {label}
-      </Button>
-    </ResponsiveSurfaceActions>
+    </div>
   );
 }
 
@@ -243,6 +189,27 @@ const NAME_HINTS: Record<NewProjectSource, string> = {
   clone: 'Taken from the repository name until you edit it.',
 };
 
+function moveTo(
+  state: NewProjectModalState,
+  clone: Clone | null,
+  next: NewProjectSource,
+) {
+  const { draft } = state;
+  if (next === draft.source) return;
+  if (next === 'empty' && draft.resolvedName) {
+    draft.setName(draft.resolvedName);
+    draft.setNameTouched(true);
+  }
+  draft.setSource(next);
+  draft.setStartIntent(next === 'empty' ? 'blank' : 'workspace');
+  draft.setDirectory(next === 'folder' ? draft.folderPath : '');
+  draft.setRepositoryAcquisition(null);
+  draft.setIcon('');
+  draft.setIconDisabled(false);
+  draft.setShowIconChoices(false);
+  clone?.changeSource({});
+}
+
 function NewProjectDetails({
   state,
   clone,
@@ -278,7 +245,7 @@ function NewProjectDetails({
   // client cannot use is not left behind in what Create sends.
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs once when the source becomes unusable; `moveTo` closes over the current draft.
   useEffect(() => {
-    if (unusable) moveTo('empty');
+    if (unusable) moveTo(state, clone, 'empty');
   }, [unusable]);
 
   function choose(next: NewProjectSource) {
@@ -288,29 +255,7 @@ function NewProjectDetails({
     )
       return;
     setPicked(true);
-    moveTo(next);
-  }
-
-  function moveTo(next: NewProjectSource) {
-    if (next === source) return;
-    // An empty project has no folder or URL to take a name from, so the one
-    // the person saw stays theirs.
-    if (next === 'empty' && draft.resolvedName) {
-      draft.setName(draft.resolvedName);
-      draft.setNameTouched(true);
-    }
-    draft.setSource(next);
-    draft.setStartIntent(next === 'empty' ? 'blank' : 'workspace');
-    // The project is made in the folder that was typed (A folder), in the
-    // finished clone (Clone from Git, which sets it when the clone is done) or
-    // nowhere in particular (Start empty). The typed folder is kept either
-    // way, so coming back to A folder finds it.
-    draft.setDirectory(next === 'folder' ? draft.folderPath : '');
-    draft.setRepositoryAcquisition(null);
-    draft.setIcon('');
-    draft.setIconDisabled(false);
-    draft.setShowIconChoices(false);
-    clone?.changeSource({});
+    moveTo(state, clone, next);
   }
 
   return (
@@ -358,6 +303,7 @@ function NewProjectForm({
   onClose,
   nameRef,
   selectForDraft,
+  offerFolder,
 }: {
   state: NewProjectModalState;
   clone: Clone | null;
@@ -366,82 +312,52 @@ function NewProjectForm({
   onClose: () => void;
   nameRef: RefObject<HTMLInputElement | null>;
   selectForDraft: boolean;
+  offerFolder: boolean;
 }) {
   const { canSubmit, submit, sourceError } = formSubmit;
   const { draft, submission } = state;
-  const profile = usePlatformProfile();
   const stationName = useActiveStationName() ?? 'the connected Station';
-  const offerFolder = hasLocalStationForProfile(profile);
-  const saved = submission.hasCreatedProject || submission.hasRecoveryIntent;
   const cloning = draft.source === 'clone';
-  // A folder is the one source that needs more than a name: without it there
-  // is nothing for the project to work in.
   const needsFolder =
     draft.source === 'folder' &&
-    !saved &&
     (!draft.normalizedDirectory || draft.folder.state === 'missing');
-  const needsUrl = cloning && !draft.cloneUrl.trim() && !saved;
-  const failed = !saved && cloning && Boolean(clone?.failure);
+  const needsUrl = cloning && !draft.cloneUrl.trim();
+  const confirmedFailure = clone?.failure?.nothingCreated;
 
-  let hint: { text: string; plain: boolean } | undefined;
-  if (!saved) {
-    if (failed)
-      hint = {
-        text: clone?.failure?.nothingCreated
-          ? 'Nothing was created. Fix the address and try again.'
-          : "Station couldn't confirm whether the clone started. Try again to check.",
-        plain: true,
-      };
-    else if (clone?.cloning)
-      hint = {
-        text: 'Keep this window open until the clone finishes.',
-        plain: false,
-      };
-    else if (draft.source === 'folder')
-      hint = {
-        text: 'Station works in this folder. Nothing is moved or copied.',
-        plain: false,
-      };
-    // Until the Chats and Tasks tabs arrive (slice 3.3) a new project opens
-    // its Overview. Picking a project for a draft opens nothing, so says so
-    // nowhere.
-    else if (!selectForDraft)
-      hint = { text: "Opens the project's Overview", plain: false };
-  }
-  const label = submission.canOpenCreatedProject
-    ? selectForDraft
-      ? 'Select project'
-      : 'Open project'
-    : submission.hasCreatedProject
-      ? 'Retry layout'
-      : submission.hasRecoveryIntent
-        ? 'Continue creation'
-        : failed
-          ? 'Try again'
-          : 'Create project';
+  const hint =
+    clone?.notice ||
+    (clone?.failure
+      ? confirmedFailure
+        ? 'Nothing was created. Fix the address and try again.'
+        : "Station couldn't confirm whether the clone started. Try again to check."
+      : draft.source === 'folder'
+        ? 'Station works in this folder. Nothing is moved or copied.'
+        : selectForDraft
+          ? ''
+          : "Opens the project's Overview");
 
   return (
     <form
       className="new-project-modal__form"
-      // Create is disabled until the form can be submitted; the browser's own
-      // "required" bubble would also stop a malformed address from reaching
-      // the message that explains it.
       noValidate
       onSubmit={(event) => {
-        if (needsFolder || needsUrl || clone?.cloning) {
+        if (needsFolder || needsUrl || submission.submitting) {
           event.preventDefault();
           return;
         }
-        if (cloning && clone && !saved) {
+        if (cloning && clone) {
           event.preventDefault();
           clone.create();
           return;
         }
-        submit(event);
+        void submit(event);
       }}
     >
       <div className="new-project-modal__draft-scroll">
-        <fieldset className="new-project-modal__draft-fields" disabled={saved}>
+        <fieldset
+          className="new-project-modal__draft-fields"
+          disabled={submission.submitting}
+        >
           <NewProjectDetails
             nameRef={nameRef}
             state={state}
@@ -451,141 +367,199 @@ function NewProjectForm({
             offerFolder={offerFolder}
           />
         </fieldset>
-        {sourceError && <p role="alert">{sourceError}</p>}
-        {submission.hasRecoveryIntent && (
-          <div className="new-project-modal__recovery">
-            <p role={submission.recovery.corrupt ? 'alert' : 'status'}>
-              {submission.recovery.corrupt
-                ? 'The saved Project setup could not be read.'
-                : `Saved setup: ${submission.recovery.pending?.draft.name}. Station checks the same request before continuing.`}
-            </p>
-            {submission.recovery.statusMessage && (
-              <p role="status">{submission.recovery.statusMessage}</p>
-            )}
-            {submission.recovery.pending && (
-              <Button
-                type="button"
-                variant="secondary"
-                disabled={submission.recoveryBusy || submission.submitting}
-                onClick={() => void submission.recovery.operation.refetch()}
-              >
-                Check setup
-              </Button>
-            )}
-            <Button
-              type="button"
-              variant="secondary"
-              disabled={submission.submitting}
-              onClick={submission.setAsideRecovery}
-            >
-              Set aside this setup
-            </Button>
-            <p className="editor-hint">
-              Anything already created, such as the Project or checkout, is
-              kept.
-            </p>
-          </div>
-        )}
-
-        {submission.hasCreatedProject && (
-          <p className="new-project-modal__recovery" role="status">
-            {submission.canOpenCreatedProject
-              ? selectForDraft
-                ? 'Project created. Select it for this draft.'
-                : 'Project created. Continue to open it.'
-              : 'Project created. Retry the selected starter layout to finish setup.'}
-          </p>
+        {sourceError && (
+          <ErrorState variant="compact" mark="glyph" title={sourceError} />
         )}
       </div>
-      <NewProjectFormActions
-        canSubmit={
-          // A malformed address stays reachable with no name to go with it, so
-          // its error can be shown instead of a button that does nothing.
-          (canSubmit || (cloning && !saved && Boolean(clone?.malformedUrl))) &&
-          !needsFolder &&
-          !needsUrl &&
-          !(clone?.cloning ?? false)
-        }
-        hasCreatedProject={submission.hasCreatedProject}
-        hasRecoveryIntent={submission.hasRecoveryIntent}
-        hint={hint}
-        label={label}
-        openCreatedProject={submission.canOpenCreatedProject}
-        selectForDraft={selectForDraft}
-        submitting={submission.submitting || (clone?.cloning ?? false)}
-        onClose={onClose}
-      />
+      <ResponsiveSurfaceActions className="new-project-modal__actions">
+        {hint && (
+          <p
+            className="new-project-modal__hint"
+            role={clone?.notice ? 'status' : undefined}
+          >
+            {!clone?.notice && !clone?.failure && (
+              <InfoGlyph aria-hidden="true" />
+            )}
+            {hint}
+          </p>
+        )}
+        {!submission.submitting && (
+          <Button variant="secondary" onClick={onClose}>
+            Cancel
+          </Button>
+        )}
+        <Button
+          type="submit"
+          variant="primary"
+          pending={submission.submitting}
+          disabled={
+            !(canSubmit || (cloning && clone?.malformedUrl)) ||
+            needsFolder ||
+            needsUrl
+          }
+        >
+          {clone?.failure ? 'Try again' : 'Create project'}
+        </Button>
+      </ResponsiveSurfaceActions>
     </form>
   );
 }
 
-/** The form with a clone behind it: Create clones first, then makes the project. */
-function NewProjectFormWithClone({
-  scope,
-  ...props
-}: Omit<
-  Parameters<typeof NewProjectForm>[0],
-  'clone' | 'formSubmit' | 'scope'
-> & {
-  scope: Scope;
-}) {
-  const formSubmit = useNewProjectFormSubmit(props.state);
-  const clone = useNewProjectClone({
-    state: props.state,
-    scope,
-    createProject: () => formSubmit.submit(NO_EVENT),
-  });
-  return (
-    <NewProjectForm
-      {...props}
-      clone={clone}
-      formSubmit={formSubmit}
-      scope={scope}
-    />
-  );
-}
+const KEEP_OPEN =
+  'Keep this window open until setup finishes. If it closes early, New project offers to finish the setup next time.';
+const UNCONFIRMED = "Station couldn't confirm the project was created.";
 
-function NewProjectFormWithoutClone(
-  props: Omit<
-    Parameters<typeof NewProjectForm>[0],
-    'clone' | 'formSubmit' | 'scope'
-  >,
-) {
-  const formSubmit = useNewProjectFormSubmit(props.state);
-  return (
-    <NewProjectForm
-      {...props}
-      clone={null}
-      formSubmit={formSubmit}
-      scope={null}
-    />
-  );
-}
-
-export function NewProjectModalContent({
-  state,
-  onClose,
-  historyMode,
-  returnFocusTarget,
-}: {
+type FrameProps = {
   state: NewProjectModalState;
   onClose: () => void;
   historyMode: 'route' | 'entry';
   returnFocusTarget?: HTMLElement | null;
+};
+
+function NewProjectFrame({
+  state,
+  onClose,
+  historyMode,
+  returnFocusTarget,
+  formSubmit,
+  clone,
+  scope,
+}: FrameProps & {
+  formSubmit: FormSubmit;
+  clone: Clone | null;
+  scope: Scope | null;
 }) {
   const nameRef = useRef<HTMLInputElement>(null);
-  const scope = useHostRequestAuthorityScope();
-  const { apiBase } = useApiBase();
-  const props = {
-    state,
-    onClose,
-    nameRef,
-    selectForDraft: historyMode === 'entry',
-  };
+  const progressRef = useRef<HTMLDivElement>(null);
+  const isSheet = useIsMobile();
+  const profile = usePlatformProfile();
+  const offerFolder = hasLocalStationForProfile(profile);
+  const { draft, submission } = state;
+  const creationRecovery =
+    submission.hasRecoveryIntent || submission.hasCreatedProject;
+  const cloneRecovery = clone?.recovering && !creationRecovery;
+  const recovering = creationRecovery || cloneRecovery;
+  const record = clone?.acquisition.record;
+  const recoveredName =
+    submission.recovery.pending?.draft.name ??
+    clone?.acquisition.restored.setup?.name;
+  const running = Boolean(
+    clone?.cloning ||
+      submission.submitting ||
+      (cloneRecovery && record?.phase === 'acquiring'),
+  );
+  const creatingCloneProject =
+    draft.source === 'clone' && submission.submitting;
+  const liveSteps =
+    !recovering &&
+    (clone?.cloning || clone?.interrupted || creatingCloneProject);
+  // A retained creation record can appear while the live clone is publishing its project.
+  const showLiveSteps =
+    liveSteps || (creatingCloneProject && !submission.hasCreatedProject);
+  const showRecovery = recovering && !showLiveSteps;
+  const title = showRecovery
+    ? recoveredName
+      ? `Finish setting up ${recoveredName}`
+      : 'Finish setup'
+    : showLiveSteps
+      ? `Creating ${draft.resolvedName}`
+      : 'New project';
+  const source = showLiveSteps ? record?.canonicalRemote : undefined;
+  const readFailed =
+    submission.recovery.corrupt ||
+    submission.recovery.operation.isError ||
+    (cloneRecovery &&
+      (clone.acquisition.restored.corrupt ||
+        clone.acquisition.operation.isError));
+  const unavailable = submission.recovery.outcome?.phase === 'unavailable';
+
+  useEffect(() => {
+    if (showLiveSteps || showRecovery)
+      progressRef.current
+        ?.closest<HTMLElement>('.responsive-surface-panel')
+        ?.focus();
+  }, [showLiveSteps, showRecovery]);
+
+  function chooseExistingFolder() {
+    moveTo(state, clone, 'folder');
+  }
+
+  const chooseFolder = offerFolder && (
+    <Button variant="ghost" onClick={chooseExistingFolder}>
+      Use a folder instead
+    </Button>
+  );
+
+  function setAside() {
+    if (creationRecovery) submission.setAsideRecovery();
+    if (clone?.recovering) clone.acquisition.clear();
+  }
+
+  const steps = clone?.steps(creatingCloneProject);
+  const progressActions = (
+    <>
+      <p className="new-project-modal__hint">{KEEP_OPEN}</p>
+      {clone &&
+        !creatingCloneProject &&
+        record?.phase !== 'ready' &&
+        (clone.cloning || (cloneRecovery && record?.phase === 'acquiring')) && (
+          <Button
+            variant="secondary"
+            pending={clone.stopRequested}
+            pendingLabel="Stopping…"
+            onClick={clone.cancel}
+          >
+            Cancel clone
+          </Button>
+        )}
+    </>
+  );
+  const tryAgain = (
+    <Button variant="primary" onClick={clone?.create}>
+      Try again
+    </Button>
+  );
+  const setAsideAction = (
+    <div className="new-project-modal__set-aside">
+      <Button variant="ghost" tone="link" onClick={setAside}>
+        Set this aside
+      </Button>
+      <p>Anything already created is kept.</p>
+    </div>
+  );
+  const canFinish = !readFailed && !submission.recoveryBusy && !unavailable;
+  const finishSetup = canFinish && (!cloneRecovery || record) && (
+    <Button
+      variant="primary"
+      onClick={() => {
+        if (cloneRecovery) clone.create();
+        else void formSubmit.submit(NO_EVENT);
+      }}
+    >
+      {submission.hasCreatedProject && historyMode === 'entry'
+        ? 'Select project'
+        : 'Finish setup'}
+    </Button>
+  );
+  const recoveryAlternative = canFinish && (
+    <>
+      {cloneRecovery && record?.phase === 'failed' && chooseFolder}
+      {submission.hasCreatedProject && historyMode !== 'entry' && (
+        <Button
+          variant="secondary"
+          onClick={() => void formSubmit.submit(NO_EVENT)}
+        >
+          Open project anyway
+        </Button>
+      )}
+    </>
+  );
+
   return (
     <ResponsiveDialogSurface
       layer="dialog"
       onClose={onClose}
+      dismissible={!running}
       historyMode={historyMode}
       returnFocusTarget={returnFocusTarget}
       initialFocusRef={nameRef}
@@ -594,16 +568,153 @@ export function NewProjectModalContent({
       overlayClassName="new-project-modal__overlay"
       panelClassName="new-project-modal"
     >
-      <NewProjectModalHeader onClose={onClose} />
-      {scope ? (
-        <NewProjectFormWithClone
-          key={JSON.stringify([apiBase, scope.authorityKey])}
-          scope={scope}
-          {...props}
-        />
+      <NewProjectModalHeader
+        title={title}
+        subtitle={
+          source
+            ? `from ${source}`
+            : showRecovery || showLiveSteps
+              ? undefined
+              : 'A project keeps the chats, tasks and files for one piece of work together.'
+        }
+        onClose={running ? undefined : onClose}
+      />
+      {showLiveSteps ? (
+        <div className="new-project-modal__form" ref={progressRef}>
+          <div className="new-project-modal__draft-scroll">
+            <NewProjectSteps
+              {...(steps ?? { step: 'create', state: 'running' })}
+            />
+          </div>
+          <ResponsiveSurfaceActions className="new-project-modal__actions new-project-modal__progress-actions">
+            {running ? (
+              progressActions
+            ) : isSheet ? (
+              <>
+                {tryAgain}
+                {chooseFolder}
+              </>
+            ) : (
+              <>
+                {chooseFolder}
+                {tryAgain}
+              </>
+            )}
+          </ResponsiveSurfaceActions>
+        </div>
+      ) : showRecovery ? (
+        <div className="new-project-modal__form" ref={progressRef}>
+          <div className="new-project-modal__draft-scroll">
+            {readFailed ? (
+              <ErrorState
+                variant="compact"
+                mark="glyph"
+                title="Couldn't read the saved setup."
+              />
+            ) : submission.recoveryBusy || (cloneRecovery && !record) ? (
+              <SkeletonBlock label="Checking saved setup" />
+            ) : cloneRecovery && steps ? (
+              <NewProjectSteps {...steps} />
+            ) : (
+              <NewProjectSteps
+                step="create"
+                state={
+                  submission.hasCreatedProject
+                    ? 'done'
+                    : unavailable
+                      ? 'failed'
+                      : 'unknown'
+                }
+                detail={
+                  submission.hasCreatedProject
+                    ? undefined
+                    : unavailable
+                      ? 'The original project is no longer available.'
+                      : UNCONFIRMED
+                }
+                includesClone={Boolean(
+                  submission.recovery.pending?.draft.repositoryAcquisitionId,
+                )}
+                errorDetail={submission.error ?? undefined}
+              />
+            )}
+          </div>
+          <ResponsiveSurfaceActions className="new-project-modal__actions new-project-modal__progress-actions">
+            {running ? (
+              progressActions
+            ) : isSheet ? (
+              <>
+                {finishSetup}
+                {recoveryAlternative}
+                {setAsideAction}
+              </>
+            ) : (
+              <>
+                {setAsideAction}
+                {recoveryAlternative}
+                {finishSetup}
+              </>
+            )}
+          </ResponsiveSurfaceActions>
+        </div>
       ) : (
-        <NewProjectFormWithoutClone {...props} />
+        <NewProjectForm
+          state={state}
+          clone={clone}
+          formSubmit={formSubmit}
+          scope={scope}
+          onClose={onClose}
+          nameRef={nameRef}
+          selectForDraft={historyMode === 'entry'}
+          offerFolder={offerFolder}
+        />
       )}
     </ResponsiveDialogSurface>
+  );
+}
+
+function NewProjectFormWithClone({
+  scope,
+  ...props
+}: FrameProps & { scope: Scope }) {
+  const formSubmit = useNewProjectFormSubmit(props.state);
+  const clone = useNewProjectClone({
+    state: props.state,
+    scope,
+    createProject: () => formSubmit.submit(NO_EVENT),
+  });
+  return (
+    <NewProjectFrame
+      {...props}
+      clone={clone}
+      formSubmit={formSubmit}
+      scope={scope}
+    />
+  );
+}
+
+function NewProjectFormWithoutClone(props: FrameProps) {
+  const formSubmit = useNewProjectFormSubmit(props.state);
+  return (
+    <NewProjectFrame
+      {...props}
+      clone={null}
+      formSubmit={formSubmit}
+      scope={null}
+    />
+  );
+}
+
+export function NewProjectModalContent(props: FrameProps) {
+  const scope = useHostRequestAuthorityScope();
+  const { apiBase } = useApiBase();
+  return scope ? (
+    <NewProjectFormWithClone
+      key={JSON.stringify([apiBase, scope.authorityKey])}
+      scope={scope}
+      {...props}
+    />
+  ) : (
+    <NewProjectFormWithoutClone {...props} />
   );
 }

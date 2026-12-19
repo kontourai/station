@@ -1,0 +1,7 @@
+{
+  "revision": "ce6fce865638765bc1a578f2e566de9e6bc99a42",
+
+  "notes": [
+    {"path":"docs/reference/contracts.md","note":"Checked the surface-deep-link row: conversation-reference-read.ts changed only its header comment; conversationReferenceUrl and the parsers are unchanged.","inputs":["docs/reference/contracts.md","src-server/routes/chat/conversation-reference-read.ts"]}
+  ]
+}

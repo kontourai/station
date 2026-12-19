@@ -1,0 +1,7 @@
+{
+  "revision": "f0b03ba1933859d9bd0994ae366da4951fe5fe3f",
+
+  "notes": [
+    {"path":"docs/user/automations.md","note":"Checked scheduled project failure codes for failed and definitely-not-invoked runs and AutomationPage permission tests. Documented Open providers and the owner fallback without exposing diagnostics.","inputs":["docs/user/automations.md","src-server/services/scheduling/scheduled-project-runs.ts","src-ui/src/__tests__/AutomationPage.test.tsx"]}
+  ]
+}
