@@ -6058,6 +6058,14 @@ ID in `rootIds` for a direct record search. Check that the current Station offer
 and enables the preview before sending this option. Older hosts can ignore
 unknown options and use an embedding connection. A direct response reports
 `index.mode === 'local'`, `index.skippedRoots` and `index.scanLimitReached`.
+
+For a file graph, pass `expectedRegistrationId` and the active `requestScope`
+to `getKnowledgeGraph` or `useKnowledgeGraphQuery`. The client rejects a
+missing or changed registration in the response, including on older hosts.
+The hook separates pinned results by authority and registration. Show
+`partial` when present and true. `edgesTruncated` indicates the link limit
+was reached. A missing edge can also reflect a record scan limit.
+
 For `markdown-folder`, pass `validateKnowledgeRoot`’s `folderIdentity` back
 as `expectedFolderIdentity` to `createKnowledgeRoot` with the same path.
 If the folder changes, check it again before connecting. Use direct search. Show `index.incompleteRoots` when

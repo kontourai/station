@@ -1285,6 +1285,17 @@ read leaves for accessible Projects. Source registration, host-path validation
 and member HTTP mutations remain refused. Pairing transport grants alone do not
 supply Project membership or permission to name a host directory.
 
+With [Scoped recall](../guides/knowledge.md#scoped-recall-preview) enabled,
+`GET /api/knowledge/roots/:rootId/graph?expectedRegistrationId=…` reads one
+registered default, Obsidian Kit or live Markdown source. A mismatched
+registration returns 409. Access is checked again before delivery. The
+response adds `registrationId` and `partial` to `data`, and `agent` and
+`updatedAt` to its nodes. A bounded scan of up to 1,000 records excludes
+expired and retired records. Edges connect distinct returned nodes through
+stored links, creation sources or supported folder links. Beyond 5,000 links
+the graph sets `partial` and `edgesTruncated` to true. No record bodies
+are included. Omitting the parameter keeps the original graph response.
+
 ## Choosing a working folder
 
 Naming a folder takes the authority to run commands there: for a paired

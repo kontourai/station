@@ -9,6 +9,9 @@ import challenge from '../fixtures/knowledge-retrieval-challenge.json' with {
 import independent from '../fixtures/knowledge-retrieval-independent.json' with {
   type: 'json',
 };
+import missing from '../fixtures/knowledge-retrieval-missing.json' with {
+  type: 'json',
+};
 import replication from '../fixtures/knowledge-retrieval-replication.json' with {
   type: 'json',
 };
@@ -55,7 +58,7 @@ test.each([
     first: 57,
     supported: 60,
     negatives: 36,
-    unwanted: 27,
+    unwanted: 15,
   },
   {
     name: 'replication',
@@ -63,7 +66,15 @@ test.each([
     first: 47,
     supported: 47,
     negatives: 27,
-    unwanted: 19,
+    unwanted: 10,
+  },
+  {
+    name: 'missing facts',
+    notes: missing,
+    first: 85,
+    supported: 86,
+    negatives: 71,
+    unwanted: 36,
   },
 ])(
   '$name keeps supported passages while rejecting more missing facts than the original search',
@@ -139,6 +150,54 @@ test('the public scorer refuses a skipped live read even when the preloaded note
     lease.mockRestore();
   }
 });
+
+test('two-page questions retrieve both records from the same live folder', async () => {
+  const pairs = [
+    [
+      'Who drives the Brookside spring backpack truck?',
+      'page-059.md',
+      'page-060.md',
+    ],
+    [
+      'Which dock gets the Brookside winter coats?',
+      'page-061.md',
+      'page-062.md',
+    ],
+    [
+      'What color are the life jackets for the novice rowing race?',
+      'page-063.md',
+      'page-064.md',
+    ],
+    [
+      'What inspection date applies to the novice sailing boat?',
+      'page-066.md',
+      'page-065.md',
+    ],
+    [
+      'Where is the signed checklist for the Atlas audit key?',
+      'page-017.md',
+      'page-019.md',
+    ],
+    [
+      'Which shelf should I use for the RAW originals from Camera A?',
+      'page-021.md',
+      'page-024.md',
+    ],
+  ] as const;
+  const run = await benchmarkStation(temp('station-retrieval-pairs-'), {
+    documents: missing.documents,
+    cases: pairs.map(([query]) => [null, query, null]),
+  });
+  expect(run.rows).toHaveLength(pairs.length);
+  for (const [index, [query, first, second]] of pairs.entries()) {
+    const row = run.rows[index];
+    expect(row.query).toBe(query);
+    expect(
+      row.hits.slice(0, 5).map((hit) => hit.title),
+      query,
+    ).toEqual(expect.arrayContaining([first, second]));
+  }
+}, 60000);
 
 function perfect() {
   const documents: Record<string, string> = corpus.documents;
