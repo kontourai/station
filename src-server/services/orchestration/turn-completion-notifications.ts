@@ -1,3 +1,7 @@
+import {
+  MODEL_PROVIDER_AMBIGUOUS_CODE,
+  MODEL_PROVIDER_AMBIGUOUS_SENTENCE,
+} from '@kontourai/station-contracts/model-provider-ambiguous';
 /**
  * wireTurnCompletionNotifications — archive#1225 (offline):
  * push-on-completion, the second half of "the differentiator". A turn that
@@ -292,6 +296,7 @@ async function deliverTurnCompletionPush(input: {
   threadId: string;
   turnId: string;
   outcome: TurnOutcome;
+  failureCode?: typeof MODEL_PROVIDER_AMBIGUOUS_CODE;
   /**
    * See {@link turnTerminalOnActivityCard}. Absent leaves the notification
    * unmarked, so it alerts: the internal-stop redispatch failure below is
@@ -346,6 +351,8 @@ async function deliverTurnCompletionPush(input: {
   // stream silenced every surface while one idle client stayed connected.
 
   const failed = outcome === 'failed' || outcome === 'reply-failed';
+  const ambiguous =
+    failed && input.failureCode === MODEL_PROVIDER_AMBIGUOUS_CODE;
   // System source, not `agent`: Station observed this terminal; no agent
   // sent it, and an agent source claims a verified station-control caller
   // (`assurance`) that does not exist here. It also keeps the per-agent
@@ -372,8 +379,9 @@ async function deliverTurnCompletionPush(input: {
         : outcome === 'stopped'
           ? 'turn-stopped'
           : 'turn-completed',
-      title:
-        outcome === 'failed'
+      title: ambiguous
+        ? 'Your agent couldn’t start'
+        : outcome === 'failed'
           ? 'Your agent needs attention'
           : outcome === 'reply-failed'
             ? "Your agent's reply failed"
@@ -384,7 +392,9 @@ async function deliverTurnCompletionPush(input: {
                 : outcome === 'replied'
                   ? 'Your agent replied'
                   : 'Your agent finished',
-      body: `Open ${chat} to ${cutOff ? 'see where the reply stopped' : next}.`,
+      body: ambiguous
+        ? MODEL_PROVIDER_AMBIGUOUS_SENTENCE
+        : `Open ${chat} to ${cutOff ? 'see where the reply stopped' : next}.`,
       priority:
         outcome === 'failed' || outcome === 'reply-failed' ? 'high' : 'normal',
       dedupeTag: `turn-completion:${threadId}:${turnId}`,
@@ -393,6 +403,7 @@ async function deliverTurnCompletionPush(input: {
         sessionKind: SESSION_KIND,
         threadId,
         turnId,
+        ...(ambiguous ? { failureCode: MODEL_PROVIDER_AMBIGUOUS_CODE } : {}),
         ...(chatTitle ? { chatTitle } : {}),
         ...(onActivityCard ? { [ON_ACTIVITY_CARD_METADATA_KEY]: true } : {}),
       },
@@ -1414,6 +1425,10 @@ export function wireTurnCompletionNotifications(
             threadId: event.threadId,
             turnId: event.turnId,
             outcome,
+            ...(event.method === 'runtime.error' &&
+            event.code === MODEL_PROVIDER_AMBIGUOUS_CODE
+              ? { failureCode: event.code }
+              : {}),
             onActivityCard: turnTerminalOnActivityCard(
               orchestrationService,
               event,

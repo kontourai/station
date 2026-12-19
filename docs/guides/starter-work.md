@@ -15,11 +15,10 @@ personal-home Starter route.
 
 New Project asks where the work lives: **Start empty**, **A folder** or **Clone
 from Git**. It offers no layout to choose, so a new Project is created without
-one. A saved creation request from an earlier build keeps its starter layout and
-applies it once. Add documents and connected tools after creation in **Files &
-connections**. Saved creation requests retain their
-original destination and starter, including earlier requests that open Sources
-or Tools. Creating a Project or choosing a layout does not dispatch a Task.
+one. Add documents and connected tools after creation in **Files & connections**.
+Saved creation requests retain their original destination, including earlier
+requests that open Sources or Tools. Opening the recovered Project completes
+the setup. Creating a Project or choosing a layout does not dispatch a Task.
 A Starter launch checks only that its Agent is ready. There is no separate setup to finish first.
 
 The technical behavior below accompanies the shorter

@@ -234,6 +234,8 @@ export interface ConversationDeliveryNotice {
   clientTurnId: string;
   text: string;
   description: string;
+  code?: string;
+  environmentId?: string;
   diagnostic: string;
   state: 'not-sent' | 'unconfirmed';
 }

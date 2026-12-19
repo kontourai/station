@@ -17,7 +17,7 @@ import { useLayoutEffect } from 'react';
 /** Every owner, by id. A test pins this list and renders each owner it can. */
 export const DECISION_SURFACES = [
   // Tool, permission and input approvals
-  'tool-approval-decision', // InputRequestDecision: DecisionButtons, DecisionActionRow
+  'tool-approval-decision', // MessageContent: DecisionButtons, DecisionActionRow
   'input-request-card', // InputRequestCard
   'input-request-url-card', // InputRequestUrlCard
   'exact-request-decision', // ExactRequestInline: ExactRequestDecisionRow

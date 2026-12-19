@@ -1,3 +1,4 @@
+import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/model-provider-ambiguous';
 import type { OrchestrationSessionSummary } from '@kontourai/station-sdk';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -211,7 +212,11 @@ export function useRecordConversationController({
           clientTurnId,
         );
         if (live && invoked) {
-          if (failure.delivery === 'refused') await live.notSent(failure.body);
+          const { isVerifiedProviderAmbiguityRefusal } = await loadOutbox();
+          if (isVerifiedProviderAmbiguityRefusal(error))
+            await live.notSent(failure.body, MODEL_PROVIDER_AMBIGUOUS_CODE);
+          else if (failure.delivery === 'refused')
+            await live.notSent(failure.body);
           else await live.indeterminate(failure.body, { listed: true });
         }
         throw error;
@@ -243,6 +248,7 @@ export function useRecordConversationController({
             text: row.content,
             state: 'not-sent' as const,
             diagnostic: '',
+            code: row.refusalCode,
             description:
               row.lastError ?? 'Station did not accept this message.',
           },

@@ -1814,6 +1814,56 @@ describe('FlowRunService', () => {
   });
 
   describe('acceptException', () => {
+    test('the exception route refuses repeated decisions before and after reevaluation', async () => {
+      const cwd = createWorkspace();
+      const svc = new FlowRunService();
+      await svc.startRun(cwd, { definition: 'test-flow', runId: 'run-1' });
+      const gate = 'build-gate';
+      for (let attempt = 1; attempt <= 3; attempt++) {
+        await svc.attachEvidence(cwd, 'run-1', {
+          gate,
+          file: passingEvidence(cwd, `failed-attempt-${attempt}.json`),
+          status: 'failed',
+          routeReason: 'implementation_defect',
+        });
+        const result = await svc.evaluate(cwd, 'run-1', gate);
+        expect(result.outcomes[0]).toMatchObject({
+          attempt,
+          status: attempt === 3 ? 'block' : 'route-back',
+          limit_exceeded: attempt === 3,
+        });
+      }
+
+      const app = createFlowRunRoutes(svc, { getWorkspacePath: () => cwd });
+      const submit = (reason: string) =>
+        app.request('/runs/run-1/exception', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ gate, reason, authority: 'lead' }),
+        });
+      const first = await submit('approved exception');
+      expect(first.status).toBe(201);
+      expect(await readJson(first)).toMatchObject({
+        success: true,
+        data: { gate_id: gate, reason: 'approved exception' },
+      });
+      const duplicate = await submit('stale decision');
+      expect(duplicate.status).toBe(409);
+      expect(await readJson(duplicate)).toEqual({
+        success: false,
+        error: 'This request has already been resolved.',
+      });
+      expect((await svc.evaluate(cwd, 'run-1', gate)).outcomes[0].status).toBe(
+        'pass',
+      );
+      const afterPass = await submit('stale decision after evaluation');
+      expect(afterPass.status).toBe(409);
+      expect((await svc.getRun(cwd, 'run-1')).state.exceptions).toMatchObject([
+        { gate_id: gate, reason: 'approved exception' },
+      ]);
+      expect((await svc.getRun(cwd, 'run-1')).state.exceptions).toHaveLength(1);
+    });
+
     test('records the exception and lets the gate pass on re-evaluate', async () => {
       const cwd = createWorkspace();
       const svc = new FlowRunService();

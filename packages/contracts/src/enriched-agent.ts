@@ -15,6 +15,7 @@ import type {
   EngineConnectionId,
   EngineId,
 } from './agent-identity.js';
+import type { MODEL_PROVIDER_AMBIGUOUS_CODE } from './model-provider-ambiguous.js';
 import type { AgentOwnershipFinding } from './project-reference-integrity.js';
 import type { ModelOption } from './tool.js';
 
@@ -114,6 +115,7 @@ export interface EnrichedAgentProjection {
    * is explanatory prose; consumers must use this descriptor for behaviour.
    */
   unavailableFix?: {
+    code?: typeof MODEL_PROVIDER_AMBIGUOUS_CODE;
     kind:
       | 'model-connection'
       | 'engine-disabled'

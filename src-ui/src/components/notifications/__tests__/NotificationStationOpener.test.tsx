@@ -12,6 +12,7 @@ import { AuthorityPersistenceContext } from '../../../contexts/AuthorityPersiste
 import { toastStore } from '../../../contexts/ToastContext';
 import { subscribeToNotificationOpen } from '../../../lib/notificationOpen';
 import {
+  getNotificationOpenNotice,
   requestNotificationOpen,
   setNotificationOpenNotice,
 } from '../../../lib/notificationStationOpen';
@@ -66,6 +67,7 @@ vi.mock('@kontourai/station-connect', () => ({
   }),
 }));
 vi.mock('../../../contexts/NavigationContext', () => ({
+  navigationStore: { getHistoryIndex: () => 0 },
   useNavigationActions: () => ({ navigate }),
 }));
 
@@ -97,7 +99,10 @@ afterEach(() => {
   act(() => setNotificationOpenNotice(null));
 });
 
-const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+const settle = async () => {
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  await vi.dynamicImportSettled();
+};
 
 describe('NotificationStationOpener', () => {
   test('a missing conversation uses a transient toast', () => {
@@ -218,7 +223,7 @@ describe('NotificationStationOpener', () => {
       });
       await settle();
     });
-    expect(screen.getByText('Station not on this device')).toBeTruthy();
+    expect(await screen.findByText('Station not on this device')).toBeTruthy();
     expect(
       screen.getByRole('button', { name: 'Manage Stations' }),
     ).toBeTruthy();
@@ -248,6 +253,7 @@ describe('NotificationStationOpener', () => {
     });
     // Waits for the id rather than calling this Station another one.
     expect(navigate).not.toHaveBeenCalled();
+    expect(getNotificationOpenNotice()).toBeNull();
     expect(screen.queryByText('Station not on this device')).toBeNull();
     view.rerender(
       <AuthorityPersistenceContext.Provider

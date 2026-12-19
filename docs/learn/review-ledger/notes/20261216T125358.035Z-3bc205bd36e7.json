@@ -1,0 +1,7 @@
+{
+  "revision": "3381bae57476c82e6c20eebf2789ca0cd5098897",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"Checked the extracted execution-response reader against the authenticated foreground refusal and retained-key rules. The SDK execution, peer refusal and chat delivery suites passed 128 tests. The decoder remains statically imported before dispatch.","inputs":["docs/reference/sdk.md","packages/sdk/src/client/execution-response.ts"]}
+  ]
+}

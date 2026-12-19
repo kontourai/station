@@ -1,45 +1,60 @@
 import { useEffect } from 'react';
 
-/**
- * The surface every Station dialog and sheet draws (`ResponsiveDialogSurface`).
- * A closed one stays in the tree, hidden and `aria-hidden`, so only an open one
- * counts.
- */
-const OVERLAY = '.responsive-surface-overlay:not([aria-hidden="true"])';
-
-const MAX_FRAMES_FOR_DIALOG = 300;
+const OVERLAY = '.responsive-surface-overlay';
+const OPEN_OVERLAY = `${OVERLAY}:not([aria-hidden="true"])`;
+const MAX_FRAMES_FOR_FOCUS = 300;
 
 /**
- * When the row arrives before close, the overlay can disappear a paint before
- * the dialog schedules focus restoration. While focus is on the body, the
- * opener can still scroll the list back to the top. Wait for focus to land
- * without taking it away from the opener.
+ * Keep the scroll pending while a dialog is open, even if the row arrives
+ * early. Returning focus to the opener can undo an earlier scroll.
  */
 export function useScrollIntoViewWhenSettled(id: string | undefined): void {
   useEffect(() => {
     if (!id) return;
-    let frame = 0;
-    let waited = 0;
+    let frame: number | undefined;
+    let framesSinceClose = 0;
     let quiet = 0;
-    let sawDialog = Boolean(document.querySelector(OVERLAY));
+    let sawDialog = Boolean(document.querySelector(OPEN_OVERLAY));
     const settle = () => {
-      waited += 1;
-      const open = Boolean(document.querySelector(OVERLAY));
+      frame = undefined;
+      const open = Boolean(document.querySelector(OPEN_OVERLAY));
       sawDialog ||= open;
-      const active = document.activeElement;
-      const awaitingFocus =
-        sawDialog &&
-        (!active ||
-          active === document.body ||
-          active === document.documentElement);
-      quiet = open || awaitingFocus ? 0 : quiet + 1;
-      if (quiet >= 2 || waited >= MAX_FRAMES_FOR_DIALOG) {
-        document.getElementById(id)?.scrollIntoView?.({ block: 'nearest' });
+      const row = document.getElementById(id);
+      if (open || !row) {
+        framesSinceClose = 0;
+        quiet = 0;
         return;
       }
-      frame = requestAnimationFrame(settle);
+      const active = document.activeElement;
+      const focusInSurface = Boolean(active?.closest(OVERLAY));
+      const awaitingFocus =
+        focusInSurface ||
+        (sawDialog &&
+          (!active ||
+            active === document.body ||
+            active === document.documentElement));
+      framesSinceClose += 1;
+      quiet = awaitingFocus ? 0 : quiet + 1;
+      if (quiet >= 2 || framesSinceClose >= MAX_FRAMES_FOR_FOCUS) {
+        observer.disconnect();
+        row.scrollIntoView?.({ block: 'nearest' });
+        return;
+      }
+      schedule();
     };
-    frame = requestAnimationFrame(settle);
-    return () => cancelAnimationFrame(frame);
+    const schedule = () => {
+      frame ??= requestAnimationFrame(settle);
+    };
+    const observer = new MutationObserver(schedule);
+    observer.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributeFilter: ['aria-hidden'],
+    });
+    schedule();
+    return () => {
+      observer.disconnect();
+      if (frame !== undefined) cancelAnimationFrame(frame);
+    };
   }, [id]);
 }

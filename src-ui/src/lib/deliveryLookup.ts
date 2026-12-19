@@ -1,5 +1,6 @@
 import type { TurnDeliveryOutcome } from '@kontourai/station-contracts/orchestration';
 import type { ApiRequestScope } from '@kontourai/station-sdk/client';
+import { deliveryCheckResult } from '../components/chat/deliveryLabels';
 import type {
   OutboundDeliveryLookup,
   OutboundStationIdentity,
@@ -152,4 +153,111 @@ export async function recheckOutboundTurn(
     station,
     owner?.conversationId,
   );
+}
+
+/** One Check answer's weight for the inbox row: most serious first. */
+const CHECK_ANSWER_ORDER = [
+  'not-received',
+  'cannot-confirm',
+  'received',
+  'started',
+] as const;
+type CheckAnswer = (typeof CHECK_ANSWER_ORDER)[number];
+
+/** `undefined` is no answer (nothing to check): it is left out. */
+function checkAnswer(
+  outcome: TurnDeliveryOutcome | undefined,
+): CheckAnswer | undefined {
+  if (outcome === undefined) return undefined;
+  if (outcome === 'not-received' || outcome === 'started') return outcome;
+  if (outcome === 'received' || outcome === 'queued') return 'received';
+  return 'cannot-confirm';
+}
+
+function oneOrMany(count: number) {
+  return count === 1 ? 'it' : 'them';
+}
+
+/** The answer, then where to act on it: one sentence each. */
+function answerSentences(
+  worst: CheckAnswer,
+  count: number,
+  total: number,
+): { answer: string; action?: string } {
+  const some = `${count === total ? total : `${count} of ${total}`} ${
+    total === 1 ? 'message' : 'messages'
+  }`;
+  const them = oneOrMany(count);
+  switch (worst) {
+    case 'not-received':
+      return {
+        answer: `Station did not receive ${some}.`,
+        action: `Open the chat to retry ${them}`,
+      };
+    case 'cannot-confirm':
+      return {
+        answer: `Station still can’t confirm ${some}.`,
+        action: `Open the chat to discard ${them}`,
+      };
+    case 'received':
+      return {
+        answer: `Station has ${some}; the agent has not started ${them}.`,
+      };
+    default:
+      return { answer: `The agent started ${some}.` };
+  }
+}
+
+/**
+ * What one inbox-row Check found across the messages it asked about (#5398),
+ * oldest first. A single answer reads as the message note's sentence.
+ * Several name the most serious answer first, with its count, and where to
+ * act, so a message Station never received is never hidden behind another
+ * one's good news. `remaining` counts the messages left unchecked; the line
+ * stays at two sentences.
+ */
+function inboxCheckResult(
+  outcomes: readonly (TurnDeliveryOutcome | undefined)[],
+  remaining = 0,
+): string | null {
+  const answered = outcomes.filter((outcome) => outcome !== undefined);
+  const answers = answered.map(checkAnswer);
+  const more = remaining > 0 ? ` and check ${remaining} more` : '';
+  const checkMore = `Open the chat to check ${remaining} more.`;
+  if (answered.length === 0) {
+    const nothing = deliveryCheckResult(undefined);
+    return remaining > 0 ? `${nothing} ${checkMore}` : nothing;
+  }
+  const worst =
+    CHECK_ANSWER_ORDER.find((answer) => answers.includes(answer)) ??
+    'cannot-confirm';
+  if (answered.length === 1 && remaining === 0) {
+    const sentence = deliveryCheckResult(answered[0]);
+    return worst === 'cannot-confirm'
+      ? `${sentence} Open the chat to discard it.`
+      : sentence;
+  }
+  const count = answers.filter((answer) => answer === worst).length;
+  const { answer, action } = answerSentences(worst, count, answered.length);
+  if (action) return `${answer} ${action}${more}.`;
+  return remaining > 0 ? `${answer} ${checkMore}` : answer;
+}
+
+/** Check the five newest messages in order, without dispatching or resending. */
+export async function checkInboxDeliveries<Turn>(
+  turns: readonly Turn[],
+  check: (turn: Turn) => Promise<TurnDeliveryOutcome | undefined>,
+) {
+  const selected = turns.slice(-5);
+  const remaining = turns.length - selected.length;
+  const outcomes: (TurnDeliveryOutcome | undefined)[] = [];
+  for (const turn of selected) outcomes.push(await check(turn));
+  return {
+    settled:
+      remaining === 0 &&
+      outcomes.every(
+        (outcome) => outcome === 'started' || outcome === 'not-received',
+      ),
+    describe: () => inboxCheckResult(outcomes, remaining),
+  };
 }

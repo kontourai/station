@@ -156,6 +156,7 @@ import {
   NO_PROJECT_LABEL,
   newChatProjectModelNote,
   resolveNewChatAgentEnable,
+  resolveNewChatAgentUnavailability,
   resolveNewChatInitialContext,
   resolveNewChatWorkspaceHint,
   scheduleSelectedAgentVisibility,
@@ -1062,7 +1063,8 @@ export function NewChatModal({
         return;
       }
       setSelectFeedback(
-        agent.unavailableReason ?? NEW_CHAT_AGENT_UNAVAILABLE_FALLBACK,
+        resolveNewChatAgentUnavailability(agent)?.description ??
+          NEW_CHAT_AGENT_UNAVAILABLE_FALLBACK,
       );
       return;
     }
@@ -2180,6 +2182,11 @@ export function NewChatModal({
               </p>
               <AgentReadinessCell
                 agent={needsAttention}
+                environmentId={
+                  targetStart.active
+                    ? (targetStart.connection?.environmentId ?? null)
+                    : undefined
+                }
                 devicePresentation={devicePresentation}
                 onFix={(route) => repairAgent(needsAttention, route)}
               />
@@ -2623,6 +2630,11 @@ export function NewChatModal({
                   }
                   connections={agentConnections}
                   devicePresentation={devicePresentation}
+                  environmentId={
+                    targetStart.active
+                      ? (targetStart.connection?.environmentId ?? null)
+                      : undefined
+                  }
                   busy={
                     enableInFlight ||
                     setupFetching ||

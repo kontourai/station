@@ -129,9 +129,10 @@ describe('per-project attention counts', () => {
     );
     // The failed session and one pending change, both in campfit.
     await proposeChange('campfit', 'src/index.ts');
-    expect(
-      attentionCountForProject((await acknowledging.list()).items, 'campfit'),
-    ).toBe(2);
+    const before = await acknowledging.list();
+    expect(attentionCountForProject(before.items, 'campfit')).toBe(1);
+    expect(before.needsYouCount).toBe(1);
+    expect(before.pendingCount).toBe(2);
 
     expect(
       await acknowledging.acknowledge('session-failed:thread-failed'),
@@ -151,12 +152,12 @@ describe('per-project attention counts', () => {
     await proposeChange('ferry', 'src/main.ts');
     await proposeChange('ferry', 'src/router.ts');
 
-    const { items, pendingCount } = await projection.list();
+    const { items, needsYouCount } = await projection.list();
     expect(attentionCountForProject(items, 'campfit')).toBe(1);
     expect(attentionCountForProject(items, 'ferry')).toBe(2);
     expect(attentionCountForProject(items, 'thread')).toBe(0);
     // The bell's own number, over the same array — three pending decisions.
-    expect(pendingCount).toBe(3);
+    expect(needsYouCount).toBe(3);
     expect([...attentionProjectCounts(items).entries()].sort()).toEqual([
       ['campfit', 1],
       ['ferry', 2],

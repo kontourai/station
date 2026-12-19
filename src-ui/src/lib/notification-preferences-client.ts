@@ -7,6 +7,7 @@ import {
   NotificationPreferencesRequestError,
   patchNotificationPreferences,
 } from '@kontourai/station-sdk';
+import type { ApiRequestScope } from '@kontourai/station-sdk/client';
 
 /**
  * The inbox's Mute action against the notification preferences (#2586).
@@ -53,8 +54,18 @@ const sdkTransport: NotificationPreferencesTransport = {
 export function createNotificationPreferencesClient(input: {
   apiBase: string;
   transport?: NotificationPreferencesTransport;
+  requestScope?: ApiRequestScope;
 }): NotificationPreferencesClient {
-  const transport = input.transport ?? sdkTransport;
+  const transport =
+    input.transport ??
+    (input.requestScope
+      ? {
+          fetch: (apiBase: string) =>
+            fetchNotificationPreferences(apiBase, input.requestScope),
+          patch: (patch: NotificationPreferencesPatch, apiBase: string) =>
+            patchNotificationPreferences(patch, apiBase, input.requestScope),
+        }
+      : sdkTransport);
   const { apiBase } = input;
   return {
     async read() {

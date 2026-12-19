@@ -1,0 +1,7 @@
+{
+  "revision": "c83522118649d11893c25bd9a6da8fe0b49b0306",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Checked the Notification inbox entry against the registered preview and the Inbox route. Needs attention, Group by Project and restoring the default layout on disable are exercised by the focused page suite.","inputs":["docs/user/settings.md"]}
+  ]
+}

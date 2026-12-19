@@ -1,0 +1,15 @@
+{
+  "revision": "80a659ddd6ac91ddd708ef88ba5534b97c923ea8",
+
+  "notes": [
+    {"path":"docs/guides/starter-work.md","note":"Reviewed the Inbox walkthrough against the mounted reader, partial refresh and expired link cases. The selected tab stays fixed after the first readable Inbox response. A locally accepted decision leaves its receipt visible while the exact attention row catches up. The receipt has no decision or Wake now controls.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Reviewed the Inbox walkthrough against the mounted reader, partial refresh and expired link cases. The selected tab stays fixed after the first readable Inbox response. A locally accepted decision leaves its receipt visible while the exact attention row catches up. The receipt has no decision or Wake now controls.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Reviewed the Inbox walkthrough against the mounted reader, partial refresh and expired link cases. The selected tab stays fixed after the first readable Inbox response. A locally accepted decision leaves its receipt visible while the exact attention row catches up. The receipt has no decision or Wake now controls.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Reviewed the Inbox walkthrough against the mounted reader, partial refresh and expired link cases. The selected tab stays fixed after the first readable Inbox response. A locally accepted decision leaves its receipt visible while the exact attention row catches up. The receipt has no decision or Wake now controls.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the Inbox walkthrough against the mounted reader, partial refresh and expired link cases. The selected tab stays fixed after the first readable Inbox response. A locally accepted decision leaves its receipt visible while the exact attention row catches up. The receipt has no decision or Wake now controls.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]}
+  ]
+}

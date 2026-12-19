@@ -591,6 +591,7 @@ const SUMMARIES: Record<FoldFixtureName, FoldSummary> = {
     terminalAttribution: {
       kind: 'runtime_error',
       detail: 'The engine reported an error: rate limit',
+      turnId: 't1',
     },
     answerability: {
       answerable: true,

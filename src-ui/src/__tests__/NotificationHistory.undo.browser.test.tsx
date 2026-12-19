@@ -94,10 +94,11 @@ const sdk = override(
   `
   export const useAttentionQuery = () => ({ data: window.bell.attention, error: undefined, isLoading: false, refetch: async () => ({}) });
   export const useNotificationsQuery = () => ({ data: [], error: undefined, isLoading: false, refetch: async () => ({}) });
-  export const acknowledgeAttentionItem = async (id) => {
+  export const completeInboxUpdate = async ({ id }) => {
     window.bell.writes.push(['acknowledge', id]);
     const items = window.bell.attention.items.filter((item) => item.id !== id);
     window.bell.attention = { pendingCount: items.length, items };
+    return true;
   };
   export const dismissNotification = async (id) => { window.bell.writes.push(['dismiss', id]); };
 `,
@@ -105,7 +106,8 @@ const sdk = override(
 const apiBase = override(
   /ApiBaseContext$/,
   'bell-api-base',
-  `export const useApiBase = () => ({ apiBase: 'http://station.test', connectionId: 'bell-fixture' });`,
+  `export const useHostRequestAuthorityScope = () => ({apiBase: 'http://station.test', authorityKey: 'bell-fixture', isCurrent: () => true});
+  export const useApiBase = () => ({ apiBase: 'http://station.test', connectionId: 'bell-fixture' });`,
 );
 
 const FIRST = 'Upgrade the test runner';
@@ -118,8 +120,7 @@ const writes = (page: Page) =>
 const reopen = (page: Page) =>
   page.evaluate(() => (window as unknown as { openBell(): void }).openBell());
 /** The collapsed rows, in the bell's list. */
-const collapsed = (page: Page) =>
-  page.locator('.notification-history__dismissed');
+const collapsed = (page: Page) => page.locator('.notification-history__done');
 const rowCount = (page: Page, title: string) => page.getByText(title).count();
 /** Mark done is housekeeping: it lives in the first row's ⋯ menu. */
 const markFirstDone = async (page: Page) => {
@@ -194,7 +195,7 @@ for (const [label, width, height] of [
         // so the text does not jump sideways when a row collapses.
         const insets = await page.evaluate((title) => {
           const label = document.querySelector(
-            '.notification-history__dismissed-label',
+            '.notification-history__done-label',
           );
           const titleNode = [
             ...document.querySelectorAll('.notification-history__item *'),
@@ -205,8 +206,7 @@ for (const [label, width, height] of [
             node?.getBoundingClientRect().left ?? Number.NaN;
           return {
             collapsed:
-              left(label) -
-              left(label?.closest('.notification-history__dismissed')),
+              left(label) - left(label?.closest('.notification-history__done')),
             normal: left(firstChild) - left(item),
           };
         }, FIRST);
@@ -231,7 +231,7 @@ for (const [label, width, height] of [
           path: `test-results/notification-history/${label}-${theme}.png`,
         });
         if (label === 'phone') {
-          const sheet = page.getByRole('dialog', { name: 'Notifications' });
+          const sheet = page.getByRole('dialog', { name: 'Inbox' });
           await page.addStyleTag({
             content:
               ':root { --safe-top: 24px; --safe-left: 32px; --safe-right: 12px; --safe-bottom: 18px; }',
@@ -265,7 +265,7 @@ for (const [label, width, height] of [
         await expect.poll(() => collapsed(page).count()).toBe(1);
 
         await page
-          .getByRole('button', { name: 'Close notifications' })
+          .getByRole('button', { name: 'Close inbox' })
           .click({ timeout: 3000 });
         await page.locator('#notification-history-title').waitFor({
           state: 'detached',

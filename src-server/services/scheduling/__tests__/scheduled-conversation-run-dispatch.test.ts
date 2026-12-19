@@ -18,10 +18,19 @@
  */
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
+import {
+  type CanonicalRuntimeEvent,
+  SERVER_EVENTS,
+} from '@kontourai/station-contracts/runtime-events';
 import { automationRunClientTurnId } from '@kontourai/station-contracts/scheduler';
-import { INTERNAL_SESSION_READ_SCOPE } from '@kontourai/station-contracts/tenancy';
+import {
+  INTERNAL_SESSION_READ_SCOPE,
+  parseHostedTenantRegistry,
+  sessionReadAuthorityFromRequest,
+  tenantId,
+} from '@kontourai/station-contracts/tenancy';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { readJson as json } from '../../../__test-utils__/read-json.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import {
   type ConformanceEngine,
@@ -30,15 +39,20 @@ import {
 import { FakeAcpProcess } from '../../../providers/__tests__/fake-acp-process.js';
 import { AcpAdapter } from '../../../providers/adapters/acp-adapter.js';
 import type { IProviderAdapterRegistry } from '../../../providers/provider-interfaces.js';
+import { createNotificationRoutes } from '../../../routes/operations/notifications.js';
 import { createSchedulerRoutes } from '../../../routes/operations/scheduler.js';
+import { createAttentionRoutes } from '../../../routes/orchestration/attention.js';
 import { composeAgentSchedule } from '../../../runtime/routes/agent-schedule-composition.js';
 import { inboxPlacementStartPort } from '../../../runtime/routes/conversation-start-ports.js';
 import type { ACPProcess } from '../../acp/acp-process.js';
+import { NotificationService } from '../../notifications/notification-service.js';
+import { FileConversationAcknowledgementStore } from '../../orchestration/conversation-acknowledgement-store.js';
 import { EventBus } from '../../orchestration/event-bus.js';
 import { EventStore } from '../../orchestration/event-store.js';
 import { OrchestrationService } from '../../orchestration/orchestration-service.js';
 import { ACTIVE_TURN_FOLD_METHODS } from '../../orchestration/session-lifecycle-service.js';
 import { ThreadInboxDelivery } from '../../orchestration/thread-inbox.js';
+import { AttentionProjectionService } from '../../projects/attention-projection.js';
 import { BuiltinScheduler } from '../builtin-scheduler.js';
 import {
   automationRunMessage,
@@ -54,6 +68,7 @@ const makeTempDir = trackTempDirs();
 
 const THREAD = 'automation-target-chat';
 const OWNER = 'human:local:operator';
+const SHARED_READER = 'human:device:report-reader';
 const JOB = 'repo-digest';
 const JOB_LABEL = 'Weekly repo digest';
 const PROMPT = 'Summarize what changed in the repository.';
@@ -79,7 +94,9 @@ async function waitFor<T>(
  * whose command exists, so the adapter's prerequisite check passes, and a
  * faked child process.
  */
-function createAcpEngine(): ConformanceEngine {
+function createAcpEngine(): ConformanceEngine & {
+  fail(message: string): void;
+} {
   let child: FakeAcpProcess | undefined;
   const adapter = new AcpAdapter({
     getConnections: async () => [
@@ -101,6 +118,7 @@ function createAcpEngine(): ConformanceEngine {
     adapter,
     inputs: () => child?.promptContents ?? [],
     complete: () => child?.resolvePrompt('end_turn'),
+    fail: (message: string) => child?.rejectPrompt(new Error(message)),
     // The engine's reply, as the chat records it.
     say: (text: string) =>
       child?.client.sessionUpdate({
@@ -114,7 +132,7 @@ function createAcpEngine(): ConformanceEngine {
       child?.resolvePrompt('cancelled');
       await adapter.stopAll();
     },
-  } as unknown as ConformanceEngine;
+  } as unknown as ConformanceEngine & { fail(message: string): void };
 }
 
 /** The prompt text an engine received, whatever its wire shape. */
@@ -142,6 +160,7 @@ describe.each([
     let bus: EventBus;
     let service: OrchestrationService;
     let engine: ConformanceEngine;
+    let failAcpPrompt: ((message: string) => void) | undefined;
     let inbox: ThreadInboxDelivery;
     let stationTurns: { invoke: ReturnType<typeof vi.fn> };
     const schedulers: BuiltinScheduler[] = [];
@@ -153,10 +172,9 @@ describe.each([
       mkdirSync(process.env.STATION_HOME, { recursive: true });
       store = new EventStore(join(tmp, 'orchestration.sqlite'));
       bus = new EventBus();
-      engine =
-        engineName === 'acp'
-          ? createAcpEngine()
-          : createConformanceEngine(engineName, tmp);
+      const acp = engineName === 'acp' ? createAcpEngine() : undefined;
+      engine = acp ?? createConformanceEngine('codex', tmp);
+      failAcpPrompt = acp?.fail;
       const adapter = engine.adapter;
       // The Codex process is scripted; host CLI and login do not participate.
       if (engineName === 'codex')
@@ -170,6 +188,12 @@ describe.each([
         } as unknown as IProviderAdapterRegistry,
         eventBus: bus,
         eventStore: store,
+        personalConversationAccess: {
+          canRead: (reader: string, owner: string) =>
+            reader === SHARED_READER && owner === OWNER,
+          ownerIds: (reader: string) =>
+            reader === SHARED_READER ? [OWNER] : undefined,
+        },
         resolveSessionAgent: async (input: unknown) => ({
           ...(input as object),
           agent: { slug: 'ops-bot' },
@@ -263,10 +287,11 @@ describe.each([
     });
 
     /** A scheduler process over the shared ledger directory. */
-    const startScheduler = () => {
+    const startScheduler = (notificationService?: NotificationService) => {
       const scheduler = new BuiltinScheduler({
         ledger: createSchedulerLedger({ directory: join(tmp, 'scheduler') }),
         turnAdapter: stationTurns as never,
+        notificationService,
         conversationRuns: new ScheduledConversationRuns({
           submit: (input) => inbox.submit(input),
           entry: (conversationId, key) => inbox.entry(conversationId, key),
@@ -394,6 +419,134 @@ describe.each([
       engine.complete();
       await expect(secondRun).resolves.toMatchObject({ outcome: 'completed' });
     });
+
+    test.runIf(engineName === 'acp')(
+      'a failed automation in an existing shared chat keeps its detail on the authorized attention route',
+      async () => {
+        const notices = new NotificationService(
+          bus,
+          join(tmp, 'home'),
+          999_999,
+        );
+        const deliveries: unknown[] = [];
+        bus.subscribe((frame) => {
+          if (frame.event === SERVER_EVENTS.NOTIFICATION_DELIVERED)
+            deliveries.push(frame.data);
+        });
+        try {
+          await startChat();
+          await service.dispatch(
+            {
+              type: 'sendTurn',
+              input: { threadId: THREAD, input: 'Shared report chat' },
+            },
+            { userId: OWNER },
+          );
+          await waitFor(
+            prompts,
+            (seen) => seen.length === 1,
+            'the original chat',
+          );
+          engine.complete();
+          await waitFor(
+            methods,
+            (seen) => seen.includes('turn.completed'),
+            'the original turn completes',
+          );
+          const scheduler = startScheduler(notices);
+          await addAutomation(scheduler);
+          const run = scheduler.runJob(JOB);
+          await waitFor(
+            prompts,
+            (seen) => seen.length === 2,
+            'the automation turn',
+          );
+          if (!failAcpPrompt)
+            throw new Error('The scripted ACP engine was required');
+          failAcpPrompt('The report fixture did not respond.');
+          await expect(run).resolves.toMatchObject({ outcome: 'failed' });
+
+          const attention = createAttentionRoutes(
+            new AttentionProjectionService(
+              notices,
+              service,
+              { getRunConsole: async () => ({ gates: [] }) } as never,
+              undefined,
+              new FileConversationAcknowledgementStore(join(tmp, 'home')),
+            ),
+            {
+              readAuthorityForRequest: (request) =>
+                sessionReadAuthorityFromRequest(
+                  request.headers.get('x-test-user') ?? '',
+                  undefined,
+                  undefined,
+                ),
+            },
+          );
+          const read = async (reader: string) =>
+            (
+              await json(
+                await attention.request('/', {
+                  headers: { 'x-test-user': reader },
+                }),
+              )
+            ).data;
+          const shared = await read(SHARED_READER);
+          expect(shared.items).toContainEqual(
+            expect.objectContaining({
+              kind: 'session-failed',
+              title: 'Shared report chat',
+              body: 'The report fixture did not respond.',
+            }),
+          );
+          expect(shared.needsYouCount).toBe(0);
+          expect((await read('outside-reader')).items).toEqual([]);
+
+          await scheduler.addJob({
+            name: 'before-turn',
+            schedule: { kind: 'every', everyMs: 60 * 60_000 },
+            prompt: PROMPT,
+            target: { kind: 'conversation', conversationId: THREAD },
+            createdBy: { userId: 'outside-reader' },
+          });
+          await expect(scheduler.runJob('before-turn')).resolves.toMatchObject({
+            outcome: 'failed',
+            message: expect.stringContaining('not-invoked'),
+          });
+          expect(prompts()).toHaveLength(2);
+          const routes = createNotificationRoutes(notices);
+          const records = (await json(await routes.request('/?inbox=1'))).data;
+          expect(records).toHaveLength(2);
+          expect(deliveries).toHaveLength(2);
+          for (const row of [...records, ...deliveries]) {
+            expect(row).toMatchObject({
+              title: 'An automation failed',
+              body: 'Open Automations to see the work you can access.',
+              metadata: { link: '/automations' },
+            });
+            expect(JSON.stringify(row)).not.toMatch(
+              /report fixture did not respond|Shared report chat|repo-digest|before-turn/,
+            );
+          }
+          const registry = parseHostedTenantRegistry({
+            schemaVersion: 1,
+            tenants: [{ id: 'fixture', authority: 'fixture.test' }],
+          });
+          const hosted = createNotificationRoutes(notices, {
+            readAuthorityForRequest: () =>
+              sessionReadAuthorityFromRequest(
+                OWNER,
+                { tenantId: tenantId('fixture') },
+                registry,
+              ),
+            canReadSession: () => true,
+          });
+          expect((await json(await hosted.request('/'))).data).toEqual([]);
+        } finally {
+          await notices.shutdown();
+        }
+      },
+    );
 
     test.runIf(engineName === 'acp')(
       'deleting the automation leaves its chat, the run it sent there and the reply untouched',

@@ -1,0 +1,13 @@
+{
+  "revision": "a8049b7686302581d2d38a2a245677a1e67bb331",
+
+  "notes": [
+    {"path":"docs/learn/walkthroughs.md","note":"Checked the exact-request walkthrough against the Inbox row and inspection dialog. The exact positive action reads Approve once and the archived media are identified as older layout evidence.","inputs":["docs/learn/walkthroughs.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the exact approval instruction against the current row label and retained Show all step.","inputs":["docs/user/getting-started.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"The walkthrough corrects the exact approval button label and preserves the existing request-inspection journey and media links.","inputs":["docs/learn/walkthroughs.md"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Checked once-only decisions and receipt handling against tool policy. The row offers published choices only, waits for bound approval content, and retains the existing reconciliation on uncertain receipts.","inputs":["src-ui/src/components/attention/ExactRequestInline.tsx"]}
+  ]
+}

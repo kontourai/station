@@ -1,0 +1,13 @@
+{
+  "revision": "ab2bc0f92df71d8af932684efe82905411109bf8",
+
+  "notes": [
+    {"path":"docs/guides/deployment-authentication.md","note":"Verified Browser requests opens the Inbox in AccessSection and the invitation browser test. The device-pairing review still requires operator consent.","inputs":["docs/guides/deployment-authentication.md","src-ui/src/views/project-settings/AccessSection.tsx","src-ui/src/views/project-settings/__tests__/AccessSection.test.tsx","src-ui/src/__tests__/project-settings.browser.test.tsx"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Checked the Project access button and its navigation test. The Inbox route changes where browser requests are found. It leaves owner passkey requirements and consent unchanged.","inputs":["docs/guides/operator-passkeys.md","src-ui/src/views/project-settings/AccessSection.tsx","src-ui/src/views/project-settings/__tests__/AccessSection.test.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Verified invitation setup and Layouts focus at both widths in the Project settings browser tests. The Inbox shortcut leaves the Devices review path, guest grants and acceptance steps unchanged.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-ui/src/views/project-settings/AccessSection.tsx","src-ui/src/__tests__/project-settings.browser.test.tsx"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Reviewed merged approval-mode descriptions and decision controls. MessageContent and ExactRequestInline retain provider-scoped decision choices. Inline approval tests passed. No live provider dispatched.","inputs":["docs/conformance/tool-policy-delivery.md","src-ui/src/components/chat/message-bubble/MessageContent.tsx"]}
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "revision": "7a2b5c401b22e6ed493833108afd17dd894b57ae",
+
+  "notes": [
+    {"path":"docs/guides/starter-work.md","note":"Reviewed the Inbox tabs and exact-request walkthrough against independent attention and notification reads. A direct request link chooses its section once. Refreshes preserve the selection, and an explicit Wake now still takes the linked row to All. The shared Inbox projection keeps the previously represented request from surfacing as an update before the stored status catches up.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Reviewed the Inbox tabs and exact-request walkthrough against independent attention and notification reads. A direct request link chooses its section once. Refreshes preserve the selection, and an explicit Wake now still takes the linked row to All. The shared Inbox projection keeps the previously represented request from surfacing as an update before the stored status catches up.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Reviewed the Inbox tabs and exact-request walkthrough against independent attention and notification reads. A direct request link chooses its section once. Refreshes preserve the selection, and an explicit Wake now still takes the linked row to All. The shared Inbox projection keeps the previously represented request from surfacing as an update before the stored status catches up.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Reviewed the Inbox tabs and exact-request walkthrough against independent attention and notification reads. A direct request link chooses its section once. Refreshes preserve the selection, and an explicit Wake now still takes the linked row to All. The shared Inbox projection keeps the previously represented request from surfacing as an update before the stored status catches up.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the Inbox tabs and exact-request walkthrough against independent attention and notification reads. A direct request link chooses its section once. Refreshes preserve the selection, and an explicit Wake now still takes the linked row to All. The shared Inbox projection keeps the previously represented request from surfacing as an update before the stored status catches up.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Reviewed the exact-request path and the archived inspector walkthrough against cold and in-app Inbox navigation. A live linked row takes keyboard focus after the startup surface releases it. Request inspection, available decisions, and the documented grant semantics stay the same.","inputs":["src-ui/src/components/attention/AttentionCard.tsx"]},
+
+    {"path":"docs/reference/session-api.md","note":"Reviewed the exact-request path and the archived inspector walkthrough against cold and in-app Inbox navigation. A live linked row takes keyboard focus after the startup surface releases it. Request inspection, available decisions, and the documented grant semantics stay the same.","inputs":["src-ui/src/components/attention/AttentionCard.tsx"]}
+  ]
+}
