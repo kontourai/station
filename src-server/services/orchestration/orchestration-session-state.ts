@@ -28,6 +28,10 @@ export { SESSION_RECOVERY_FAILED_CODE } from '@kontourai/station-contracts/provi
 import { createHash } from 'node:crypto';
 import { agentId } from '@kontourai/station-contracts/agent-identity';
 import {
+  type ChatStationTools,
+  chatStationTools,
+} from '@kontourai/station-contracts/chat-station-tools';
+import {
   type ChildWorkSessionView,
   projectDelegateChildWork,
 } from '@kontourai/station-contracts/child-work';
@@ -60,6 +64,7 @@ import type {
   ModelSelectionReceipt,
   ProviderSession,
   ProviderSessionStartInput,
+  SessionCapabilityDeliveryMetadata,
 } from '@kontourai/station-contracts/provider';
 import {
   ENGINE_SESSION_BINDING_DEAD_CODE,
@@ -68,6 +73,7 @@ import {
   isEngineApprovalReviewer,
   MODEL_LAUNCH_PLAN_METADATA_KEY,
   MODEL_SELECTION_RECEIPT_METADATA_KEY,
+  SESSION_CAPABILITY_DELIVERY_METADATA_KEY,
 } from '@kontourai/station-contracts/provider';
 import { runtimeEventContentText } from '@kontourai/station-contracts/runtime-event-content';
 import {
@@ -666,6 +672,7 @@ export function buildOrchestrationSessionSummary(options: {
   const selectionReceipt = extractModelSelectionReceipt(events);
   const modelLaunchPlan = extractModelLaunchPlan(events);
   const appliedApprovalMode = extractAppliedApprovalMode(events);
+  const stationTools = extractChatStationTools(events);
   const currentModeId = extractEngineMode(events);
   const reportedApprovalReviewer = extractApprovalReviewer(events);
   const conversationIdentity = extractConversationIdentity(events);
@@ -754,6 +761,7 @@ export function buildOrchestrationSessionSummary(options: {
       ? { cwdManagedWorkspace: true as const }
       : {}),
     ...(appliedApprovalMode ? { appliedApprovalMode } : {}),
+    ...(stationTools ? { stationTools } : {}),
     ...(currentModeId ? { currentModeId } : {}),
     ...(reportedApprovalReviewer ? { reportedApprovalReviewer } : {}),
     ...(resumeCursor !== undefined ? { resumeCursor } : {}),
@@ -1118,6 +1126,48 @@ function extractEngineMode(events: readonly CanonicalRuntimeEvent[]) {
   return undefined;
 }
 
+/**
+ * #6067: the Station tools of the session's latest start. The latest
+ * `session.started` or `session.configured` whose capability-delivery report
+ * carries a Station tools receipt answers, with the tool-server outcome of
+ * that same report: an adapter's channel-stage merge carries the resolver's
+ * receipt forward beside the engine's outcome. A later `session.started`
+ * without one (a restart that recorded nothing) clears it.
+ */
+function extractChatStationTools(
+  events: readonly CanonicalRuntimeEvent[],
+): ChatStationTools | undefined {
+  let report: SessionCapabilityDeliveryMetadata | undefined;
+  for (const event of events) {
+    if (
+      event.method !== 'session.started' &&
+      event.method !== 'session.configured'
+    )
+      continue;
+    const candidate = chatStationToolsReport(event);
+    if (candidate || event.method === 'session.started') report = candidate;
+  }
+  return report
+    ? chatStationTools(report.stationTools, report.toolServers)
+    : undefined;
+}
+
+function chatStationToolsReport(
+  event: CanonicalRuntimeEvent,
+): SessionCapabilityDeliveryMetadata | undefined {
+  if (
+    event.method !== 'session.started' &&
+    event.method !== 'session.configured'
+  )
+    return undefined;
+  const report = event.metadata?.[SESSION_CAPABILITY_DELIVERY_METADATA_KEY];
+  return report &&
+    typeof report === 'object' &&
+    (report as SessionCapabilityDeliveryMetadata).stationTools !== undefined
+    ? (report as SessionCapabilityDeliveryMetadata)
+    : undefined;
+}
+
 function extractAppliedApprovalMode(
   events: readonly CanonicalRuntimeEvent[],
 ): ApprovalMode | undefined {
@@ -1268,6 +1318,9 @@ export function projectionFactKeysForEvent(
     facts.push({ key: 'effective-model-boundary' });
   }
   if (extractReportedModel([event])) facts.push({ key: 'reported-model' });
+  // #6067: the latest start's Station tools receipt, which a later
+  // configuration without one would otherwise push out of the bounded set.
+  if (chatStationToolsReport(event)) facts.push({ key: 'station-tools' });
   if (readEngineMode(event)) facts.push({ key: 'engine-mode' });
   if (
     event.method === 'session.approval-reviewer-observed' &&

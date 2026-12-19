@@ -1,3 +1,8 @@
+import {
+  type ChatStationTools,
+  chatStationToolsDelivery,
+  stationToolsReasonMessage,
+} from '@kontourai/station-contracts/chat-station-tools';
 import type { GitStatusResult } from '@kontourai/station-sdk';
 import type { SessionWorktreeSettlementRead } from '@kontourai/station-sdk/worktree-settlement';
 import {
@@ -7,6 +12,7 @@ import {
   type Ref,
   useId,
   useLayoutEffect,
+  useState,
 } from 'react';
 import {
   useDeviceSettings,
@@ -91,6 +97,17 @@ export interface SessionContextCardProps {
     label: string;
     onSelect: (trigger: HTMLElement) => void;
   }[];
+  /**
+   * #6067: the Station tools this chat's Session has
+   * (`OrchestrationSessionSummary.stationTools`), offered only while the
+   * Station tools in chats preview is on. `onOpenAgent` opens the Agent's
+   * Tools tab, where its Station tools row is.
+   */
+  stationTools?: {
+    fact: ChatStationTools;
+    engineName: string;
+    onOpenAgent?: () => void;
+  };
   details?: {
     agentModel?: string;
     approvals?: string;
@@ -215,6 +232,81 @@ function PullRequestsRow({
   );
 }
 
+/**
+ * #6067: what Station tools this chat has, as its Session recorded them at
+ * the start: the count, with the list folded under it, or that it has none
+ * and why. One link goes to the Agent, where they are changed.
+ */
+function StationToolsRow({
+  stationTools,
+  run,
+}: {
+  stationTools: NonNullable<SessionContextCardProps['stationTools']>;
+  run: (action?: () => void) => (() => void) | undefined;
+}) {
+  const [open, setOpen] = useState(false);
+  const listId = useId();
+  const { fact, engineName, onOpenAgent } = stationTools;
+  const count = fact.tools.length;
+  return (
+    <li className="session-context-card__row" data-station-tools>
+      <div className="session-context-card__static">
+        <span className="session-context-card__label">Station tools</span>{' '}
+        <span className="session-context-card__value">
+          {fact.reason ? (
+            <>
+              <span className="session-context-card__primary">
+                Not in this chat
+              </span>
+              <span className="session-context-card__secondary">
+                {stationToolsReasonMessage(fact.reason, engineName)}
+              </span>
+            </>
+          ) : (
+            <>
+              <DisclosureToggle
+                className="session-context-card__station-tools-toggle"
+                expanded={open}
+                controls={listId}
+                onToggle={() => setOpen((shown) => !shown)}
+              >
+                {count} {count === 1 ? 'tool' : 'tools'}
+              </DisclosureToggle>
+              <div
+                id={listId}
+                className="session-context-card__station-tools"
+                hidden={!open}
+              >
+                {fact.route ? (
+                  <span className="session-context-card__secondary">
+                    {chatStationToolsDelivery(fact.route, engineName)}
+                  </span>
+                ) : null}
+                <ul>
+                  {fact.tools.map((name) => (
+                    <li key={name}>
+                      <code>{name}</code>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </>
+          )}
+          {onOpenAgent ? (
+            <button
+              type="button"
+              className="session-context-card__link session-context-card__station-tools-link"
+              onClick={run(onOpenAgent)}
+            >
+              Agent’s tools
+            </button>
+          ) : null}
+        </span>
+      </div>
+    </li>
+  );
+}
+
 /** What became of a chat's worktree, in the row's own words. */
 const WORKTREE_OUTCOME = {
   kept: 'Merged into its base',
@@ -333,6 +425,7 @@ export function SessionContextRows({
   wrap = (action) => action(),
   inventoryTrigger,
   inventoryButtonRef,
+  stationTools,
   details,
 }: SessionContextCardProps & {
   wrap?: (action: () => void) => void;
@@ -468,6 +561,9 @@ export function SessionContextRows({
         </Row>
       )}
       {details?.approvals && <Row label="Approvals">{details.approvals}</Row>}
+      {stationTools ? (
+        <StationToolsRow stationTools={stationTools} run={run} />
+      ) : null}
       {details?.switchAgent && (
         <li>
           <Button

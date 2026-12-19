@@ -132,6 +132,7 @@
     "./engine-capability-matrix": "./src/engine-capability-matrix.ts",
     "./tool-rule-support": "./src/tool-rule-support.ts",
     "./engine-display": "./src/engine-display.ts",
+    "./chat-station-tools": "./src/chat-station-tools.ts",
     "./enriched-agent": "./src/enriched-agent.ts",
     "./environment-security": "./src/environment-security.ts",
     "./station-routes": "./src/station-routes.ts",

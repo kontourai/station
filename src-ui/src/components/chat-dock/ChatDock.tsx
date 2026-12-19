@@ -74,7 +74,9 @@ import {
 } from './inboxRetry';
 import '../chat/TaskShaping.css';
 import './ChatDockDeepLinkOpening.css';
+import type { ChatStationTools } from '@kontourai/station-contracts/chat-station-tools';
 import { resolveEngineCapabilityMatrix } from '@kontourai/station-contracts/engine-capability-matrix';
+import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import {
   CONVERSATION_FORK_REFUSAL_CODES,
   SIDE_CHATS_PREVIEW,
@@ -4918,6 +4920,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     collapseDockForNavigation,
     showSurface,
     showToast,
+    navigate,
   };
   const sessionContextActionsRef = useRef(sessionContextActions);
   sessionContextActionsRef.current = sessionContextActions;
@@ -4961,6 +4964,48 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const sessionOriginLabel = activeOrchestrationSession?.inputOrigin
     ? delegatedTaskLabel(activeOrchestrationSession.inputOrigin)
     : undefined;
+  // #6067: the chat's Station tools, only while their preview is on. Keyed
+  // by value, so the memoised card is not rebuilt on every session read.
+  const sessionStationToolsKey =
+    previewFlags.has('station-default-tools') &&
+    activeOrchestrationSession?.stationTools
+      ? JSON.stringify(activeOrchestrationSession.stationTools)
+      : undefined;
+  const sessionStationToolsEngine =
+    activeExecutionAgent?.engineDisplayName ??
+    chatEngineConnection?.name ??
+    (activeOrchestrationSession
+      ? engineDisplayLabel(activeOrchestrationSession.provider)
+      : null) ??
+    'This engine';
+  const sessionStationToolsAgent = hostConversation
+    ? activeSession?.agentSlug
+    : undefined;
+  const sessionStationTools = useMemo(
+    () =>
+      sessionStationToolsKey
+        ? {
+            fact: JSON.parse(sessionStationToolsKey) as ChatStationTools,
+            engineName: sessionStationToolsEngine,
+            ...(sessionStationToolsAgent
+              ? {
+                  onOpenAgent: () => {
+                    const actions = sessionContextActionsRef.current;
+                    actions.collapseDockForNavigation();
+                    actions.navigate(
+                      `/agents/${encodeURIComponent(sessionStationToolsAgent)}?tab=tools`,
+                    );
+                  },
+                }
+              : {}),
+          }
+        : undefined,
+    [
+      sessionStationToolsKey,
+      sessionStationToolsEngine,
+      sessionStationToolsAgent,
+    ],
+  );
   const sessionContextCardProps = useMemo(() => {
     if (!sessionContextAvailable) return null;
     const actions = () => sessionContextActionsRef.current;
@@ -5032,9 +5077,11 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         : undefined,
       origin: sessionOriginLabel,
       copyActions,
+      stationTools: sessionStationTools,
       onPresentChange: setSessionContextCardPresent,
     };
   }, [
+    sessionStationTools,
     sessionOriginLabel,
     copyActions,
     sessionContextAvailable,
