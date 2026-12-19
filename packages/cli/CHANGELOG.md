@@ -1,5 +1,106 @@
 # @kontourai/station-cli
 
+## 0.14.0
+
+### Minor Changes
+
+- d7275ca: Add the `rate_limited`, `forbidden`, `not_found` and `credential_unresolved` poll stream reasons. A new issue or pull request stream records `rate_limited` when GitHub's 403 or 429 said the request allowance was used up, with `retryAt` when GitHub gave a reset time (never more than an hour away). Any other 403 is `forbidden`. A 404 is `not_found`: the repository does not exist, or the credential cannot see it. `unauthorized` now means only that GitHub refused the credential; `credential_unresolved` means the source's credential binding could not be resolved, so no request was sent. The workflow-run stream records `not_found` and `credential_unresolved` too. These reasons widen `AUTOMATION_POLL_STREAM_REASONS` and `AutomationPollStreamReason`, so a consumer with an exhaustive record over that list must add them.
+
+  Add `GITHUB_TRUSTED_AUTHOR_ASSOCIATIONS`, `isOutsideGitHubAuthor`, `admitsOutsideGitHubAuthors`, `sourceGrantsRuleAction` (whether a source's grants allow a rule's action now) and `armedAutomationPollStreams` (which streams of a source the poller looks at). A rule proposal's description gains `outsideAuthors`: who outside the repository can start the rule, in words.
+
+  A chat an automation rule started is held. The rule's runtime records the start on the Session before the Agent starts, and the hold reads that record through the conversation, so a later Session of the same chat is held too. A chat the held chat's Agent delegated to is held with it and counts as its own. A person who starts the rule's Task starts an ordinary chat. For a held chat, the server refuses each of these with 403:
+
+  - a fork, a side chat, and an edit and resend;
+  - a new Task shaped from it, and a reference to it on another Task;
+  - a share link for its answers;
+  - continuing it on another Station.
+
+  **New chat from this message** and **Save to Project** are withheld only in the app: the first sends nothing that names the chat, and the server refuses the link Save to Project would make back to it. The fork route answers `conversation_fork_automation_held`, added to `CONVERSATION_FORK_REFUSAL_CODES`. That widens the record for an exhaustive consumer. The Task, share and handoff routes answer `automation_chat_held` (`AUTOMATION_CHAT_HELD_CODE`) with `AUTOMATION_CHAT_HELD_MESSAGE`.
+
+  Another chat's Agent can't read a held chat or send it work. Reading its transcript, messages, events, digest, a turn's basis, the Task basis, its delegated task or that task's events, or a message found in search; waiting on it; reading an answer to assess, or writing an assessment or narrative of its turns; and sending it work or a thread command (a steer, an interrupt, a stop, an approval) answer 403 `automation_chat_held` with `AUTOMATION_CHAT_HELD_READ_MESSAGE`, decided after the caller's own read. Searches, knowledge search included, leave the held chat's rows out, its knowledge records read as absent, monitoring leaves out its rows, a coordinator's wake names it without its title, and another Session's Task brief keeps the held chat's line and state but not its last request or outcome. A request a paired Station forwarded is refused the same way, and an outside Agent's search, active work and Project activity leave the held chat out. The held chat's own Agent, its delegates and a person in the app are not refused.
+
+  A held chat's own Agent, and its delegates' Agents, can't send work into, start, interrupt or rename a conversation other than their own chat and its delegates, here or on another Station: those answer 403 `automation_chat_held` with `AUTOMATION_CHAT_HELD_SEND_MESSAGE`. Deleting another conversation, or writing an assessment or narrative of another chat's turn, answers 403 with the new `AUTOMATION_CHAT_HELD_CHANGE_MESSAGE`. They also can't add, edit, enable or run a scheduled job whose runs would land outside their chat, or request an independent review: those answer 403 with the new `AUTOMATION_CHAT_HELD_START_MESSAGE`. It may still write its own Task's summary, records and thread replies, Project memory and the library, and send notifications. Not held: chat titles and state in lists, the session inventory, the person's own export and whole-home transfer.
+
+  Add `AutomationChatHold` and `GET /api/orchestration/sessions/:threadId/automation-hold`, read with `readSessionAutomationHold`. It returns `{ held }`. Add `AUTOMATION_CHAT_HELD_REASON`, the one sentence the app shows beside the **Automation chat** chip and as the reason a refused action shows as unavailable, and `isTaskSessionIdShape`, which says whether a Session id has the shape of a Task's dispatched Session.
+
+  Add the `reset-stream` operator operation: `POST /automations/sources/:id/streams/:stream/reset`, `resetAutomationPollStream`, `useResetAutomationPollStream` and `station automation stream-reset`. It starts a stopped new item stream again from now, and items opened while it was stopped never start runs.
+- 53f5679: An automation rule can run in steps and wait for a person between them
+  (the `automation-steps` Feature Preview, off by default). A rule in steps
+  needs an Agent that runs on Station's own engine with a model from an Ollama
+  or Amazon Bedrock provider. Its run answers in text and cannot use tools: it
+  can draft, summarise and ask, and cannot change files or run commands. The
+  Agent's instructions and model reach the model; its tools, skills, memory
+  and workspace access do not. A rule whose Agent does not qualify is refused
+  when it is written (400 `automation_step_engine_unsupported`) and when a run
+  starts (`step_engine_unsupported`). A run stays on the provider it started
+  on (`AutomationActionIntent.stepEngine`, `AutomationStepEngine`): a provider
+  edited, turned off or removed while it waits ends the run. A stepped rule
+  states no `approvalMode` (400 `automation_step_approval_mode_stated`).
+
+  A `dispatch-task` action gains optional `steps` (`AutomationStep`,
+  `AutomationStepChoice`); `AutomationActionIntent.state` adds `waiting`, with
+  `stepIndex`, `wait` (`AutomationStepWait`, whose opaque `id` names the
+  question in every answer), `stepAnswers`, a write-once `firstTurnId` and
+  `slotReleasedAt` (set when a stepped run with an unknown outcome stops
+  holding an execution slot); a Task read's `automation` gains `steps`
+  (`AutomationTaskStepsProjection`) with the open question, its `waitId` and
+  every recorded answer. `AUTOMATION_OPERATOR_SURFACE` adds `answer-step`
+  (`POST /automations/runs/:target/answer` with `{ waitId, choiceId }`), which
+  only the operator in person may call; `AUTOMATION_REVOCATION_CAUSES` adds
+  `steps-preview-disabled`; `AUTOMATION_SUPPRESSION_REASONS` and
+  `AutomationStartFailure` add `step-wait-limit`;
+  `AUTOMATION_EXECUTION_LIMITS` adds the step limits and the caps on open
+  stepped runs (`maxWaitingRunsPerRule`, `maxWaitingRuns`). Task memory marks
+  a question an automation run wrote (`TaskMemoryRecord.automation`,
+  `TaskRecordAutomationMark`): an ordinary write to a marked question is
+  refused with the new `automation-question` refusal, and no other question is
+  affected. The SDK adds `answerAutomationStep` and `useAnswerAutomationStep`,
+  and the CLI adds `station automation answer-step <run-id> <wait-id>
+  <choice-id>`. A rule without `steps` is unchanged.
+
+  A proposed rule's description keeps Station's sentences about steps apart
+  (`AutomationProposalDescription.opensSteps` and `authoritySteps`), so a
+  surface shows them only while the preview is on; with it off the server
+  leaves them out.
+
+  The automation tick now picks up the oldest pending run of every rule before
+  any rule's second, with the preview on or off. Before, pending runs were
+  read oldest first across all rules, so one rule's backlog could delay
+  another rule's run.
+
+  An automation action's turn limit (`budget.maxTurns`) is now enforced
+  whether or not its turns report token usage. Before, an engine that reported
+  no token totals had no turn limit at all, with or without steps.
+- 5ec16e1: Serve Station conversations over local stdio MCP with a paired device, read-only access by default and optional turn controls. Requires the Station in other apps preview.
+- a1337c1: Search multiple registered sources by text or combine current text with indexed matches. Copy one selected external item into a local folder with `station knowledge snapshot`. The private review queue can indicate when an approved routine is eligible for skill export.
+- 137b2d6: Run `station service` in a terminal on the host to connect a device, review access requests and manage updates for an installed Station. Use `station open --manage` to open the Station page directly in a browser.
+- 9a46bcc: Add the milestone feed (#5868), behind the `milestone-feed` Feature Preview. `station milestones --project=<slug> [--follow] [--interval] [--after] [--limit] [--json]` lets the Station's operator learn which of their own chats ended a turn or need a person. It is a read you repeat: Station answers each read at once from its event record and holds nothing open, and `--follow` asks again after a pause. `@kontourai/station-sdk/client` adds `listMilestones` and `followMilestones` (an async iterator over it, with an interval from 1000 to 3,600,000 ms and a 30 s deadline on every read); `@kontourai/station-contracts/milestone-feed` adds the `Milestone` row (a kind, a Session and a time; no text, no conversation, no turn id), the page shape, limits and parsers. A turn is one row, even when a Stop is followed by the engine's own cancelled completion. Only the operator reads it, on a self-hosted Station; any other credential is refused. It covers the events still in Station's live record; a chat attached from outside Station is not in it yet, and pull request feedback is not in it. A read of the whole record is bounded: a turn that ends a second time more than 200 of its own events after the first would show as a second row. `followMilestones` asks again only after a network failure, `408`, `429` or `5xx` that is not an authority answer, and ends on everything else.
+- 125d4f7: `station registry install <id>` now previews the registry entry, prints what
+  it requires and contributes, and installs only after an approval (`--yes`, or
+  an interactive yes), carrying the operator's decision bound to the previewed
+  content digest and permission revisions. Entries that contribute code no longer
+  fail for lack of a decision.
+
+### Patch Changes
+
+- 0b28f63: Use the selected Station credential when listing retained plugin backups with
+  `station plugin recovery-backups`.
+- b1872a9: Keep browser management links on the local Station when another server is selected. Cancel a scheduled service restart even if the release feed is unavailable.
+- 75a81e9: Return invited members to their Station account after OpenID Connect sign-in through the built-in web server.
+- 885be9b: Keep a Project room writable while a paired Station catches up. Review the destination before moving the room, and follow a confirmed move from a signed-in device. The transfer API also supports separately approved Task activation.
+
+  Paired chat handoffs can include a reviewed patch as context. Checkpoint commands now recognize Session IDs containing colons.
+- 125d4f7: `station service status` builds the reinstall command for a service that runs
+  a source checkout or an archive copy from that copy's own launcher instead of
+  the `station` on PATH, and gives no command, with a reason, for a unit it does
+  not recognize. When a stale manifest's unit home has no readable manifest, the
+  start, stop and uninstall refusal names the installed unit's ports, host and
+  allowed origins a reinstall from this home would not keep.
+- 04d552f: `station sessions wait` carries the wait route's `waitingOnPerson` when a
+  running Session is blocked on an unanswered approval or question, names
+  those requests on stderr, and keeps its exit codes. The SDK's
+  `SessionWaitAnswer` types the field.
+
 ## 0.13.0
 
 ### Minor Changes
