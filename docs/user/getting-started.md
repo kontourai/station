@@ -167,7 +167,8 @@ the same priority as that message. (An Agent that has Station controls also gets
 for tool selection and approval details.
 
 In **Coding**, use **Files** to open a project file, **Diff** to inspect changes,
-and **Terminal** for a shell. These controls sit in the right-hand rail. Chat
+and **Terminal** for a shell. These controls sit in the right-hand rail. On a
+phone, the picker at the start of the header lists them. Chat
 and its inbox remain available alongside them. A successful answer to a file
 question and a successful Station tool call establish different capabilities;
 check both before relying on the Agent for work.
