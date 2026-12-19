@@ -434,6 +434,9 @@ test('the Agent & model sheet puts even a short move on its own line', async () 
     composer(false, { to: 'Codex' }),
   );
   try {
+    // Wide enough that both phrases would share a line if allowed to.
+    await page.setViewportSize({ width: 1280, height: 844 });
+    await page.waitForSelector('.chat-input:not([data-phone-compact])');
     await page.getByRole('button', { name: /; Default differs$/ }).click();
     const picker = page.getByRole('dialog', {
       name: 'Agent & model',
