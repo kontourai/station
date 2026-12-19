@@ -22,7 +22,10 @@ import {
   StationHttpError,
   StationRequestAuthorityError,
 } from '../client/http';
-import { getProjectIdentity } from '../client/project-identity';
+import {
+  getProjectIdentity,
+  isProjectIdentityNotPrepared,
+} from '../client/project-identity';
 import {
   captureConnectionReadTarget,
   connectionQueryKey,
@@ -34,6 +37,26 @@ export {
   type ProjectIdentityReadFailure,
   projectIdentityReadFailure,
 } from '../client/project-identity';
+
+type QueryRetry =
+  | boolean
+  | number
+  | ((failureCount: number, error: Error) => boolean);
+
+/**
+ * A retry policy that never asks again after a verified not-prepared answer
+ * (a Project created before portable identity), and otherwise defers to
+ * `base`: the caller's choice, else the QueryClient's default (TanStack's own
+ * default of three when neither says).
+ */
+function identityRetry(base: QueryRetry | undefined) {
+  return (failureCount: number, error: Error): boolean => {
+    if (isProjectIdentityNotPrepared(error)) return false;
+    if (typeof base === 'function') return base(failureCount, error);
+    if (typeof base === 'number') return failureCount < base;
+    return base ?? failureCount < 3;
+  };
+}
 
 import {
   getProject,
@@ -468,6 +491,17 @@ export function useProjectIdentityQuery(
     : undefined;
   const scoped = requestScope !== undefined;
   const unavailable = config?.requireRequestScope === true && !scoped;
+  // Every reader of one Project's identity shares a query, and the policy of
+  // whichever observer fetched decides its retries. A verified not-prepared
+  // answer is the defined compatibility state, so asking again cannot change
+  // it: the rule lives here, where every reader gets it, rather than in one
+  // caller that another caller's default retry would override.
+  const client = useQueryClient();
+  const retry = identityRetry(
+    (config?.retry ?? client.getDefaultOptions().queries?.retry) as
+      | QueryRetry
+      | undefined,
+  );
   // Only a non-empty expected id may join the key: an empty one must never
   // become a segment that merges distinct incarnations into one entry.
   const expectedProjectId =
@@ -523,6 +557,7 @@ export function useProjectIdentityQuery(
     },
     {
       ...config,
+      retry,
       enabled: !unavailable && !!slug && (config?.enabled ?? true),
     },
   );

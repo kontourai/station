@@ -17,7 +17,8 @@ import { CheckGlyph, ExternalLinkGlyph } from '../../components/icons/Glyph';
 import { StationPath } from '../../components/StationPath';
 import { Empty, ErrorState, SkeletonList } from '../../components/state';
 import { Tag } from '../../components/Tag';
-import { stationViewReadQueryOptions } from '../../lib/queryDefaults';
+import { useIsMobile } from '../../hooks/useIsMobile';
+import { settledHeight, useSettledHeightRef } from '../../lib/settled-height';
 import { errorText } from '../../utils/errorText';
 import { ProjectRepositoryAccess } from './ProjectRepositoryAccess';
 
@@ -56,14 +57,10 @@ export function ProjectRepositorySources({
     requestScope: authority,
     requireRequestScope: true,
     expectedProjectId: projectId,
-    // A Project created before portable identity has no record: the server
-    // answers a verified not-prepared 404, the defined compatibility state.
-    // Asking again cannot change that, and a retry only moved the section a
-    // second later, from its placeholder to a failure it was not.
-    retry: (failureCount, error) =>
-      !isProjectIdentityNotPrepared(error) &&
-      stationViewReadQueryOptions.retry(failureCount, error),
   });
+  // A Project created before portable identity has no record: the server
+  // answers a verified not-prepared 404, the defined compatibility state,
+  // which the identity query never retries. It is not a failure.
   const notPrepared =
     identity.isError && isProjectIdentityNotPrepared(identity.error);
   const resolution = useProjectResolutionQuery(slug, {
@@ -72,6 +69,13 @@ export function ProjectRepositorySources({
     keepPreviousData: false,
   });
   const manifest = identity.data?.identity;
+  // The list's settled height on this device (lib/settled-height.ts): while
+  // it loads the section holds that, not a two-row placeholder's height.
+  const narrow = useIsMobile();
+  const heightId = `project-repositories:${projectId}:${compact ? 'compact' : 'full'}:${narrow ? 'narrow' : 'wide'}`;
+  const loading = !manifest && !identity.isError;
+  const reservedHeight = loading ? settledHeight(heightId) : undefined;
+  const recordHeight = useSettledHeightRef(loading ? undefined : heightId);
   const primary = manifest ? selectPrimaryResource(manifest.repos) : undefined;
   const startingId =
     manifest?.executionRoot?.repoId ??
@@ -81,11 +85,17 @@ export function ProjectRepositorySources({
     identity.isError || resolution.isError ? undefined : resolution.data;
   return (
     <section
+      ref={recordHeight}
       aria-label="Repository sources"
       className={
         compact
           ? 'project-repositories project-repositories--compact'
           : 'project-repositories'
+      }
+      style={
+        reservedHeight === undefined
+          ? undefined
+          : { height: reservedHeight, overflow: 'hidden' }
       }
     >
       <div className="project-repositories__heading">

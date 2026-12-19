@@ -103,6 +103,7 @@ import { useProjectRoomMessageActions } from '../../hooks/useProjectRoomMessageA
 import { useRoomAttachments } from '../../hooks/useRoomAttachments';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
+import { settledHeight, useSettledHeightRef } from '../../lib/settled-height';
 import {
   RoomCoordinatorBar,
   RoomCoordinatorCard,
@@ -623,6 +624,20 @@ function ProjectRoomSession({
   const composer = useRef<HTMLTextAreaElement>(null);
   const section = useRef<HTMLElement>(null);
   const compact = useIsMobile();
+  // Where this room's section last settled on this device and at this width
+  // (lib/settled-height.ts): the loading room holds that height, because an
+  // unopened room is one line and an open one its latest messages, and a
+  // placeholder sized for either moved the page under it for the other.
+  const heightId = `project-room:${projectId}:${channelId ?? 'default'}:${variant}:${compact ? 'compact' : 'wide'}`;
+  const reservedHeight = settledHeight(heightId);
+  const recordHeight = useSettledHeightRef(heightId);
+  const mainSectionRef = useCallback(
+    (element: HTMLElement | null) => {
+      section.current = element;
+      return recordHeight(element);
+    },
+    [recordHeight],
+  );
   const profiles = useSurfaceVisibilityFlags().has('task-collaboration');
   const room = useProjectRoom(requestScope, slug, projectId, channelId);
   const [standbyReserved, setStandbyReserved] = useState(false);
@@ -1305,7 +1320,11 @@ function ProjectRoomSession({
   );
   if (unopened)
     return (
-      <section className={roomClass} aria-label="Project room">
+      <section
+        ref={recordHeight}
+        className={roomClass}
+        aria-label="Project room"
+      >
         {channelHeader()}
         {standbySetup}
         {!standbyReserved && room.initialize.isError && (
@@ -1385,7 +1404,15 @@ function ProjectRoomSession({
   // section and everything under it.
   if (!view)
     return (
-      <section className={roomClass} aria-label="Project room">
+      <section
+        className={roomClass}
+        aria-label="Project room"
+        style={
+          reservedHeight === undefined
+            ? undefined
+            : { height: reservedHeight, overflow: 'hidden' }
+        }
+      >
         {channelHeader()}
         <SkeletonBlock count={2} label="Loading room" />
       </section>
@@ -1946,7 +1973,7 @@ function ProjectRoomSession({
   const waitingDot = <ProjectWaitingOnYouDot slug={slug} />;
   return (
     <section
-      ref={section}
+      ref={mainSectionRef}
       className={`project-room project-room--${variant}${compact ? ' project-room--compact' : ''}${phone ? ' project-room--screen' : ''}`}
       aria-label="Project room"
     >
