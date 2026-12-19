@@ -98,7 +98,7 @@ command, review the command and its arguments in the approval request.
 
 **Log requests in chat**, also under **Settings → Permissions and safety**,
 lets agents on a personal Station ask in their active chat to read the server
-logs. It is off by default, and only the Station Owner in person can change it.
+logs. Hosted Stations don't show it, since they never offer that request. It is off by default, and only the Station Owner in person can change it.
 The card shows the severity, time bounds and maximum number of entries. Choose
 **Allow** for one query or **Allow all read_logs calls for this session** for
 the queries after it. The card expires after one minute. A session approval
