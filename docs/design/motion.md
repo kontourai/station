@@ -11,7 +11,13 @@
 Station motion communicates state and spatial relationships. It is not a
 decoration layer. Components consume the semantic tokens in `tokens.css`; new
 hard-coded durations/easings and `transition: all` are rejected by
-`motion-contract:ratchet`.
+`motion-contract:ratchet`. Keyframe names share one document-wide namespace,
+so the ratchet also rejects an animation that plays a name no stylesheet
+declares (it never runs) and a name declared in two stylesheets (the last one
+loaded wins everywhere). The kit's stylesheets count as declarations.
+Feature keyframes carry a feature prefix (`agent-status-pulse`, not
+`pulse`). The host's generic `spin` stays in `index.css` because plugin
+stylesheets use it.
 
 The three duration steps read the shared kit's tokens: `--motion-fast`,
 `--motion-base` and `--motion-slow` are `--k-dur-fast`, `--k-dur` and
@@ -44,8 +50,11 @@ an arriving turn enters. Revealed action icons have one bounded arrival. These e
 communicate placement, not command success. No stagger delays or repeated motion
 are added, and reduced motion keeps the final row and action states visible.
 Needs you stays still in Home, Inbox and the chat pill. Working uses the same
-orbit mark across surfaces. The orbit moves in the live chat pill, Task board
-and Workflow plan. Rows and chips draw its resting frame.
+orbit mark across surfaces, and the orbit moves wherever it is drawn: the live
+chat pill, Task board, Workflow plan, Inbox and Home rows, status chips,
+delegated work cards and Automation runs. A still ring with a dot reads as a
+stalled spinner, so no surface draws Working at rest. Lists keep the Done mark
+still: its one-shot settle plays only in the chat pill.
 
 The Notification inbox preview uses the **Motion** choice in Appearance.
 System gives alerts a short entrance, a gentle count change and a checkmark
@@ -149,6 +158,16 @@ box-shadow, and background-color are allowed for bounded state feedback.
 Do not animate layout properties per frame (`width`, `height`, positional
 insets, margin, padding) during direct manipulation. Never use
 `transition: all`.
+
+A shell's first layout correction is where it starts, not a resize. The chat
+dock mounts at the height it was given and corrects to the level it rests on
+(a phone's Half, measured against the viewport). While Chat's chunk is still
+loading (`.chat-pane-loading` inside the dock panel), `index.css` turns the
+dock's height transition off, so that correction applies in one frame
+instead of growing the dock in front of the reader. Later resizes animate as
+before. The phone reopen case in
+[boot-stability.spec.ts](../../tests/boot-stability.spec.ts) bounds the
+dock's layout shift.
 
 The global `prefers-reduced-motion: reduce` rule makes state changes effectively
 instant, disables repeated animation, and preserves the final visible status.

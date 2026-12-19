@@ -1,103 +1,6 @@
-/* station#1301 slice 1: desktop anchored popover / mobile bottom sheet for
-   the Background tasks panel, on `ResponsiveDialogSurface`. Mirrors the
-   composer's anchored-popover pattern (chat.css's
-   `.composer-popover-overlay`), except this trigger lives in the TOP tab bar
-   rather than the bottom composer, so the panel opens downward from the
-   anchor instead of upward — recent PR #1303 fixed a wrong-variant bug where
-   a top-anchored trigger's popover used the bottom-anchored geometry, so this
-   file computes `top` from `--responsive-anchor-top`, never `bottom`. The
-   trigger sits near the LEFT of the tab bar (beside the inbox toggle), hence
-   the `--start` (left-anchored) variant — see chat.css's `--start`/`--end`
-   split for the general pattern this reuses. */
-.background-tasks-sheet-overlay {
-  position: fixed;
-  inset: 0;
-  display: flex;
-  align-items: flex-start;
-  padding: 12px;
-}
-
-/* station#3309 motion polish: the sheet comes FROM its trigger in the bar
-   above, so it enters downward from that edge instead of appearing whole.
-   Scoped to this sheet's own class rather than the shared
-   `.responsive-surface-panel` — the shared surface hosts every dialog in the
-   app, and this issue's scope is the dock's chrome. Durations/easings are
-   motion-contract tokens, and the reduced-motion counterpart below turns the
-   entrance off rather than only shortening it. */
-.background-tasks-sheet-panel {
-  --background-tasks-sheet-width: 380px;
-  animation: background-tasks-sheet-enter var(--motion-base)
-    var(--ease-standard);
-  display: flex;
-  width: min(var(--background-tasks-sheet-width), calc(100vw - 24px));
-  max-height: min(480px, calc(100vh - 24px));
-  flex-direction: column;
-  border: 1px solid var(--border-primary);
-  border-radius: var(--radius-lg);
-  background: var(--bg-primary);
-  box-shadow: var(--st-elev-2);
-  color: var(--text-primary);
-  overflow: hidden;
-}
-
-@keyframes background-tasks-sheet-enter {
-  from {
-    opacity: 0;
-    transform: translateY(-6px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.background-tasks-sheet-overlay[data-anchored] .background-tasks-sheet-panel {
-  position: fixed;
-  top: calc(var(--responsive-anchor-top, 0px) + 40px);
-  max-height: max(
-    120px,
-    calc(100dvh - var(--responsive-anchor-top, 0px) - 64px)
-  );
-}
-
-.background-tasks-sheet-overlay--start[data-anchored]
-  .background-tasks-sheet-panel {
-  left: clamp(
-    12px,
-    var(--responsive-anchor-left, 12px),
-    calc(100vw - var(--background-tasks-sheet-width) - 12px)
-  );
-}
-
-/* Mobile: the shared `.responsive-surface-overlay`/`.responsive-surface-panel`
-   viewport rules (index.css) already bind this to a full-viewport scrim +
-   edge-docked sheet; nothing feature-specific is needed for that crossing. */
-@keyframes background-tasks-sheet-enter-up {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.background-tasks-sheet__header {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: space-between;
-  padding: var(--space-3) var(--space-4);
-  border-bottom: 1px solid var(--border-primary);
-}
-
-.background-tasks-sheet__header h2 {
-  margin: 0;
-  font-size: var(--k-text-sm);
-  font-weight: 650;
-}
-
+/* Rows and sections of the child work list (backgroundTaskRows.tsx), drawn
+   in the Agents pane. The Background tasks sheet that first hosted them was
+   retired in #5718, and its overlay, panel, header and footer with it. */
 .background-tasks-sheet__body {
   flex: 1;
   min-height: 0;
@@ -109,12 +12,12 @@
   margin-top: var(--space-3);
 }
 
-.background-tasks-sheet__section-label,
-.background-tasks-sheet__section-toggle {
+.background-tasks-sheet__section-label {
   display: flex;
+  width: 100%;
+  min-height: 28px;
   align-items: center;
   gap: var(--space-2);
-  min-height: 28px;
   margin: 0;
   padding: var(--space-1) var(--space-2);
   border: 0;
@@ -124,11 +27,6 @@
   font-weight: 650;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  cursor: pointer;
-}
-
-.background-tasks-sheet__section-label {
-  width: 100%;
   cursor: default;
 }
 
@@ -325,51 +223,7 @@
   background: transparent;
 }
 
-.background-tasks-sheet__footer {
-  flex-shrink: 0;
-  padding: var(--space-2) var(--space-4);
-  border-top: 1px solid var(--border-primary);
-  color: var(--text-tertiary);
-  font-size: var(--k-text-sm);
-}
-
 @media (max-width: 768px), (max-height: 540px) and (pointer: coarse) {
-  /* A docked phone sheet, the same geometry as the start menus'
-     (StartComposer.css `.start-menu__overlay[data-sheet]`): edge to edge at
-     the bottom, but inside the device's safe areas. This rule used to zero
-     the shared surface's safe-area padding (index.css
-     `.responsive-surface-overlay`) and stretch the panel to the full
-     viewport, so on an edge-to-edge Android window the header sat under the
-     status bar and the footer under the gesture bar. The top and side insets
-     stay on the overlay; the bottom inset moves into the panel so its
-     surface reaches the screen edge while the footer text clears the
-     gesture bar. The panel rests at its content height and the shared
-     `max-height: 100%` caps it to the safe box; the body scrolls.
-     Compound selectors so these beat the shared rules by specificity, not by
-     this lazy chunk happening to load after index.css. */
-  .background-tasks-sheet-overlay.responsive-surface-overlay {
-    align-items: flex-end;
-    padding: var(--safe-top, 0px) var(--safe-right, 0px) 0 var(--safe-left, 0px);
-    background: var(--overlay-modal);
-  }
-  .background-tasks-sheet-panel.responsive-surface-panel,
-  .background-tasks-sheet-overlay[data-anchored] .background-tasks-sheet-panel {
-    position: static;
-    /* The header and footer stay put; only the body scrolls. */
-    overflow: hidden;
-    /* The shared phone panel caps at 720px; docked means edge to edge. */
-    width: 100% !important;
-    border-width: 1px 0 0;
-    padding-bottom: var(--safe-bottom, 0px);
-    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-    /* station#3309: entrance follows the sheet, not the desktop popover. Here
-       it is docked to the BOTTOM edge (see the border-radius above), so the
-       desktop rule's downward -6px would have it arrive from off the top of
-       itself — motion that contradicts where the surface came from, which is
-       the one thing the entrance/exit contract asks it to preserve. */
-    animation-name: background-tasks-sheet-enter-up;
-  }
-
   .background-tasks-sheet__action {
     min-height: 44px;
   }

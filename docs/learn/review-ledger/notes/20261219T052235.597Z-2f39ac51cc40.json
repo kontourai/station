@@ -1,0 +1,7 @@
+{
+  "revision": "ce6fce865638765bc1a578f2e566de9e6bc99a42",
+
+  "notes": [
+    {"path":"docs/reference/session-api.md","note":"Checked: it cites self-configuring-agent.md, whose edit only renames the composer entry point for references; read_conversation is unchanged.","inputs":["docs/reference/session-api.md","docs/guides/self-configuring-agent.md"]}
+  ]
+}

@@ -188,6 +188,11 @@ async function switchTo(from: string, to: string) {
     fireEvent.click(archived);
   fireEvent.click(within(list).getByRole('button', { name: to }));
   await screen.findByRole('button', { name: trigger(to) });
+  // The loading room shows its channel header too, so the trigger can name
+  // the channel before its room has answered: wait for the room itself.
+  await waitFor(() =>
+    expect(screen.queryByRole('status', { name: 'Loading room' })).toBeNull(),
+  );
 }
 const trigger = (name: string) => new RegExp(`^${name}\\b.*switch channel$`);
 async function openSwitcher(name: string) {

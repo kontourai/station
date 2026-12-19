@@ -85,7 +85,12 @@ carries the draft. A separate history failure has its own **Retry**. While the o
 stays editable for a draft but runs nothing: Send, Enter and slash commands
 wait, and with a draft Send says it can send once the chat opens
 ([stage](../../src-ui/src/components/conversation/ConversationLoadingStage.tsx),
-[body](../../src-ui/src/components/conversation/ConversationBody.tsx)). A skill
+[body](../../src-ui/src/components/conversation/ConversationBody.tsx)). Until
+the composer's own code arrives, its placeholder has the composer's frame: one
+compact skeleton row and the controls inside the same `.chat-input__capsule`,
+in the phone's one-row bar (`data-phone-compact`) wherever the composer would
+use it, so the transcript above does not move when the composer arrives
+([ConversationComposer](../../src-ui/src/components/conversation/ConversationComposer.tsx)). A skill
 shortcut follows the composer's rule: it runs a command only where the
 composer could send, and otherwise says why in a toast
 ([registrar](../../src-ui/src/components/SkillShortcutRegistrar.tsx)).
@@ -130,7 +135,7 @@ mid-turn), Send steers or queues into that turn as it does in the tab that
 started it. A wait with no turn in flight here keeps Send blocked behind Check
 again until continuation is writable.
 The shared popover shell opens toward the roomier viewport edge, including when
-the dock is maximized. Slash commands, `/model` and `@` file results all open
+the dock is maximized. Slash commands, `/model` and `@` results all open
 through one anchored popup outside the composer, so no composer clipping can cut
 them off. The `@` list closes when the input loses focus (pressing inside the
 list does not take focus) and reopens when focus returns with the caret in an
@@ -146,8 +151,9 @@ after that word, choosing a command replaces the word and keeps the text.
 preview is on (otherwise it stays text). Moving the
 caret out of the word closes its list, and a word longer than 256 characters
 is treated as pasted text. One
-[ranking rule](../../src-ui/src/components/AutocompleteSelector.tsx) orders commands and
-the `/model` list: whole name, name prefix, a word
+[ranking rule](../../src-ui/src/components/AutocompleteSelector.tsx) orders commands,
+the `/model` list and the `@` menu's chats (title as the name, project as an
+alias): whole name, name prefix, a word
 in the name, anywhere in the name, letters in order from a word start, then
 description words. Aliases count as names; ties keep a fixed order. `@` files
 keep the order the Station's workspace index ranks them in. The lists
@@ -155,6 +161,34 @@ take Arrow keys, Enter and Tab from the textarea (Enter that ends an IME
 composition stays with the IME), name the highlighted row through
 `aria-activedescendant`, keep it on the same item while results refresh and
 scroll it into view. A pointer press selects without moving focus.
+
+`@` mentions a file or a chat (#6606) through one
+[menu](../../src-ui/src/components/chat/MentionAutocomplete.tsx) with two
+groups. **Files** lists the chat's Project folder, when it has one, as before.
+**Chats** lists other chats a message can reference, with title, project and
+recency. Its candidates come from the conversation inventory (the server's one
+personal page of up to 100 chats), which also says whether each chat may be
+referenced (`referenceEligibility`). The server's message search
+(`/api/conversations/search`) adds chats found by what was said in them, below
+the title matches; a hit shows only when the inventory lists that chat, and a
+peer Station's hit is never offered
+([candidates](../../src-ui/src/components/chat/chatMentionCandidates.ts)).
+Nothing is read until `@` opens the menu. A chat with no Project folder gets the
+Chats group alone. The open chat is not offered. A chat that cannot be added
+(already referenced, the eight-reference limit, changed access) stays in the
+list, disabled, with its reason as visible text; the highlight skips it. Where
+the inventory marks every chat ineligible (a hosted Station), the Chats group
+is hidden and `@` offers files only, or nothing. Files come first so `@` in a
+coding chat still lands on a file; beside files, the Chats group appears once
+it has a chat or a failure to show.
+
+A chosen chat is written as the same `@[r:…]` token a drop from the inbox
+writes, and sends the same link
+([wire](../../src-ui/src/components/chat/composer-mention-wire.ts)). In the
+draft it shows `↗` before its title, where a file shows `@`, and its chip
+([chips](../../src-ui/src/components/chat/ComposerMentionChips.tsx)) opens that
+chat on tap with a separate × that removes the reference. The chip shows the
+full title over up to two lines. File and pull request chips still remove their token on tap.
 
 The [`#` menu](../../src-ui/src/components/chat/PullRequestReferenceMenu.tsx)
 belongs to the reply composer of a host chat in a Project. It lists the chat's
@@ -543,9 +577,9 @@ The list uses one shared rule set: a verified SSH environment when no
 Project is selected (a Project is never placed over SSH), or a paired Station
 the caller may list whose credential holds `orchestration:operate`. An
 offered Station that cannot take work right now stays listed but disabled,
-with its reason in place of its kind: a paired Station whose public handshake
-is not `online` (**Recovering · server down or restarting**, **Unreachable**,
-**Unconfirmed · not answering as a Station**, or an identity mismatch). An
+with a status chip and the reason when available. A paired Station shows
+**Online** for a matching public handshake, **Recovering**, **Unreachable**,
+**Unconfirmed** or **Identity changed**. An
 SSH environment whose last connection failed stays choosable and reads
 **Disconnected · reconnects when used**, because launching work
 there reconnects it. The
@@ -554,7 +588,8 @@ server keeps each paired Station's last handshake answer and returns it with
 ([peer readiness](../../src-server/services/peers/peer-readiness-service.ts));
 each read refreshes stale answers in the background, and the open list re-reads
 every 5 seconds. A stale or future-dated success is omitted during refresh.
-Missing readiness is unknown and the peer stays choosable. The task launcher
+While refreshing an old success the list shows **Checking…**. Missing
+readiness shows **Not checked** and the peer stays choosable. The task launcher
 offers **Connect a Station for this task** only when the sender confirms that
 this sign-in can request access. The current choice is never hidden. A caller
 whose authority observation reports a grant without `orchestration:operate`
@@ -580,10 +615,16 @@ refreshes discovery and still requires an explicit **Run task** action.
 Editing the task message updates the originating draft, so Cancel retains
 those edits. A successful launch clears only the text submitted; newly typed
 text stays. Remote task submission and Escape do not submit or dismiss the
-underlying foreground composer. With nothing else to choose, before the Station
-reads answer, or when a read is refused (a scoped Device without
-`access:manage` cannot list paired Stations), the control is plain text with
-no caret. Prepared visual skills and coding-context drafts keep their
+underlying foreground composer. Before the Station reads answer, the
+control is plain text. With the **Station Fleet** preview enabled, the
+chooser opens even with only the current Station. **Manage fleet** opens
+**Fleet** with a **Return to New Chat** action that restores the draft.
+The Station menu uses the same handoff for a visible Home draft once its
+Project is known. If an open chat hides Home, Station keeps the draft text
+under the same verified sign-in without replacing that chat. For a hidden
+draft with attachments, close the dock first.
+Without the preview, a successful read with no alternatives leaves the
+control as plain text. Prepared visual skills and coding-context drafts keep their
 existing chat-only path.
 
 ### Paired Station foreground chats
@@ -961,7 +1002,13 @@ message. Anything that takes room between the transcript and the composer (a
 notice card such as "Couldn't check this chat", the pending list, a banner),
 a shorter transcript, a next-turn or composer notice, scheduled notes or
 Scroll to bottom keep the row in the composer, so the status never covers a
-card or its controls and a short dock spends no line on room for it. While the
+card or its controls and a short dock spends no line on room for it. A busy
+row above the transcript (**Reading this chat's record**, marked
+`aria-busy="true"`) counts toward the 240px, since its height goes to the
+transcript when the read answers. The decision is then the same before and
+after the read, and the status row's room does not arrive with the answer
+and lift every row (`placeStatusRow` in
+[ChatInputArea](../../src-ui/src/components/chat/ChatInputArea.tsx)). While the
 row is back in the composer, the desktop turn rail's bottom step comes down.
 The transcript keeps its end's room, so the reader leaving the end moves no row.
 The reader can leave the end by scrolling up or by opening a row that grows
@@ -1479,7 +1526,8 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
    secondary chrome.
 2. **One grouped secondary-actions affordance.** The composer's actions collapse into
    a single "+" menu next to attach + mic, in three labelled groups divided by a rule
-   (2026-11-15): **Add to message** (Reference chat…, Commands); **Work in this
+   (2026-11-15): **Add to message** (Mention a file or chat, which types `@` at the
+   caret, and Commands); **Work in this
    project** (Open terminal, which places the Project's Terminal in the bottom dock
    region with a shell open, adopting a running one, even where the pane would
    otherwise show its kind picker (`requestProjectShell`); Open in Coding, which switches to the chat's coding layout, where the same
@@ -1492,7 +1540,7 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
    **Open terminal** in the chat actions menu) so moving to Coding or Terminal stays
    one tap away without crowding the composer's `+` menu. On phones (`data-phone-compact`),
    the single-row composer bar folds **Attach files**, **Saved drafts**, **Clear message**,
-   **Reference chat…**, and **Ask about a screen…** into the leading `+` sheet, removing
+   **Mention a file or chat**, and **Ask about a screen…** into the leading `+` sheet, removing
    the separate mobile `⋯` draft button. The sheet keeps **Delegate…**, the command
    launcher, **Continue with…** and **Reset agent context…**, which have no other phone
    entry point (`/` opens the slash menu, not the launcher). It leaves out **Open in

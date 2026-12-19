@@ -45,8 +45,9 @@ and the app appears under that Station's devices, where you can remove it.
 app offers a running Station only when it can confirm that the Station's
 process is the one that registered and that it holds this Station's identity
 key. Otherwise it shows why, such as a Station that stopped or is too old,
-and connects to nothing. While this preview runs, terminals, voice and file
-uploads do not work over this connection.
+and connects to nothing. Terminals, voice and file uploads work over this
+connection. Voice there is speech only, without Station tools, as it is
+for the desktop app's own local Station.
 
 ### 2. Connect an agent
 
@@ -718,11 +719,18 @@ The start heading includes a clickable **Project** name. **Or start without a
 project** clears it. Home and New Chat use the same composer and pickers;
 **Runs on <Station>** sits below the message box.
 
+To add your first destination, turn on **Station Fleet** in **Settings →
+Advanced → Feature previews**. For a local desktop or launcher sign-in,
+also enable **Local task connections** on the sending Station. Choose
+**Runs on → Manage fleet → Connect for tasks** and ask the receiving
+Station’s operator to approve. **Open another Station**
+lets you switch from this device. Choose **Return to New Chat** to resume
+your draft.
+
 When another Station is available, **Runs on <Station>** opens **Where this work
-runs**. Choose the Station, then its Agent and model in **Run settings**. A Station that
-cannot take work right now is greyed out with its reason, such as
-**Recovering · server down or restarting** or **Unreachable**. With **Paired Station
-chats** enabled in Settings → Advanced → Feature previews, choose a Project
+runs**. **Online** means the expected Station answered. A greyed-out Station
+shows why you can’t choose it. Choose a Station, then its Agent and model
+in **Run settings**. With **Paired Station chats** enabled in Settings → Advanced → Feature previews, choose a Project
 from that Station’s own list, or **start without a project**. **Start** opens a
 chat tab that reads and replies to the conversation on the chosen Station.
 It looks like any chat, with **Via <Station>** in the header. Replies, files,
@@ -759,11 +767,12 @@ chat**; confirm the Station before continuing.
 Choose the destination’s Project explicitly; Station does not match Projects
 between computers by name. Remote Tasks keep their separate execution consent.
 
-With that preview off, or for SSH destinations, **Start** opens **Run on a
-Station** and **Run task** starts a resumable Task there. Its existing portable
-Project admission still applies. A foreground chat stays on its owning Station;
-choosing another destination starts new work. With no other Station to choose,
-the control is plain text.
+With **Paired Station chats** off, or for SSH destinations, **Start** opens
+**Run on a Station**. Review the destination and Project, then choose
+**Run task**. Use **Open task** in the confirmation to follow the results
+from the sending Station. Your existing chat stays on its original Station.
+With **Station Fleet** off and no other Station to choose, **Runs on** is
+plain text.
 
 The Project page opens on **Overview**. **Room** is shared discussion with
 people in that Project, in named channels starting with `#general`; choose the
@@ -1690,15 +1699,20 @@ either icon to read its label. Choose **Chat settings → Return in chat** to ch
 Return behavior on this device. Touch devices default to a new line; desktop
 Return sends. Shift+Return adds a line and Ctrl/Cmd+Return sends.
 
-### Reference project files and earlier conversations
+### Mention project files and earlier chats
 
-In a project chat, type `@` followed by part of a file or folder path, then
-choose a result. You can type it anywhere in the message, including after an
-opening bracket or quote. The closest matches come first, and files your
-`.gitignore` excludes, such as dependencies and build output, are not offered.
-A message can contain up to 64 file or folder mentions.
+Type `@` to mention a file, a folder or another chat. You can type it anywhere
+in the message, including after an opening bracket or quote. The menu shows
+**Files** from the chat's project folder, when it has one, and **Chats** with
+their title, project and how recently they changed. The closest matches come
+first, and files your `.gitignore` excludes, such as dependencies and build
+output, are not offered. Chats whose names match come before chats whose
+messages mention what you typed. Choose a result with the arrow keys and
+Return, or tap it. A message can contain up to 64 file or folder mentions. A
+chat you cannot add, such as one already mentioned, stays in the list with the
+reason under its title.
 Station keeps a compact chip in the draft. When you send the message, it
-expands the selection to a quoted full path within the selected workspace. Saved drafts retain the chip. If the
+expands a file selection to a quoted full path within the selected workspace. Saved drafts retain the chip. If the
 workspace changes, or you reconnect or re-pair with different access, Station
 refuses to send the stale reference until you remove it or return to its
 original scope.
@@ -1718,18 +1732,17 @@ no supported forge. Each search reads the repository through the host's
 `gh` or `glab` login. With the preview off, `#` is ordinary text.
 
 The composer's **+** menu groups what you can do from the message box: add to
-the message (**Reference chat…**, **Commands**), work in the chat's project
+the message (**Mention a file or chat**, which types `@`, and **Commands**), work in the chat's project
 (**Open terminal** opens a shell in the bottom dock; **Open in Coding** moves
 the chat into the project's coding layout; **Delegate…**), and change the
 conversation (**Continue with another agent…**, **Reset agent context…**). An
 unavailable row says why. **Changed files** and **Task context** are in the
 chat header's **⋯** menu.
 
-Choose **+** then **Reference chat…** to choose an
-earlier conversation. The picker searches the 25 most recent conversations
-returned for your access and shows up to eight matches; it does not search
-older history. You can also drag a result into the composer, or drag a
-conversation's row from the inbox. A message can
+A mentioned chat shows `↗` before its title in the draft. Tap its chip to open
+that chat, or its × to remove it. You can also drag a conversation's row from
+the inbox into the composer. The Chats list covers the 100 most recent chats
+returned for your access. A message can
 contain at most eight conversation references. Station
 sends a link to the selected conversation, plus one line naming its id and
 asking the receiving Agent to read it with the `read_conversation` tool; it
@@ -1737,12 +1750,12 @@ never copies that conversation's transcript into the prompt. An Agent with
 Station Control can then page through that conversation because you
 referenced it; see
 [reading a referenced conversation](https://github.com/kontourai/station/blob/main/docs/guides/self-configuring-agent.md#reading-a-referenced-conversation). Titles are displayed as plain text, and the link is
-generated from Station's conversation identity. The picker only offers source
+generated from Station's conversation identity. The `@` menu only offers source
 metadata allowed by the current access. At send time, Station checks the
 reference's captured Station and access scope. If that scope
 changes before send, Station refuses it instead of silently resolving it under
-the new account. Hosted/shared destinations do not offer conversation
-references until the server can prove that exposing the source title and link
+the new account. Hosted/shared destinations do not offer chats in the `@`
+menu until the server can prove that exposing the source title and link
 to that destination is permitted.
 
 ## Use a skill

@@ -8,13 +8,9 @@ import {
 import { InlineLink } from '../../components/InlineLink';
 import { ArrowRightGlyph } from '../../components/icons/Glyph';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
-import {
-  peerTaskAccess,
-  type StationHealth,
-  StationHostIcon,
-  stationHealthBadges,
-} from './StationPeerSetup';
+import { peerTaskAccess, StationHostIcon } from './StationPeerSetup';
 import { STATION_SECTION_GLYPHS } from './station-glyphs';
+import { type StationHealth, stationHealthBadges } from './station-health';
 import { stationSectionPath } from './station-sections';
 
 export interface FleetHost {

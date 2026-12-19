@@ -469,9 +469,13 @@ independently, so check the destination in that window before approving.
 The operator can still request
 access directly and is the only one who can replace or remove a saved connection.
 
-Each request has its own six-digit number. Give the receiver’s approver the
-number shown for the access they are reviewing. A different number turns that
-request down. Choose **Check approval** to save the task connection.
+Each request has its own six-digit number. Ask the receiving Station’s
+operator to approve task access and match its number. A device sign-in
+alone cannot approve delegation. If the browser can’t approve it, the
+operator can run `station environment access list` on the receiving computer,
+then `station environment access approve <request-id>` and enter the number
+at the prompt. A different number turns that request down. On the sender,
+choose **Check approval** to save the task connection.
 **Request access for this device** remains available independently.
 
 To end a task connection, check both Stations.
@@ -519,13 +523,19 @@ Station and shows its new number. If an exchange outcome is unknown, inspect or
 revoke the receiver's grant before starting again. Cancelling a local pending
 request does not revoke an already approved receiver grant. After confirmed
 cancellation, **Choose another Station** returns to destination selection.
-A saved peer
-credential establishes permission, not observed reachability or Project readiness.
-Reachability is observed separately: this Station keeps each paired
-Station's last public-handshake answer (probed with no credential, refreshed
-in the background while its list is being read, every few seconds while the
-**Runs on** list is open), so that list greys out one that is recovering, unreachable or answering as a
-different Station, and delegation to it fails at once with that reason.
+
+Open **Runs on** to check the route from the current Station. **Online**
+means the expected Station answered a recent public check. The check sends
+no credential. The receiving Station still verifies access and Project
+readiness when you send work. The list refreshes every five seconds while
+open. **Not checked** means there is no recent result. **Unreachable**
+means this route failed. If you see **Identity changed**, confirm the
+address with the owner before reconnecting.
+
+With **Station Fleet** enabled, choose **Manage fleet** from this list or
+the Station menu. [Add a Station](machine-relationships.md) for this device
+or for sending work, then choose **Return to New Chat** to resume a draft
+you brought from **Runs on**.
 
 Open the Station menu from the Station chip (a bordered button: its dot, the
 Station's name and a chevron on a desktop; the dot and chevron on a phone), or
@@ -2376,7 +2386,14 @@ Complete provider authorization, then retry the repository list.
 
 The Project overview and Sources open the repository tiles directly.
 Repository names link to their Git host. The overview marks which repository
-new chats start in with **Default**.
+new chats start in with **Default**. A Project created before portable
+identity has no repository record yet: its identity read answers 404 with code
+`project_identity_not_prepared`, a verified state rather than a failure. The
+overview and Sources show **Repositories not recorded yet** ("This Project
+works from its folder. Repositories are recorded once the Project is
+prepared.") instead of **Couldn't load repositories**, and the read is not
+retried. Any other identity failure still shows the error with **Retry
+repositories**.
 
 **Find existing checkouts** lists up to 20 retained acquisitions matching the
 entered repository identity, requested ref and subdirectory. These are historical

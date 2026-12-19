@@ -39,16 +39,6 @@
   position: relative;
 }
 
-@keyframes pulse {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.3;
-  }
-}
-
 /* Derived output is a separate complementary region, not a message bubble or
    child of the transcript log. */
 .session-summary {
@@ -311,19 +301,6 @@
   background: var(--warning-bg, rgba(255, 165, 0, 0.1));
   border-radius: 4px;
   font-size: 0.9em;
-}
-
-.session-reference-picker__list {
-  position: static;
-  width: 100%;
-  max-height: min(320px, 42vh);
-  margin-top: var(--space-3);
-  box-shadow: none;
-}
-
-.session-reference-picker__drag-passthrough
-  .session-reference-picker__drag-source {
-  pointer-events: auto;
 }
 
 /* The dock's own wait rows (the long-load sentence with Start new chat, the

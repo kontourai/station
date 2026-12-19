@@ -27,10 +27,6 @@
     "portals": 1,
     "escape": 1
   },
-  "components/chat/SessionReferencePicker.tsx": {
-    "portals": 0,
-    "escape": 1
-  },
   "components/chat/TaskPicker.tsx": {
     "portals": 1,
     "escape": 0

@@ -1928,6 +1928,15 @@ button:hover:where(:not(:disabled)) {
   min-block-size: 44px;
 }
 
+/* A shell takes its resting height while Chat's chunk loads: it mounts at
+   the height it was given and its first layout pass corrects that to the
+   level it rests on (a phone's Half, measured against the viewport). That
+   correction is where the shell starts, not a resize, so it does not
+   animate: a phone dock reopening a chat grew 60px in front of the reader. */
+.chat-dock:has(> .workspace-pane-host__panel--dock .chat-pane-loading) {
+  transition: none;
+}
+
 /* The `dock` host's active panel: the one element between the shell and the
    pane, carrying the strip's `tabpanel` role. It fills the shell below the
    bar the way the pane did as a direct child, and clips like it. */
@@ -4676,6 +4685,15 @@ button.tool-call__line:hover {
   transition: border-color var(--motion-base) var(--ease-standard);
 }
 
+/* The composer's loading row (ConversationComposer's pending state) takes
+   the field's place in the capsule, and in the phone bar the columns before
+   the controls. */
+.chat-input__capsule > .skeleton-list {
+  flex: 1 1 auto;
+  min-width: 0;
+  grid-column: 1 / 3;
+}
+
 /* The capsule owns the textarea focus indicator, avoiding nested rings. */
 .chat-input__capsule:has(textarea:focus) {
   outline: 2px solid var(--accent-primary);
@@ -5319,17 +5337,6 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   }
 }
 
-@keyframes slideDown {
-  from {
-    opacity: 0;
-    transform: translateY(-10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
 /* Meeting body content - strip all colors and use theme */
 .meeting-body-content {
   color: var(--color-text) !important;
@@ -5902,8 +5909,7 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
     background: var(--k-bg);
   }
 
-  .responsive-dialog-header strong,
-  .background-tasks-sheet__header h2 {
+  .responsive-dialog-header strong {
     font-size: var(--k-text-lg);
     line-height: var(--k-leading-normal);
   }

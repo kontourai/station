@@ -113,11 +113,11 @@ const expectedDependencies = new Map(
     'src-ui/src/components/chat-dock/ChatDockMobileHeader.tsx': 'chat-handoff',
     'src-ui/src/components/chat-dock/ChatWorkspaceHeader.tsx': 'chat-handoff',
     'src-ui/src/components/chat-dock/ComposerActionsMenu.tsx': 'chat-handoff',
-    // The composer’s bounded file mention picker reads the project-scoped
-    // Coding file-search projection through the SDK. It renders no Coding
+    // The composer’s `@` menu reads the project-scoped Coding file-search
+    // projection through the SDK for its Files group. It renders no Coding
     // pane and grants no workspace authority; classify the dependency at the
     // chat handoff seam so the inventory remains explicit.
-    'src-ui/src/components/chat/FileMentionAutocomplete.tsx': 'chat-handoff',
+    'src-ui/src/components/chat/MentionAutocomplete.tsx': 'chat-handoff',
     // The transcript renders the Session's checkpoint patch read-only
     // with the same viewer used by Coding and pull request review.
     'src-ui/src/components/chat/TurnChanges.tsx': 'presentation',
