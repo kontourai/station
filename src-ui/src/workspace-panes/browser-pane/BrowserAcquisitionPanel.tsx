@@ -1,3 +1,4 @@
+import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { Button } from '../../components/Button';
@@ -89,8 +90,8 @@ export function BrowserAcquisitionPanel({
     return (
       <Empty
         variant="compact"
-        label="Station can't download Chromium for this computer"
-        description="Install Google Chrome or Microsoft Edge on this computer, then try again."
+        label={`Station can't download Chromium for ${currentDeviceNoun().stationComputer}`}
+        description={`Install Google Chrome or Microsoft Edge ${currentDeviceNoun().onStationComputer}, then try again.`}
         action={
           <Button
             className="browser-pane__control"
@@ -110,9 +111,9 @@ export function BrowserAcquisitionPanel({
     return (
       <div className="browser-pane__acquisition">
         <p>
-          No Google Chrome or Microsoft Edge was found on this computer. Station
-          can download a pinned Chromium build into its own folder. Nothing is
-          downloaded until you choose to.
+          {`No Google Chrome or Microsoft Edge was found ${currentDeviceNoun().onStationComputer}.`}{' '}
+          Station can download a pinned Chromium build into its own folder.
+          Nothing is downloaded until you choose to.
         </p>
         {status.state === 'failed' ? (
           <p role="alert">The last download failed: {status.detail}</p>

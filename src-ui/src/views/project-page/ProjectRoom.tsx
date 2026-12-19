@@ -1,3 +1,4 @@
+import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import {
   isProjectRoomUuid,
   PROJECT_ROOM_DEFAULT_CHANNEL_NAME,
@@ -1237,7 +1238,7 @@ function ProjectRoomSession({
       setProposal(input);
     } catch {
       setNotice(
-        'This browser cannot retain the message safely. Enable session storage before sending.',
+        `${currentDeviceNoun().sentenceStart} cannot retain the message safely. Enable session storage before sending.`,
       );
       return;
     }

@@ -2,6 +2,7 @@ import {
   useConnectionStatus,
   useConnections,
 } from '@kontourai/station-connect';
+import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { Button } from '../../components/Button';
@@ -77,8 +78,8 @@ function VerifiedOfflineReadingSection({ namespace }: { namespace: string }) {
     <div>
       <h3>Offline reading on this device</h3>
       <p>
-        Saves recent chat text here for 24 hours, unencrypted. Anyone using this
-        browser profile can read it, including pasted secrets.
+        Saves recent chat text here for 24 hours, unencrypted. Anyone using{' '}
+        {currentDeviceNoun().noun} can read it, including pasted secrets.
       </p>
       <Toggle
         label="Save offline reading copies"

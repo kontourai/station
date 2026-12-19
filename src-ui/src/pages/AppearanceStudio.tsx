@@ -1,3 +1,4 @@
+import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import {
   CUSTOM_APPEARANCE_IMAGE_MAX_BYTES,
   type CustomAppearance,
@@ -65,7 +66,9 @@ async function prepareImage(file: File): Promise<string> {
     canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
     const context = canvas.getContext('2d');
     if (!context)
-      throw new Error('Image editing is unavailable in this browser.');
+      throw new Error(
+        `Image editing is unavailable ${currentDeviceNoun().location}.`,
+      );
     for (let attempt = 0; attempt < 5; attempt++) {
       context.drawImage(image, 0, 0, canvas.width, canvas.height);
       const dataUrl = canvas.toDataURL('image/webp', 0.82);

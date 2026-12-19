@@ -1,3 +1,4 @@
+import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import type {
   LanDiscoveryStatus,
   LanListenerStatus,
@@ -64,7 +65,7 @@ export function NearbyDiscovery({ stationName }: { stationName: string }) {
     (!enabled || status.state === 'loopback-only');
   const description =
     status?.localOnly === true
-      ? 'It may share this computer’s tailnet address with the local network, on any Wi-Fi it joins.'
+      ? `It may share the tailnet address of ${currentDeviceNoun().stationComputer} with the local network, on any Wi-Fi it joins.`
       : 'Phones and laptops on the same Wi-Fi see it in their list of nearby Stations.';
   const listenerLabel = 'Accept connections from this Wi-Fi';
   return (
@@ -151,8 +152,7 @@ export function NearbyDiscovery({ stationName }: { stationName: string }) {
         // Said On or Off: turning the setting on alone changes nothing here.
         <>
           <p className="station-devices__note" role="status">
-            This computer only accepts local connections, so nearby devices
-            can’t reach it directly.
+            {`${currentDeviceNoun().stationComputerStart} only accepts local connections, so nearby devices can’t reach it directly.`}
           </p>
           <Button
             size="sm"

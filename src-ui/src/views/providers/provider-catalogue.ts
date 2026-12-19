@@ -3,6 +3,7 @@
  * the provider: a Claude subscription and a Claude API key are two providers
  * under one service. A way that is already added is marked, not offered again.
  */
+import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 
 import type { ProviderConnection } from '../provider-settings/types';
 
@@ -267,7 +268,9 @@ export const PROVIDER_CATALOGUE: CatalogueGroup[] = [
       {
         id: 'ollama',
         name: 'Ollama',
-        desc: 'Models on this computer · no key needed',
+        get desc() {
+          return `Models ${currentDeviceNoun().onStationComputer} · no key needed`;
+        },
         tag: 'Local',
         setup: {
           kind: 'connection',

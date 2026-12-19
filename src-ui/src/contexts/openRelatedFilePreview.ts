@@ -1,3 +1,4 @@
+import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import type { WorkspaceFilePreviewPaneState } from '@kontourai/station-contracts/workspace-file-preview';
 import { useCallback, useLayoutEffect, useRef } from 'react';
 import {
@@ -52,8 +53,9 @@ const RELATION_REFUSAL_SENTENCES: Record<
     'Station cannot confirm which Station it is connected to, so the preview was not opened. It opens once Station confirms it.',
   'station-changed':
     'The Station changed while the preview was opening, so it was not opened.',
-  'lock-unavailable':
-    'This browser cannot coordinate previews between windows, so the preview was not opened.',
+  get 'lock-unavailable'() {
+    return `${currentDeviceNoun().sentenceStart} cannot coordinate previews between windows, so the preview was not opened.`;
+  },
   contended: 'Another Station window is updating previews.',
   'unsupported-record':
     'A newer Station build saved these previews, so this build will not change them.',

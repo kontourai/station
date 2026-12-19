@@ -1,3 +1,4 @@
+import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import {
   filterProjectLibraryItems,
   type ProjectLibraryItem,
@@ -91,7 +92,7 @@ function ProjectLibraryGate({ slug }: { slug: string }) {
         <Empty
           variant="compact"
           label="This Station can't keep a Library"
-          description="Update Station on this computer to add files to Projects."
+          description={`Update Station ${currentDeviceNoun().onStationComputer} to add files to Projects.`}
         />
       ) : (
         <ProjectLibrary

@@ -1,3 +1,4 @@
+import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import type { ConversationTurnActivity } from '@kontourai/station-contracts/orchestration';
 import type { StationConnection } from '../connections/station-connection';
 import {
@@ -165,7 +166,7 @@ export class ActiveChatsStore {
         this.storageFailureReportedFor.add(sessionId);
         this.appendSystemNotice(
           sessionId,
-          'This browser refused to save the messages this chat is holding for you, so they will not survive a reload. Copy anything you need to keep.',
+          `${currentDeviceNoun().sentenceStart} refused to save the messages this chat is holding for you, so they will not survive a reload. Copy anything you need to keep.`,
         );
         notified = true;
       }

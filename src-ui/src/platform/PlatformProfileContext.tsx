@@ -1,3 +1,4 @@
+import { publishCurrentDevicePlatform } from '@kontourai/station-connect/current-device';
 import { describeStationFailure } from '../utils/stationFailure';
 /**
  * PlatformProfileContext — the single first-paint gate that resolves which host
@@ -201,6 +202,9 @@ const profileReady: Promise<PlatformProfile> = platformResolution.then(
       profileRepository = repository;
       nativeBootstrapRecoveryError = recoveryError;
     }
+    // Before any screen renders, so copy names the device the same way on
+    // every surface (see `currentDeviceNoun`).
+    publishCurrentDevicePlatform(profile);
     cachedProfile = profile;
     return profile;
   },

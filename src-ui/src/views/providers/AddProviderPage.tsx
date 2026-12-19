@@ -1,3 +1,4 @@
+import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import type {
   AgentConnectionView,
   ConnectionPreSaveCheck,
@@ -178,7 +179,7 @@ function ChooseStep({
         tag={way.tag ? <Tag>{way.tag}</Tag> : undefined}
         description={
           way.id === 'ollama' && detected.ollama && !existing
-            ? 'Found running on this computer · no key needed'
+            ? `Found running ${currentDeviceNoun().onStationComputer} · no key needed`
             : way.desc
         }
         status={
@@ -575,7 +576,7 @@ function KeyStep({
           label="Region"
           htmlFor={regionId}
           error={refusalNote('region', regionErrorId)}
-          hint="Station uses the AWS sign-in already on this computer."
+          hint={`Station uses the AWS sign-in already ${currentDeviceNoun().onStationComputer}.`}
         >
           <Input
             id={regionId}

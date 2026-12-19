@@ -1,3 +1,4 @@
+import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import type { RepositoryAcquisition } from '@kontourai/station-contracts/project';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
@@ -344,8 +345,8 @@ function RepositorySourceControls({
       )}
       {storageError && (
         <p role="alert">
-          This browser could not retain the operation ID. Keep it to inspect the
-          result after closing this form.
+          {currentDeviceNoun().sentenceStart} could not retain the operation ID.
+          Keep it to inspect the result after closing this form.
         </p>
       )}
       {requestId &&

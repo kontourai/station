@@ -1,3 +1,4 @@
+import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import { isSafeToolServerCredentialKey } from '@kontourai/station-contracts/tool';
 import {
   type MoveToolServerArgument,
@@ -204,8 +205,7 @@ export function ArgumentsField({
             <code>{'${NAME}'}</code> where it goes.
           </div>
           <div>
-            Station fills in the value when it starts the program, so other
-            programs on this computer can see it while the server runs.
+            {`Station fills in the value when it starts the program, so other programs ${currentDeviceNoun().onStationComputer} can see it while the server runs.`}
           </div>
           <div>
             If the program can read the secret from an environment variable,

@@ -1,4 +1,5 @@
 /** Code-block chrome, imported by the asynchronous markdown renderer. */
+import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import {
   useCallback,
   useEffect,
@@ -112,7 +113,7 @@ export function CodeBlockFrame({
         onClick={() => void handleCopy()}
         title={
           copyState === 'failed'
-            ? 'This browser refused clipboard access — select the code to copy it manually.'
+            ? `${currentDeviceNoun().sentenceStart} refused clipboard access — select the code to copy it manually.`
             : 'Copy code'
         }
       >

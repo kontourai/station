@@ -1,4 +1,5 @@
 import { useId } from 'react';
+import { currentDeviceNoun } from '../../core/currentDevice';
 import { normalizeHostInput } from '../../core/hostInput';
 import {
   HttpConnectionConsent,
@@ -154,7 +155,8 @@ export function OpenStationForm({
               Use {called} from this device
             </span>
             <span className="station-connect-choice__detail">
-              Saves it here. {calledAtStart} approves this browser first.
+              Saves it here. {calledAtStart} approves {currentDeviceNoun().noun}{' '}
+              first.
             </span>
           </span>
         </label>

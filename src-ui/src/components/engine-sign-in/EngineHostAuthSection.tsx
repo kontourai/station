@@ -1,3 +1,4 @@
+import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import type {
   EngineHostAuthView,
   HostAuthLoginStart,
@@ -62,7 +63,7 @@ function InstallBlock({
     return <small>{`${engineName} ${state.version} is installed.`}</small>;
   if (state.kind === 'unsupported-platform')
     return (
-      <small>{`${engineName} has no build for this computer (${state.platform}).`}</small>
+      <small>{`${engineName} has no build for ${currentDeviceNoun().stationComputer} (${state.platform}).`}</small>
     );
   if (state.kind === 'installing')
     return (
@@ -177,7 +178,7 @@ function LoginProgress({
       ) : login.phase === 'awaiting-approval' && login.authorizationUrl ? (
         <>
           <span>
-            Finish signing in to Kiro in the browser on this computer.
+            {`Finish signing in to Kiro in the browser ${currentDeviceNoun().onStationComputer}.`}
           </span>
           <span className="engine-sign-in__link">
             <Button

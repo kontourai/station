@@ -1,3 +1,4 @@
+import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import { useFeaturePreviewsQuery } from '@kontourai/station-sdk';
 import { useEffect, useMemo, useState } from 'react';
 import { Button } from '../../components/Button';
@@ -38,7 +39,7 @@ function sectionSubtitle(section: StationSection): string {
     case 'stations':
       return 'For Project tasks, the other Station also needs to share the folder and have an Agent available.';
     case 'saved':
-      return 'Saved in this browser only. Forgetting one removes it from this device; the Station itself is not changed.';
+      return `Saved ${currentDeviceNoun().location} only. Forgetting one removes it from ${currentDeviceNoun().noun}; the Station itself is not changed.`;
     default:
       return '';
   }

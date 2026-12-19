@@ -15,6 +15,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { currentDeviceNoun } from '../core/currentDevice';
 import {
   primaryBtnStyle,
   secondaryBtnStyle,
@@ -71,10 +72,12 @@ export function useStationReachability(fetcher: Fetcher, enabled: boolean) {
 }
 
 const PUBLISH_ERRORS: Record<string, string> = {
-  managed_policy:
-    "Your organization's policy keeps this Station on this computer.",
-  approval_requires_operator:
-    'Only the person signed in on this computer can do this.',
+  get managed_policy() {
+    return `Your organization's policy keeps this Station ${currentDeviceNoun().onStationComputer}.`;
+  },
+  get approval_requires_operator() {
+    return `Only the person signed in ${currentDeviceNoun().onStationComputer} can do this.`;
+  },
   tailscale_unavailable:
     'Tailscale stopped answering. Check that it is running.',
   magicdns_off: 'Turn on MagicDNS and HTTPS in Tailscale, then try again.',
@@ -184,8 +187,7 @@ function diagnosisCopy(reachability: StationReachability): {
 } {
   if (reachability.managedPolicy)
     return {
-      reason:
-        "Your organization's policy keeps this Station on this computer, so phones can't connect.",
+      reason: `Your organization's policy keeps this Station ${currentDeviceNoun().onStationComputer}, so phones can't connect.`,
       fix: 'none',
     };
   switch (reachability.code) {
@@ -197,8 +199,7 @@ function diagnosisCopy(reachability: StationReachability): {
       };
     case 'serve-elsewhere':
       return {
-        reason:
-          'Tailscale is sharing other apps on this computer, but not Station.',
+        reason: `Tailscale is sharing other apps ${currentDeviceNoun().onStationComputer}, but not Station.`,
         fix: 'publish',
       };
     case 'magicdns-off':
@@ -221,12 +222,12 @@ function diagnosisCopy(reachability: StationReachability): {
     case 'no-tailscale':
       return reachability.detail === 'signed-out'
         ? {
-            reason: 'Tailscale is installed but signed out on this computer.',
+            reason: `Tailscale is installed but signed out ${currentDeviceNoun().onStationComputer}.`,
             fix: 'open-tailscale',
           }
         : reachability.detail === 'stopped'
           ? {
-              reason: "Tailscale isn't running on this computer.",
+              reason: `Tailscale isn't running ${currentDeviceNoun().onStationComputer}.`,
               fix: 'open-tailscale',
             }
           : {
@@ -266,8 +267,7 @@ export function StationReachabilityFix({
       {reason && <p className="pairing-quick__notice">{reason}</p>}
       {reachability.listener === 'loopback' && !reachability.managedPolicy && (
         <p className="pairing-quick__hint">
-          This Station listens only on this computer, so it has no local network
-          address to offer.
+          {`This Station listens only ${currentDeviceNoun().onStationComputer}, so it has no local network address to offer.`}
         </p>
       )}
       {fix === 'publish' &&
@@ -291,7 +291,7 @@ export function StationReachabilityFix({
           </>
         ) : (
           <p className="pairing-quick__hint">
-            Only the person signed in on this computer can make it reachable.
+            {`Only the person signed in ${currentDeviceNoun().onStationComputer} can make it reachable.`}
           </p>
         ))}
       {fix === 'install' && (
@@ -368,7 +368,8 @@ export function StationReachabilityFix({
           )}
           {stranded.teardown && (
             <p className="pairing-quick__hint">
-              Or run <code>{stranded.teardown}</code> on this computer.
+              Or run <code>{stranded.teardown}</code>{' '}
+              {`${currentDeviceNoun().onStationComputer}.`}
             </p>
           )}
         </div>

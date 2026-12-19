@@ -1,3 +1,4 @@
+import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import { Input } from '@kontourai/ui/react';
 import { useId, useRef, useState } from 'react';
 import { IconButton } from '../../components/IconButton';
@@ -49,7 +50,8 @@ export function GuestReviewLink({
         (typeof copy === 'object' ? (
           <label htmlFor={field} className="guest-review__link">
             Copy link manually
-            {isLoopbackOrigin(copy.manual) && ' · This computer only'}
+            {isLoopbackOrigin(copy.manual) &&
+              ` · ${currentDeviceNoun().stationComputerStart} only`}
             <Input
               id={field}
               readOnly
@@ -62,7 +64,7 @@ export function GuestReviewLink({
             {copy === 'unavailable'
               ? 'This discussion is unavailable.'
               : isLoopbackOrigin(window.location.origin)
-                ? 'Copied · This computer only'
+                ? `Copied · ${currentDeviceNoun().stationComputerStart} only`
                 : 'Link copied'}
           </span>
         ))}

@@ -1,3 +1,4 @@
+import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import type { ManagedPolicyEngineLaunchField } from '@kontourai/station-contracts/managed-policy-engines';
 import type { ManagedEngineState } from '../hooks/useManagedEngines';
 import { StatusChip } from './StatusChip';
@@ -60,7 +61,7 @@ export function ManagedEngineNotice({
       </div>
       {state.disallowed ? (
         <p className="editor-help">
-          Not allowed on this computer. Its chats are kept but can't run.
+          {`Not allowed ${currentDeviceNoun().onStationComputer}. Its chats are kept but can't run.`}
         </p>
       ) : pin ? (
         <p className="editor-help">

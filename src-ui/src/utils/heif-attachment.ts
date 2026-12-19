@@ -1,3 +1,4 @@
+import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import type { TransformationReceipt } from './heif-normalizer';
 import {
   HEIF_MAX_AGGREGATE_SOURCE_BYTES,
@@ -33,7 +34,7 @@ function refusal(name: string, reason: HeifFailure): string {
     case 'source-too-large':
       return `${name} is larger than 25 MB. Convert it to JPEG and choose it again.`;
     case 'decoder-unavailable':
-      return `${name} was inspected locally, but this browser cannot safely convert HEIF. Convert it to JPEG and choose it again.`;
+      return `${name} was inspected locally, but ${currentDeviceNoun().noun} cannot safely convert HEIF. Convert it to JPEG and choose it again.`;
     case 'timed-out':
       return `${name} took too long to convert locally. Try a smaller JPEG instead.`;
     case 'cancelled':

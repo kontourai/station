@@ -1,3 +1,4 @@
+import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import { INBOX_PATH } from '@kontourai/station-contracts/surface-deep-link';
 import type { STTProvider, TTSProvider } from '@kontourai/station-sdk';
 import { Select } from '@kontourai/ui/react';
@@ -209,7 +210,7 @@ export function NotificationsSection() {
               {settingsRow('push-notifications').title}
             </div>
             <div className="settings__toggle-desc" id="notif-desc">
-              Receive alerts from this Station in this browser.
+              Receive alerts from this Station {currentDeviceNoun().location}.
             </div>
           </div>
         </SettingsToggle>

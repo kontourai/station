@@ -1,3 +1,4 @@
+import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import type { OperatorSetupReceipt } from '@kontourai/station-contracts/project';
 import {
   getJson,
@@ -234,8 +235,8 @@ export function ProjectOperatorSetup({
         )}
         {storageError && (
           <p role="alert">
-            Could not retain the setup ID in this browser. Setup has not
-            started.
+            Could not retain the setup ID {currentDeviceNoun().location}. Setup
+            has not started.
           </p>
         )}
         {intent && (

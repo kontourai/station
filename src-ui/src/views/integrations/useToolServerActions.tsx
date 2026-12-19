@@ -1,3 +1,4 @@
+import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import {
   type IntegrationLifecycleResult,
   type IntegrationViewModel,
@@ -18,8 +19,9 @@ const PENDING: Record<Action, string> = {
   disable: 'Turning off…',
 };
 
-export const LOCAL_TOOL_SERVER_NOTICE =
-  'This program runs on this computer with your access to files and accounts. Run it only if you trust where it came from.';
+export function localToolServerNotice(): string {
+  return `This program runs ${currentDeviceNoun().onStationComputer} with your access to files and accounts. Run it only if you trust where it came from.`;
+}
 
 export function useToolServerActions(
   server: IntegrationViewModel,
@@ -88,7 +90,7 @@ export function useToolServerActions(
             ? 'Run a check?'
             : 'Turn on this tool server?'
         }
-        message={LOCAL_TOOL_SERVER_NOTICE}
+        message={localToolServerNotice()}
         details={
           (server.command || server.source) && (
             <code>{server.command || server.source}</code>

@@ -3,6 +3,7 @@ import {
   connectionRouteKind,
   type SavedConnection,
 } from '@kontourai/station-connect';
+import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 
 /**
  * How the Station you are using is reached, in a few words and without a
@@ -23,7 +24,7 @@ export function reachPhrase(
   );
   switch (kind) {
     case 'local':
-      return 'on this computer';
+      return currentDeviceNoun().onStationComputer;
     case 'tailscale':
     case 'tailscale-https':
       return 'over Tailscale';

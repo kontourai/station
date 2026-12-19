@@ -1,3 +1,4 @@
+import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import {
   type ReadinessInitResultVM,
   useInitFlowMutation,
@@ -70,7 +71,7 @@ function SetupCta({
               }`}
               title={
                 copyState === 'failed'
-                  ? 'This browser refused clipboard access — select the command above to copy it manually.'
+                  ? `${currentDeviceNoun().sentenceStart} refused clipboard access — select the command above to copy it manually.`
                   : undefined
               }
               onClick={() => {

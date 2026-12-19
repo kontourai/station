@@ -12,6 +12,7 @@
     "./native-relay-link": "./src/core/nativeRelayLink.ts",
     "./relay-ice": "./src/core/relayIceConfiguration.ts",
     "./device-label": "./src/core/deviceLabel.ts",
+    "./current-device": "./src/core/currentDevice.ts",
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"

@@ -1,3 +1,4 @@
+import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import { StationUiError } from '../../utils/StationUiError';
 export interface Frame {
   url: string;
@@ -22,7 +23,9 @@ export function capture(
   canvas.height = Math.max(1, Math.round(height * scale));
   const context = canvas.getContext('2d');
   if (!context)
-    throw new StationUiError('This browser cannot capture the picture.');
+    throw new StationUiError(
+      `${currentDeviceNoun().sentenceStart} cannot capture the picture.`,
+    );
   context.drawImage(source, 0, 0, canvas.width, canvas.height);
   for (const quality of [0.82, 0.6, 0.4]) {
     const url = canvas.toDataURL('image/jpeg', quality);

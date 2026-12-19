@@ -4,6 +4,7 @@ import {
   type SavedConnection,
   useConnections,
 } from '@kontourai/station-connect';
+import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import { PAIRING_LABELS } from '@kontourai/station-contracts/pairing-copy';
 import { isLoopbackOrUnspecifiedHost } from '@kontourai/station-contracts/station-routes';
 import { authenticatedFetch } from '@kontourai/station-sdk';
@@ -257,7 +258,8 @@ function CheckResult({
   if (result === 'added')
     return (
       <p role="status">
-        Route added to this browser. You may need to sign in at the new address.
+        Route added to {currentDeviceNoun().noun}. You may need to sign in at
+        the new address.
       </p>
     );
   if (result !== 'same-station')
@@ -268,7 +270,7 @@ function CheckResult({
       {known
         ? 'Already listed.'
         : editable
-          ? 'Saving lets this browser use the address to connect.'
+          ? `Saving lets ${currentDeviceNoun().noun} use the address to connect.`
           : 'Use the address when pairing.'}
     </p>
   );

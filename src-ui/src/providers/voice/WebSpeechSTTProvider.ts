@@ -1,6 +1,7 @@
 /**
  * WebSpeechSTTProvider — STTProvider backed by the Web Speech API.
  */
+import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import type { STTProvider, STTState } from '@kontourai/station-sdk';
 import { ListenerManager } from '@kontourai/station-sdk';
 
@@ -48,10 +49,10 @@ class WebSpeechSTTProvider extends ListenerManager implements STTProvider {
 
   get unsupportedReason(): string | undefined {
     if (!recognitionConstructor()) {
-      return 'Speech recognition is unavailable in this browser.';
+      return `Speech recognition is unavailable ${currentDeviceNoun().location}.`;
     }
     if (typeof navigator.mediaDevices?.getUserMedia !== 'function') {
-      return 'Microphone capture is unavailable in this browser.';
+      return `Microphone capture is unavailable ${currentDeviceNoun().location}.`;
     }
     if (window.isSecureContext === false) {
       return 'Microphone input requires a secure browser connection.';

@@ -1,0 +1,333 @@
+{
+  "version": 1,
+  "classes": {
+    "desktop-only": "Renders only in the desktop app, where the person is at a computer.",
+    "web-only": "Renders only in a browser tab, so \"this browser\" is the device.",
+    "host": "About the Station's host machine, which is a computer wherever it is read.",
+    "not-a-device": "Names the Browser pane, one of its sessions, or a computer row the person added, not the device in hand."
+  },
+  "files": {
+    "packages/connect/src/react/connection-manager-modal/ConnectionListPanel.tsx": [
+      {
+        "class": "web-only",
+        "text": "This browser keeps its device credential in a secure, HttpOnly cookie. To end its access, remove it under Devices with access on the Station. Enter an operator credential below only as another direct connection method."
+      }
+    ],
+    "src-ui/src/components/LocalManagementLaunch.tsx": [
+      {
+        "class": "web-only",
+        "text": "This browser uses a different server address."
+      }
+    ],
+    "src-ui/src/components/LocalUiSessionGate.tsx": [
+      {
+        "class": "web-only",
+        "text": "Checking this browser's Station access…"
+      }
+    ],
+    "src-ui/src/components/chat/ShareAnswerPairingPrompt.tsx": [
+      {
+        "class": "web-only",
+        "text": "Pairing gives this browser full access to this Station, including reading and controlling chats, opening terminals and managing devices. Share links need it because they keep working after you close this tab."
+      },
+      {
+        "class": "web-only",
+        "text": "Request pairing for this browser"
+      },
+      {
+        "class": "web-only",
+        "text": "Requested. Approve this browser in Devices with access, then share again."
+      },
+      {
+        "class": "web-only",
+        "text": "This browser"
+      }
+    ],
+    "src-ui/src/components/first-run/DesktopSetup.tsx": [
+      {
+        "class": "desktop-only",
+        "text": "Set up on this computer"
+      },
+      {
+        "class": "desktop-only",
+        "text": "Set up on this computer Download once, then run Station locally while the app is open."
+      },
+      {
+        "class": "desktop-only",
+        "text": "Use the Station already running on this computer"
+      },
+      {
+        "class": "desktop-only",
+        "text": "Use the Station already running on this computer No address or code needed. It keeps running when you close the app."
+      }
+    ],
+    "src-ui/src/components/first-run/DesktopSetupAction.tsx": [
+      {
+        "class": "desktop-only",
+        "text": "Run Station on this computer while the app is open."
+      },
+      {
+        "class": "desktop-only",
+        "text": "Set up on this computer"
+      }
+    ],
+    "src-ui/src/components/host-action/host-action-copy.ts": [
+      {
+        "class": "host",
+        "text": "Install it on this computer:"
+      },
+      {
+        "class": "host",
+        "text": "Looking for agent CLIs on this computer…"
+      },
+      {
+        "class": "host",
+        "text": "Not found on this computer."
+      },
+      {
+        "class": "host",
+        "text": "Opens the engine's own sign-in in a terminal on this computer."
+      },
+      {
+        "class": "host",
+        "text": "Station found these on this computer and set each one up."
+      },
+      {
+        "class": "host",
+        "text": "Station found these on this computer. None can be set up from here yet; each row says why."
+      },
+      {
+        "class": "host",
+        "text": "Station found these on this computer. Pick the ones you use and Station sets up an agent for each."
+      },
+      {
+        "class": "host",
+        "text": "The engine keeps its own sign-in on this computer."
+      },
+      {
+        "class": "host",
+        "text": "The engine may open a browser on this computer. If it shows a link, open it here."
+      },
+      {
+        "class": "host",
+        "text": "this computer"
+      }
+    ],
+    "src-ui/src/float-over-chat/FloatOverChatHost.tsx": [
+      {
+        "class": "not-a-device",
+        "text": "This browser tab is no longer live."
+      }
+    ],
+    "src-ui/src/hooks/useActiveStationName.ts": [
+      {
+        "class": "desktop-only",
+        "text": "This computer"
+      }
+    ],
+    "src-ui/src/hooks/web-push-browser-registration.ts": [
+      {
+        "class": "web-only",
+        "text": "Register this browser’s subscription on this Station to receive push notifications."
+      },
+      {
+        "class": "web-only",
+        "text": "This browser subscription uses another Station’s key. Enable push notifications here to switch."
+      }
+    ],
+    "src-ui/src/lib/browserRelayRouteRuntime.ts": [
+      {
+        "class": "web-only",
+        "text": "This browser has no current routing grant."
+      }
+    ],
+    "src-ui/src/platform/native/localServiceOffer.ts": [
+      {
+        "class": "desktop-only",
+        "text": "More than one Station claims this computer’s Station folder. Run “station service status” to find the extra one."
+      },
+      {
+        "class": "desktop-only",
+        "text": "Other accounts can change this computer’s Station folder, so Station won’t connect. Run “station doctor”."
+      },
+      {
+        "class": "desktop-only",
+        "text": "Station couldn’t confirm the Station on this computer. Run “station service stop”, then “station service start”."
+      },
+      {
+        "class": "desktop-only",
+        "text": "The Station on this computer has a new identity. Remove its saved entry in your Stations, then connect again."
+      },
+      {
+        "class": "desktop-only",
+        "text": "The Station on this computer has app connections off."
+      },
+      {
+        "class": "desktop-only",
+        "text": "The Station on this computer is too old for this. Run “station upgrade” in a terminal, then try again."
+      },
+      {
+        "class": "desktop-only",
+        "text": "The Station on this computer isn’t accepting the app yet."
+      },
+      {
+        "class": "desktop-only",
+        "text": "The Station on this computer refused the connection. Run “station doctor” in a terminal to check it."
+      },
+      {
+        "class": "desktop-only",
+        "text": "The Station on this computer stopped. Run “station service start” in a terminal, then try again."
+      }
+    ],
+    "src-ui/src/providers/voice/LocalSpeechSTTProvider.ts": [
+      {
+        "class": "web-only",
+        "text": "Microphone capture is unavailable. Open Station over HTTPS or on this computer’s loopback address in a browser with microphone support."
+      },
+      {
+        "class": "web-only",
+        "text": "Microphone input requires HTTPS or this computer’s loopback address."
+      }
+    ],
+    "src-ui/src/views/account/GuestDeviceOnboarding.tsx": [
+      {
+        "class": "web-only",
+        "text": "Ask the Station owner to approve this browser to open your shared work."
+      }
+    ],
+    "src-ui/src/views/account/GuestProjectAccessView.tsx": [
+      {
+        "class": "web-only",
+        "text": "Admins also need “Participate in shared Projects” on this browser."
+      },
+      {
+        "class": "web-only",
+        "text": "Ask the operator to check “Participate in shared Projects” for this browser."
+      },
+      {
+        "class": "web-only",
+        "text": "Station refused this change because your sign-in or this browser's approval changed. It wasn't retried."
+      },
+      {
+        "class": "web-only",
+        "text": "Station refused this change for this browser. If the list doesn't let you change people, request browser access again."
+      },
+      {
+        "class": "web-only",
+        "text": "This browser’s approval changed. Request browser access again to restore the shared Project list."
+      },
+      {
+        "class": "web-only",
+        "text": "Your Project role or this browser’s approval changed. Review the list before trying again."
+      }
+    ],
+    "src-ui/src/views/account/GuestTaskReply.tsx": [
+      {
+        "class": "web-only",
+        "text": "Ask the operator to check “Participate in shared Projects” for this browser."
+      },
+      {
+        "class": "web-only",
+        "text": "Replies need Commenter or higher and “Participate in shared Projects” on this browser."
+      }
+    ],
+    "src-ui/src/views/account/MemberPasskeys.tsx": [
+      {
+        "class": "web-only",
+        "text": "This browser cannot use passkeys."
+      }
+    ],
+    "src-ui/src/views/connections-hub/BrowserRelayRoutes.tsx": [
+      {
+        "class": "web-only",
+        "text": "Station trust is revoked on this browser. Independently approve the current rotated Station key before accepting this invitation."
+      }
+    ],
+    "src-ui/src/views/connections-hub/BrowserStationTrustApproval.tsx": [
+      {
+        "class": "web-only",
+        "text": "Approving trusts this Station's key in this browser only. It doesn't sign you in, approve a device or grant Project access."
+      },
+      {
+        "class": "web-only",
+        "text": "It isn't newer than the key this browser trusts. Ask the Station operator for a new key."
+      },
+      {
+        "class": "web-only",
+        "text": "No Station key is approved on this browser"
+      },
+      {
+        "class": "web-only",
+        "text": "Station signing key approved on this browser."
+      },
+      {
+        "class": "web-only",
+        "text": "Station trust revoked on this browser."
+      },
+      {
+        "class": "web-only",
+        "text": "This browser already trusts a different setup for this Station ID, and this form can't replace it."
+      },
+      {
+        "class": "web-only",
+        "text": "This browser already trusts this exact key."
+      },
+      {
+        "class": "web-only",
+        "text": "This browser could not durably update its Station trust store."
+      },
+      {
+        "class": "web-only",
+        "text": "This browser’s Station trust store is unavailable."
+      }
+    ],
+    "src-ui/src/views/connections-hub/ComputersSection.tsx": [
+      {
+        "class": "not-a-device",
+        "text": "Remove this computer"
+      }
+    ],
+    "src-ui/src/views/connections-hub/identifyStation.ts": [
+      {
+        "class": "web-only",
+        "text": "This browser could not verify the Station. Check its address, connection and browser HTTPS settings."
+      }
+    ],
+    "src-ui/src/views/settings/ConnectedServerUpdates.tsx": [
+      {
+        "class": "desktop-only",
+        "text": "Installed service on this Mac."
+      },
+      {
+        "class": "desktop-only",
+        "text": "Runs on this computer · Updates separately from this app"
+      }
+    ],
+    "src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx": [
+      {
+        "class": "not-a-device",
+        "text": "This browser session no longer exists"
+      }
+    ],
+    "src-ui/src/workspace-panes/browser-pane/browserPaneApi.ts": [
+      {
+        "class": "not-a-device",
+        "text": "This browser session no longer exists."
+      },
+      {
+        "class": "not-a-device",
+        "text": "You do not have access to this browser session."
+      }
+    ],
+    "src-ui/src/workspace-panes/device/DeviceLab.tsx": [
+      {
+        "class": "host",
+        "text": "Trust this Mac, turn on developer mode and sign WebDriverAgent in Xcode."
+      },
+      {
+        "class": "host",
+        "text": "Turn on USB debugging and approve this computer."
+      }
+    ]
+  }
+}

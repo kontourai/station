@@ -1,3 +1,4 @@
+import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import { WORKSPACE_CODING_FILE_BROWSER_PANE_RENDERER_NAME } from '@kontourai/station-contracts/workspace-coding-panels';
 import { parseWorkspaceOpenFilePreviewIntent } from '@kontourai/station-contracts/workspace-file-preview';
 import {
@@ -1318,7 +1319,7 @@ export function FilePreviewPane({
       if (!ok) {
         setCopied(false);
         setContextNotice(
-          'This browser refused clipboard access. Select the path to copy it.',
+          `${currentDeviceNoun().sentenceStart} refused clipboard access. Select the path to copy it.`,
         );
         return;
       }

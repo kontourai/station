@@ -32,6 +32,7 @@
  * still one map; it is not a second rule.
  */
 
+import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import type { DevicePresentation } from '@kontourai/station-contracts/system-status';
 import { type ReactNode, useState } from 'react';
 import { copyToClipboard } from '../../lib/clipboard';
@@ -106,7 +107,7 @@ export function HostAction({
             className={copyFailed ? 'copy-affordance--failed' : undefined}
             title={
               copyFailed
-                ? 'This browser refused clipboard access — select the command above to copy it manually.'
+                ? `${currentDeviceNoun().sentenceStart} refused clipboard access — select the command above to copy it manually.`
                 : undefined
             }
             onClick={() => {

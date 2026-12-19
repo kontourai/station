@@ -1,3 +1,4 @@
+import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import {
   TASK_BENCHMARK_LIMITS,
   TASK_BENCHMARK_PREVIEW_ID,
@@ -77,7 +78,9 @@ const FIELD_LABELS: Record<string, string> = {
 
 const FINDING_WORDS = {
   credential: 'Remove the credential-like value.',
-  'local-path': 'Remove the path on this computer.',
+  get 'local-path'() {
+    return `Remove the path ${currentDeviceNoun().onStationComputer}.`;
+  },
 } as const;
 
 /** Field hint or error text with an id the control can name. */

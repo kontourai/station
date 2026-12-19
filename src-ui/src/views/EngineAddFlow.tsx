@@ -1,3 +1,4 @@
+import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import type { ACPPublicRegistrySourceStatus } from '@kontourai/station-contracts/acp';
 import { engineId as toEngineId } from '@kontourai/station-contracts/agent-identity';
 import type { AgentConnectionView as AgentConnectionViewData } from '@kontourai/station-contracts/tool';
@@ -96,7 +97,10 @@ function isFoundNative(connection: AgentConnectionViewData): boolean {
 function entryFacts(entry: ACPConnectionRegistryEntry): string {
   const listing = entry.publicRegistry;
   if (listing && !listing.hostLaunch)
-    return listing.unavailableReason ?? "It can't run on this computer.";
+    return (
+      listing.unavailableReason ??
+      `It can't run ${currentDeviceNoun().onStationComputer}.`
+    );
   if (listing)
     return [
       listing.version ? `Version ${listing.version}` : null,
@@ -412,7 +416,7 @@ function EngineAddCatalog({
       )}
       {foundNative.length + foundEntries.length > 0 && (
         <PageGroup
-          label="Found on this computer"
+          label={`Found ${currentDeviceNoun().onStationComputer}`}
           description="Ready to add, nothing to install"
         >
           <PageGroupList>

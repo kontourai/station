@@ -1,3 +1,4 @@
+import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import type { BrowserLocalTargetSuggestionView } from '@kontourai/station-contracts/workspace-browser-pane';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -129,7 +130,7 @@ export function BrowserLocalTargetsPanel({
         <p role="alert">{describeBrowserFailure(remove.error)}</p>
       ) : null}
 
-      <h4>Local servers on this computer</h4>
+      <h4>{`Local servers ${currentDeviceNoun().onStationComputer}`}</h4>
       {!scanning ? (
         <Button onClick={() => setScanning(true)}>Find local servers</Button>
       ) : suggestionsFailure || suggestions.isError ? (

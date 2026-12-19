@@ -1,3 +1,4 @@
+import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { Button } from '../../components/Button';
@@ -278,9 +279,7 @@ export function PluginPublishDialog({
           onChange={(event) => setRemoteUrl(event.target.value)}
         />
         <p className="editor-hint">
-          An https or SSH address (git@host:owner/repo.git) of an existing
-          repository. No passwords or tokens: the push uses this computer's git
-          credentials.
+          {`An https or SSH address (git@host:owner/repo.git) of an existing repository. No passwords or tokens: the push uses the git credentials ${currentDeviceNoun().onStationComputer}.`}
         </p>
 
         <label className="editor-label" htmlFor={ids.branch}>
@@ -304,9 +303,8 @@ export function PluginPublishDialog({
           onChange={(event) => setMessage(event.target.value)}
         />
         <p className="editor-hint">
-          The commit goes on top of the branch as it is on the remote (or starts
-          it, if it does not exist yet), with this computer's git name and
-          email. Station never force-pushes, and it does not use or change this
+          {`The commit goes on top of the branch as it is on the remote (or starts it, if it does not exist yet), with the git name and email ${currentDeviceNoun().onStationComputer}.`}{' '}
+          Station never force-pushes, and it does not use or change this
           folder's own git history.
         </p>
 
