@@ -629,6 +629,7 @@ for (const access of ['owner', 'member', 'guest'] as const) {
             : rejectUnexpectedFixtureRequest(route),
         );
         if (access === 'guest') {
+          const guestId = `human:deployment:${'a'.repeat(64)}`;
           // The guest entry must not retain the owner's Device cookie.
           await page.context().clearCookies();
           await page.route('**/api/account-auth', (route) =>
@@ -647,7 +648,7 @@ for (const access of ['owner', 'member', 'guest'] as const) {
               json: {
                 data: {
                   principal: {
-                    id: 'human:deployment:' + 'a'.repeat(64),
+                    id: guestId,
                     kind: 'human',
                     display: 'Guest',
                   },
@@ -658,38 +659,48 @@ for (const access of ['owner', 'member', 'guest'] as const) {
               },
             }),
           );
-          await page.route('**/api/auth/authority', (route) =>
+          await page.route('**/api/tool-library/access', (route) =>
             route.request().method() === 'GET'
               ? route.fulfill({
                   json: {
-                    schemaVersion: 'station.authority-observation/v1',
-                    environmentId: 'history-station',
-                    principal: {
-                      kind: 'human',
-                      id: 'human:deployment:' + 'a'.repeat(64),
-                    },
-                    grant: {
-                      kind: 'device',
-                      deviceId: 'history-guest-device',
-                      grantedScopes: ['orchestration:read'],
+                    success: true,
+                    principalId: guestId,
+                    data: {
+                      principalId: guestId,
+                      name: 'Guest',
+                      station: {
+                        name: 'Shared Station',
+                        operator: false,
+                        canInstallTools: false,
+                      },
+                      projects: [
+                        {
+                          id: project.id,
+                          slug: project.slug,
+                          name: memberProject.name,
+                          role: 'viewer',
+                          canManageAgents: false,
+                          canManageTools: false,
+                          canExecute: false,
+                        },
+                      ],
                     },
                   },
                 })
               : rejectUnexpectedFixtureRequest(route),
           );
           await page.route(
-            '**/api/projects/' + project.slug + '/access',
+            `**/api/tasks/${encodeURIComponent(task.id)}/room`,
             (route) =>
               route.request().method() === 'GET'
                 ? route.fulfill({
-                    status: 403,
-                    json: {
-                      success: false,
-                      error: 'project_access_forbidden',
-                      code: 'project_access_forbidden',
-                    },
+                    json: { success: true, data: { kind: 'denied' } },
                   })
                 : rejectUnexpectedFixtureRequest(route),
+          );
+          await page.route(
+            `**/api/projects/${project.slug}/access`,
+            rejectUnexpectedFixtureRequest,
           );
           await page.route('**/api/projects', (route) =>
             route.request().method() === 'GET'
@@ -698,18 +709,24 @@ for (const access of ['owner', 'member', 'guest'] as const) {
                 })
               : rejectUnexpectedFixtureRequest(route),
           );
-          await page.goto(stations.source.ui + '/account');
+          await page.goto(`${stations.source.ui}/account`);
           await page
-            .getByRole('button', { name: 'Read Project details' })
+            .getByRole('button', { name: memberProject.name, exact: true })
             .click();
-          const people = page.getByRole('region', {
-            name: 'People and access',
-          });
-          await expect(people).toContainText(
-            'People and invitation management is limited to Project admins.',
-          );
-          await page.getByRole('button', { name: 'Read shared Task' }).click();
-          await expect(people).toHaveCount(0);
+          await page
+            .locator('summary')
+            .filter({ hasText: 'My access' })
+            .click();
+          await expect(
+            page.getByRole('region', { name: 'My access' }),
+          ).toContainText('Viewer');
+          await page
+            .getByRole('button', { name: summary.task.title, exact: true })
+            .click();
+          await expect(
+            page.getByRole('region', { name: 'My access' }),
+          ).toHaveCount(0);
+          await page.getByRole('tab', { name: 'Chat', exact: true }).click();
           await expect(
             page.getByText(/This browser’s approval changed/),
           ).toHaveCount(0);
@@ -732,9 +749,7 @@ for (const access of ['owner', 'member', 'guest'] as const) {
         list.getByText('published decision', { exact: true }),
       ).toBeVisible();
       if (access !== 'owner')
-        await page
-          .getByRole('button', { name: 'Load earlier messages' })
-          .click();
+        await page.getByRole('button', { name: 'Load more messages' }).click();
       await expect(
         page.getByRole('button', { name: 'Retry', exact: true }),
       ).toBeVisible();

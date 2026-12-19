@@ -16,6 +16,7 @@ import { test } from './helpers/fixture-audit';
 import { exerciseGuestAgentHandoff } from './helpers/guest-agent-handoff';
 import { openGuestPages } from './helpers/guest-browser';
 import { checkGuestPresence } from './helpers/guest-task-presence';
+import { checkGuestReading } from './helpers/guest-task-reading';
 import {
   allocateLiveStation,
   approveGuestBrowserOnHost,
@@ -222,6 +223,14 @@ async function reviewOffer(
       await expect(create).toHaveAttribute('aria-pressed', 'false');
       await expect(create).toBeInViewport();
       expect((await create.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+      const password = guest.getByLabel('Password', { exact: true });
+      await expect(password).toHaveAttribute('type', 'password');
+      const show = guest.getByRole('button', { name: 'Show password' });
+      await expectEndAction(show);
+      await show.press('Enter');
+      await expect(password).toHaveAttribute('type', 'text');
+      await guest.getByRole('button', { name: 'Hide password' }).press('Enter');
+      await expect(password).toHaveAttribute('type', 'password');
       await capture(`offer-${width}-${theme}.png`, guest);
     }
   }
@@ -716,8 +725,8 @@ test.describe
         browser,
         live.uiPort,
       );
-      const setGuestTheme = (theme: 'light' | 'dark') =>
-        guest.evaluate((value) => {
+      const setGuestTheme = (theme: 'light' | 'dark', page: Page = guest) =>
+        page.evaluate((value) => {
           localStorage.setItem(
             'station-device-settings-v1',
             JSON.stringify({ version: 2, values: { theme: value } }),
@@ -734,6 +743,31 @@ test.describe
             guestAuthorization.push(new URL(request.url()).pathname);
         });
       try {
+        await viewer.goto(`${live.ui}/account/join#invitation=incomplete`);
+        const recovery = viewer.getByRole('button', {
+          name: 'Open shared Projects',
+        });
+        await expectEndAction(recovery);
+        const alert = viewer.getByRole('alert').filter({ has: recovery });
+        const alertBox = (await alert.boundingBox())!;
+        const recoveryBox = (await recovery.boundingBox())!;
+        expect(
+          Math.abs(
+            alertBox.x + alertBox.width - recoveryBox.x - recoveryBox.width,
+          ),
+        ).toBeLessThanOrEqual(1);
+        await expect(viewer.getByRole('button', { name: 'Retry' })).toHaveCount(
+          0,
+        );
+        await expect(
+          viewer.getByRole('button', { name: 'Accept invitation' }),
+        ).toHaveCount(0);
+        await capture('guest-incomplete-link.png', viewer);
+        await recovery.tap();
+        await expect(viewer).toHaveURL(`${live.ui}/account`);
+        await expect(
+          viewer.getByRole('button', { name: 'Sign in', exact: true }),
+        ).toBeVisible();
         await viewer.goto(memberLink);
         await expect(
           viewer.getByRole('button', { name: 'Sign in', exact: true }),
@@ -855,7 +889,7 @@ test.describe
           name: 'Reply to this Task',
         });
         const checkAccess = guest.getByRole('button', {
-          name: 'Check reply access',
+          name: 'Check access',
         });
         const reloadTheme = async (theme: 'light' | 'dark') => {
           await setGuestTheme(theme);
@@ -885,11 +919,13 @@ test.describe
             ),
           ).toBeVisible();
           await expect(replyBox).toHaveCount(0);
+          await expectEndAction(checkAccess);
           await checkAccess.focus();
           await expect(checkAccess).toBeFocused();
           await capture(`guest-read-only-wide-${theme}.png`, guest);
           await guest.setViewportSize({ width: 390, height: 844 });
           await expect(checkAccess).toBeInViewport();
+          await expectEndAction(checkAccess);
           const layout = await readLayout();
           expect(layout.horizontalOverflow).toBe(false);
           expect(layout.smallestTarget).toBeGreaterThanOrEqual(44);
@@ -951,6 +987,7 @@ test.describe
                 name: 'Connect a device',
                 exact: true,
               });
+            await expect(connect).toHaveText('Connect');
             await expectEndAction(connect);
             const title = devices.getByRole('heading', {
               name: 'Devices with access',
@@ -1146,9 +1183,7 @@ test.describe
         expect(grant.status).toBe(200);
         await viewer.getByRole('tab', { name: 'Chat', exact: true }).click();
         await expect(viewer.getByText(messageMarker)).toBeVisible();
-        await viewer
-          .getByRole('button', { name: 'Check reply access' })
-          .click();
+        await viewer.getByRole('button', { name: 'Check access' }).click();
         await expect(viewer.getByText('Still read-only')).toBeVisible();
         await expect(
           viewer.getByRole('textbox', { name: 'Reply to this Task' }),
@@ -1244,9 +1279,17 @@ test.describe
         await expect(
           viewer.getByText('Viewer reply must be refused'),
         ).toHaveCount(0);
-        await viewer.getByRole('tab', { name: 'Brief', exact: true }).click();
         await expect(replyBox).toHaveValue('One more thing');
         await replyBox.fill('');
+        await checkGuestReading(
+          operator,
+          guest,
+          viewer,
+          setGuestTheme,
+          capture,
+          expectEndAction,
+        );
+        await viewer.getByRole('tab', { name: 'Brief', exact: true }).click();
         await guest.getByRole('tab', { name: 'Brief', exact: true }).click();
         const checkPicker = async (
           button: Locator,

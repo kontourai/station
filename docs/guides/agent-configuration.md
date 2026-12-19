@@ -54,10 +54,32 @@ instructions. Keep secrets out of them.
    Another authorized Contributor can choose
    the numbered answer and **Refine**. **Reply** stays a human message.
 
-If the host edits the Agent while you type, choose the Agent and model
-again. If an older answer can no longer be refined, **Detach** keeps your
-draft and removes that answer. Send when you’re ready to ask a new question.
-Selected comments stay with their original answer.
+To check a request, reopen **Ask agent**. Match its short code, Agent and
+model. A follow-up shows the answer number when that answer is still
+available. Choose **Withdraw** while the request is waiting. **Answer
+unconfirmed** means Station recorded the request and may still receive
+an answer. Station won’t resend it. Check for a published answer before
+asking again.
+
+To change the list, open **Project settings → Agents → Manage models** as
+the operator. Select the local tags to share on the saved connection, then
+choose **Save**. Unavailable tags stay visible until you remove them.
+If the connection has a default, change it in **Connections** before choosing
+a different tag. Station checks the installed tags when you save.
+
+To stop shared requests, choose **Turn off…** and confirm **Turn off**.
+This works even when Ollama is offline. The Agent, its personal model,
+audience and past answers stay in place. Either change invalidates waiting
+requests. Work that has started may continue. If the last model goes
+offline or is removed, eligible Contributors can open **Past answers**
+while the preview stays enabled. They can still use **Reply**.
+
+After you turn sharing off, the settings page links to the retained Agent
+for the rest of this visit. **Set up** creates a new Agent and suggests an
+unused name. If an Agent or model changes while a Contributor is writing,
+their draft stays put. They must choose again before sending. Use **Detach
+answer** to keep a draft as a new question when the original answer can
+no longer be refined. Selected comments stay with their original answer.
 
 For [API setup](../reference/api.md#create-agent), include these fields
 alongside the Project slug, name and instructions in `prompt`. Substitute
@@ -98,7 +120,12 @@ In **Devices → Change access**, allow **Participate in shared Projects** on
 their approved browser. This choice applies across that browser's Projects.
 Viewers and Commenters cannot read shared answers or their comments.
 
-As a Contributor, open **Ask agent** and choose a numbered answer.
+As a Contributor, open **Ask agent** and choose a numbered answer. With
+three or more answers, use **Latest** to jump to the newest or choose from
+the **Answer history** list. The newest appears first,
+with the requester and Agent. New answers leave your selection and draft in
+place. To send a draft attached to a different answer, return to that answer
+or choose **Detach answer** to start a new conversation.
 
 | To | Choose |
 | --- | --- |
@@ -122,7 +149,8 @@ selected comments, including a teammate's, to the original Agent and model.
 After publication, the source thread shows the Agent and whether you or a
 teammate requested the reply. Choose **View answer** to open it. The new
 revision starts without comments. Sending leaves the source thread open.
-To revisit the discussion, choose the earlier numbered answer, then **Comments**.
+Choose **Back to comments** to return to the discussion that led to this
+revision. You can also choose any earlier answer and open **Comments**.
 
 ### MCP Tool Configuration
 

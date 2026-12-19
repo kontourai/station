@@ -2348,9 +2348,16 @@ a refusal does not mean delivery is uncertain. Unknown technical errors use a
 short recovery message, with diagnostics in Details where available.
 
 The session reader and coding tabs use the same reply controls as the dock.
-Shared Task history keeps the records already loaded when an earlier page fails;
-use **Retry** to read that page again. Chats search, snooze, Mark done and Undo
-work across its desktop and mobile layouts.
+Chats search, snooze, Mark done and Undo work across desktop and mobile layouts.
+
+When you open a shared Task as a guest, a dot on **Chat** signals a new
+message while you read the Brief. Choose **New messages** or press **End**
+with the message list focused to reach the last loaded message. It stays
+in view as formatting finishes. Scroll up to keep reading earlier messages.
+In a long Chat, use **Load more messages** at
+the bottom. Messages on later pages can only signal activity once loaded.
+If a page fails to load, choose **Retry**. The messages you already loaded
+stay visible.
 
 Each prompt under **Ask Station** in the help menu, such as **Check my
 Station**, starts a new chat with the built-in **Station Assistant**. When the

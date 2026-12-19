@@ -183,6 +183,7 @@ function fixture() {
     command?: unknown,
     options: {
       header?: string;
+      legacy?: boolean;
       share?: string;
       stream?: AbortSignal;
     } = {},
@@ -198,6 +199,7 @@ function fixture() {
       headers: {
         'Content-Type': 'application/json',
         Accept: options.stream ? 'text/event-stream' : 'application/json',
+        ...(options.legacy ? {} : { 'X-Station-Typing': '1' }),
         'X-Station-Presence':
           options.header ??
           encodeURIComponent(
@@ -612,4 +614,69 @@ test('colliding provisional aliases require fresh consent and stay distinct whil
     return;
   }
   throw new Error('No collision in the three-digit alias space');
+});
+
+test('typing requires discussion, a current visit and monotonic signals without draft data', async () => {
+  const h = fixture();
+  const { alice, bob } = h;
+  expect((await h.read(alice)).canType).toBeUndefined();
+  const visit = await h.show(alice);
+  const start = { ...visit, command: 'typing', sequence: 1, typing: true };
+  expect((await h.request(alice, start)).status).toBe(404);
+  alice.member.actions = ['view', 'discuss'];
+  alice.member.role = 'commenter';
+  expect((await h.read(alice)).canType).toBe(true);
+  for (const invalid of [
+    { ...start, typing: 'my draft' },
+    { ...start, text: 'draft' },
+    { ...start, caret: 2 },
+    { ...start, sequence: 0 },
+    { ...start, sequence: 1.2 },
+    { ...start, leaseId: randomUUID() },
+  ])
+    expect((await h.request(alice, invalid)).status).toBe(404);
+  expect((await h.request(alice, start, { legacy: true })).status).toBe(404);
+  expect((await h.request(bob, start)).status).toBe(404);
+  const before = (await h.read(bob)).people;
+  await h.read(alice, start);
+  expect((await h.read(bob)).people).toEqual([{ ...before[0], typing: true }]);
+  const legacy = await h.request(bob, undefined, { legacy: true });
+  expect(legacy.status).toBe(200);
+  expect(await legacy.json()).toMatchObject({
+    success: true,
+    data: { people: before },
+  });
+  expect(
+    await (await h.request(bob, undefined, { legacy: true })).text(),
+  ).not.toContain('"typing"');
+  const held = await h.request(bob);
+  await h.read(alice, { ...start, sequence: 3, typing: false });
+  await expect(held.text()).rejects.toThrow(/authorization ended/);
+  expect((await h.request(alice, { ...start, sequence: 2 })).status).toBe(404);
+  expect((await h.read(bob)).people).toEqual(before);
+});
+
+test('typing expires independently across two visits and never extends a visit', async () => {
+  vi.useFakeTimers();
+  const h = fixture();
+  const { alice, bob } = h;
+  alice.member.actions = ['view', 'discuss'];
+  const one = await h.show(alice);
+  const two = await h.show(alice);
+  const start = { command: 'typing', sequence: 1, typing: true };
+  await h.read(alice, { ...one, ...start });
+  await h.read(alice, { ...two, ...start });
+  await h.read(alice, { ...one, command: 'hide' });
+  vi.advanceTimersByTime(4900);
+  expect((await h.read(bob)).people[0]?.typing).toBe(true);
+  await h.read(alice, { ...two, ...start, sequence: 2 });
+  vi.advanceTimersByTime(100);
+  expect((await h.read(bob)).people[0]?.typing).toBe(true);
+  vi.advanceTimersByTime(4900);
+  expect((await h.read(bob)).people[0]?.typing).toBeUndefined();
+  vi.advanceTimersByTime(20000);
+  await h.read(alice, { ...two, ...start, sequence: 3 });
+  expect((await h.read(bob)).people[0]?.typing).toBe(true);
+  vi.advanceTimersByTime(100);
+  expect((await h.read(bob)).people).toEqual([]);
 });

@@ -1,0 +1,7 @@
+{
+  "revision": "80a1e636f5f0d397634507d62a26b0d1cb9f525c",
+
+  "notes": [
+    {"path":"docs/design/project-task-room-history.md","note":"Checked after runtime-routes-task-room-members.test.ts gained shared answer history and pending target cases. Task room history storage, sealing and unavailable handling described here are unchanged.","inputs":["docs/design/project-task-room-history.md","src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts"]}
+  ]
+}

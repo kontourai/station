@@ -1,0 +1,7 @@
+{
+  "revision": "80a1e636f5f0d397634507d62a26b0d1cb9f525c",
+
+  "notes": [
+    {"path":"docs/decisions/desktop-host-lifecycle.md","note":"Checked after feature-previews.md updated the Shared Task presence example for optional typing. The desktop-shell preview section and off-by-default delivery claim are unchanged.","inputs":["docs/decisions/desktop-host-lifecycle.md","docs/guides/feature-previews.md"]}
+  ]
+}

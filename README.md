@@ -210,7 +210,7 @@ Tasks, Project Room messages and files shared in those rooms.
 - **Read** — your teammate signs in, accepts the invitation and gets their
   browser approved. New browsers start read-only.
 - **Reply** — give them the Commenter role and enable **Participate in shared
-  Projects** for their browser. They can then choose **Check reply access**.
+  Projects** for their browser. They can then choose **Check access**.
 - **Ask an agent** — on a personal Station, a Contributor with a participating
   browser can use the [Shared Task agents preview](docs/guides/agent-configuration.md#inspect-shared-task-models)
   to ask a local model about the Brief. The model has no tools or private Task history.

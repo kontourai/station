@@ -15,11 +15,13 @@ export function PersonalRecordEditor({
   rootId,
   registrationId,
   authority,
+  linkTo,
   onClose,
 }: {
   rootId: string;
   registrationId: string;
   authority: ApiRequestScope;
+  linkTo?: { id: string; title: string };
   onClose: (saved?: { id: string; title: string }) => void;
 }) {
   const titleId = useId();
@@ -46,6 +48,9 @@ export function PersonalRecordEditor({
           title: title.trim(),
           body,
           category: 'notes',
+          ...(linkTo
+            ? { links: [{ target_id: linkTo.id, kind: 'related' }] }
+            : {}),
           type: 'raw',
           provenance: { agent: 'station.personal-notes' },
         },
@@ -82,6 +87,11 @@ export function PersonalRecordEditor({
   return (
     <div className="content-stack">
       <DiscardModal />
+      {linkTo && (
+        <p>
+          Link to <strong>{linkTo.title}</strong>
+        </p>
+      )}
       <p>Agents with access can search your personal notes.</p>
       {!title && !body && (
         <label className="content-stack">

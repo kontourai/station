@@ -18,9 +18,9 @@ import {
 } from '../../utils/elidedHistory';
 import { displayProvider } from '../../utils/sessionDisplay';
 import { describeStationFailure } from '../../utils/stationFailure';
+import { Button } from '../Button';
 import { ConversationBody } from '../conversation/ConversationBody';
-import { Dialog } from '../Dialog';
-import { SkeletonBlock } from '../state';
+import { ErrorState, SkeletonBlock } from '../state';
 
 const REMOTE_HISTORY_TURNS = 10;
 
@@ -112,12 +112,14 @@ export function remoteHistoryFailureCopy(
 export function RemoteSessionReader({
   request,
   station,
-  onClose,
+  retry,
 }: {
   request: RemoteSessionReaderRequest;
   station: StationConnection;
-  onClose: () => void;
+  retry(): void;
 }) {
+  // The owning Station may change during the download or capability check.
+  const current = station.isCurrent();
   const connection = useMemo(
     () => ({
       apiBase: station.targetApiBase,
@@ -127,6 +129,7 @@ export function RemoteSessionReader({
     [station],
   );
   const capability = useQuery({
+    enabled: current,
     queryKey: [
       'remote-session-history-capability',
       station.targetApiBase,
@@ -146,7 +149,7 @@ export function RemoteSessionReader({
       request.environmentId,
       request.threadId,
     ],
-    enabled: supported,
+    enabled: current && supported,
     initialPageParam: undefined as string | undefined,
     queryFn: ({ pageParam, signal }) =>
       fetchRemoteSessionHistory(
@@ -172,7 +175,14 @@ export function RemoteSessionReader({
   const reason = remoteContinuationReason(request.environmentLabel);
 
   let body: React.ReactNode;
-  if (capability.isPending) {
+  if (!current) {
+    body = (
+      <ErrorState
+        title="Station unavailable"
+        action={<Button onClick={retry}>Retry</Button>}
+      />
+    );
+  } else if (capability.isPending) {
     body = <SkeletonBlock count={1} label="Checking this Station" />;
   } else if (!supported) {
     body = (
@@ -234,20 +244,12 @@ export function RemoteSessionReader({
   }
 
   return (
-    <Dialog
-      title={request.title}
-      subtitle={`On ${request.environmentLabel} · Read only`}
-      closeLabel="Close remote session"
-      size="lg"
-      onClose={onClose}
+    <div
+      className="remote-session-reader"
+      data-testid="remote-session-reader"
+      data-environment-id={request.environmentId}
     >
-      <div
-        className="remote-session-reader"
-        data-testid="remote-session-reader"
-        data-environment-id={request.environmentId}
-      >
-        {body}
-      </div>
-    </Dialog>
+      {body}
+    </div>
   );
 }

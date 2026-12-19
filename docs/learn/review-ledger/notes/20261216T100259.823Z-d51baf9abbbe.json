@@ -1,0 +1,7 @@
+{
+  "revision": "31c3ea9c455c834f878ed8b01c000de5b7cdc795",
+
+  "notes": [
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Checked the UX campaign's preview classification and evidence requirements against Task review and shared presence. Deferred decisions still require both previews and role permission. Optional presence and typing remain outside the default path. None of these checks qualifies a human pilot.","inputs":["docs/plans/whole-app-ux-campaign.md","docs/guides/feature-previews.md"]}
+  ]
+}

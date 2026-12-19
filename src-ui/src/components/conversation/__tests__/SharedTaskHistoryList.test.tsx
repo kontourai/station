@@ -45,9 +45,7 @@ test('renders Markdown records, pages and retains rows beside a retryable page f
   expect(
     await screen.findByText('shared', { selector: 'strong' }),
   ).toBeTruthy();
-  fireEvent.click(
-    screen.getByRole('button', { name: 'Load earlier messages' }),
-  );
+  fireEvent.click(screen.getByRole('button', { name: 'Load more messages' }));
   expect(load).toHaveBeenCalledOnce();
   view.rerender(<SharedTaskHistoryList {...props} failed />);
   expect(screen.getByRole('list').textContent).toContain('A shared decision');

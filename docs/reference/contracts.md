@@ -2959,13 +2959,17 @@ belong to later runtime lanes (#4139).
 declares `ProjectSharedTaskPresence` with version
 `station.shared-task-presence/v1`. Each `people` entry holds a
 publication-specific `key` and `label`. The recipient's `selfLabel` is
-available when `canPublish` is true. Neither field grants access.
+available when `canPublish` is true. Clients that negotiate typing may also
+receive `canType: true` for the caller and `typing: true` for an active peer.
+Absent fields convey no permission or activity.
 
 `ProjectSharedTaskPresenceCommand` carries `generation`, a fresh `visitId`
-for `show`, and the same visit plus its `leaseId` for `renew` and `hide`.
-An old generation cannot authorize a new publication. The [HTTP route](api.md#shared-task-presence)
-checks the exact signed account and scope separately. Presence stays out of
-durable Task room records and has no message, cursor or typing field.
+for `show`, and the same visit plus its `leaseId` for `renew`, `typing` and
+`hide`. The `typing` variant adds a boolean `typing` and an increasing
+`sequence` per visit. An old generation cannot authorize a new publication.
+The [HTTP route](api.md#shared-task-presence) checks the exact signed account
+and scope separately. Neither presence nor typing enters durable Task room
+records. The contract carries no message text or cursor position.
 
 ### Shared answer comments
 

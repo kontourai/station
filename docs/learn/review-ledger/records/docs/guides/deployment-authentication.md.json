@@ -158,7 +158,13 @@
 
     "src-ui/src/views/account/guest-task-presence.ts",
 
-    "src-ui/src/views/account/GuestTaskPresence.tsx"
+    "src-ui/src/views/account/GuestTaskPresence.tsx",
+
+    "src-ui/src/views/account/GuestReviewLink.tsx",
+
+    "src-ui/src/views/account/guest-review-link.ts",
+
+    "src-ui/src/views/account/GuestNavigationActions.tsx"
   ],
 
   "checks": [
