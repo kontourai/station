@@ -169,9 +169,13 @@ to preview it. If the preview replaces the tree, choose **Up to Files** to
 return to the selected file. On a phone, **Back** leaves the docked file
 browser. If the tree stays visible, you can hide the preview alongside it.
 
-Use **Diff** to inspect changes and **Terminal** for a shell. Check that the
-Agent can both answer a question about a file and run a Station tool before
-you rely on it for work.
+Use **Changes** to inspect a Git diff and **Terminal** for a shell. Opening
+either from **Files → Add a pane** requires an existing Coding layout.
+If the Project has none, select it in the dock and use the dock’s pane
+chooser to open **Changes** or **Terminal**.
+
+Check that the Agent can both answer a question about a file and run a
+Station tool before you rely on it for work.
 
 If Terminal loses its connection, it keeps its output visible and offers
 **Reconnect terminal**. Commands typed while disconnected are not sent or
