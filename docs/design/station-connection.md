@@ -28,7 +28,8 @@ The [Chat reader](../../src-ui/src/components/chat-dock/ImportedConversationPane
 opens Session links, including older Activity links. When a continuation opens,
 the reader puts the confirmed draft in the current host's chat before sending.
 A tab on another Station or under a separate Device connection can have the
-same conversation ID. Neither receives that draft.
+same conversation ID. Neither receives that draft. If the host tab is missing,
+the reader keeps the message. **Retry opening** reopens the same continuation.
 [Outbound delivery](../../src-ui/src/lib/outboundQueue.ts)
 and [observation](../../src-ui/src/hooks/useServerEvents.ts) use owning-Station
 partitions. Focused JS tests establish diagnostic behavior only.

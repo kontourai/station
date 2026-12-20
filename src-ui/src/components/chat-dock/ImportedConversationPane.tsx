@@ -37,6 +37,7 @@ export default function ImportedConversationPane({
   threadId,
   apiBase,
   onContinueInDock,
+  onContinuationReady,
   chatFontSize = 14,
   originLabel,
   showOrigin = false,
@@ -54,6 +55,7 @@ export default function ImportedConversationPane({
     conversationId: string,
     isCurrent: () => boolean,
   ) => Promise<boolean>;
+  onContinuationReady: () => void;
 }) {
   const binding = useSessionReaderBinding();
   const authority = useAuthorityPersistence();
@@ -154,23 +156,27 @@ export default function ImportedConversationPane({
           (!chat.stationBinding ||
             chat.stationBinding.environmentId === station),
       );
-      if (target) {
-        dispatched.current = true;
-        const [tabId, chat] = target;
-        const message = confirmedMessage.current;
-        // The normal sender owns optimistic UI, rejection recovery and retry.
-        updateChat(tabId, { input: message });
-        if (chat.agentSlug) {
-          void sendMessage(tabId, chat.agentSlug, conversationId, message);
-        } else {
-          updateChat(tabId, {
-            error:
-              'Your message is saved. Resolve this conversation before sending.',
-          });
-        }
+      if (!target) {
+        setOpenFailed(true);
+        return;
+      }
+      dispatched.current = true;
+      const [tabId, chat] = target;
+      const message = confirmedMessage.current;
+      // The normal sender owns optimistic UI, rejection recovery and retry.
+      updateChat(tabId, { input: message });
+      if (chat.agentSlug) {
+        void sendMessage(tabId, chat.agentSlug, conversationId, message);
+      } else {
+        updateChat(tabId, {
+          error:
+            'Your message is saved. Resolve this conversation before sending.',
+        });
       }
     }
-    if (!opened && mounted.current) {
+    if (opened) {
+      onContinuationReady();
+    } else {
       // #3429: a chat tab runs as an Agent. A continuation Station could not
       // give one (its engine had no Agent here) can never open as a tab, so
       // say that instead of offering a retry that cannot succeed. Read
@@ -191,6 +197,7 @@ export default function ImportedConversationPane({
     continued.data,
     refetchContinued,
     onContinueInDock,
+    onContinuationReady,
     sendMessage,
     updateChat,
     station,
