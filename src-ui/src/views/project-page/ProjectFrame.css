@@ -59,3 +59,11 @@
 .project-frame__add {
   margin-inline: var(--k-space-2);
 }
+
+/* The branch tag's slot: its own box, so its width can be held while git
+   status is read. */
+.project-frame__branch {
+  display: flex;
+  flex: none;
+  min-inline-size: 0;
+}

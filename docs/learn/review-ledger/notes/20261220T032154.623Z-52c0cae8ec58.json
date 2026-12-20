@@ -1,0 +1,29 @@
+{
+  "revision": "38b8108026f6de866d46aef9658c193927da9f31",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Reviewed 38b8108026: the This chat card's workspace prop gains directoryPending, true while the chat's record read is pending and no folder is known, so the card holds the path's line instead of adding it later. No placement, shortcut, header action, plugin surface, API call or copy changed; the citing guides and references describe none of this.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Reviewed 38b8108026: the This chat card's workspace prop gains directoryPending, true while the chat's record read is pending and no folder is known, so the card holds the path's line instead of adding it later. No placement, shortcut, header action, plugin surface, API call or copy changed; the citing guides and references describe none of this.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Reviewed 38b8108026: the This chat card's workspace prop gains directoryPending, true while the chat's record read is pending and no folder is known, so the card holds the path's line instead of adding it later. No placement, shortcut, header action, plugin surface, API call or copy changed; the citing guides and references describe none of this.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Reviewed 38b8108026: the This chat card's workspace prop gains directoryPending, true while the chat's record read is pending and no folder is known, so the card holds the path's line instead of adding it later. No placement, shortcut, header action, plugin surface, API call or copy changed; the citing guides and references describe none of this.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Reviewed 38b8108026: the This chat card's workspace prop gains directoryPending, true while the chat's record read is pending and no folder is known, so the card holds the path's line instead of adding it later. No placement, shortcut, header action, plugin surface, API call or copy changed; the citing guides and references describe none of this.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Reviewed 38b8108026: the This chat card's workspace prop gains directoryPending, true while the chat's record read is pending and no folder is known, so the card holds the path's line instead of adding it later. No placement, shortcut, header action, plugin surface, API call or copy changed; the citing guides and references describe none of this.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed 38b8108026: the This chat card's workspace prop gains directoryPending, true while the chat's record read is pending and no folder is known, so the card holds the path's line instead of adding it later. No placement, shortcut, header action, plugin surface, API call or copy changed; the citing guides and references describe none of this.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed 38b8108026: the This chat card's workspace prop gains directoryPending, true while the chat's record read is pending and no folder is known, so the card holds the path's line instead of adding it later. No placement, shortcut, header action, plugin surface, API call or copy changed; the citing guides and references describe none of this.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed 38b8108026: the This chat card's workspace prop gains directoryPending, true while the chat's record read is pending and no folder is known, so the card holds the path's line instead of adding it later. No placement, shortcut, header action, plugin surface, API call or copy changed; the citing guides and references describe none of this.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Reviewed 38b8108026: the This chat card's workspace prop gains directoryPending, true while the chat's record read is pending and no folder is known, so the card holds the path's line instead of adding it later. No placement, shortcut, header action, plugin surface, API call or copy changed; the citing guides and references describe none of this.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed 38b8108026: the This chat card's workspace prop gains directoryPending, true while the chat's record read is pending and no folder is known, so the card holds the path's line instead of adding it later. No placement, shortcut, header action, plugin surface, API call or copy changed; the citing guides and references describe none of this.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Reviewed 38b8108026: the This chat card's workspace prop gains directoryPending, true while the chat's record read is pending and no folder is known, so the card holds the path's line instead of adding it later. No placement, shortcut, header action, plugin surface, API call or copy changed; the citing guides and references describe none of this.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]}
+  ]
+}

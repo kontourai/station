@@ -1487,7 +1487,7 @@ export const MUTATIONS = [
       'the latest-any slot seeks once per requested thread instead of ranking history',
     files: [
       {
-        path: 'src-server/services/orchestration/event-store.ts',
+        path: 'src-server/services/orchestration/session-projection-reader.ts',
         change: (source) => {
           const start = source.indexOf('  private fetchLatestAnyEvent(');
           const end = source.indexOf('\n  /**', start);
