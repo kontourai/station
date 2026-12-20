@@ -81,7 +81,9 @@ has interacted with the page (`userActivation.hasBeenActive`), and Station
 checks the frame it mounted. With the Citations preview on, the transcript
 offers **Cite** for it and cites the enclosing message as a visual reply. A
 page script can forge a report once interacted with; the result only quotes
-the page's own text back, so the citation carries no authority.
+the page's own text back, so the citation carries no authority. WebKit does not
+count a long-press as user activation, so on iOS a reply offers **Cite** only
+after an ordinary tap inside it; Android offers it from the first long-press.
 
 **Open beside** reads the same page in a right-region tab for the current
 Station when that region is available. **Pin to Board** retains the page
