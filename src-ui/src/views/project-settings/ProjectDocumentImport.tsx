@@ -434,8 +434,6 @@ export function ProjectDocumentImport({
                 {currentReceipt?.documents.map((file) => (
                   <li key={file.recordId}>
                     {file.filename}
-                    {/* Said only when it differs from the import's own
-                            chip above: a file never repeats it. */}
                     {file.phase !== currentReceipt.phase && (
                       <>
                         {' '}
@@ -471,8 +469,9 @@ export function ProjectDocumentImport({
             ]}
           />
           <p>
-            Setting this aside only clears it from this browser. Originals and
-            imported records stay on Station; keep the import ID to recover it.
+            Keep import ID <code>{saved.requestId}</code> for recovery. Set
+            aside clears the reminder from this browser and leaves originals and
+            records on Station.
           </p>
         </>
       ) : (

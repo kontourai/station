@@ -304,6 +304,8 @@ test('an open retry never transfers to another saved import when a tab clears th
   expect(
     screen.getByRole('button', { name: 'Retry missing documents' }),
   ).toBeTruthy();
+  const originalId = state.data!.requestId;
+  expect(screen.getByText(originalId, { selector: 'code' })).toBeTruthy();
   const requestId = '44444444-4444-4444-8444-444444444444';
   localStorage.setItem(
     key,
@@ -314,6 +316,8 @@ test('an open retry never transfers to another saved import when a tab clears th
   expect(
     (screen.getByLabelText('Saved imports') as HTMLSelectElement).value,
   ).toBe(requestId);
+  expect(screen.getByText(requestId, { selector: 'code' })).toBeTruthy();
+  expect(screen.queryByText(originalId, { selector: 'code' })).toBeNull();
   expect(
     screen.queryByRole('button', { name: 'Retry missing documents' }),
   ).toBeNull();
