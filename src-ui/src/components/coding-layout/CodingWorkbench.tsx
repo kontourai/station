@@ -728,8 +728,10 @@ export function CodingWorkbench({
       instances.some((instance) => instance.instanceId === instanceId),
     [instances],
   );
-  // The tool beside Chat was closed (the host clears `?pane=` rather than
-  // naming a successor past the wide fold, then reports the pane gone): the
+  // The tool beside Chat was closed: past the wide fold the pane host names a
+  // successor and then reports the removal, and the layout's removal callback
+  // (`LayoutStackHost`'s `onInstanceRemoved` in ProjectLayoutRenderer) clears
+  // `?pane=` in that same task; the pane is reported gone a commit later. The
   // panel stays, offering the layout's tools. A panel the reader closed
   // themselves (`closeSide`) forgets the tool, so it never reads as this.
   const [launcherFocusRequest, setLauncherFocusRequest] = useState(0);
