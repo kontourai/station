@@ -245,10 +245,13 @@ Bundled Home and Inbox/Chat extraction remains tracked in #3010 and #3011.
 
 ### Safe mode
 
-Open `/safe-mode` on the Station's web origin, choose **Enter Safe mode**
-under **Settings → System**, or start the Station with
-`station start --safe-mode`. In the desktop app, use **Settings → System**
-for the app window. Opening the web URL opens recovery in the browser.
+As the Station operator, open **Settings → Advanced** and choose
+**Enter Safe mode** just below **System**. This restarts the current window
+with plugin browser code paused. In the desktop app, use that action to
+recover the app window. Opening `/safe-mode` on the Station's web origin
+opens recovery in the browser.
+
+To start the Station in Safe mode, run `station start --safe-mode`.
 A direct server launch can set
 `STATION_SHELL_SAFE_MODE=1`. The startup option stays in effect until an
 operator leaves Safe mode or the server starts without it.
@@ -852,10 +855,12 @@ a bound leaves only that row without `app`.
 3. Open a Project, choose **Files → Add a pane**, then select **Minimal
    Workspace**. The pane opens in that Project.
 
-For an app that contributes a layout, choose **Add view** in the Project and
-select **Add** beside the app. You can also open **What it adds** in **Apps ›
-Library** and choose **Add to project…** or **Add another view**. Reorder
-or hide tabs in **Project settings → Views**.
+For an app that contributes a layout, open the Project’s **Overview**.
+In **Views**, choose **Add view**, then **Add** beside the app. You can also
+open **What it adds** in **Apps › Library**. With one Project, the button
+names it. Otherwise, choose **Add to project…** to pick a destination.
+If the app already has a Project view, choose **Add another view**.
+Reorder or hide tabs in **Project settings → Views**.
 
 For a pane that needs no Project, turn on the **Plugin apps** preview and
 choose **Add to my apps** to put it in your sidebar. See
@@ -881,8 +886,12 @@ one renders Station's explicit unavailable-component recovery state rather than
 silently substituting another layout. Reinstall the same registry item, refresh
 the project, and open the preserved layout again.
 
-With the **Plugin apps** preview on, the same question also names your apps
-that **Add to my apps** made from the plugin's panes. The ones you have not
+With the **Plugin apps** preview on, a Board made from a plugin **layout**
+stays in your sidebar after you remove the plugin. To remove that Board too,
+open its actions menu under **Apps**, choose **Remove…**, then confirm.
+
+For apps made from plugin **panes**, the plugin removal dialog names the ones
+that **Add to my apps** created. The ones you have not
 changed are removed from your sidebar once the plugin is. One you renamed or
 gave more tabs is yours: it stays, shows the unavailable state, and the
 question says so. Only your own apps are affected; another person's stay until
