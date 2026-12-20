@@ -356,7 +356,7 @@ test.describe('Schedule run history', () => {
   ]) {
     test(`a delayed run link ${typing ? 'keeps typing in the dock' : 'takes focus before the resting dock'} at ${width}px`, async ({
       page,
-    }, testInfo) => {
+    }) => {
       await page.setViewportSize({ width, height: 844 });
       await mockScheduleRunsApi(page);
       let release!: () => void;
@@ -412,6 +412,16 @@ test.describe('Schedule run history', () => {
         await expect(draft).toHaveValue('Keep this draft');
         return;
       }
+      await expect(row).toBeFocused();
+      const output = row.getByRole('button', { name: 'Output' });
+      await expect(output).toBeInViewport({ ratio: 1 });
+      const bounds = await row.boundingBox();
+      const dockBounds = await dock.boundingBox();
+      if (!bounds || !dockBounds) throw new Error('Missing run or dock bounds');
+      expect(bounds.y + bounds.height).toBeLessThanOrEqual(dockBounds.y);
+      await output.click({ trial: true });
+      const directory = process.env.STATION_UI_REVIEW_SCREENSHOT_DIR;
+      if (!directory) return;
       for (const colorScheme of ['light', 'dark'] as const) {
         await page.emulateMedia({ colorScheme });
         await expect(page.locator('html')).toHaveAttribute(
@@ -419,18 +429,10 @@ test.describe('Schedule run history', () => {
           colorScheme,
         );
         await page.screenshot({
-          path: testInfo.outputPath(`run-focus-${width}-${colorScheme}.png`),
+          path: `${directory}/run-focus-${width}-${colorScheme}.png`,
           animations: 'disabled',
         });
       }
-      await expect(row).toBeFocused();
-      await expect(row.getByRole('button', { name: 'Output' })).toBeInViewport({
-        ratio: 1,
-      });
-      const bounds = await row.boundingBox();
-      const dockBounds = await dock.boundingBox();
-      if (!bounds || !dockBounds) throw new Error('Missing run or dock bounds');
-      expect(bounds.y + bounds.height).toBeLessThanOrEqual(dockBounds.y);
     });
   }
 
