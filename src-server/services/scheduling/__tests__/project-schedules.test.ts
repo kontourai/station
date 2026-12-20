@@ -10,7 +10,7 @@
  * #5126: who a run acts as is tested through the real scheduler, the
  * production composition (`composeScheduledProjectRuns`) and the real
  * Project membership rule over a real `ProjectMembershipService`; only the
- * Task graph, the dispatcher and the conversation run are recording fakes.
+ * dispatcher, conversation run and summary store are recording fakes.
  */
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -41,6 +41,7 @@ import {
 } from '../../projects/project-principal-permission.js';
 import { ProjectService } from '../../projects/project-service.js';
 import type { DispatchIntent } from '../../projects/task-dispatcher.js';
+import { TaskGraphService } from '../../projects/task-graph-service.js';
 import {
   BuiltinScheduler,
   type ScheduledProjectRunner,
@@ -569,6 +570,8 @@ describe("a Project job's run acts as its creator (#5126)", () => {
     actor = owner;
     return {
       projectId: project.id,
+      projects,
+      graph: new TaskGraphService(home, { projectService: projects }),
       membership,
       makeContributor: () =>
         membership.changeMember(
@@ -582,25 +585,18 @@ describe("a Project job's run acts as its creator (#5126)", () => {
   }
 
   /** The real scheduler running Project jobs through the production runner. */
-  function runWorld(
-    projectId: string,
-    membership: ProjectMembershipService | undefined,
-  ) {
-    const tasks: unknown[] = [];
+  function runWorld({
+    projectId,
+    projects,
+    graph,
+    membership,
+  }: Awaited<ReturnType<typeof membershipWorld>>) {
     const dispatches: (DispatchIntent & { taskId: string })[] = [];
     const turns: ScheduledConversationRunInput[] = [];
     const may = createProjectPrincipalPermission(membership);
     const runs = composeScheduledProjectRuns({
-      taskGraphService: {
-        createTaskIdempotent: async (input) => {
-          tasks.push(input);
-          return {
-            id: 'task-1',
-            createdAt: '2026-11-17T09:00:00.000Z',
-            projectId: input.projectId,
-          } as never;
-        },
-      },
+      projectService: projects,
+      taskGraphService: graph,
       taskDispatcher: {
         dispatch: async (taskId, intent) => {
           dispatches.push({ taskId, ...intent });
@@ -665,12 +661,11 @@ describe("a Project job's run acts as its creator (#5126)", () => {
         projectId,
         ...(createdBy ? { createdBy } : {}),
       });
-    return { scheduler, ledger, addJob, tasks, dispatches, turns };
+    return { scheduler, ledger, addJob, graph, dispatches, turns, projectId };
   }
 
   test("a member without the Project's execute permission: the run is refused, while the operator's job in the same Project runs", async () => {
-    const { projectId, membership } = await membershipWorld();
-    const world = runWorld(projectId, membership);
+    const world = runWorld(await membershipWorld());
     await world.addJob('members-job', { userId: member.id });
     await world.addJob('operators-job', {
       userId: LOCAL_OPERATOR_PRINCIPAL_ID,
@@ -684,7 +679,7 @@ describe("a Project job's run acts as its creator (#5126)", () => {
       ),
     });
     // Nothing was created, started or sent for the member.
-    expect(world.tasks).toEqual([]);
+    expect(world.graph.listTasks()).toEqual([]);
     expect(world.dispatches).toEqual([]);
     expect(world.turns).toEqual([]);
 
@@ -697,9 +692,27 @@ describe("a Project job's run acts as its creator (#5126)", () => {
     ]);
   });
 
+  test('a reused Project slug cannot receive the scheduled Task', async () => {
+    const project = await membershipWorld();
+    const world = runWorld(project);
+    await world.addJob('digest', { userId: LOCAL_OPERATOR_PRINCIPAL_ID });
+    const atlas = project.projects.getProject('atlas');
+    // The catalog still names the admitted Project, but the current
+    // workspace has changed hands before the Task can be committed.
+    vi.spyOn(project.projects, 'getProject').mockReturnValue({
+      ...atlas,
+      id: 'different-project',
+    });
+    expect(await world.scheduler.runJob('digest')).toMatchObject({
+      outcome: 'failed',
+      message: expect.stringContaining('Task creation is no longer authorized'),
+    });
+    expect(world.graph.listTasks()).toEqual([]);
+    expect(world.dispatches).toEqual([]);
+  });
+
   test("a run's Task is titled with the job's display name; the agent's message names the slug", async () => {
-    const { projectId, membership } = await membershipWorld();
-    const world = runWorld(projectId, membership);
+    const world = runWorld(await membershipWorld());
     await world.addJob(
       'monday-digest',
       { userId: LOCAL_OPERATOR_PRINCIPAL_ID },
@@ -709,8 +722,11 @@ describe("a Project job's run acts as its creator (#5126)", () => {
     const ran = await world.scheduler.runJob('monday-digest');
 
     expect(ran).toMatchObject({ outcome: 'completed' });
-    expect(world.tasks).toEqual([
-      expect.objectContaining({ title: 'Scheduled: Monday digest' }),
+    expect(world.graph.listTasks()).toEqual([
+      expect.objectContaining({
+        title: 'Scheduled: Monday digest',
+        projectId: 'atlas',
+      }),
     ]);
     // Station Control tools address a job by its slug, so the framing the
     // agent reads keeps it.
@@ -720,9 +736,9 @@ describe("a Project job's run acts as its creator (#5126)", () => {
   });
 
   test('a member who may execute there: the Task belongs to them and the turn is sent as them', async () => {
-    const { projectId, membership, makeContributor } = await membershipWorld();
-    await makeContributor();
-    const world = runWorld(projectId, membership);
+    const project = await membershipWorld();
+    await project.makeContributor();
+    const world = runWorld(project);
     await world.addJob('members-job', { userId: member.id });
 
     const ran = await world.scheduler.runJob('members-job');
@@ -731,7 +747,7 @@ describe("a Project job's run acts as its creator (#5126)", () => {
     expect(world.dispatches).toHaveLength(1);
     const [intent] = world.dispatches;
     expect(intent).toMatchObject({
-      taskId: 'task-1',
+      taskId: world.graph.listTasks('atlas')[0]?.id,
       agentId: 'writer',
       ownerUserId: member.id,
       fullAccessGrant: null,
@@ -747,7 +763,7 @@ describe("a Project job's run acts as its creator (#5126)", () => {
   });
 
   test("an operator-created job's run is the operator's Task, acting for the operator", async () => {
-    const world = runWorld(PROJECT, undefined);
+    const world = runWorld(await membershipWorld());
     await world.addJob('digest', { userId: LOCAL_OPERATOR_PRINCIPAL_ID });
 
     const ran = await world.scheduler.runJob('digest');
@@ -772,7 +788,7 @@ describe("a Project job's run acts as its creator (#5126)", () => {
   ] as const)(
     "a job %s created replays that agent's attribution",
     async (_label, ownerAttribution) => {
-      const world = runWorld(PROJECT, undefined);
+      const world = runWorld(await membershipWorld());
       const createdBy = {
         userId: LOCAL_OPERATOR_PRINCIPAL_ID,
         ownerAttribution,
@@ -792,11 +808,11 @@ describe("a Project job's run acts as its creator (#5126)", () => {
   );
 
   test('an ownerless Project job starts no Task and carries ownerNeeded', async () => {
-    const world = runWorld(PROJECT, undefined);
+    const world = runWorld(await membershipWorld());
     await world.addJob('ownerless');
     const listed = await world.scheduler.listJobs();
     expect(listed[0]).toMatchObject({
-      projectId: PROJECT,
+      projectId: world.projectId,
       ownerNeeded: PROJECT_JOB_OWNER_NEEDED_REASON,
     });
 
@@ -806,7 +822,7 @@ describe("a Project job's run acts as its creator (#5126)", () => {
       outcome: 'failed',
       message: expect.stringContaining(PROJECT_JOB_OWNER_NEEDED_REASON),
     });
-    expect(world.tasks).toEqual([]);
+    expect(world.graph.listTasks()).toEqual([]);
     expect(world.dispatches).toEqual([]);
     expect(world.turns).toEqual([]);
   });

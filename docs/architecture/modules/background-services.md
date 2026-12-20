@@ -450,6 +450,9 @@ but creation/update does not accept caller-declared execution authority.
 each run creates a Task in that Project (keyed by run id), dispatches it
 through the Task dispatcher, queues the prompt on the Task's chat through
 ScheduledConversationRuns, and writes a run summary as the Task summary.
+The schedule and its permission checks use the stable Project ID. At Task
+creation the runner resolves that ID to the current workspace slug and
+checks that the slug still belongs to the same Project before writing.
 That Task and turn act as the job's `createdBy` exactly as recorded (#5126):
 the dispatch's `ownerUserId` and owner attribution and the queued turn's actor
 are the creator's, so the Session's station-control caller, Project role and
@@ -487,8 +490,10 @@ scheduled-turn adapter. [ScheduledConversationRuns](../../../src-server/services
 queues each run on the target conversation's thread inbox as a framed Station
 turn under `scheduler:<runId>`, through the same hand-off check-backs use
 ([`submitStationFramedTurn`](../../../src-server/services/orchestration/station-turn-handoff.ts)),
-and settles from that turn's terminal event (a completion, an abort, or a
-non-retried `runtime.error`) within a 30-minute deadline. It holds a permit
+and settles from that turn's first completion, abort, settled Stop or
+non-retried `runtime.error` within a 30-minute deadline. Station's
+`session.stop-settled` closes the attempt as failed even when the engine
+acknowledges Stop without emitting a separate abort. It holds a permit
 from its own pool (`maxConcurrentConversationHandoffs`) only until the turn is
 queued, never while it waits. A dedicated target's first run starts its
 conversation through the foreground execution seam; the ledger records the id

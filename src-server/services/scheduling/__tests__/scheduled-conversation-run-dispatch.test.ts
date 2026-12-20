@@ -296,16 +296,7 @@ describe.each([
           submit: (input) => inbox.submit(input),
           entry: (conversationId, key) => inbox.entry(conversationId, key),
           turnTerminal: (sessionId, turnId) =>
-            readScheduledTurnTerminal(
-              store
-                .listTurnEventsByMethods(
-                  sessionId,
-                  turnId,
-                  SCHEDULED_TURN_TERMINAL_METHODS,
-                  SCHEDULED_TURN_TERMINAL_READ_LIMIT,
-                )
-                .map((stored) => stored.payload),
-            ),
+            readStoredScheduledTurnTerminal(store, sessionId, turnId),
           startDedicated: async () => {
             throw new Error('not a dedicated target');
           },
@@ -757,6 +748,37 @@ describe.each([
   },
 );
 
+test('a confirmed Stop settles only its scheduled turn without an engine abort', async () => {
+  const root = makeTempDir('scheduled-turn-stop-');
+  const store = new EventStore(join(root, 'events.sqlite'));
+  try {
+    const stop = {
+      provider: 'station-agent',
+      threadId: 'review-chat',
+      method: 'session.stop-settled',
+      outcome: 'cooperative',
+      initiatedBy: 'user',
+      byPerson: true,
+      createdAt: '2026-10-28T00:01:00.000Z',
+    } as const;
+    store.appendEvent({ ...stop, eventId: 'other-stop', turnId: 'other' });
+    const terminal = () =>
+      readStoredScheduledTurnTerminal(store, 'review-chat', 'review-turn');
+    expect(terminal()).toBeUndefined();
+    store.appendEvent({ ...stop, eventId: 'stop', turnId: 'review-turn' });
+    expect(terminal()).toEqual({
+      kind: 'failed',
+      reason: 'The run’s turn was stopped.',
+    });
+    await expect(runStoredTurn(store)).resolves.toMatchObject({
+      kind: 'failed',
+      error: 'The run’s turn was stopped.',
+    });
+  } finally {
+    store.close();
+  }
+});
+
 test('REVIEW: a completed turn after 50 deferred retry errors still settles', async () => {
   const root = makeTempDir('review-terminal-prefix-');
   const store = new EventStore(join(root, 'events.sqlite'));
@@ -794,39 +816,42 @@ test('REVIEW: a completed turn after 50 deferred retry errors still settles', as
           .map((row) => row.payload),
       ),
     ).toEqual({ kind: 'completed' });
-    const runner = new ScheduledConversationRuns({
-      submit: () =>
-        ({ outcome: 'queued', entry: { state: 'queued' } }) as never,
-      entry: () =>
-        ({
-          state: 'sent',
-          sessionId: 'review-chat',
-          turnId: 'review-turn',
-        }) as never,
-      turnTerminal: (sessionId, turnId) =>
-        readStoredScheduledTurnTerminal(store, sessionId, turnId),
-      startDedicated: async () => {
-        throw new Error('not dedicated');
-      },
-      isIndeterminateStart: () => false,
-      pollMs: 1,
-      deadlineMs: 10,
-    });
-    const outcome = await runner.run({
-      jobId: 'review-job',
-      jobName: 'review-job',
-      jobLabel: 'Review job',
-      runId: 'review-run',
-      prompt: 'x',
-      target: { kind: 'conversation', conversationId: 'review-chat' },
-      createdBy: { userId: OWNER },
-      lastSuccessAt: undefined,
-      onConversationStarted: () => {},
-      onHandedOff: () => {},
-      signal: new AbortController().signal,
-    });
+    const outcome = await runStoredTurn(store);
     expect(outcome).toMatchObject({ kind: 'completed' });
   } finally {
     store.close();
   }
 });
+
+function runStoredTurn(store: EventStore) {
+  const runner = new ScheduledConversationRuns({
+    submit: () => ({ outcome: 'queued', entry: { state: 'queued' } }) as never,
+    entry: () =>
+      ({
+        state: 'sent',
+        sessionId: 'review-chat',
+        turnId: 'review-turn',
+      }) as never,
+    turnTerminal: (sessionId, turnId) =>
+      readStoredScheduledTurnTerminal(store, sessionId, turnId),
+    startDedicated: async () => {
+      throw new Error('not dedicated');
+    },
+    isIndeterminateStart: () => false,
+    pollMs: 1,
+    deadlineMs: 10,
+  });
+  return runner.run({
+    jobId: 'review-job',
+    jobName: 'review-job',
+    jobLabel: 'Review job',
+    runId: 'review-run',
+    prompt: 'x',
+    target: { kind: 'conversation', conversationId: 'review-chat' },
+    createdBy: { userId: OWNER },
+    lastSuccessAt: undefined,
+    onConversationStarted: () => {},
+    onHandedOff: () => {},
+    signal: new AbortController().signal,
+  });
+}

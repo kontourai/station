@@ -480,14 +480,14 @@ function errorText(error: unknown): string {
 }
 
 /**
- * The events that can end a turn, as the lifecycle fold reads them
- * (`ACTIVE_TURN_FOLD_METHODS`): a completion, an abort, or the
- * `runtime.error` a failed turn ends with (Codex and Claude Code emit one
- * for a failed turn and no completion).
+ * Station records a settled Stop against the exact turn. An engine can
+ * acknowledge it without emitting a separate abort. A request to stop
+ * alone is not a terminal event.
  */
 export const SCHEDULED_TURN_TERMINAL_METHODS: readonly string[] = [
   'turn.completed',
   'turn.aborted',
+  'session.stop-settled',
   'runtime.error',
 ];
 
@@ -533,7 +533,7 @@ type TurnTerminalEvent = {
 /**
  * A turn's outcome from its terminal-method events, oldest first: the first
  * one that decides it. A completion the engine cancelled is not a success; an
- * abort or an engine error is a failure. A Codex error the engine will retry
+ * abort, settled Stop or engine error is a failure. A Codex error the engine will retry
  * within the same turn (`isDeferredRetriableTurnError`) decides nothing.
  */
 export function readScheduledTurnTerminal(
@@ -549,6 +549,8 @@ export function readScheduledTurnTerminal(
         kind: 'failed',
         reason: `The run’s turn stopped: ${event.reason ?? 'aborted'}.`,
       };
+    if (event.method === 'session.stop-settled')
+      return { kind: 'failed', reason: 'The run’s turn was stopped.' };
     if (
       event.method === 'runtime.error' &&
       !isDeferredRetriableTurnError(

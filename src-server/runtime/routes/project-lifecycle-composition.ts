@@ -97,6 +97,7 @@ export function composeProjectLifecycle(context: {
 }
 
 export function composeScheduledProjectRuns(context: {
+  projectService: Pick<ProjectService, 'listProjects' | 'getProject'>;
   taskGraphService: Pick<TaskGraphService, 'createTaskIdempotent'>;
   taskDispatcher: TaskDispatcher;
   eventStore: Pick<EventStore, 'conversationForSession' | 'taskMemoryStore'>;
@@ -106,12 +107,23 @@ export function composeScheduledProjectRuns(context: {
   logger: Logger;
 }): ScheduledProjectRuns {
   return new ScheduledProjectRuns({
-    createTask: (input, key) =>
-      context.taskGraphService.createTaskIdempotent(
-        { ...input, createdBy: 'scheduled-job' },
+    createTask: (input, key) => {
+      // Jobs and grants name the stable Project id. The Task workspace
+      // opens by slug, which another Project can reuse after deletion.
+      const project = context.projectService
+        .listProjects()
+        .find((candidate) => candidate.id === input.projectId);
+      if (!project) throw new Error('The scheduled Project is unavailable.');
+      return context.taskGraphService.createTaskIdempotent(
+        { ...input, projectId: project.slug, createdBy: 'scheduled-job' },
         'scheduled-job',
         key,
-      ),
+        undefined,
+        () =>
+          context.projectService.getProject(project.slug).id ===
+          input.projectId,
+      );
+    },
     dispatchTask: ({ taskId, agentId, principal, owner, signal }) =>
       runWithUnattendedPrincipal(principal, principal.runId, () =>
         context.taskDispatcher.dispatch(taskId, {

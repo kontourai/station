@@ -119,7 +119,7 @@ lack permission to change them, ask the Station owner to turn one off.
 
 **Pause** prevents future scheduled runs. A run already in progress
 continues. To interrupt an active chat turn, open its chat and choose
-**Stop**. When the engine confirms the interruption, the run appears as
+**Stop**. When Station confirms the interruption, the run appears as
 **Failed** with the reason in its history.
 
 **Delete** says "It won't run again. Its chat and past results stay where
@@ -327,7 +327,8 @@ overnight"): the agent proposes an automation for you to approve.
   owner became yours once, when you updated. An automation without an owner
   shows that it needs one, and its runs have no Station tools until someone
   re-creates it.
-- Start notifications are not sent; the old `notifyStart` setting is ignored.
+- While Automations is open, a brief message shows when a run starts.
+  Station ignores the old `notifyStart` setting.
 - GitHub rules can match a completed workflow run. Poll sources can also
   match new issues and pull requests with an additional preview.
 
