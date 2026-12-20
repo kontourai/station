@@ -12251,12 +12251,6 @@ export function configureRuntimeRoutes(
   const projectLibrary = composeProjectLibraryDeps({
     hosted: isHostedTenantExecutionRequired(),
     homeDir: context.configLoader.getProjectHomeDir(),
-    preview: context.featurePreviews.bind({
-      id: 'project-library',
-      label: 'Project Library',
-      description:
-        'List the files people add to a Project and the files its Tasks keep, and let every chat in the Project read them.',
-    }),
     outputs: taskOutputs,
     readTask: (taskId) => context.taskGraphService.readTask(taskId),
     isInternalRequest: isStationInternalRequest,
@@ -13473,6 +13467,7 @@ export function configureRuntimeRoutes(
       context.configLoader.getProjectHomeDir(),
       {
         repositoryAcquisitions: context.repositoryAcquisitions,
+        libraryUploads: projectLibrary?.project.uploads,
         checkoutFreshness: {
           preview: checkoutFreshnessPreview,
           read: async (project) =>

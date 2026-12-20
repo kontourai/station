@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react';
 import { Count } from '../../components/Count';
-import { ArrowDownGlyph, ArrowRightGlyph } from '../../components/icons/Glyph';
 import type { DocMeta } from './types';
 
 interface ProjectKnowledgeDocGroupProps {
@@ -39,10 +38,11 @@ export function ProjectKnowledgeDocGroup({
       <button
         type="button"
         className="project-page__doc-group-header"
+        aria-expanded={open}
         onClick={onToggleOpen}
       >
         <span className="project-page__doc-group-chevron" aria-hidden="true">
-          {open ? <ArrowDownGlyph /> : <ArrowRightGlyph />}
+          {open ? '▾' : '▸'}
         </span>
         <span className="project-page__doc-group-icon">{icon}</span>
         <span className="project-page__doc-group-label">{title}</span>

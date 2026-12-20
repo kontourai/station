@@ -1,0 +1,25 @@
+.section-navigation__list {
+  display: flex;
+  flex-direction: column;
+}
+
+.section-navigation__row.inline-link {
+  align-items: center;
+  color: var(--k-text);
+  text-decoration: none;
+  padding-inline: var(--k-space-3);
+  border-block-end: var(--k-border-thin) solid var(--k-line);
+  display: flex;
+  justify-content: space-between;
+  min-block-size: 3.5rem;
+}
+
+.section-navigation__row-copy {
+  display: grid;
+  text-align: start;
+}
+
+.section-navigation__row-value {
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
