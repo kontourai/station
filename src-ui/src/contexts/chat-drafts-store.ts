@@ -165,11 +165,24 @@ type DraftGroup = 'sessions' | 'activitySessions';
 // Other tabs may have saved or discarded a draft since this tab opened.
 // Commit only this entry. Keep the live copies (including quote identities)
 // separate so failed writes remain editable without replaying them later.
-function saveDraft(key: string, draft?: Draft, group: DraftGroup = 'sessions') {
+function saveDraft(
+  key: string,
+  draft?: Omit<Draft, 'updatedAt'>,
+  group: DraftGroup = 'sessions',
+) {
+  const now = Date.now();
   const patch = <T extends StoredDraft>(drafts: Record<string, T>) => {
-    if (draft) return newest({ ...drafts, [key]: draft });
-    const { [key]: _removed, ...rest } = drafts;
-    return rest;
+    if (!draft) {
+      const { [key]: _removed, ...rest } = drafts;
+      return rest;
+    }
+    // The latest edit must survive the cap even if the clock moves back.
+    // The newest timestamp in storage can differ from the one in this tab.
+    const updatedAt = Math.max(
+      now,
+      ...Object.values(drafts).map((item) => item.updatedAt + 1),
+    );
+    return newest({ ...drafts, [key]: { ...draft, updatedAt } });
   };
   state = { ...state, [group]: patch(state[group]) };
   const latest = readDraftState();
@@ -188,7 +201,6 @@ function saveText(group: DraftGroup, key: string, text: string) {
     {
       quotes: current?.quotes,
       text: capDraftText(text),
-      updatedAt: Date.now(),
     },
     group,
   );
@@ -221,7 +233,6 @@ export const chatDraftsStore = {
       );
     saveDraft(sessionId, {
       text: current?.text ?? '',
-      updatedAt: Date.now(),
       quotes: boundDraftQuotes(
         [
           ...quotes.filter(
@@ -258,7 +269,6 @@ export const chatDraftsStore = {
     if (!parseDraftQuote(citation)) throw new Error('Invalid citation');
     saveDraft(sessionId, {
       ...current,
-      updatedAt: Date.now(),
       quotes: current.quotes.map((quote) =>
         isCitation(quote) && quote.id === citation.id ? citation : quote,
       ),

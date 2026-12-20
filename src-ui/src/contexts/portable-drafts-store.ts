@@ -63,22 +63,20 @@ function readPortable(value: unknown): PortableDraft[] {
         );
       })
     : [];
-  return portable
-    .map((draft) => ({
-      ...draft,
-      // Elements too, not just the array: a restored attachment is read
-      // as `type.startsWith(...)` and handed to the composer, so one entry
-      // in an older or corrupt shape would throw inside render.
-      attachments: draft.attachments.filter(isStoredAttachment),
-      droppedImageNames: draft.droppedImageNames.filter(
-        (name): name is string => typeof name === 'string',
-      ),
-      unreadableImageNames: draft.unreadableImageNames.filter(
-        (name): name is string => typeof name === 'string',
-      ),
-    }))
-    .sort((a, b) => b.createdAt - a.createdAt)
-    .slice(0, MAX_DRAFTS);
+  // New prompts are prepended. Keep that order even if the clock moved back.
+  return portable.slice(0, MAX_DRAFTS).map((draft) => ({
+    ...draft,
+    // Elements too, not just the array: a restored attachment is read
+    // as `type.startsWith(...)` and handed to the composer, so one entry
+    // in an older or corrupt shape would throw inside render.
+    attachments: draft.attachments.filter(isStoredAttachment),
+    droppedImageNames: draft.droppedImageNames.filter(
+      (name): name is string => typeof name === 'string',
+    ),
+    unreadableImageNames: draft.unreadableImageNames.filter(
+      (name): name is string => typeof name === 'string',
+    ),
+  }));
 }
 
 function restorePrompts(saved: PortableDraft[]) {
