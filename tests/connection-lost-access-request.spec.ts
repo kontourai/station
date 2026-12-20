@@ -556,42 +556,55 @@ test.describe('a paired connection that lost access (station#3850)', () => {
   });
 });
 
-test('preview setup keeps additional Stations read-only and resets control on rename', async ({
+test('preview setup keeps sign-in changes operator-only and cancellation leaves sharing off', async ({
   authenticatedRequest,
   page,
 }) => {
   test.setTimeout(180_000);
-  const setup = page.getByRole('button', {
-    name: 'Use Station in another app (MCP)',
-  });
-  await page.goto('/station/devices');
-  await expect(
-    page
-      .locator('.station-devices__table, .station-devices__stack')
-      .or(page.getByText('Devices appear here once you approve them')),
-  ).toBeVisible();
-  await expect(setup).toHaveCount(0);
+  const path = '/api/operator/account-sharing';
+  const off = await authenticatedRequest.get(path);
+  expect(off.status()).toBe(404);
+  expect(await off.json()).toMatchObject({ code: 'feature_preview_disabled' });
   await withOfferedPreviews(authenticatedRequest, page, async () => {
-    await page.goto('/station/devices');
-    await setup.click();
-    const name = page.getByRole('textbox', { name: 'Connection name' });
-    const other = page.getByRole('textbox', { name: 'Other paired Stations' });
-    const read = page.getByRole('radio', { name: /^Read only/ });
-    await expect(read).toBeChecked();
-    await name.fill('review');
-    await other.fill('REVIEW');
-    await expect(other).toHaveAttribute('aria-invalid', 'true');
-    await expect(
-      page.getByRole('button', { name: 'Copy arguments' }),
-    ).toHaveCount(0);
-    await other.fill('second');
-    await page.getByRole('radio', { name: /^Control/ }).check();
-    const args = page.locator('pre').filter({ hasText: 'mcp-clients' });
-    await expect(args).toContainText('--access=control');
-    await expect(args).toContainText('--include=second:read-only');
-    await name.fill('replacement');
-    await expect(read).toBeChecked();
-    await expect(args).toContainText('--access=read-only');
+    // The page SDK has an operator bearer. Its cookie-only request context
+    // has just the launcher Device, even while every preview is enabled.
+    const device = await page.request.get('/api/auth/authority');
+    expect(device.status()).toBe(200);
+    expect(await device.json()).toMatchObject({ grant: { kind: 'device' } });
+    expect((await page.request.get(path)).status()).toBe(403);
+
+    const changes: string[] = [];
+    page.on('request', (request) => {
+      if (
+        new URL(request.url()).pathname === path &&
+        request.method() !== 'GET'
+      )
+        changes.push(request.method());
+    });
+    await page.goto('/settings?view=system&highlight=local-accounts');
+    const sharing = page.getByRole('switch', {
+      name: 'Project sharing with local accounts',
+    });
+    await expect(sharing).toBeVisible();
+    await expect(sharing).not.toBeChecked();
+    await sharing.click();
+    const addresses = page.getByRole('group', { name: 'Sign-in address' });
+    await expect(addresses).toBeVisible();
+    await page
+      .locator('.account-sharing')
+      .getByRole('button', { name: 'Cancel' })
+      .click();
+    await expect(addresses).toHaveCount(0);
+    await expect(sharing).not.toBeChecked();
+    await page.reload();
+    await expect(sharing).toBeVisible();
+    await expect(sharing).not.toBeChecked();
+    expect(changes).toEqual([]);
+    const current = await authenticatedRequest.get(path);
+    expect(current.status()).toBe(200);
+    expect(await current.json()).toMatchObject({
+      data: { active: { localAccounts: false } },
+    });
   });
 });
 
