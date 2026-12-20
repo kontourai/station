@@ -197,6 +197,7 @@ export function ActionOverflowMenu({
   triggerVariant = 'secondary',
   reserveGlyphColumn = false,
   closeWhen,
+  rowsArriveWhileOpen = false,
   onOpenChange,
   presentation = 'menu',
   showIndicators = false,
@@ -272,6 +273,13 @@ export function ActionOverflowMenu({
    * returns to this trigger. Left out, nothing closes the menu this way.
    */
   closeWhen?: string;
+  /**
+   * Rows may arrive while the menu is open, because opening it starts the
+   * read that decides them. The open menu is placed again for its new height
+   * instead of closing, so the arriving row can be chosen. Only for a menu
+   * that always keeps its trigger (no `inlineSingle`).
+   */
+  rowsArriveWhileOpen?: boolean;
   /**
    * Told when the menu opens and when it closes (or unmounts open), so a host
    * with its own Escape or outside-press handling can leave those to the open
@@ -460,7 +468,8 @@ export function ActionOverflowMenu({
     : actions.reduce((count, row) => count + (row.folded?.length ?? 1), 0);
   // biome-ignore lint/correctness/useExhaustiveDependencies: a changed row count invalidates the measured menu height.
   useEffect(() => {
-    setOpen(false);
+    if (rowsArriveWhileOpen && !inlineSingle && !sheet) placeMenu();
+    else setOpen(false);
   }, [rowCount]);
 
   useImperativeHandle(
