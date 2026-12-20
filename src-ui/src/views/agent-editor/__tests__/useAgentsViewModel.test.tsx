@@ -133,13 +133,9 @@ vi.mock('@kontourai/station-sdk', async (original) => ({
     mutateAsync: materializeEngineAgent,
     isPending: false,
   }),
-}));
-vi.mock('../../../contexts/AgentsContext', () => ({
-  useAgentActions: () => ({
-    createAgent,
-    updateAgent,
-    deleteAgent,
-  }),
+  useCreateAgentDetailedMutation: () => ({ mutateAsync: createAgent }),
+  useUpdateAgentMutation: () => ({ mutateAsync: updateAgent }),
+  useDeleteAgentMutation: () => ({ mutateAsync: deleteAgent }),
 }));
 vi.mock('../../../contexts/ConfigContext', () => ({ useConfig: () => ({}) }));
 vi.mock('../../../contexts/navigation-store', () => ({
@@ -208,7 +204,9 @@ afterEach(() => {
   MODEL_CONNECTIONS.splice(1);
 });
 
-function render() {
+function render(
+  authority?: Parameters<typeof useAgentsViewModel>[0]['authority'],
+) {
   const freshDetail =
     state.detail !== undefined &&
     state.detailError === undefined &&
@@ -217,7 +215,11 @@ function render() {
   const pendingDetail = state.detail;
   if (freshDetail) state.detail = undefined;
   const rendered = renderHook(() =>
-    useAgentsViewModel({ agents: state.agents, onNavigate: vi.fn() }),
+    useAgentsViewModel({
+      agents: state.agents,
+      onNavigate: vi.fn(),
+      authority,
+    }),
   );
   if (freshDetail) {
     act(() => {
@@ -1102,9 +1104,7 @@ describe('an Agent with no engine binding edits as a Station-engine Agent (archi
 /**
  * archive#4521: does the editor actually let the user SET the
  * agent's model/provider binding — read from a loaded agent, and written
- * back through the real agent-update contract on Save, mocked at the route
- * seam (`useAgentActions.updateAgent`, the same seam every other save
- * assertion in this file uses).
+ * back through the SDK mutation on Save.
  */
 describe('the Provider binding round-trips through Save (station#4521 item 2)', () => {
   test('reads the persisted binding into the form on load', () => {
@@ -1132,7 +1132,12 @@ describe('the Provider binding round-trips through Save (station#4521 item 2)', 
       unavailableReason: 'No enabled LLM provider connection is configured.',
       unavailableFix: { kind: 'model-connection' },
     };
-    const { result } = render();
+    const authority = {
+      apiBase: 'http://station.test',
+      authorityKey: 'station-edit',
+      isCurrent: () => true,
+    };
+    const { result } = render(authority);
     expect(result.current.form.execution.modelConnectionId).toBe('');
 
     act(() => {
@@ -1148,12 +1153,15 @@ describe('the Provider binding round-trips through Save (station#4521 item 2)', 
     });
 
     expect(updateAgent).toHaveBeenCalledTimes(1);
-    const [savedSlug, payload] = updateAgent.mock.calls[0] as [
-      string,
-      { execution?: { modelConnectionId?: string } },
-    ];
-    expect(savedSlug).toBe('station');
-    expect(payload.execution?.modelConnectionId).toBe('stub-compat');
+    expect(updateAgent).toHaveBeenCalledWith({
+      slug: 'station',
+      agent: expect.objectContaining({
+        execution: expect.objectContaining({
+          modelConnectionId: 'stub-compat',
+        }),
+      }),
+      requestScope: authority,
+    });
   });
 });
 
@@ -1180,9 +1188,9 @@ test('Save carries the policy through an approval edit even when its model is un
   await act(async () => {
     await result.current.handleSave();
   });
-  expect(updateAgent).toHaveBeenCalledWith(
-    'writer',
-    expect.objectContaining({
+  expect(updateAgent).toHaveBeenCalledWith({
+    slug: 'writer',
+    agent: expect.objectContaining({
       execution: expect.objectContaining({
         modelConnectionId: 'offline',
         sharedTurns,
@@ -1190,7 +1198,8 @@ test('Save carries the policy through an approval edit even when its model is un
       }),
       editorSave: { expectedSharedTurns: sharedTurns },
     }),
-  );
+    requestScope: undefined,
+  });
 });
 
 describe('the built-in Station Agent saves its fields, not its resolved engine (station#923)', () => {
@@ -1217,11 +1226,14 @@ describe('the built-in Station Agent saves its fields, not its resolved engine (
     });
 
     expect(updateAgent).toHaveBeenCalledTimes(1);
-    expect(updateAgent).toHaveBeenCalledWith(
-      'station',
-      expect.objectContaining({ description: 'Owner-authored description' }),
-    );
-    expect(JSON.stringify(updateAgent.mock.calls[0]?.[1])).not.toContain(
+    expect(updateAgent).toHaveBeenCalledWith({
+      slug: 'station',
+      agent: expect.objectContaining({
+        description: 'Owner-authored description',
+      }),
+      requestScope: undefined,
+    });
+    expect(JSON.stringify(updateAgent.mock.calls[0][0].agent)).not.toContain(
       'agentConnectionId',
     );
     expect(result.current.error).toBeNull();

@@ -6,17 +6,20 @@ import {
   useAgentQuery,
   useAgentsQuery,
   useAgentToolsQuery,
+  useCreateAgentDetailedMutation,
+  useDeleteAgentMutation,
   useEngineConnectionsQuery,
   useIntegrationsQuery,
   useMaterializeEngineAgentMutation,
   useModelConnectionsQuery,
   useSkillsQuery,
+  useUpdateAgentMutation,
 } from '@kontourai/station-sdk';
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import type { AgentFixRoute } from '../../components/AgentReadinessCell';
 import { isEngineProvenanceAgent } from '../../components/agent-provenance';
 import { agentRunnability } from '../../components/agent-runnability';
-import { type AgentData, useAgentActions } from '../../contexts/AgentsContext';
+import type { AgentData } from '../../contexts/AgentsContext';
 import { useConfig } from '../../contexts/ConfigContext';
 import { navigationStore } from '../../contexts/navigation-store';
 import { subscribeSharedOrchestrationStream } from '../../hooks/orchestration/sharedStreamListeners';
@@ -32,6 +35,7 @@ import {
   defaultSelectableManagedRuntimeConnection,
   isAgentConnectionSelectable,
 } from '../../utils/execution';
+import { log } from '../../utils/logger';
 import { StationUiError } from '../../utils/StationUiError';
 import type { EngineKind } from './AgentEditorEngineSelection';
 import { resolveAgentEditorReadState } from './agentEditorReadState';
@@ -117,7 +121,15 @@ export function useAgentsViewModel({
   const catalog = useAgentsQuery();
   const liveAgents = catalog.data ?? [];
   const appConfig = useConfig();
-  const { createAgent, updateAgent, deleteAgent } = useAgentActions();
+  const { mutateAsync: createAgent } = useCreateAgentDetailedMutation({
+    onError: (error) => log.api('Failed to create agent:', error),
+  });
+  const { mutateAsync: updateAgent } = useUpdateAgentMutation({
+    onError: (error) => log.api('Failed to update agent:', error),
+  });
+  const { mutateAsync: deleteAgent } = useDeleteAgentMutation({
+    onError: (error) => log.api('Failed to delete agent:', error),
+  });
   const { enrich, isEnriching } = useAIEnrich();
   const {
     selectedId: selection,
@@ -459,9 +471,11 @@ export function useAgentsViewModel({
       snapshot: AgentFormData;
       patch: typeof patch;
     }) =>
-      authority
-        ? updateAgent(input.slug, input.patch, authority)
-        : updateAgent(input.slug, input.patch),
+      updateAgent({
+        slug: input.slug,
+        agent: input.patch,
+        requestScope: authority,
+      }),
     readBack: async (input) => {
       if (
         input.visit !== selectionVisitRef.current ||

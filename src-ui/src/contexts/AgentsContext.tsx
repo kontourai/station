@@ -1,11 +1,5 @@
 import type { EnrichedAgentProjection } from '@kontourai/station-contracts/enriched-agent';
-import {
-  type ApiRequestScope,
-  useAgentsQuery,
-  useCreateAgentDetailedMutation,
-  useDeleteAgentMutation,
-  useUpdateAgentMutation,
-} from '@kontourai/station-sdk';
+import { useAgentsQuery } from '@kontourai/station-sdk';
 import { log } from '@/utils/logger';
 
 export type AgentData = EnrichedAgentProjection;
@@ -82,53 +76,4 @@ export function useAgentCatalogRead(): {
 export function useAgent(slug: string): AgentData | null {
   const agents = useAgents();
   return agents.find((a) => a.slug === slug) || null;
-}
-
-export function useAgentActions() {
-  const createMutation = useCreateAgentDetailedMutation({
-    onError: (error) => log.api('Failed to create agent:', error),
-  });
-
-  const updateMutation = useUpdateAgentMutation({
-    onError: (error) => log.api('Failed to update agent:', error),
-  });
-
-  const deleteMutation = useDeleteAgentMutation({
-    onError: (error) => log.api('Failed to delete agent:', error),
-  });
-
-  return {
-    createAgent: (agent: Record<string, unknown>) =>
-      createMutation.mutateAsync(agent),
-    // `project: null` is the ownership-clearing wire signal (archive#1004
-    // §4) — distinct from `AgentData.project`'s read shape
-    // (`string | undefined`), which never represents "clear this".
-    // archive#3662: `execution: null` is the engine-binding-clearing wire
-    // signal, for the same reason and with the same shape — an Agent moved to
-    // Station's own engine must actively lose its `agentConnectionId`, which
-    // an omitted (undefined) block cannot express because the server's update
-    // treats undefined as "leave this alone".
-    updateAgent: (
-      slug: string,
-      agent: Partial<
-        Omit<AgentData, 'project' | 'execution' | 'guardrails'>
-      > & {
-        project?: string | null;
-        execution?: AgentData['execution'] | null;
-        guardrails?: AgentData['guardrails'] | null;
-        editorSave?: {
-          expectedTools?: AgentData['toolsConfig'] | null;
-          sourceReview?: Record<string, string>;
-          sourceConsent?: Record<string, string>;
-        };
-      },
-      requestScope?: ApiRequestScope,
-    ) =>
-      updateMutation.mutateAsync({
-        slug,
-        agent: agent as Record<string, unknown>,
-        requestScope,
-      }),
-    deleteAgent: (slug: string) => deleteMutation.mutateAsync(slug),
-  };
 }
