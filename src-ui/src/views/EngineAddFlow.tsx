@@ -20,6 +20,8 @@ import { Button } from '../components/Button';
 import { NativeEngineInstall } from '../components/engine-install/NativeEngineInstall';
 import { PublicRegistrySourceLine } from '../components/engine-install/PublicRegistry';
 import { registryEntryDiscovery } from '../components/engine-install/registryEntryDiscovery';
+import { EngineAccountSignInSheet } from '../components/engine-sign-in/EngineAccountSignInSheet';
+import { SIGN_IN_COMMANDS } from '../components/home/found-engines';
 import { hostLabel } from '../components/host-action/host-action-copy';
 import { InlineLink } from '../components/InlineLink';
 import { BrandIcon } from '../components/icons/BrandIcon';
@@ -587,6 +589,8 @@ function NativeEngineSetup({
   onDone: (connectionId?: string) => void;
   onOpenEngine: (id: string) => void;
 }) {
+  const host = hostLabel(useDevicePresentation());
+  const [signingIn, setSigningIn] = useState(false);
   const [stage, setStage] = useState<NativeSetupStage>('confirm');
   const [saved, setSaved] = useState<AgentConnectionViewData | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -640,6 +644,17 @@ function NativeEngineSetup({
   };
   const presentation = saved ? nativePresentation(saved) : null;
   const ready = presentation?.readiness === 'Ready';
+  // A proxy or custom environment has its own credentials. The built-in
+  // account sheet can only sign in the engine's default account.
+  const signInCommand =
+    presentation?.readiness === 'Sign in required' &&
+    saved?.enabled &&
+    !saved.config.proxyConnectionId &&
+    !saved.config.configHome &&
+    !saved.config.envConfigured?.length &&
+    (saved.type === 'claude' || saved.type === 'codex')
+      ? SIGN_IN_COMMANDS[saved.type]
+      : undefined;
   const done = (
     <Button onClick={() => onDone(ready ? saved?.id : undefined)}>Done</Button>
   );
@@ -686,7 +701,7 @@ function NativeEngineSetup({
         {stage === 'result' && presentation && (
           <div className="acp-add-dialog__result" role="status">
             <strong>{presentation.readiness}</strong>
-            <span>{ready ? null : presentation.detail}</span>
+            {!ready && !signInCommand && <span>{presentation.detail}</span>}
           </div>
         )}
         {stage === 'error' && (
@@ -732,6 +747,10 @@ function NativeEngineSetup({
               >
                 {`Start a chat with ${saved.name}`}
               </Button>
+            ) : stage === 'result' && signInCommand ? (
+              <Button variant="primary" onClick={() => setSigningIn(true)}>
+                Sign in
+              </Button>
             ) : stage === 'result' && saved ? (
               <Button variant="primary" onClick={() => onOpenEngine(saved.id)}>
                 Finish setup
@@ -739,6 +758,23 @@ function NativeEngineSetup({
             ) : undefined
           }
         />
+        {signingIn && saved && signInCommand && (
+          <EngineAccountSignInSheet
+            engineId={saved.id}
+            engineName={saved.name}
+            command={signInCommand}
+            hostName={host}
+            messageKept={false}
+            recheck={onRefresh}
+            onClose={() => setSigningIn(false)}
+            onNamedAccount={() => onOpenEngine(saved.id)}
+            onSignedIn={() => {
+              setSigningIn(false);
+              onRefresh();
+              onOpenEngine(saved.id);
+            }}
+          />
+        )}
       </div>
     </section>
   );

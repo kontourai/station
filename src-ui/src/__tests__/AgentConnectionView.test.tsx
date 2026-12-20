@@ -33,6 +33,32 @@ const defaultChoices = vi.hoisted(() => ({
   canChange: false,
   record: vi.fn(),
 }));
+vi.mock('../components/engine-sign-in/EngineAccountSignInSheet', () => ({
+  EngineAccountSignInSheet: ({
+    engineId,
+    hostName,
+    command,
+    onClose,
+    onSignedIn,
+  }: {
+    engineId: string;
+    hostName: string;
+    command: string;
+    onClose: () => void;
+    onSignedIn: () => void;
+  }) => (
+    <div role="dialog" aria-label={engineId}>
+      {command} on {hostName}
+      <button type="button" onClick={onClose}>
+        Cancel
+      </button>
+      <button type="button" onClick={onSignedIn}>
+        Complete sign-in
+      </button>
+    </div>
+  ),
+}));
+
 vi.mock('../components/NewChatDefaultChooser', () => ({
   useNewChatDefaultChoices: () => defaultChoices,
 }));
@@ -959,6 +985,98 @@ describe('AgentConnectionView', () => {
     // No route jump on the way: the result is in the add pane.
     expect(onNavigate).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    expect(onNavigate).toHaveBeenCalledWith({
+      type: 'connections-engine-edit',
+      id: 'claude',
+    });
+  });
+
+  test.each([
+    ['claude', 'Claude Code', 'claude auth login'],
+    ['codex', 'Codex', 'codex login'],
+  ])(
+    'Add opens %s sign-in in place and keeps the result on cancellation',
+    async (id, name, command) => {
+      devicePresentation = { deviceClass: 'paired', hostName: 'studio-mac' };
+      const engine = {
+        ...(DEFAULT_AGENT_CATALOG[0] as object),
+        id,
+        type: id,
+        name,
+      };
+      agentCatalog = [engine];
+      saveResult = {
+        ...engine,
+        prerequisites: [
+          { id: `${id}-cli`, name, status: 'installed', category: 'required' },
+          { id: `${id}-auth`, name, status: 'missing', category: 'required' },
+        ],
+        setup: { state: 'configured', detected: true, configured: true },
+      };
+      const onNavigate = vi.fn();
+      await render(
+        <AgentConnectionView
+          selectedRuntimeId="new"
+          addChoiceId={id}
+          onNavigate={onNavigate}
+        />,
+      );
+      fireEvent.click(screen.getByRole('button', { name: `Add ${name}` }));
+      const open = () =>
+        fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+      open();
+      expect(screen.getByRole('dialog', { name: id }).textContent).toContain(
+        `${command} on studio-mac`,
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      expect(screen.queryByRole('dialog', { name: id })).toBeNull();
+      expect(onNavigate).not.toHaveBeenCalled();
+      expect(screen.queryByRole('button', { name: /Start a chat/ })).toBeNull();
+      open();
+      fireEvent.click(screen.getByRole('button', { name: 'Complete sign-in' }));
+      expect(onNavigate).toHaveBeenCalledWith({
+        type: 'connections-engine-edit',
+        id,
+      });
+      expect(save).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  test.each([
+    { proxyConnectionId: 'gateway' },
+    { configHome: 'custom' },
+    { envConfigured: ['CLAUDE_CONFIG_DIR'] },
+  ])('Add keeps custom credentials on the engine page (%j)', async (config) => {
+    saveResult = {
+      ...(DEFAULT_AGENT_CATALOG[0] as object),
+      config,
+      prerequisites: [
+        {
+          id: 'claude-cli',
+          name: 'Claude',
+          status: 'installed',
+          category: 'required',
+        },
+        {
+          id: 'claude-auth',
+          name: 'Sign in',
+          status: 'missing',
+          category: 'required',
+        },
+      ],
+      setup: { state: 'configured', detected: true, configured: true },
+    };
+    const onNavigate = vi.fn();
+    await render(
+      <AgentConnectionView
+        selectedRuntimeId="new"
+        addChoiceId="claude"
+        onNavigate={onNavigate}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Add Claude Code' }));
+    expect(screen.queryByRole('button', { name: 'Sign in' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Finish setup' }));
     expect(onNavigate).toHaveBeenCalledWith({
       type: 'connections-engine-edit',
       id: 'claude',

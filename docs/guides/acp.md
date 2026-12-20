@@ -1646,7 +1646,9 @@ only the engines whose lookup completed in a discovery that began after the
 re-check (`status: 'observed'`, with `observedAt`), or says no look could be made
 (`status: 'unobserved'`: it ran out of its two-second budget, failed, or was
 already running before the re-check began). The budget stops the discovery's own
-work. An engine turned off is detected on its path and never started. Home and
+work. When the engine and PATH checks finish in time, a slow cloud credential
+or local model check cannot discard their results. A re-check never reports a
+cached detection. An engine turned off is detected on its path and never started. Home and
 the engine page read "Station doesn’t see it" only from an observed row, and say
 Station could not check otherwise.
 
