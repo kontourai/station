@@ -1,0 +1,9 @@
+{
+  "revision": "ea40460fe8ab42d83c040b52308a21bbf06d2339",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"The existing public Git validation test caught a field-qualified error message. Reviewed the revised shared file and Git write reader against envelopeSentence and envelopeError. It preserves the validation sentence and exposes status and code while allowing a successful delete without response data.","inputs":["docs/reference/sdk.md","packages/sdk/src/query-domains/chatRuntimeCoding.ts","packages/sdk/src/query-domains/projectData.ts","packages/sdk/src/query-domains/coding-write-response.ts"]},
+
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Checked the coding SDK write reader against the file and diff sections. It changes how refused writes reach callers and keeps deletion without a response payload. Selection, repository scope, preview reads and comparison behavior are unchanged.","inputs":["docs/contexts/workspace-surfaces/CONTEXT.md","packages/sdk/src/query-domains/chatRuntimeCoding.ts"]}
+  ]
+}
