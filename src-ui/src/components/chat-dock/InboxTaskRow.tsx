@@ -128,11 +128,13 @@ export function InboxTaskRow({
       data-row-key={item.id}
       {...gesture}
     >
+      {/* The visible row supplies its name in reading order after "Open task",
+          as a chat row's does; only the attention reason outside it is a
+          description. */}
       <button
         type="button"
         className="chat-dock-inbox__item inbox-row__open"
         ref={rowButtonRef}
-        aria-label={`Open task ${item.title}${pinned ? ', Pinned' : ''}`}
         aria-pressed={selectedIds ? selectedIds.has(item.id) : undefined}
         onKeyDown={(event) => {
           if (
@@ -146,7 +148,7 @@ export function InboxTaskRow({
           if (chrome === 'hover') openContext(event.currentTarget, null);
           else onHoldRow?.(item);
         }}
-        aria-describedby={`${id}-project ${id}${attention ? ` ${id}-reason` : ''}`}
+        aria-describedby={attention ? `${id}-reason` : undefined}
         onClick={() =>
           selectedIds && onSelectRow ? onSelectRow(item) : onActivate(item)
         }
@@ -156,6 +158,7 @@ export function InboxTaskRow({
             {selectedIds.has(item.id) ? <CheckGlyph /> : null}
           </span>
         )}
+        <span className="sr-only">Open task</span>{' '}
         <InboxRowSummary
           item={item}
           now={now}
@@ -175,6 +178,7 @@ export function InboxTaskRow({
         {(preview || attention) && (
           <Tag className="inbox-row__task-kind">Task</Tag>
         )}
+        {pinned && <span className="sr-only">, Pinned</span>}
       </button>
       {rowActionsEnabled && context && rowButtonRef.current && (
         <ContextMenu
