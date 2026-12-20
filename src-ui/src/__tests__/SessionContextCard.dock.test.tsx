@@ -202,7 +202,8 @@ vi.mock('../contexts/ActiveChatsContext', () => ({
   }),
 }));
 
-vi.mock('../contexts/open-chats-store', () => ({
+vi.mock('../contexts/open-chats-store', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../contexts/open-chats-store')>()),
   openChatsStore: {
     getState: () => ({}),
     subscribe: () => () => {},

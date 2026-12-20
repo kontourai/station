@@ -20,6 +20,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, expect, test, vi } from 'vitest';
 import { ChatDetailsWork } from '../ChatDetailsWork';
 
@@ -186,10 +187,17 @@ async function openProducedMenu() {
 }
 
 test('Keep in Task posts the producing turn from its exact answer binding', async () => {
-  const { posts } = mount('project-1');
+  const { posts, transport } = mount('project-1');
   const menu = await openProducedMenu();
-  fireEvent.click(
+  const user = userEvent.setup();
+  await user.click(
     await within(menu).findByRole('menuitem', { name: 'Keep in Task' }),
+  );
+  await waitFor(() =>
+    expect(transport).toHaveBeenCalledWith(
+      expect.stringContaining('/api/tasks?projectId=project-1'),
+      expect.anything(),
+    ),
   );
   const picker = await screen.findByRole('dialog', {
     name: 'Keep answer in Task',
