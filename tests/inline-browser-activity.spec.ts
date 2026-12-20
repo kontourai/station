@@ -432,10 +432,12 @@ test('preview off keeps the ordinary transcript', async ({
   page,
 }, testInfo) => {
   await setup(page, false);
-  await expect(page.locator('.streaming-message .tool-call')).toBeVisible();
-  await expect(page.getByText('Browser activity', { exact: true })).toHaveCount(
-    0,
-  );
+  await expect(
+    page
+      .getByRole('log', { name: 'Conversation transcript' })
+      .getByRole('button', { name: /Going to https:\/\/example\.com\// }),
+  ).toBeVisible();
+  await expect(page.locator('.inline-browser-activity')).toHaveCount(0);
   const capture = testInfo.outputPath('inline-browser-preview-off.png');
   await page.screenshot({
     path: testInfo.outputPath('inline-browser-preview-off.png'),
@@ -711,8 +713,12 @@ test('a mixed tool run and pending permission stay available', async ({
   });
   await expect(approval).toBeVisible();
   await approval.click();
+  const transcript = page.getByRole('log', { name: 'Conversation transcript' });
   await expect(
-    page.getByText('Approval request', { exact: true }),
+    transcript.getByRole('button', { name: /Run ls Needs approval/ }),
+  ).toHaveAttribute('aria-expanded', 'true');
+  await expect(transcript.getByRole('button', { name: 'Deny' })).toBeVisible();
+  await expect(
+    transcript.getByRole('button', { name: 'Allow once' }),
   ).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Allow once' })).toBeVisible();
 });
