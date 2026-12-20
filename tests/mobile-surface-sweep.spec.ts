@@ -358,6 +358,38 @@ test.describe('Mobile surface sweep', () => {
           if (route === '/profile') await checkLocalProfile(page);
         }
       });
+      await test.step('open account settings beside a long pane title', async () => {
+        await page.goto(`/projects/${SWEEP_PROJECT_SLUG}/files`);
+        await page
+          .getByRole('button', { name: 'Add a pane', exact: true })
+          .tap();
+        await page
+          .getByRole('dialog', { name: 'Add a pane' })
+          .getByRole('button', { name: 'Work Board Add', exact: true })
+          .tap();
+        await expect(
+          page.getByRole('region', { name: 'Personal Work Board' }),
+        ).toBeVisible();
+        await expect(
+          page.getByRole('banner').getByText('Work Board', { exact: true }),
+        ).toBeVisible();
+        const account = page.getByRole('button', {
+          name: 'Account and settings AJ',
+          exact: true,
+        });
+        for (const width of [320, 390]) {
+          await page.setViewportSize({ width, height: 844 });
+          await expect(account).toBeInViewport({ ratio: 1 });
+          await account.tap();
+          const menu = page.getByRole('group', {
+            name: 'Account and settings',
+            exact: true,
+          });
+          await expect(menu).toBeVisible();
+          await page.keyboard.press('Escape');
+          await expect(menu).toBeHidden();
+        }
+      });
       await test.step('open a skill by touch and keyboard', () =>
         checkSkill(page));
       await test.step('search without zooming', () => checkSearch(page));

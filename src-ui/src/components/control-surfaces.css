@@ -48,8 +48,8 @@
  * `More actions` — the only mobile route to Connections, so a disconnected
  * phone user could not reach the surface that would reconnect them.
  *
- * On narrow screens the Station name absorbs cluster shrink. The cluster
- * stays unclipped so its controls and their focus rings remain reachable.
+ * On phones the wordmark and breadcrumb yield space to the fixed controls.
+ * Shrinking their wrapper pushes the last button beyond the viewport.
  */
 .app-toolbar__actions {
   display: flex;
@@ -2328,12 +2328,6 @@
      later in the same file. */
   .app-toolbar__actions {
     gap: var(--space-2);
-    flex-shrink: 1;
-    min-width: 0;
-  }
-
-  .app-toolbar__actions > :not(.app-toolbar__conn) {
-    flex-shrink: 0;
   }
 
   .message__rating-btn {
