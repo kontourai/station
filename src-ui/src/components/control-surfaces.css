@@ -1465,6 +1465,28 @@
 }
 
 @media (max-width: 480px) {
+  /* A pane keeps its Project link and page title in the same toolbar row.
+     Side by side at 390px they both truncate, even for “Work Board”. */
+  .app-toolbar .app-toolbar__breadcrumb.app-toolbar__breadcrumb--pane {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    line-height: 1.25;
+  }
+
+  .app-toolbar__breadcrumb--pane > .app-toolbar__breadcrumb-link {
+    line-height: 24px;
+  }
+
+  .app-toolbar__breadcrumb--pane > .app-toolbar__breadcrumb-sep {
+    display: none;
+  }
+
+  .app-toolbar .app-toolbar__breadcrumb--pane > .app-toolbar__breadcrumb-current {
+    max-width: none;
+    font-weight: 600;
+  }
+
   /* station#1630: two declarations lived here that never applied — an
      `.app-toolbar__icon-btn` padding/font-size pair and an
      `.app-toolbar__workspace-btn { display: none }` — because the base rules
