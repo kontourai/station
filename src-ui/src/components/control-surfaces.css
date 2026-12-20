@@ -1482,7 +1482,9 @@
     display: none;
   }
 
-  .app-toolbar .app-toolbar__breadcrumb--pane > .app-toolbar__breadcrumb-current {
+  .app-toolbar
+    .app-toolbar__breadcrumb--pane
+    > .app-toolbar__breadcrumb-current {
     max-width: none;
     font-weight: 600;
   }
