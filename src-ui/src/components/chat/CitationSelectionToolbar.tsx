@@ -154,12 +154,12 @@ export function CitationSelectionToolbar({
       }
       // Touch and native: hide while the handles move, offer once settled.
       setCandidate(null);
-      if (mode === 'native') setNativeCiteAvailable(false);
+      if (mode === 'native') setNativeCiteAvailable(false, 'Cite');
       settle = window.setTimeout(() => {
         if (touching.current) return;
         const next = read();
         setCandidate(next);
-        if (mode === 'native') setNativeCiteAvailable(next !== null);
+        if (mode === 'native') setNativeCiteAvailable(next !== null, 'Cite');
       }, TOUCH_SETTLE_MS);
     };
     const touchStart = () => {
@@ -190,7 +190,7 @@ export function CitationSelectionToolbar({
       document.removeEventListener('touchend', touchEnd);
       document.removeEventListener('touchcancel', touchEnd);
       window.visualViewport?.removeEventListener('resize', update);
-      if (mode === 'native') setNativeCiteAvailable(false);
+      if (mode === 'native') setNativeCiteAvailable(false, 'Cite');
     };
   }, [container, mode, read]);
 

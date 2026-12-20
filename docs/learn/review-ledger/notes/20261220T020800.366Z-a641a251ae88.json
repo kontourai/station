@@ -1,0 +1,7 @@
+{
+  "revision": "9ec878ea078063c7d1e2567b458f5ecfa58097e5",
+
+  "notes": [
+    {"path":"docs/design/native-capabilities.md","note":"Updated the Text-selection Cite section for the page-supplied label ({ available, label }, re-sent on change, one non-empty line of at most 40 code points after trimming with no control or line/paragraph separators, else Cite) and the Android order mechanism (textAssist stand-in after Cite with the same group, order, title, icon and intent; taps handed to Chromium as the original item; original id restored when Cite goes away; no icon when not first). Checked against cite-menu.ts, SelectionCite.kt, SelectionCite.swift, MediaIntakePlugin.kt, lib.rs and an Android 17 emulator run.","inputs":["docs/design/native-capabilities.md","src-desktop/plugins/media-intake/android/src/main/java/io/kontourai/station/mediaintake/MediaIntakePlugin.kt","src-desktop/plugins/media-intake/android/src/main/java/io/kontourai/station/mediaintake/SelectionCite.kt","src-desktop/plugins/media-intake/ios/Sources/SelectionCite.swift","src-desktop/plugins/media-intake/src/lib.rs","src-ui/src/platform/native/cite-menu.ts"]}
+  ]
+}
