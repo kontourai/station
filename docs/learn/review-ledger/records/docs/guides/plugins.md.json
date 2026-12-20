@@ -258,7 +258,15 @@
 
     "scripts/sign-plugin-release.mjs",
 
-    "src-ui/src/views/plugin-management/PluginUpdates.tsx"
+    "src-ui/src/views/plugin-management/PluginUpdates.tsx",
+
+    "src-server/routes/plugins/plugin-lifecycle-routes.ts",
+
+    "src-server/routes/plugins/__tests__/plugins.routes.test.ts",
+
+    "examples/nova-sonic-voice/plugin.mjs",
+
+    "examples/nova-sonic-voice/README.md"
   ],
 
   "checks": [
