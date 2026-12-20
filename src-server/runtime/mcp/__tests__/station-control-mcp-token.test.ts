@@ -254,6 +254,31 @@ describe('station-control-mcp-token', () => {
       expect(a.url).toBe(b.url);
     });
 
+    test('a header credential minted for the default orchestration set is held to that list, and says so', () => {
+      const tools = ['read_conversation', 'delegate_task'];
+      const bounded = mintStationControlMcpHeaderAuth(
+        3141,
+        'acp-thread-default',
+        undefined,
+        'station-control',
+        false,
+        undefined,
+        tools,
+      );
+      // What the MCP route reads to build this session's server.
+      expect(verifyStationControlMcpToken(bounded.token)).toEqual({
+        sessionId: 'acp-thread-default',
+        allowedTools: tools,
+      });
+      // What the ACP adapter requires before it delivers the credential.
+      expect(bounded.allowedTools).toEqual(tools);
+      // A credential minted without a list says nothing, so it cannot pass
+      // for a bounded one.
+      expect(
+        mintStationControlMcpHeaderAuth(3141, 'acp-thread-whole'),
+      ).not.toHaveProperty('allowedTools');
+    });
+
     test("revoking one ACP session's credential invalidates it and leaves the other session live", () => {
       const a = mintStationControlMcpHeaderAuth(3141, 'acp-thread-a');
       const b = mintStationControlMcpHeaderAuth(3141, 'acp-thread-b');

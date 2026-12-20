@@ -1,0 +1,17 @@
+{
+  "revision": "143ffc61b98c8dbb2a960be96f0c3f90b8e5e9ce",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"chat.css gained only the Scroll to bottom lift rule ([data-lifted], translate) and a translate transition. Searched each citing page: none makes a claim about Scroll to bottom's place over transcript controls or the rules changed; their claims about chat.css's other rules are unchanged.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/design/chat-composer.md","note":"chat.css gained only the Scroll to bottom lift rule ([data-lifted], translate) and a translate transition. Searched each citing page: none makes a claim about Scroll to bottom's place over transcript controls or the rules changed; their claims about chat.css's other rules are unchanged.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/design/placement.md","note":"chat.css gained only the Scroll to bottom lift rule ([data-lifted], translate) and a translate transition. Searched each citing page: none makes a claim about Scroll to bottom's place over transcript controls or the rules changed; their claims about chat.css's other rules are unchanged.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/design/station-connection.md","note":"chat.css gained only the Scroll to bottom lift rule ([data-lifted], translate) and a translate transition. Searched each citing page: none makes a claim about Scroll to bottom's place over transcript controls or the rules changed; their claims about chat.css's other rules are unchanged.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"chat.css gained only the Scroll to bottom lift rule ([data-lifted], translate) and a translate transition. Searched each citing page: none makes a claim about Scroll to bottom's place over transcript controls or the rules changed; their claims about chat.css's other rules are unchanged.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/user/getting-started.md","note":"chat.css gained only the Scroll to bottom lift rule ([data-lifted], translate) and a translate transition. Searched each citing page: none makes a claim about Scroll to bottom's place over transcript controls or the rules changed; their claims about chat.css's other rules are unchanged.","inputs":["src-ui/src/components/chat/chat.css"]}
+  ]
+}

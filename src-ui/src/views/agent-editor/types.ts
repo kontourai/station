@@ -35,6 +35,7 @@ export interface AgentFormData {
       | 'mcpLoading'
       | 'askBeforeUse'
       | 'stationInstructions'
+      | 'stationDefaults'
       | 'mcpServerInstances'
     >
   > &
@@ -44,6 +45,7 @@ export interface AgentFormData {
       | 'mcpLoading'
       | 'askBeforeUse'
       | 'stationInstructions'
+      | 'stationDefaults'
       | 'mcpServerInstances'
     >;
   /**

@@ -33,6 +33,7 @@ import {
   unsupportedAgentProfileCapabilities,
 } from '../../services/agents/agent-profile-capabilities.js';
 import type { AgentMetadata } from '../../services/agents/agent-service.js';
+import { agentStationToolsConfig } from '../../services/agents/station-tools-server.js';
 import { CATALOG_REFRESHING_REASON } from '../../services/execution-target/execution-target-resolver.js';
 
 export { CATALOG_REFRESHING_REASON } from '../../services/execution-target/execution-target-resolver.js';
@@ -512,6 +513,11 @@ export function createEnrichedAgentRoutes(deps: EnrichedAgentDeps) {
         : {}),
       commands: spec.commands,
       toolsConfig: spec.tools,
+      // #6067: the effective Station tools server, the default included.
+      // Detail reads only, like the denial catalog: the list is an inventory.
+      ...(metadata.slug === 'station'
+        ? {}
+        : { stationTools: agentStationToolsConfig(spec.tools) }),
       execution: spec.execution,
       ...(spec.delegation ? { delegation: spec.delegation } : {}),
       deniedCommandCatalog: delegationDeniedCommandCatalog(
@@ -1031,7 +1037,11 @@ export function createEnrichedAgentRoutes(deps: EnrichedAgentDeps) {
       // explicitly asks for one Agent's details. Keeping it out of every list
       // row also avoids implying these patterns are tools the Agent owns.
       const catalogAgents = agents.map(
-        ({ deniedCommandCatalog: _denials, ...agent }) => agent,
+        ({
+          deniedCommandCatalog: _denials,
+          stationTools: _stationTools,
+          ...agent
+        }) => agent,
       );
       return c.json({
         success: true,

@@ -26,7 +26,11 @@
       "literal-spacing": 13
     },
     "src-ui/src/components/ComposerChoice.css": {
+      "owner-type-override": 1,
       "uppercase": 1
+    },
+    "src-ui/src/components/ComposerRunControl.css": {
+      "owner-type-override": 1
     },
     "src-ui/src/components/DetailHeader.css": {
       "letter-spacing": 1,
@@ -61,6 +65,12 @@
       "uppercase": 1,
       "literal-spacing": 6
     },
+    "src-ui/src/components/agent-model/AgentModelPicker.css": {
+      "owner-type-override": 5
+    },
+    "src-ui/src/components/attention/ExactRequestInline.css": {
+      "owner-type-override": 1
+    },
     "src-ui/src/components/chat-dock/AgentScheduleNotes.css": {
       "letter-spacing": 1,
       "uppercase": 1
@@ -92,6 +102,10 @@
       "font-size-small-em": 2,
       "literal-spacing": 3
     },
+    "src-ui/src/components/chat/ConversationTimeline.css": {
+      "owner-type-override": 1,
+      "literal-spacing": 14
+    },
     "src-ui/src/components/chat/InputRequestCard.css": {
       "letter-spacing": 1
     },
@@ -112,6 +126,9 @@
       "font-size-small-em": 1,
       "literal-spacing": 1
     },
+    "src-ui/src/components/chat/TranscriptTurnBrowser.css": {
+      "owner-type-override": 3
+    },
     "src-ui/src/components/chat/TurnProvenanceCard.css": {
       "uppercase": 1,
       "letter-spacing": 1,
@@ -127,10 +144,10 @@
       "literal-spacing": 7
     },
     "src-ui/src/components/chat/chat.css": {
-      "font-size-small-em": 1,
       "uppercase": 3,
       "letter-spacing": 3,
-      "literal-spacing": 30
+      "literal-spacing": 41,
+      "font-size-small-em": 5
     },
     "src-ui/src/components/coding-layout/CodingLayout.css": {
       "uppercase": 3,
@@ -158,6 +175,9 @@
     "src-ui/src/components/first-run/Coachmark.css": {
       "letter-spacing": 1,
       "uppercase": 1
+    },
+    "src-ui/src/components/first-run/DesktopSetup.css": {
+      "owner-type-override": 7
     },
     "src-ui/src/components/first-run/UnpairedSampleWorkspace.css": {
       "letter-spacing": 1,
@@ -194,6 +214,9 @@
       "font-size-small-em": 1,
       "literal-spacing": 14
     },
+    "src-ui/src/components/notifications/NoticeAction.css": {
+      "owner-type-override": 3
+    },
     "src-ui/src/components/notifications/NotificationContainer.css": {
       "letter-spacing": 1,
       "uppercase": 1,
@@ -226,20 +249,33 @@
     "src-ui/src/components/room/RoomAvatar.css": {
       "letter-spacing": 1
     },
+    "src-ui/src/components/room/RoomComposer.css": {
+      "owner-type-override": 1,
+      "literal-spacing": 1
+    },
     "src-ui/src/components/room/RoomConversation.css": {
       "letter-spacing": 2,
       "uppercase": 2,
+      "owner-type-override": 1,
       "literal-spacing": 5
+    },
+    "src-ui/src/components/room/RoomThreadSummary.css": {
+      "owner-type-override": 2,
+      "literal-spacing": 2
+    },
+    "src-ui/src/components/task-references/TaskReferences.css": {
+      "owner-type-override": 3
     },
     "src-ui/src/components/trust/TrustPanel.css": {
       "letter-spacing": 1
     },
     "src-ui/src/index.css": {
-      "letter-spacing": 11,
+      "letter-spacing": 10,
       "uppercase": 6,
       "font-size-scaled-down": 1,
-      "font-size-small-em": 17,
-      "literal-spacing": 230
+      "font-size-small-em": 9,
+      "owner-type-override": 2,
+      "literal-spacing": 217
     },
     "src-ui/src/pages/ProfilePage.css": {
       "letter-spacing": 4,
@@ -284,6 +320,7 @@
     "src-ui/src/views/SettingsView.css": {
       "letter-spacing": 2,
       "uppercase": 1,
+      "owner-type-override": 2,
       "literal-spacing": 46
     },
     "src-ui/src/views/SortableTable.css": {
@@ -294,7 +331,11 @@
     "src-ui/src/views/TaskWorkspaceView.css": {
       "letter-spacing": 5,
       "uppercase": 6,
+      "owner-type-override": 4,
       "literal-spacing": 55
+    },
+    "src-ui/src/views/agent-editor/AgentToolPicker.css": {
+      "owner-type-override": 2
     },
     "src-ui/src/views/connections-hub/ComputersSection.css": {
       "letter-spacing": 1
@@ -306,6 +347,7 @@
     "src-ui/src/views/editor-layout.css": {
       "letter-spacing": 3,
       "uppercase": 1,
+      "owner-type-override": 1,
       "literal-spacing": 52
     },
     "src-ui/src/views/page-layout.css": {
@@ -322,13 +364,21 @@
       "uppercase": 1,
       "literal-spacing": 7
     },
+    "src-ui/src/views/project-page/ProjectRoom.css": {
+      "owner-type-override": 1,
+      "literal-spacing": 1
+    },
     "src-ui/src/views/project-page/ProjectRoomChannels.css": {
       "letter-spacing": 2,
       "literal-spacing": 3
     },
+    "src-ui/src/views/settings/AutopilotPostureControl.css": {
+      "owner-type-override": 1
+    },
     "src-ui/src/views/settings/PeopleSection.css": {
       "letter-spacing": 1,
       "uppercase": 1,
+      "owner-type-override": 1,
       "literal-spacing": 4
     },
     "src-ui/src/views/settings/SettingInheritanceLayers.css": {
@@ -340,6 +390,22 @@
       "uppercase": 1,
       "letter-spacing": 1,
       "literal-spacing": 12
+    },
+    "src-ui/src/views/standing-agents/orbit-dashboard.css": {
+      "owner-type-override": 1
+    },
+    "src-ui/src/views/standing-agents/standing-agents.css": {
+      "owner-type-override": 2
+    },
+    "src-ui/src/views/station/station.css": {
+      "owner-type-override": 1
+    },
+    "src-ui/src/views/task-workspace/TaskCapabilityPath.css": {
+      "owner-type-override": 2
+    },
+    "src-ui/src/views/task-workspace/review/TaskReviewLayout.css": {
+      "owner-type-override": 1,
+      "literal-spacing": 1
     },
     "src-ui/src/workspace-panes/SessionInventory.css": {
       "letter-spacing": 2,
@@ -366,10 +432,6 @@
     "src-ui/src/components/acp-connections/ACPConnectionDetailModal.tsx": {
       "uppercase": 1,
       "literal-spacing": 15
-    },
-    "src-ui/src/components/chat/SystemEventMessage.tsx": {
-      "font-size-small-em": 1,
-      "literal-spacing": 1
     },
     "src-ui/src/components/conversation/ConversationBody.tsx": {
       "font-size-small-em": 2,
@@ -484,13 +546,7 @@
       "literal-spacing": 2
     },
     "src-ui/src/components/chat/ConversationHandoff.css": {
-      "literal-spacing": 3
-    },
-    "src-ui/src/components/chat/ConversationTimeline.css": {
-      "literal-spacing": 14
-    },
-    "src-ui/src/components/chat/EphemeralMessage.tsx": {
-      "literal-spacing": 3
+      "literal-spacing": 1
     },
     "src-ui/src/components/chat/FullAccessRefusalCard.tsx": {
       "literal-spacing": 5
@@ -582,12 +638,6 @@
     "src-ui/src/components/registry/ProjectLayoutCatalog.css": {
       "literal-spacing": 5
     },
-    "src-ui/src/components/room/RoomComposer.css": {
-      "literal-spacing": 1
-    },
-    "src-ui/src/components/room/RoomThreadSummary.css": {
-      "literal-spacing": 2
-    },
     "src-ui/src/components/session/SessionModelPicker.css": {
       "literal-spacing": 1
     },
@@ -651,9 +701,6 @@
     "src-ui/src/views/project-page/ProjectOverviewSection.css": {
       "literal-spacing": 1
     },
-    "src-ui/src/views/project-page/ProjectRoom.css": {
-      "literal-spacing": 1
-    },
     "src-ui/src/views/provider-settings/ProviderConnectionForm.tsx": {
       "literal-spacing": 2
     },
@@ -670,9 +717,6 @@
       "literal-spacing": 2
     },
     "src-ui/src/views/settings/SettingRowStatus.css": {
-      "literal-spacing": 1
-    },
-    "src-ui/src/views/task-workspace/review/TaskReviewLayout.css": {
       "literal-spacing": 1
     },
     "src-ui/src/workspace-panes/FilePreviewPane.css": {

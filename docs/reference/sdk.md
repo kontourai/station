@@ -671,7 +671,13 @@ reads the decision through the same operator's session. See the
 `@kontourai/station-sdk/tool-library` exposes `ToolLibraryClient` with explicit
 `apiBase`, optional principal pin, and request authority options. It provides
 `useOwnToolAccess`, `useToolLibrary`, `useToolRequests`,
-`useProjectAuthoredAgents`, and `useToolLibraryChange`. Hosts supply a React Query
+`useProjectAuthoredAgents`, and `useToolLibraryChange`.
+`useAgentStationTools(client, slug, draft?)` reads what a new chat on an Agent
+gets from its Station tools server (`AgentStationToolsView`), with an editor's
+unsaved choices as `draft`; `null` means the Station cannot answer (it
+predates the read or has no such Agent), so a caller hides the row rather
+than showing a failure. `readAgentStationTools` is the same read without a
+hook. Hosts supply a React Query
 client; account-bound hosts pin the current principal. Queries partition the
 request authority and supplied principal independently. Updating the principal
 pin retires the previous person's cached results and keeps a late response in

@@ -385,14 +385,18 @@ export function AgentsViewEditorPane({
                       Add skill
                     </Button>
                   ) : active === 'tools' &&
-                    ['claude', 'station'].includes(
-                      resolveEngineCapabilityMatrix(
-                        form.execution.agentConnectionId,
-                        agentConnections.find(
-                          (row) => row.id === form.execution.agentConnectionId,
-                        ),
-                      ).engineId,
-                    ) ? (
+                    // #6067: Station tools a person removed can be added
+                    // back on any engine, so the action is offered then too.
+                    (form.tools.stationDefaults === false ||
+                      ['claude', 'station'].includes(
+                        resolveEngineCapabilityMatrix(
+                          form.execution.agentConnectionId,
+                          agentConnections.find(
+                            (row) =>
+                              row.id === form.execution.agentConnectionId,
+                          ),
+                        ).engineId,
+                      )) ? (
                     <Button onClick={() => setAddingTools(true)}>
                       Add tool server
                     </Button>

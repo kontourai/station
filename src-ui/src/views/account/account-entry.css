@@ -374,7 +374,6 @@
 }
 .account-entry .page-section__title {
   margin-block: 0 0.35rem;
-  font-size: var(--st-heading);
 }
 .account-entry .page-section__description {
   margin-block: 0;

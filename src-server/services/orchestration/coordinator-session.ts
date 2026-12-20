@@ -86,7 +86,10 @@ import {
   coordinatorWakeClientTurnId,
   isCoordinatorWakeClientTurnId,
 } from '@kontourai/station-contracts/coordinator';
-import { ENGINE_CAPABILITY_MATRICES } from '@kontourai/station-contracts/engine-capability-matrix';
+import {
+  deliversAuthoredToolServers,
+  ENGINE_CAPABILITY_MATRICES,
+} from '@kontourai/station-contracts/engine-capability-matrix';
 import {
   isPrincipalRef,
   type PrincipalRef,
@@ -1340,12 +1343,15 @@ export function readCoordinatorDelivery(
   }
   const blocked =
     ports.lastTurnEnded(threadId) && ports.boundaryActive(threadId);
-  const capability = engine
+  const matrix = engine
     ? ENGINE_CAPABILITY_MATRICES[
         engine as keyof typeof ENGINE_CAPABILITY_MATRICES
-      ]?.toolServers
+      ]
     : undefined;
-  const toolsUnavailable = capability?.state === 'unsupported';
+  // #6067: an engine that takes only a chat's default tools never carries a
+  // coordinator's server, exactly as one with no tool server channel.
+  const toolsUnavailable =
+    matrix !== undefined && !deliversAuthoredToolServers(matrix);
   return {
     wakes: blocked ? 'blocked' : 'ready',
     toolsPending:

@@ -1352,7 +1352,9 @@ describe('ChatDockBody failed-session banner (station#3213)', () => {
       }),
     });
 
-    expect(screen.queryByTestId('chat-dock-session-record-missing')).toBeNull();
+    expect(
+      document.querySelector('.chat-dock__session-record-missing'),
+    ).toBeNull();
     expect(screen.queryByTestId('chat-dock-session-failure')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
     expect(document.body.textContent).not.toContain('stop_reason=null');
@@ -1367,11 +1369,21 @@ describe('ChatDockBody failed-session banner (station#3213)', () => {
       }),
     });
 
-    const alert = screen.getByTestId('chat-dock-session-record-missing');
+    const alert = document.querySelector('.chat-dock__session-record-missing')!;
+    // The shared error state, a direct child of the dock body like the
+    // failed-read notices beside it: not a hand-rolled alert box.
+    expect(alert.matches('.error-state[role="alert"]')).toBe(true);
+    expect(
+      document.querySelector('.session-history-error[role="alert"]'),
+    ).toBeNull();
     expect(alert.textContent).toContain('Session record missing.');
     expect(alert.textContent).toContain(
       'Last known turn: finish the release notes',
     );
+    // The recorded text keeps its wrap-and-scroll bound.
+    expect(
+      alert.querySelector('.session-history-error__detail')?.textContent,
+    ).toBe('Last known turn: finish the release notes');
   });
 
   // `orchestrationSessionStarted` IS rehydrated from
@@ -1386,10 +1398,63 @@ describe('ChatDockBody failed-session banner (station#3213)', () => {
       session: buildSession({ orchestrationSessionStarted: true }),
     });
 
-    expect(screen.queryByTestId('chat-dock-session-record-missing')).toBeNull();
+    expect(
+      document.querySelector('.chat-dock__session-record-missing'),
+    ).toBeNull();
     expect(
       screen.getByRole('status', { name: "Reading this chat's record" }),
     ).toBeTruthy();
+  });
+
+  // A brand-new chat is not in the session list until that list is read
+  // again, which can take seconds on a phone. Its first messages are already
+  // on screen by then, and a placeholder row sat above them for the whole
+  // read.
+  test('a pending session read draws no placeholder above messages already on screen', async () => {
+    transcriptMock.enabled = true;
+    transcriptMock.messages = [
+      { role: 'user', content: 'first message', timestamp: 1 },
+      { role: 'assistant', content: 'first answer', timestamp: 2 },
+    ];
+    renderDock({
+      orchestrationSession: null,
+      read: 'pending',
+      session: buildSession({
+        conversationId: 'cool',
+        orchestrationSessionStarted: true,
+        messages: [],
+      }),
+    });
+
+    expect(await screen.findByText('first answer')).toBeTruthy();
+    expect(
+      screen
+        .getByRole('status', { name: "Reading this chat's record" })
+        .classList.contains('sr-only'),
+    ).toBe(true);
+    expect(document.querySelector('.skeleton-list')).toBeNull();
+  });
+
+  // An existing chat's first load: the loading stage is the one wait shown.
+  test('a pending session read adds no second placeholder to a first load', () => {
+    transcriptMock.enabled = true;
+    transcriptMock.settled = false;
+    renderDock({
+      orchestrationSession: null,
+      read: 'pending',
+      session: buildSession({
+        conversationId: 'cool',
+        orchestrationSessionStarted: true,
+        messages: [],
+      }),
+    });
+
+    expect(screen.getByLabelText('Loading chat')).toBeTruthy();
+    const recordRead = screen.getByRole('status', {
+      name: "Reading this chat's record",
+    });
+    expect(recordRead.classList.contains('sr-only')).toBe(true);
+    expect(recordRead.classList.contains('skeleton-list')).toBe(false);
   });
 
   test('reports a failed session read as a failed read, with a retry', () => {
@@ -1401,7 +1466,9 @@ describe('ChatDockBody failed-session banner (station#3213)', () => {
       onRetryOrchestrationSessions,
     });
 
-    expect(screen.queryByTestId('chat-dock-session-record-missing')).toBeNull();
+    expect(
+      document.querySelector('.chat-dock__session-record-missing'),
+    ).toBeNull();
     expect(
       screen.getByText("Could not read this Station's chat records"),
     ).toBeTruthy();
@@ -1423,7 +1490,7 @@ describe('ChatDockBody failed-session banner (station#3213)', () => {
     });
 
     expect(
-      screen.getByTestId('chat-dock-session-record-missing').textContent,
+      document.querySelector('.chat-dock__session-record-missing')?.textContent,
     ).toContain('Last message you sent: ship the release notes');
   });
 
@@ -2165,7 +2232,9 @@ describe('ChatDockBody failed-session banner (station#3213)', () => {
         conversationOpenState: { ...base, canContinue: false },
       }),
     });
-    expect(screen.queryByTestId('chat-dock-session-record-missing')).toBeNull();
+    expect(
+      document.querySelector('.chat-dock__session-record-missing'),
+    ).toBeNull();
     await waitFor(() =>
       expect(chatInputPropsMock.current?.disabled).toBe(true),
     );

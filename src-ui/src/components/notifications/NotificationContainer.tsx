@@ -114,10 +114,19 @@ function ToastCard({
       : isTurn
         ? 'Agent turn'
         : null;
-  // Notifications with decision actions hold custom CSS off while shown.
+  // A notification that carries a command, and a pairing request, hold custom
+  // CSS off while shown. An action that only opens a destination ("Open" on a
+  // finished turn) grants nothing, so it does not pause a person's appearance
+  // or its preview; the destination registers its own decision.
   useDecisionSurface(
     'approval-toast',
-    isApproval || (notification.actions?.length ?? 0) > 0,
+    isApproval ||
+      notification.metadata?.surface === 'connections:pairing' ||
+      (notification.actions ?? []).some(
+        (action) =>
+          !action.opensDestination &&
+          action.onClick !== notification.onNavigate,
+      ),
   );
   const cardRef = useRef<HTMLElement>(null);
   const swipe = useSwipeToDismiss(swipeToDismiss, () =>
