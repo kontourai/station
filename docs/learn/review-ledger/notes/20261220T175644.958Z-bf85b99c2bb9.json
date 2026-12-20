@@ -1,0 +1,7 @@
+{
+  "revision": "5102e32fd83ff6d207549dd6cda8f1bf965d4ce2",
+
+  "notes": [
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Reviewed the tool policy and harness decision tables. The phone test now publishes the same one-call, session and denial choices as the request contract, including when recovering from an unconfirmed response. The Codex decision values, delivery guarantees and grant scope are unchanged.","inputs":["tests/mobile-request-sheet.spec.ts"]}
+  ]
+}
