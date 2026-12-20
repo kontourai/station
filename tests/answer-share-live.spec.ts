@@ -279,6 +279,10 @@ test('an unpaired reader can open exactly one chat answer until revocation or ex
       name: `Revoke ${label}`,
       exact: true,
     });
+    const confirm = settings.getByRole('button', {
+      name: `Revoke ${label} now`,
+      exact: true,
+    });
     for (const theme of ['light', 'dark'] as const) {
       await operator.goto(`${live.ui}/appearance`);
       const mode = operator.getByRole('radiogroup', {
@@ -337,11 +341,7 @@ test('an unpaired reader can open exactly one chat answer until revocation or ex
         await details.click();
         await revoke.press('Enter');
         const cancel = settings.getByRole('button', {
-          name: 'Cancel',
-          exact: true,
-        });
-        const confirm = settings.getByRole('button', {
-          name: 'Confirm',
+          name: `Cancel revoking ${label}`,
           exact: true,
         });
         await expect(cancel).toBeFocused();
@@ -378,9 +378,7 @@ test('an unpaired reader can open exactly one chat answer until revocation or ex
       await operator.setViewportSize({ width: 1440, height: 844 });
     }
     await revoke.click();
-    await settings
-      .getByRole('button', { name: 'Confirm', exact: true })
-      .click();
+    await confirm.click();
     await expect(settings.getByText('Revoked', { exact: true })).toBeVisible();
     await expect(revoke).toHaveCount(0);
 

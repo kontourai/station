@@ -103,6 +103,7 @@ function ShareRow({ share }: { share: AnswerShareSummary }) {
             confirming && (
               <Button
                 ref={cancelControl}
+                aria-label={`Cancel revoking ${link}`}
                 variant="ghost"
                 onClick={() => {
                   restoreRevokeFocus.current = true;
@@ -117,12 +118,13 @@ function ShareRow({ share }: { share: AnswerShareSummary }) {
             confirming ? (
               <Button
                 variant="danger"
+                aria-label={`Revoke ${link} now`}
                 onClick={() => {
                   setConfirming(false);
                   revoke.mutate(share.id);
                 }}
               >
-                Confirm
+                Revoke link
               </Button>
             ) : (
               <Button
@@ -170,7 +172,8 @@ export function AnswerSharesSection() {
     <SettingsSection icon="⚯" title="Shared answers" id="section-answer-shares">
       <div {...settingsRow('shared-answers')} tabIndex={-1}>
         <p className="answer-shares__intro">
-          Anyone with a live link can read that answer.
+          Anyone with a live link can read the answer. Revoking the link won’t
+          erase existing copies.
         </p>
 
         {shares.isLoading && <Skeleton variant="line" />}

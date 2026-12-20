@@ -167,7 +167,9 @@ async function confirmRevoke(id: string) {
       name: `Revoke Link ${id}`,
     }),
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+  fireEvent.click(
+    screen.getByRole('button', { name: `Revoke Link ${id} now` }),
+  );
 }
 
 describe('AnswerSharesSection', () => {
@@ -243,7 +245,7 @@ describe('AnswerSharesSection', () => {
     const { container } = render(<AnswerSharesSection />);
     expect(screen.getByRole('status').textContent).toBe('Live');
     expect(container.textContent).toContain(
-      'Anyone with a live link can read that answer.',
+      'Anyone with a live link can read the answer. Revoking the link won’t erase existing copies.',
     );
   });
 
@@ -273,10 +275,19 @@ describe('AnswerSharesSection', () => {
     ];
     render(<AnswerSharesSection />);
     fireEvent.click(
+      screen.getByRole('button', { name: 'Revoke Link abcd1234' }),
+    );
+    fireEvent.click(
       screen.getByRole('button', { name: 'Revoke Link 9876abcd' }),
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Revoke Link 9876abcd now' }),
+    );
     expect(revokeMutate.mock.calls).toEqual([['two-9876abcd']]);
+    expect(
+      screen.getByRole('button', { name: 'Revoke Link abcd1234 now' })
+        .textContent,
+    ).toBe('Revoke link');
   });
 
   it('takes two deliberate clicks to revoke', () => {
@@ -288,7 +299,9 @@ describe('AnswerSharesSection', () => {
     );
     expect(revokeMutate).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Revoke Link share-1 now' }),
+    );
     expect(revokeMutate).toHaveBeenCalledWith('share-1');
   });
 
@@ -299,9 +312,11 @@ describe('AnswerSharesSection', () => {
       screen.getByRole('button', { name: 'Revoke Link share-1' }),
     );
     expect(document.activeElement).toBe(
-      screen.getByRole('button', { name: 'Cancel' }),
+      screen.getByRole('button', { name: 'Cancel revoking Link share-1' }),
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Cancel revoking Link share-1' }),
+    );
     expect(document.activeElement).toBe(
       screen.getByRole('button', { name: /Revoke Link/ }),
     );
