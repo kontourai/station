@@ -447,7 +447,7 @@ its reason, in `FONT_SIZE_ALLOWED` and `INLINE_FONT_SIZE_ALLOWED` in
 [ui-css-slop.mjs](../../scripts/ui-css-slop.mjs). The pane packages are held to
 the same type rules.
 
-The text on a tone's soft fill (a callout's title and body) is `--st-on-soft`,
+The text on a tone's soft fill (a callout's title, body and link action) is `--st-on-soft`,
 the page's text pulled toward `CanvasText`. In a low-contrast theme the soft fill
 darkens the page under its own text, so the plain text role fails there (Tokyo
 Night day measured 4.27:1 on the warning fill).
