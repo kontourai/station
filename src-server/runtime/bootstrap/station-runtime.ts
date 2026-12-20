@@ -876,20 +876,13 @@ export class StationRuntime {
    */
   private agentActivationsInFlight = new Map<string, Promise<void>>();
   /**
-   * Slugs whose durable write has landed but whose activation is still owed
-   * to a reconciliation pass, with the number of passes that have gone by
-   * WITHOUT covering them. Distinct from `agentActivationsInFlight`, which
-   * means "a narrow activation is executing right now": on the deferred path
-   * there is no narrow activation at all, and the gap between the create
-   * returning and reconciliation starting is exactly the window a caller
-   * would otherwise be told the Agent "is not active".
-   *
-   * Lazily created for the same reason as the map above — several runtime
-   * suites build partial instances with `Object.create(prototype)`.
+   * The latest durable write for each slug and how many reloads missed it.
+   * Only a pending save means "activating" to the tools route. A deletion
+   * still needs a reload to retire any previously active instance.
    */
   private agentsAwaitingReconciliation = new Map<
     string,
-    { attempts: number }
+    { attempts: number; expected: 'present' | 'absent' }
   >();
   /**
    * Slugs whose activation was tried and kept failing. Recorded so a read
@@ -3139,12 +3132,10 @@ export class StationRuntime {
             activation.reason =
               'Configuration was saved, but runtime activation is pending reconciliation.';
             activation.recovery = 'none';
-            // The durable write has landed and the runtime has NOT caught up
-            // yet. Record that for this slug so a read route can say
-            // "activating" instead of "exists but is not active" — the whole
-            // reason create no longer has to hold its response open.
+            // Record the expected catalog state after the durable write.
             this.markAgentAwaitingReconciliation(
               options?.resolveAgentSlug?.(result),
+              options.expectedAgentPresence,
             );
             this.configurationReconciliationAttempt = 0;
             this.scheduleAgentConfigurationReconciliation();
@@ -3478,26 +3469,20 @@ export class StationRuntime {
   }
 
   /**
-   * Records an activation as in flight for its slug, for exactly as long as it
-   * is running.
-   *
-   * This is what "activation pending" is derived from. It replaced
-   * `configurationReconciliationScheduled`, which was a GLOBAL timer flag: it
-   * named no slug (so an unrelated inactive agent was told 503 "activating"),
-   * and it flips false the moment reconciliation begins (so the one agent
-   * actually mid-activation could be told 409 "not active" while its
-   * activation was still running). A per-slug entry that exists precisely
-   * while the work exists cannot say either of those things.
+   * The global timer covers unrelated agents and clears when a pass starts.
+   * Keep the per-slug expectation until a pass observes the requested state.
    */
-  private markAgentAwaitingReconciliation(slug: string | undefined): void {
+  private markAgentAwaitingReconciliation(
+    slug: string | undefined,
+    expected: 'present' | 'absent' = 'present',
+  ): void {
     if (!slug) return;
     this.agentsAwaitingReconciliation ??= new Map();
     this.agentsAwaitingReconciliation.set(slug, {
       attempts: 0,
+      expected,
     });
-    // A fresh write is a fresh attempt: whatever failed last time was about
-    // the previous bytes, and reporting it against these would be a stale
-    // accusation.
+    // Any previous failure belongs to the superseded definition.
     this.agentActivationFailures?.delete(slug);
   }
 
@@ -3514,9 +3499,10 @@ export class StationRuntime {
    * and no-op, leaving the Agent at 409 forever.
    *
    * So a slug is retired only on EVIDENCE that this pass covered it: the
-   * runtime's metadata map is cleared and repopulated from disk by every full
-   * reload, so the slug being in it afterwards is exactly "the pass read this
-   * agent". Anything else stays pending and the next pass tries again —
+   * runtime's metadata map is rebuilt from disk on every full reload. A
+   * save needs the slug present, a delete needs it absent. A later write
+   * replaces that expectation even when the previous pass is still running.
+   * A mismatch stays pending and the next pass tries again —
    * bounded by `MAX_ACTIVATION_ATTEMPTS`, because an activation that will
    * never succeed has to stop calling itself "in progress".
    */
@@ -3525,13 +3511,22 @@ export class StationRuntime {
     if (!pending || pending.size === 0) return;
     const covered = this.agentMetadataMap ?? new Map();
     for (const [slug, state] of [...pending]) {
-      if (passError === undefined && covered.has(slug)) {
+      const present = state.expected === 'present';
+      if (passError === undefined && covered.has(slug) === present) {
         pending.delete(slug);
         continue;
       }
       state.attempts += 1;
       if (state.attempts < MAX_ACTIVATION_ATTEMPTS) continue;
       pending.delete(slug);
+      if (!present) {
+        this.logger?.error?.('Agent removal did not reconcile', {
+          agent: slug,
+          attempts: state.attempts,
+          error: passError,
+        });
+        continue;
+      }
       const reason =
         passError instanceof Error
           ? passError.message
@@ -6632,7 +6627,7 @@ export class StationRuntime {
         this.getStableAgentConfigurationRevision(),
       isAgentConfigurationActivationPending: (slug: string) =>
         this.agentActivationsInFlight?.has(slug) === true ||
-        this.agentsAwaitingReconciliation?.has(slug) === true,
+        this.agentsAwaitingReconciliation?.get(slug)?.expected === 'present',
       getAgentActivationFailure: (slug: string) =>
         this.agentActivationFailures?.get(slug),
       commitAgentConfigurationRead: (expectedRevision, operation) =>

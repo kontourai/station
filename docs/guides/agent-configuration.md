@@ -533,6 +533,11 @@ load → MCP connect → ready → chat → reload
 4. **chat** — `POST /api/agents/:slug/chat` streams a response; the runtime creates an `InjectableStream` to interleave approval events with model output
 5. **reload** — `reloadAgents()` prepares the replacement connection set, publishes the new agents, and retires superseded connections without a full restart
 
+Saving or deleting an Agent can return before the runtime finishes reloading.
+After a save, Station checks that the Agent appears in the reloaded catalog.
+After a deletion, it checks that the Agent is gone. If you recreate the same
+slug before the reload finishes, Station expects it to appear again.
+
 The **Crash-durable Station Agent** Feature Preview is off by default. When on,
 Station's VoltAgent and Strands adapters record text turns in the private
 `data/agent-runtime/steps.sqlite` journal through `@kontourai/agent-runtime`.
