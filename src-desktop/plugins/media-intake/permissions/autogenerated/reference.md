@@ -1,6 +1,6 @@
 ## Default Permission
 
-Read images from the system clipboard when the person asks to paste one, take images shared into Station from another app (`take_shared_images`), listen for the `sharedImages` nudge, and tell the native text-selection menu whether the current selection can be cited (`set_cite_available`). Returns image bytes only; never writes the clipboard or opens a URI the person did not share, and adds no menu item other than Station's fixed **Cite**.
+Read images from the system clipboard when the person asks to paste one, take images shared into Station from another app (`take_shared_images`), listen for the `sharedImages` nudge, and tell the native text-selection menu whether the current selection can be cited and what its **Cite** item says (`set_cite_available`). Returns image bytes only; never writes the clipboard or opens a URI the person did not share, and adds no menu item other than Station's **Cite**, whose label is one short line of text from the page.
 
 #### This default permission set includes the following:
 

@@ -1751,7 +1751,8 @@ appears above the message box. The quote appears where your cursor was, as a
 chip, and you can keep typing around it. A reply can cite up to 16 passages.
 
 With the **Citations** preview on (Settings → Advanced → Feature previews),
-you can also cite your own messages and tool output, and tap a quote chip to
+you can also cite your own messages, tool output and text in a visual reply,
+and tap a quote chip to
 add a comment for the agent or go to where the text came from. Its × removes
 it.
 The sent message shows each quote as a card with your comment. Choose a card

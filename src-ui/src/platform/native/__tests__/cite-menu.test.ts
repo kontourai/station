@@ -32,7 +32,7 @@ describe('the native Cite menu off the mobile shells', () => {
   test('a browser has no native Cite menu, sends nothing and never calls a listener', async () => {
     const cite = await citeMenu();
     expect(cite.hasNativeCiteMenu()).toBe(false);
-    cite.setNativeCiteAvailable(true);
+    cite.setNativeCiteAvailable(true, 'Cite');
     const listener = vi.fn();
     const unsubscribe = cite.subscribeNativeCite(listener);
     window.dispatchEvent(new CustomEvent(cite.NATIVE_CITE_EVENT));
@@ -45,7 +45,7 @@ describe('the native Cite menu off the mobile shells', () => {
     installNativeShell({ marker: false });
     const cite = await citeMenu();
     expect(cite.hasNativeCiteMenu()).toBe(false);
-    cite.setNativeCiteAvailable(true);
+    cite.setNativeCiteAvailable(true, 'Cite');
     expect(invokeTauri).not.toHaveBeenCalled();
   });
 
@@ -57,29 +57,66 @@ describe('the native Cite menu off the mobile shells', () => {
 });
 
 describe('the native Cite menu on a mobile shell', () => {
-  test('reports availability to the plugin command, once per change', async () => {
+  test('reports availability and label to the plugin command, once per change', async () => {
     installNativeShell();
     const cite = await citeMenu();
     expect(cite.hasNativeCiteMenu()).toBe(true);
-    cite.setNativeCiteAvailable(true);
-    cite.setNativeCiteAvailable(true);
-    cite.setNativeCiteAvailable(false);
-    cite.setNativeCiteAvailable(false);
-    cite.setNativeCiteAvailable(true);
+    cite.setNativeCiteAvailable(true, 'Cite');
+    cite.setNativeCiteAvailable(true, 'Cite');
+    cite.setNativeCiteAvailable(false, 'Cite');
+    cite.setNativeCiteAvailable(false, 'Cite');
+    cite.setNativeCiteAvailable(true, 'Cite');
     expect(vi.mocked(invokeTauri).mock.calls).toEqual([
-      ['plugin:station-media-intake|set_cite_available', { available: true }],
-      ['plugin:station-media-intake|set_cite_available', { available: false }],
-      ['plugin:station-media-intake|set_cite_available', { available: true }],
+      [
+        'plugin:station-media-intake|set_cite_available',
+        { available: true, label: 'Cite' },
+      ],
+      [
+        'plugin:station-media-intake|set_cite_available',
+        { available: false, label: 'Cite' },
+      ],
+      [
+        'plugin:station-media-intake|set_cite_available',
+        { available: true, label: 'Cite' },
+      ],
+    ]);
+  });
+
+  test('a new label is sent even when availability did not change', async () => {
+    installNativeShell();
+    const cite = await citeMenu();
+    cite.setNativeCiteAvailable(true, 'Cite');
+    cite.setNativeCiteAvailable(true, 'Citar');
+    cite.setNativeCiteAvailable(true, 'Citar');
+    cite.setNativeCiteAvailable(false, 'Citer');
+    cite.setNativeCiteAvailable(false, 'Zitieren');
+    expect(vi.mocked(invokeTauri).mock.calls).toEqual([
+      [
+        'plugin:station-media-intake|set_cite_available',
+        { available: true, label: 'Cite' },
+      ],
+      [
+        'plugin:station-media-intake|set_cite_available',
+        { available: true, label: 'Citar' },
+      ],
+      [
+        'plugin:station-media-intake|set_cite_available',
+        { available: false, label: 'Citer' },
+      ],
+      [
+        'plugin:station-media-intake|set_cite_available',
+        { available: false, label: 'Zitieren' },
+      ],
     ]);
   });
 
   test('a fresh page sends its first report even when it says false', async () => {
     installNativeShell();
     const cite = await citeMenu();
-    cite.setNativeCiteAvailable(false);
+    cite.setNativeCiteAvailable(false, 'Cite');
     expect(invokeTauri).toHaveBeenCalledWith(
       'plugin:station-media-intake|set_cite_available',
-      { available: false },
+      { available: false, label: 'Cite' },
     );
   });
 
@@ -88,9 +125,25 @@ describe('the native Cite menu on a mobile shell', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     vi.mocked(invokeTauri).mockRejectedValueOnce(new Error('denied'));
     const cite = await citeMenu();
-    cite.setNativeCiteAvailable(true);
+    cite.setNativeCiteAvailable(true, 'Cite');
     await vi.waitFor(() => expect(warn).toHaveBeenCalled());
-    cite.setNativeCiteAvailable(true);
+    cite.setNativeCiteAvailable(true, 'Cite');
+    expect(invokeTauri).toHaveBeenCalledTimes(2);
+  });
+
+  test('a late refusal of an older report does not unpin the newer one', async () => {
+    installNativeShell();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    let refuse: (error: Error) => void = () => {};
+    vi.mocked(invokeTauri).mockImplementationOnce(
+      () => new Promise((_, reject) => (refuse = reject)),
+    );
+    const cite = await citeMenu();
+    cite.setNativeCiteAvailable(true, 'Cite');
+    cite.setNativeCiteAvailable(true, 'Citar');
+    refuse(new Error('denied'));
+    await vi.waitFor(() => expect(warn).toHaveBeenCalled());
+    cite.setNativeCiteAvailable(true, 'Citar');
     expect(invokeTauri).toHaveBeenCalledTimes(2);
   });
 
