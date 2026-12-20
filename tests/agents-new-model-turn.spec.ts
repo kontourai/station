@@ -15,23 +15,8 @@ import {
   startOllamaFixture,
 } from './helpers/ollama-fixture';
 
-/**
- * E2 — "Use a model connection" end to end, on a real engine
- * (`reports/agents-lane/DESIGN.md` §4).
- *
- * Two halves, and the first is the one the redesign exists for: DESIGN §4 says
- * "Create is disabled until the engine choice is made AND that engine is
- * Ready", replacing shot 17's failure mode — a form that accepted a name and a
- * template and then answered its only button with a requirement it had never
- * mentioned. So the disabled Create AND the inline repair beside it are
- * asserted with no ready model connection on the host, and only then is one
- * provisioned and the journey run to a real assistant turn.
- *
- * `smoke-live`: the second half dispatches a genuine turn through
- * `POST /api/orchestration/chat` into a local model fixture, so it needs a
- * running Station and a running model server, not a mocked route.
- */
-
+// Create and Enter submit the same form. Exercise refusal before a write,
+// recovery in the same draft and delivery through a local Ollama fixture.
 const FIXTURE_CONNECTION_ID = 'e2e-model-turn-fixture';
 const FIXTURE_MODEL = 'station-model-turn:latest';
 const FIXTURE_REPLY = 'Model fixture answered the composer.';
@@ -86,23 +71,13 @@ async function setConnectionsEnabled(
   }
 }
 
-/**
- * Make the fixture the ONLY enabled LLM connection, then register it.
- *
- * Suspending the host's other model connections is not tidiness. Station
- * refuses a Station-engine turn with "Multiple enabled LLM provider
- * connections require an application default" when more than one is enabled
- * and no application default is set — observed live in this lane, and it
- * refuses even for an agent that names one connection explicitly. Owning the
- * model landscape for the length of the test is what makes the turn below a
- * statement about the create journey rather than about the host's ambient
- * connection list. Everything is restored in `afterEach`.
- */
-async function provisionFixtureConnection(
-  request: AuthenticatedE2ERequest,
-): Promise<void> {
+async function suspendProviders(request: AuthenticatedE2ERequest) {
   suspended = await enabledLlmConnections(request);
   await setConnectionsEnabled(request, suspended, false);
+  expect(await enabledLlmConnections(request)).toEqual([]);
+}
+
+async function provisionFixtureConnection(request: AuthenticatedE2ERequest) {
   const fixture = await startOllamaFixture(
     FIXTURE_MODEL,
     () => undefined,
@@ -130,23 +105,17 @@ async function provisionFixtureConnection(
   ).toBe(true);
 }
 
-async function createModelAgent(page: Page, name: string): Promise<string> {
+async function openModelDraft(page: Page, name: string) {
   await page.goto('/agents/new');
   await openAgentCreationEngine(page, '');
-
-  const create = createButton(page);
-
   await page.getByLabel('Name', { exact: true }).fill(name);
   await page
     .getByLabel('What should it do?')
     .fill('Answer in one short sentence.');
+}
 
-  await expect(create).toBeEnabled({ timeout: 20_000 });
-
-  // §3.3 renders only for this starting point. Choose the fixture explicitly
-  // rather than asserting whatever the form pre-selected: which connection is
-  // first depends on what else this Station has, and the claim under test is
-  // that the picker binds the chosen connection to the agent.
+async function createModelAgent(page: Page): Promise<string> {
+  const create = createButton(page);
   const modelConnection = page.locator('#ae-model-connection');
   await expect(modelConnection).toBeVisible();
   await modelConnection.selectOption(FIXTURE_CONNECTION_ID);
@@ -222,38 +191,56 @@ async function runModelAgent(
 }
 
 test.describe('New agent — Use a model connection', () => {
-  test('Create waits on a ready model connection and offers the repair inline', async ({
-    page,
-    authenticatedRequest,
-  }) => {
-    const enabled = await enabledLlmConnections(authenticatedRequest);
-    await setConnectionsEnabled(authenticatedRequest, enabled, false);
-    try {
-      await page.goto('/agents/new');
-      await openAgentCreationEngine(page, '');
-
-      await page.getByLabel('Name', { exact: true }).fill('Unavailable model');
-      await createButton(page).click();
-      await expect(
-        page.getByText('Choose a ready engine or provider under Runs on.'),
-      ).toBeVisible();
-      await expect(
-        page.getByRole('button', { name: 'Add provider' }),
-      ).toBeVisible();
-    } finally {
-      await setConnectionsEnabled(authenticatedRequest, enabled, true);
-    }
-  });
-
-  test('a created model agent answers a real turn through the composer', async ({
+  test('Enter refuses an unavailable provider and the same draft creates one working Agent after repair', async ({
     page,
     authenticatedRequest,
   }) => {
     test.setTimeout(150_000);
-    await provisionFixtureConnection(authenticatedRequest);
+    await suspendProviders(authenticatedRequest);
+    const name = `Model retry ${Date.now()}`;
+    const expectedSlug = name.toLowerCase().replaceAll(' ', '-');
+    const writes: string[] = [];
+    page.on('request', (request) => {
+      if (
+        request.method() === 'POST' &&
+        new URL(request.url()).pathname === '/agents'
+      )
+        writes.push(request.postDataJSON().slug);
+    });
+    await openModelDraft(page, name);
+    const dialog = page.getByRole('dialog', { name: 'New agent' });
+    await dialog.getByRole('button', { name: 'Done', exact: true }).click();
+    const nameField = dialog.getByLabel('Name', { exact: true });
+    await expect(createButton(page)).toBeEnabled();
+    await nameField.press('Enter');
+    const refusal = dialog.getByText(
+      'Choose a ready engine or provider under Runs on.',
+    );
+    await expect(refusal).toBeVisible();
+    await expect(
+      dialog.getByRole('button', { name: 'Add provider' }),
+    ).toBeVisible();
+    expect(writes).toEqual([]);
+    const absent = await authenticatedRequest.get(
+      `/api/agents/${expectedSlug}`,
+    );
+    expect(absent.status()).toBe(404);
+    expect(await absent.json()).toMatchObject({
+      success: false,
+      error: 'Agent not found',
+    });
 
-    const name = `E2E Model Turn ${Date.now()}`;
-    const slug = await createModelAgent(page, name);
+    await provisionFixtureConnection(authenticatedRequest);
+    await expect(
+      dialog.getByRole('option', { name: /Model turn fixture.*Ready/ }),
+    ).toBeEnabled({ timeout: 20_000 });
+    await expect(nameField).toHaveValue(name);
+    await expect(dialog.getByLabel('What should it do?')).toHaveValue(
+      'Answer in one short sentence.',
+    );
+    const slug = await createModelAgent(page);
+    expect(slug).toBe(expectedSlug);
+    expect(writes).toEqual([expectedSlug]);
     await runModelAgent(page, authenticatedRequest, slug);
   });
 });
@@ -270,10 +257,10 @@ test.describe('New agent — Use a model connection at 390x844', () => {
     authenticatedRequest,
   }) => {
     test.setTimeout(150_000);
+    await suspendProviders(authenticatedRequest);
     await provisionFixtureConnection(authenticatedRequest);
-
-    const name = `E2E Model Turn Mobile ${Date.now()}`;
-    const slug = await createModelAgent(page, name);
+    await openModelDraft(page, `E2E Model Turn Mobile ${Date.now()}`);
+    const slug = await createModelAgent(page);
 
     const noHorizontalScroll = await page.evaluate(
       () => document.documentElement.scrollWidth <= window.innerWidth,
