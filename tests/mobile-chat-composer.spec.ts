@@ -2674,7 +2674,7 @@ test('a Task inventory outage does not block the mobile inbox or New chat', asyn
  */
 test('switching chats before autosave keeps both messages after reload', async ({
   page,
-}) => {
+}, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.clock.install();
   await seedMobileTaskSwitcher(page);
@@ -2712,6 +2712,26 @@ test('switching chats before autosave keeps both messages after reload', async (
     .click();
   await expect(page).toHaveURL(/chat=conv-running/);
   await expect(textarea).toHaveValue('First draft before switching');
+  const directory = process.env.STATION_UI_REVIEW_SCREENSHOT_DIR;
+  if (directory) {
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: 844 });
+      for (const colorScheme of ['light', 'dark'] as const) {
+        await page.emulateMedia({ colorScheme });
+        await expect(page.locator('html')).toHaveAttribute(
+          'data-theme',
+          colorScheme,
+        );
+        await expect(textarea).toHaveValue('First draft before switching');
+        const file = `switch-${width}-${colorScheme}.png`;
+        await page.screenshot({
+          path: testInfo.outputPath(file),
+          animations: 'disabled',
+        });
+        await copyFile(testInfo.outputPath(file), join(directory, file));
+      }
+    }
+  }
   expect(sends).toEqual([]);
 });
 
