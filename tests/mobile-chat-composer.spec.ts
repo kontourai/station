@@ -2672,6 +2672,49 @@ test('a Task inventory outage does not block the mobile inbox or New chat', asyn
  * dismissal regression beside it (archive#3771), so two tests about one sheet
  * cannot drift into describing two different products.
  */
+test('switching chats before autosave keeps both messages after reload', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.clock.install();
+  await seedMobileTaskSwitcher(page);
+  const sends: string[] = [];
+  await page.route('**/api/orchestration/chat{,/background}', (route) => {
+    sends.push(route.request().method());
+    return rejectUnexpectedFixtureRequest(route);
+  });
+  await page.goto('/?dock=open&maximize=true&chat=conv-running');
+  const switcher = page.getByRole('button', { name: 'Chats', exact: true });
+  const menu = page.getByRole('region', { name: 'Chats', exact: true });
+  const textarea = page.locator('#chat-dock textarea:visible');
+  await expect(textarea).toBeEditable();
+  await closeRunSetup(page);
+  // Hold the automatic save timer across both edits, regardless of host load.
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 250);
+  await textarea.fill('First draft before switching');
+  await switcher.click();
+  await menu
+    .getByRole('button', { name: /^Station Chat.*Default/i })
+    .filter({ hasText: 'Needs you' })
+    .click();
+  await expect(page).toHaveURL(/chat=conv-review/);
+  await expect(textarea).toHaveValue('');
+  await textarea.fill('Second draft after switching');
+  await page.clock.runFor(500);
+  await page.clock.resume();
+  await page.reload();
+  await expect(page).toHaveURL(/chat=conv-review/);
+  await expect(textarea).toHaveValue('Second draft after switching');
+  await switcher.click();
+  await menu
+    .getByRole('button', { name: /^Station Chat.*Default/i })
+    .filter({ hasText: 'Working' })
+    .click();
+  await expect(page).toHaveURL(/chat=conv-running/);
+  await expect(textarea).toHaveValue('First draft before switching');
+  expect(sends).toEqual([]);
+});
+
 test('switches between mobile tasks and restores the exact active chat context', async ({
   page,
 }, testInfo) => {
