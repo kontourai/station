@@ -40,7 +40,7 @@ resolution and the response guard checks it at release. Project tool detection
 adds Knowledge tools when an enabled S3 source exists, preserving Agent tool
 restrictions. S3 data tools are omitted when the default-off server flag is
 unset. [Routes](../../../src-server/routes/projects/project-s3-source-routes.ts)
-and [Sources UI](../../../src-ui/src/views/project-settings/ProjectS3Sources.tsx)
+and [Knowledge libraries panel](../../../src-ui/src/views/project-settings/ProjectS3Sources.tsx)
 own selection and live object reads. Local SDK fixtures do not qualify AWS.
 
 The [document import service](../../../src-server/services/knowledge/knowledge-document-import-service.ts)
@@ -94,7 +94,10 @@ delivery match that ID. Legacy unbound roots require an explicit operator
 attachment, guarded by exact registry comparison, before joining that Project.
 New managed paths use Project IDs so a replacement slug cannot reuse its
 predecessor's default storage. The Knowledge section owns legacy upload and migration.
-Folder and repositories owns registration and attachment.
+Knowledge libraries owns registration, attachment and document import.
+The Rules & Steering editor reads the body of `project-rules.md` in the rules
+namespace by ID and updates that document in place. It creates the file only
+when absent and leaves other rules documents intact.
 
 An internally registered author-private root carries its owner in the registry
 and root identity. In personal mode, root and record reads admit that owner or
@@ -374,7 +377,7 @@ precondition, never authority. Guarded release and SDK cache keys also bind the
 Project incarnation and host authority.
 
 The [mounted panel](../../../src-ui/src/views/learning-review/LearningReviewPanel.tsx)
-is an off-by-default personal POSIX preview in Sources. It retains explicit
+is an off-by-default personal POSIX preview under Project Files → Folder and repositories. It retains explicit
 unsupported, restricted, unavailable, corrupt and not-captured states, and exact
 owner receipt references. Approval does not imply activation; activation
 registers guidance, rather than installing or deploying an asset. Empty effect

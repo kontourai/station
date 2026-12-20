@@ -79,7 +79,10 @@ miss records. Try **Text** on a file store or
 run `./station knowledge reindex --root <id>`. After reconnecting a source,
 choose **Refresh** and select it again. The file picker excludes conversation
 records, author-private roots and older stores without registration IDs.
-A changed selection clears the previous results.
+A changed selection clears the previous results. While you view matches,
+Station periodically checks the connected sources without repeating your
+search. If another device disconnects or replaces a selected source,
+the next check removes those results and their citation controls.
 
 You can also search a file store directly from **Your knowledge** or an
 expanded Project knowledge store.
@@ -214,7 +217,7 @@ People with access will see future edits and new files in its subfolders.
 | Who should find the notes? | Where to connect |
 | --- | --- |
 | You and your personal agents | **Settings → Your knowledge → Markdown folders → Connect folder**. Check the folder, then choose **Connect read only**. |
-| Project members and agents with access to that Project | **Project settings → Sources → Connect an existing library on this Station**. Select **Markdown folder · read only**, check the source, then choose **Share folder**. |
+| Project members and agents with access to that Project | **Project Files → Knowledge libraries → Connect an existing library on this Station**. Select **Markdown folder · read only**, check the source, then choose **Share folder**. |
 
 Search for a distinctive phrase in the folder row. Expand a result for its
 relative path and citation. A citation follows edits at the same path.
@@ -1026,15 +1029,19 @@ Obsidian-specific folder structure you're pointing it at.
 
 ### Project Files → Folder and repositories
 
-**Folder and repositories** brings repository resolution and knowledge registrations
-into one section. Create a managed store without selecting a folder, or choose a
-supported store format, enter its path on the Station host, check it, and
-connect it. Changing the path or format requires another check. The server
-also applies the adapter's check when registering the store. An adapter without
-a validation hook, including the default adapter, accepts a path without
-confirming that it exists or contains readable records. A connected default-format
-store replaces the managed-create action so repeated clicks do not add aliases
-of the same managed directory.
+On the Project's **Files** tab, **Folder and repositories** includes
+repository setup, S3 prefixes and Learning review. To register a source, go to
+**Knowledge libraries → Connect an existing library on this Station**. Choose
+a format, enter its path on the Station host and select **Check library**.
+Review the result before you connect it. Changing the path or format requires
+another check. The server also applies the adapter's check at registration.
+For adapters without a validation hook, including the default adapter, a
+successful check does not confirm that the directory exists or contains
+readable records.
+
+To start without a folder, go to **Knowledge → Browse knowledge libraries →
+Create library**. This action appears when you can manage sources and the
+Project has no libraries or only read-only Markdown folders.
 
 Refresh rereads the registry. Registration does not prove successful indexing,
 live reads, or Agent access. **Disconnect** confirms the exact observed source
@@ -1052,7 +1059,7 @@ confirms member visibility and atomically binds the exact observed registration.
 Attachment keeps its files in place; it is not a copy or migration.
 
 Source registration, host-path checking and HTTP mutations require the Station
-operator. Sources reads the current connection's capabilities before offering
+operator. The Knowledge libraries section reads the current connection's capabilities before offering
 management actions; failed permission reads withhold cached controls. Account-bound people can list and read stores for Projects they may
 view, including graph and canonical-record reads. Personal file stores remain
 operator-only. HTTP member writes stay denied until the registry can bind
@@ -1068,7 +1075,7 @@ its identifier.
 
 ### Import documents from your computer
 
-In **Files → Folder and repositories → Import documents**, choose a registered default-format
+In **Files → Knowledge libraries → Import documents**, choose a registered default-format
 Project store and select Markdown (`.md`, `.markdown`) or plain-text (`.txt`)
 files. Preview text, byte counts and SHA-256 hashes before importing. A selection
 admits up to eight nonempty UTF-8 files, 256 KiB per file and 1 MiB in total.
@@ -1174,11 +1181,25 @@ document sources; their readiness and permission checks remain independent.
 ### Project Files → Knowledge
 
 The **Knowledge** section holds document upload, indexing and migration.
-Open **Folder and repositories** on the same tab to register or attach a
-store. Document actions apply immediately. Removing one document, or
-every document with **Remove all**, first asks for confirmation. Failed reads
-offer **Retry**; upload failures name the affected files while remaining files
-continue. Indexing and removal failures remain visible in the section.
+Open **Knowledge libraries** on the same tab to register or attach a store.
+Choose **Add documents** under **All** to upload to Documents, or select
+a category first to upload there. The upload reports each failed
+file and continues with the rest. Select a document's name to read it.
+To remove several documents, select their checkboxes, check the count on
+**Remove** and confirm. Switching categories clears the selection. Removing
+a single document also asks for confirmation. You can retry a failed removal
+in that dialog.
+
+Only custom categories have storage settings. Check the folder and **Write
+files** choice before selecting **Save storage**. Clear the field and save
+to return to the default folder. A folder change leaves the old files in
+place. It does not move or copy them.
+
+In **Rules & Steering**, **Save Rules** updates only `project-rules.md` or
+creates it if absent. Other files stay separate. If saving fails, the editor
+keeps your draft. For instructions that apply to new sessions, use **Project
+settings → General → Instructions**. Editing an old rules file does not
+update instructions you already copied.
 
 **Migrate this project's existing knowledge** appears when earlier document
 storage contains files. It runs the [migration described above](#the-non-destructive-guarantee),
@@ -1198,7 +1219,7 @@ Project's [Tool permissions](agent-configuration.md#shared-projects) and operato
 Defaults cannot broaden the Owner's selected source ceiling.
 
 The [Project Knowledge panel](../../src-ui/src/views/project-page/ProjectKnowledgeStores.tsx)
-detects registered stores and offers **Create store** when none exists. Expand a
+detects connected libraries and offers **Create library** as described above. Expand a
 store to browse its derived record graph; selecting a record reads it through
 the canonical store adapter. Detection never creates, imports, or migrates a
 store automatically, and records are not added wholesale to Agent prompts.
@@ -1591,7 +1612,7 @@ Members will see the title and instructions exactly as written. Remove any
 private text, including details copied from the original Task. Rated responses
 can only be used for operator guidance.
 
-In **Project settings → Sources → Learning review**, evaluate and approve the
+In **Project Files → Folder and repositories → Learning review**, evaluate and approve the
 proposal. Choose **activate**, check the Project and audience again, then
 choose **Publish to Project members**. For operator guidance the button reads
 **Activate for Task briefs**. Publication grants no access. A member needs

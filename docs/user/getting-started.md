@@ -416,7 +416,8 @@ while offline. Enable this only on a device where that trade-off is acceptable.
 changing credential authority or account, or switching Station also clears the
 copies. A build change also turns saving off with the expired copies, so enable it
 again after an update. Reachability failures leave saved copies and the saving
-preference intact.
+preference intact. If the browser cannot read offline storage, Station hides
+the previously displayed copies until it can read them again.
 
 A browser reload while the Station route is unavailable shows a separate, read-only reader with a **Read-only
 copy saved** timestamp. If you lose connectivity in an already open workspace,
