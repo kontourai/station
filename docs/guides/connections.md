@@ -1309,7 +1309,7 @@ The aside shows **Details**, including **Used by**, and what happens when an acc
 **Details** shows **Default for** when something starts on the engine: **New chats** when
 the Station's default for new chats runs on it, then each Project whose default Agent (set in
 the Project's settings) runs on it, for example "New chats · Acme Web". Archived Projects are
-not listed. **About**, **Advanced**, **Allowance history**, its **View observations**, **What the
+not listed. **About**, **Advanced**, **Allowance history**, its **View observations**, **What the installer printed** and
 the recovery details open and close with one toggle. A broken program path opens
 **Advanced** by default. **Details** names the computer the
 sign-in is on by its own name; with no name it says "this computer" only on that computer itself. An engine that
