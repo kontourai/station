@@ -259,8 +259,9 @@ _Avoid_: raw route push for project layout navigation
   run by the stack while its Chat page is on screen. Neither owns the pane
   renderers or their state.
 - In a layout stack, File Tree opens File Preview through the Workspace Pane
-  host. A direct Files route keeps its layout identity and opens the same
-  kind of related preview as docked Files, one per Project until kept.
+  host. A direct Files route keeps its layout identity and reuses a
+  preview for that pane route. Docked Files reuses a preview for its
+  Project. Up returns to the original tree in either case.
   The Project picker can open docked Files when no Coding layout exists.
   A missing workspace leads to Project settings. Preview state is separately bounded and keyed by opaque
   `stateKey`; corrupt and unreferenced interrupted state records are reclaimed
