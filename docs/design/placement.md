@@ -762,15 +762,19 @@ and records its canonical pane path. On a phone, Up closes the preview over
 that route without opening a second tree in the dock. In a layout stack the
 host owns the preview and restores the row when the tree remounts.
 
-A project switch re-binds a mounted pane
-through the host's authority fingerprint (the instance's `boundContext` is
-part of it). With no active project the placed pane keeps its tab and its
-record and the region shows "Choose a project for this dock"; while that
-project read is still in flight the region shows the pane's loading skeleton
-instead, and the mount-time reconcile is deferred rather than run on a pane
-set derived from it (a region whose selected pane the dock already supplies
-still mounts its host on the pending-time document, and the deferred
-reconcile restores the full set once the read settles). The "+" was not
+Switching Projects rebinds a mounted pane through the host's authority
+fingerprint, which includes the instance's `boundContext`. While the Project
+loads, the dock shows a skeleton for a pane that needs it. A selected pane
+that is already available can mount immediately. The host waits to reconcile
+an incomplete set of panes until the Project read settles.
+
+With no active Project, the pane keeps its tab and says “Choose a project for
+this dock”. Open a Project to supply the binding. If a saved preview belongs
+to another Project or its state is missing, reopen it from its Project or
+chat. **Remove this pane** remains available even when there is only one
+pane. A renderer that fails to load also offers **Retry**.
+
+The "+" was not
 offered without a project (until #2154, whose chooser lists a projectless
 dock's coding rows disabled with the reason). The "+" lives in the region bar's actions
 cluster beside maximize, outside the mobile layout, and renders for a one-pane region;

@@ -336,113 +336,33 @@ const loadRegionPluginPane = () =>
     default: module.RegionPluginPane,
   }));
 
-/**
- * What a region shows for a selected pane its dock cannot supply (#2047 D6:
- * a coding pane while the dock has no project). The tab and the record keep
- * the surface; only the rendering waits. Same scroll container as every
- * non-Chat dock pane (`ActivityDockPane`).
- */
-function RegionPaneNeedsProject({ title }: { title: string }) {
-  return (
-    <div className="dock-slot__body">
-      <Empty
-        variant="compact"
-        label="Choose a project for this dock"
-        description={`${title} shows the dock’s active project. Pick one from Chat’s project switcher and it will render here.`}
-      />
-    </div>
-  );
-}
-
-/**
- * What a region shows for a selected pane its dock HAS a project for and
- * still cannot supply (#2049). Only an instance-keyed pane reaches this: a
- * file preview whose persisted state names another project or is no longer
- * stored. The tab and the record keep it, because the user put it there and
- * closing a tab is the user's act — but the placeholder must not repeat the
- * "choose a project" instruction, which for this case would name a remedy
- * that does nothing.
- *
- * For the same reason it does not say "close the tab": the case this is
- * pinned on is a LONE preview in its region, and the strip offers a close
- * only for a region holding more than one pane (`onCloseTab` below,
- * `tabs.length > 1`), so the instruction would name a control that is not on
- * screen. What the user can always do is ask the conversation for the file
- * again — which mints a preview against the project that conversation
- * belongs to, and renders. "Saved state" is this code's word for it; the
- * user's is which project it was opened for and which file it showed.
- */
+// A lone pane has no tab close control. Keep a way to remove it when
+// its saved reference is unavailable or its renderer fails to load.
 function RegionPaneUnavailable({
-  title,
-  onRemove,
-}: {
-  title: string;
-  onRemove: () => void;
-}) {
-  return (
-    <div className="dock-slot__body">
-      <Empty
-        variant="compact"
-        label={`${title} is not available in this dock`}
-        description="It belongs to another Project or is no longer known. Reopen it from the chat that linked it."
-        action={<RemoveRegionPaneButton onRemove={onRemove} />}
-      />
-    </div>
-  );
-}
-
-/**
- * #90 D9 (live verify): a pane that can never render in this dock must
- * still be removable. A LONE pane has no tab strip and so no tab close
- * (`tabs.length > 1`), and the record keeps it across reloads — without this
- * a broken pane is a permanent tenant of the region. Removing it is the
- * model's `removePane`, the same act as a tab's close.
- */
-function RemoveRegionPaneButton({ onRemove }: { onRemove: () => void }) {
-  return <Button onClick={onRemove}>Remove this pane</Button>;
-}
-
-/**
- * A built-in pane whose code failed to load or threw while rendering: the
- * boundary's retry, plus the same removal, so one broken pane cannot hold
- * its region across reloads.
- */
-function RegionPaneFailed({
+  label,
+  description,
   onRetry,
   onRemove,
 }: {
-  onRetry: () => void;
+  label: string;
+  description?: string;
+  onRetry?: () => void;
   onRemove: () => void;
 }) {
   return (
     <div className="dock-slot__body">
       <Empty
         variant="compact"
-        label="This pane could not be shown"
-        description="Try again, or remove it from this region."
+        label={label}
+        description={description}
         action={
           <>
-            <Button onClick={onRetry}>Retry</Button>
-            <RemoveRegionPaneButton onRemove={onRemove} />
+            {onRetry && <Button onClick={onRetry}>Retry</Button>}
+            <Button onClick={onRemove}>Remove this pane</Button>
           </>
         }
       />
     </div>
-  );
-}
-
-/**
- * A pane's unsaved-changes guards belong to its surface
- * (`UnsavedGuardOwnerContext`): leaving that one pane — a phone layer's Back
- * or "‹ Chat" — asks only them.
- */
-function ownedByPane(instance: WorkspacePaneInstance, pane: ReactNode) {
-  return (
-    <UnsavedGuardOwnerContext.Provider
-      value={regionSurfaceOfPane(instance) ?? String(instance.instanceId)}
-    >
-      {pane}
-    </UnsavedGuardOwnerContext.Provider>
   );
 }
 
@@ -535,11 +455,14 @@ export function RegionPaneHost({
     () =>
       (regionPanes ?? ['chat']).flatMap((surfaceId) => {
         const pane = regionSurfacePane(surfaceId);
-        return pane ? [[surfaceId, pane] as const] : [];
+        return pane ? [pane] : [];
       }),
     [regionPanes],
   );
-  const panes = useMemo(() => paneEntries.map(([id]) => id), [paneEntries]);
+  const panes = useMemo(
+    () => paneEntries.map((pane) => pane.surfaceId),
+    [paneEntries],
+  );
   const selectedIndex = Math.max(0, panes.indexOf(region?.occupant ?? ''));
   const selected = panes[selectedIndex];
   const documentId = regionPaneHostDocumentId(regionId);
@@ -555,15 +478,12 @@ export function RegionPaneHost({
     [projectId, projectSlug],
   );
   const document = useMemo(
-    () =>
-      panes.length
-        ? createRegionPaneHostDocument(documentId, panes, selected, context)
-        : null,
+    () => createRegionPaneHostDocument(documentId, panes, selected, context),
     [context, documentId, panes, selected],
   );
   // When a Project binding is missing, the document falls back to a
   // different pane. Keep the selected tab and show its placeholder.
-  const selectedInstanceId = paneEntries[selectedIndex]?.[1].instanceId;
+  const selectedInstanceId = paneEntries[selectedIndex]?.instanceId;
   // Before the inner host's first read of the region key (its controller
   // hydrates in its own state initialiser), so the adopted or reconciled
   // document is what it finds. Once per mount: a region host mounts when its
@@ -632,19 +552,19 @@ export function RegionPaneHost({
   // The region bar's tabs, from the same `panes` the document derives from.
   const tabs = useMemo<RegionChromeTab[]>(
     () =>
-      paneEntries.map(([surfaceId, pane]) => ({
+      paneEntries.map(({ surfaceId, instanceId, title, tooltip }) => ({
         surfaceId,
-        instanceId: pane.instanceId,
+        instanceId,
         // The pane's own name where it derives one from its identity (a
         // pull request's number, a file's name, #2049; a Layout's name
         // once its list resolves, #2157), else the surface's registered or
         // prefix-described title.
         title:
-          pane.title ??
+          title ??
           layoutTitles.get(surfaceId) ??
           resolveRegionSurface(surfaceId)?.title ??
           surfaceId,
-        ...(pane.tooltip ? { tooltip: pane.tooltip } : {}),
+        tooltip,
       })),
     [layoutTitles, paneEntries],
   );
@@ -662,7 +582,7 @@ export function RegionPaneHost({
     [model, regionId],
   );
   // A close unmounts the pane, so the pane's OWN unsaved-changes guards are
-  // asked first (scoped by `UnsavedGuardOwnerContext`, `ownedByPane`): Cancel
+  // asked first (scoped by `UnsavedGuardOwnerContext`): Cancel
   // leaves the arrangement, the selection, the relation and the pane's state
   // exactly as they were. A related pane's state, fence and relation go with
   // it; nothing else can read them once it is gone. The answer can arrive
@@ -670,7 +590,7 @@ export function RegionPaneHost({
   // own region): only a pane this region still held is closed, and only a
   // closed pane's state is forgotten — a moved pane keeps everything.
   const closePane = useCallback(
-    (surfaceId: string, forgetState: boolean) => {
+    (surfaceId: string, forgetState = false) => {
       if (!regionId || !model) return;
       navigationStore.runNavigationGuards(
         () => {
@@ -685,16 +605,6 @@ export function RegionPaneHost({
       );
     },
     [model, regionId, relations],
-  );
-  const closeTab = useCallback(
-    (surfaceId: string) => closePane(surfaceId, false),
-    [closePane],
-  );
-  // "Remove this pane" (#90 D9): the tab's close, plus the per-device state
-  // the pane rendered from, which nothing can read once it is gone.
-  const removePane = useCallback(
-    (surfaceId: string) => closePane(surfaceId, true),
-    [closePane],
   );
   const reorderTab = useCallback(
     (surfaceId: string, toIndex: number) => {
@@ -788,7 +698,7 @@ export function RegionPaneHost({
             selectedSurfaceId={selected}
             onSelectTab={selectTab}
             onCloseTab={
-              regionId && model && tabs.length > 1 ? closeTab : undefined
+              regionId && model && tabs.length > 1 ? closePane : undefined
             }
             onReorderTab={reorderTab}
             onMoveTab={regionId && model ? moveTab : undefined}
@@ -860,18 +770,17 @@ export function RegionPaneHost({
                   : undefined
               }
               renderPane={(instance) => {
-                switch (regionSurfaceOfPane(instance)) {
-                  case 'chat':
-                    return ownedByPane(
-                      instance,
-                      renderChatPane(instance, onRequestAuth, shellChrome),
-                    );
-                  default:
-                    return ownedByPane(
-                      instance,
+                // The same surface owns both the unsaved guard and removal.
+                const surfaceId = regionSurfaceOfPane(instance);
+                const owner = surfaceId ?? instance.instanceId;
+                return (
+                  <UnsavedGuardOwnerContext.Provider value={owner}>
+                    {surfaceId === 'chat' ? (
+                      renderChatPane(instance, onRequestAuth, shellChrome)
+                    ) : (
                       <LazyBoundary
                         load={
-                          String(instance.instanceId).startsWith('plugin-pane:')
+                          instance.instanceId.startsWith('plugin-pane:')
                             ? loadRegionPluginPane
                             : loadRegionBuiltinPane
                         }
@@ -880,21 +789,16 @@ export function RegionPaneHost({
                           <SkeletonBlock count={3} label="Loading pane" />
                         }
                         unavailable={(onRetry) => (
-                          <RegionPaneFailed
+                          <RegionPaneUnavailable
+                            label="This pane could not be shown"
                             onRetry={onRetry}
-                            onRemove={() =>
-                              removePane(
-                                // An occurrence no surface claims is still
-                                // placed under its own instance id.
-                                regionSurfaceOfPane(instance) ??
-                                  String(instance.instanceId),
-                              )
-                            }
+                            onRemove={() => closePane(owner, true)}
                           />
                         )}
-                      />,
-                    );
-                }
+                      />
+                    )}
+                  </UnsavedGuardOwnerContext.Provider>
+                );
               }}
             />
           ) : projectPending ? (
@@ -906,11 +810,18 @@ export function RegionPaneHost({
             </div>
           ) : selected !== undefined ? (
             projectId === null ? (
-              <RegionPaneNeedsProject title={selectedTitle} />
+              <div className="dock-slot__body">
+                <Empty
+                  variant="compact"
+                  label="Choose a project for this dock"
+                  description={`Open a Project to use ${selectedTitle}.`}
+                />
+              </div>
             ) : (
               <RegionPaneUnavailable
-                title={selectedTitle}
-                onRemove={() => removePane(selected)}
+                label={`${selectedTitle} is not available in this dock`}
+                description="It belongs to another Project or is no longer saved. Reopen it from its Project or chat."
+                onRemove={() => closePane(selected, true)}
               />
             )
           ) : null}

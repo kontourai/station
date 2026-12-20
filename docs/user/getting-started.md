@@ -168,7 +168,8 @@ for tool selection and approval details.
 
 To browse a Project folder in Chats, open the Project’s **Files** tab and
 choose **Browse files**. To open the Files pane from the Project instead,
-choose **Add a pane**, then **Files**. If the folder is missing, choose **Select
+choose **Add a pane**, then **Files**. If the row says **In rail**, select it
+to show the existing pane. If the folder is missing, choose **Select
 workspace** and set **Working Directory** in Project settings. Select a file
 to preview it. If the preview replaces the tree, choose **Up to Files** to
 return to the selected file. On a phone, **Back** leaves the docked file
