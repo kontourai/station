@@ -92,7 +92,13 @@ reasoning, phases, and verification plan.
   loopback, and a capability readable by agent-controlled processes is not
   proof of the backend's identity. The control token lives in the Station
   home, which agents running as the same user can read. How Desktop verifies
-  its backend must be settled before Desktop adopts the service.
+  its backend must be settled before Desktop adopts the service. The
+  [local host trust design](../design/local-host-trust.md) answers it: the
+  desktop app reaches a local Station only through a TLS listener whose
+  certificate chains to an identity key in the owner-only Station home. That
+  is built behind the `pinned-local-host` preview for a service that was
+  already running (#6683, #6689). Desktop running its own Station as a
+  background service (#6021, #6022) is still open.
 - Accepted gaps on Windows, tracked for phase 4: Node cannot verify which
   process serves a named pipe, so a client cannot confirm the pipe belongs
   to the supervisor before sending its token. Node also cannot set an ACL

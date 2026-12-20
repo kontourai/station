@@ -29,6 +29,7 @@ const feeds: Plugin = {
       'MonitoringSidebar',
       'SessionDiagnostics',
       'ToolLatencyPanel',
+      'DelegatedRuns',
       'UsageRollupPanel',
       'UsageViews',
       'StationUsagePanel',

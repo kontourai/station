@@ -652,8 +652,8 @@ forwards only the saved peer credential, refuses redirects, withholds results
 after authority or credential rotation, and publishes no remote cookies.
 
 The normal dock uses [ConversationBody](../../src-ui/src/components/conversation/ConversationBody.tsx)
-for host, direct and relayed chats. One header says `Via <Station>`; message rows
-do not repeat that attribution. The modal leases the selected connection until
+for host, direct and relayed chats. A monitor icon and name identify the paired
+Station in the header. Message rows omit that repeated attribution. The modal leases the selected connection until
 the new tab takes ownership. Its versioned binding pins Station, principal and
 route lineage; pairing a direct route later cannot silently switch an existing
 relay chat's owner. New chats prefer a verified direct connection.

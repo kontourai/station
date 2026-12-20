@@ -13,6 +13,7 @@ import {
 } from '../../lib/cost-formatting';
 import { formatDuration } from '../../utils/relativeTime';
 import { Button } from '../Button';
+import { StationRunLabel } from '../StationRunLabel';
 import { describeReadFailure } from '../state';
 import './ThreadUsageBreakdown.css';
 
@@ -97,7 +98,7 @@ function nodeLabel(node: ThreadUsageNode): string {
   if (node.depth === 0) return 'This conversation (own turns)';
   const kind =
     node.kind === 'station-delegate'
-      ? node.location === 'paired-station'
+      ? node.location === 'paired-station' && !node.stationName
         ? 'Delegated task on a paired Station'
         : 'Delegated task'
       : 'Subagent';
@@ -128,6 +129,9 @@ function BreakdownRow({
     >
       <div className="thread-usage-breakdown__row-head">
         <span className="thread-usage-breakdown__label">{nodeLabel(node)}</span>
+        {node.location === 'paired-station' && node.stationName && (
+          <StationRunLabel label={node.stationName} />
+        )}
         {node.kindLabel && (
           <span className="thread-usage-breakdown__kind">{node.kindLabel}</span>
         )}

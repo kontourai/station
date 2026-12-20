@@ -4,12 +4,19 @@ import type {
   ReviewPendingAttentionItem,
 } from '@kontourai/station-contracts/attention';
 import { activityDeepLink } from '@kontourai/station-contracts/surface-deep-link';
+import { sessionReadAuthorityFromRequest } from '@kontourai/station-contracts/tenancy';
 import { afterEach, expect, test } from 'vitest';
+import { z } from 'zod/v3';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import { createNotificationRoutes } from '../../../routes/operations/notifications.js';
+import { createLogger } from '../../../utils/logger.js';
+import { FeaturePreviewRegistry } from '../../feature-previews/feature-preview-registry.js';
+import { NotificationService } from '../../notifications/notification-service.js';
 import { EventBus } from '../../orchestration/event-bus.js';
 import { EventStore } from '../../orchestration/event-store.js';
 import { OrchestrationService } from '../../orchestration/orchestration-service.js';
 import { createManualSessionTransitionEvent } from '../../orchestration/session-lifecycle-service.js';
+import { wireTurnCompletionNotifications } from '../../orchestration/turn-completion-notifications.js';
 import { AttentionProjectionService } from '../attention-projection.js';
 
 /**
@@ -43,10 +50,11 @@ function fixture() {
   // Answerability needs the record's provider registered, as it is in
   // production (Station's own agent adapter); nothing here executes it.
   const registered = new Set(['station-agent', 'claude']);
+  const bus = new EventBus();
   const service = new OrchestrationService({
     eventStore: store,
     adoptionLedger: store.createAdoptionLedger(),
-    eventBus: new EventBus(),
+    eventBus: bus,
     adapterRegistry: {
       register() {},
       get: (provider: string) =>
@@ -61,7 +69,7 @@ function fixture() {
     service,
     { getRunConsole: async () => ({ gates: [] }) } as never,
   );
-  return { service, projection };
+  return { service, projection, home, store, bus };
 }
 
 test('a peer-hosted needs_input item names its paired Station and links to Activity', async () => {
@@ -176,4 +184,127 @@ test('a local needs_input item carries no environment and keeps its chat link (c
   expect(item).not.toHaveProperty('environmentKind');
   expect(item).not.toHaveProperty('environmentName');
   expect(item?.openHref).toBe(`/projects/campfit?chat=${threadId}&dock=open`);
+});
+
+test('peer finishes notify only readers of the sending Station’s receipt, once, with Fleet enabled', async () => {
+  const { service, home, store, bus } = fixture();
+  const logger = createLogger({ name: 'peer-finish', level: 'error' });
+  const previews = new FeaturePreviewRegistry(home, logger);
+  const notifications = new NotificationService(bus, home, 999_999);
+  await notifications.start();
+  cleanups.push(() => notifications.shutdown());
+  cleanups.push(
+    wireTurnCompletionNotifications(bus, service, notifications, logger, {
+      peerTasks: { store, preview: previews.stationFleet },
+    }),
+  );
+  const api = createNotificationRoutes(notifications, {
+    readAuthorityForRequest: (request) =>
+      sessionReadAuthorityFromRequest(
+        request.headers.get('user')!,
+        undefined,
+        undefined,
+      ),
+    canReadSession: (id, scope) => service.canUserReadSession(id, scope),
+  });
+  const inbox = async (user: string) => {
+    const response = await api.request('/?inbox=1', { headers: { user } });
+    expect(response.status).toBe(200);
+    return z.object({ data: z.array(z.unknown()) }).parse(await response.json())
+      .data;
+  };
+  const start = (taskId: string, parentConversationId?: string) => {
+    const threadId = service.recordPeerDelegationActivityDispatch({
+      taskId,
+      conversationId: taskId,
+      prompt: 'Verify the release',
+      userId: 'owner',
+      projectSlug: 'collision',
+      environment: { id: 'peer', name: 'Workshop', kind: 'peer' },
+      target: { kind: 'agent', id: 'codex' },
+      parentConversationId,
+    });
+    return {
+      threadId,
+      observe: (status: 'running' | 'completed' | 'failed' | 'canceled') =>
+        service.recordPeerDelegationActivityOutcome({
+          taskId,
+          environmentId: 'peer',
+          status,
+        }),
+    };
+  };
+  const old = start('old');
+  old.observe('completed');
+  await notifications.drainAsyncDispatch();
+  expect(await inbox('owner')).toEqual([]);
+  await previews.setEnabled('station-fleet-dashboard', true);
+  old.observe('completed');
+  start('subtask', 'parent').observe('completed');
+  const run = start('remote-conversation');
+  run.observe('running');
+  await notifications.drainAsyncDispatch();
+  expect(await inbox('owner')).toEqual([]);
+  run.observe('completed');
+  run.observe('completed');
+  await notifications.drainAsyncDispatch();
+  expect(await inbox('other')).toEqual([]);
+  const receipts = await inbox('owner');
+  expect(receipts).toMatchObject([
+    {
+      category: 'turn-completed',
+      title: 'Remote task',
+      body: 'Finished on Workshop.',
+      metadata: {
+        chatTitle: 'Verify the release',
+        threadId: run.threadId,
+        environmentName: 'Workshop',
+        envelope: {
+          audience: { kind: 'session-readers', sessionId: run.threadId },
+          target: {
+            kind: 'path',
+            path: activityDeepLink({ sessionId: run.threadId }),
+          },
+        },
+      },
+    },
+  ]);
+  expect(receipts[0]).not.toHaveProperty('metadata.projectSlug');
+  start('stopped').observe('canceled');
+  start('failure').observe('failed');
+  await notifications.drainAsyncDispatch();
+  expect(await inbox('owner')).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ category: 'turn-stopped' }),
+      expect.objectContaining({ category: 'turn-failed' }),
+    ]),
+  );
+});
+
+test('failed peer work opens the task result and never identifies the local receipt as the engine', async () => {
+  const { service, projection } = fixture();
+  const threadId = service.recordPeerDelegationActivityDispatch({
+    taskId: 'task:peer-failed',
+    conversationId: 'task:peer-failed',
+    prompt: 'Build',
+    userId: 'default',
+    projectSlug: 'campfit',
+    environment: { id: 'peer', name: 'Workshop', kind: 'peer' },
+    target: { kind: 'agent', id: 'codex' },
+  });
+  service.recordPeerDelegationActivityOutcome({
+    taskId: 'task:peer-failed',
+    environmentId: 'peer',
+    status: 'failed',
+  });
+  const { items } = await projection.list();
+  expect(items).toMatchObject([
+    {
+      kind: 'session-failed',
+      environmentKind: 'peer',
+      environmentName: 'Workshop',
+      openHref: activityDeepLink({ sessionId: threadId }),
+    },
+  ]);
+  expect(items[0]).not.toHaveProperty('engine');
 });

@@ -124,6 +124,8 @@ export interface ThreadUsageNode {
   depth: number;
   /** A delegate running on a paired Station keeps its usage there. */
   location?: 'local' | 'paired-station';
+  /** Display name recorded at dispatch, never a routing identity. */
+  stationName?: string;
   /** This node's own figures. Absent when nothing was reported. */
   own?: ThreadUsageFigures;
   /** How `own` relates to the parent. Absent on the root. */

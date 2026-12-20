@@ -51,7 +51,7 @@ component/policy results do not qualify that browser lane or native shells.
 
 A chat on a paired Station uses the same conversation, messages, composer,
 approval controls, delivery feedback, and live events as a chat on this Station.
-Its header says `Via <Station name>`. Route details belong in connection
+Its header shows a monitor icon and the Station name. Route details belong in connection
 details. Differences in access appear at the affected control, with a short
 reason. They do not select a different conversation component.
 
@@ -633,7 +633,7 @@ The implementation updates these owners in the same PR as the behavior they desc
   [API reference](../reference/api.md): document direct versus server peer grants,
   scoped request selectors, capability negotiation and relay failures.
 - [Getting started](../user/getting-started.md) and
-  [Settings](../user/settings.md): explain choosing a Station, the Via label,
+  [Settings](../user/settings.md): explain choosing a Station, the Station label,
   receiver Project selection, direct-only controls and preview-off retention in
   product language. Add this design to the owning documentation map.
 - [UI instructions](../../src-ui/AGENTS.md) and
