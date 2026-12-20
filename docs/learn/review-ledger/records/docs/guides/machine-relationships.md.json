@@ -176,7 +176,13 @@
 
     "src-ui/src/views/connections-hub/ComputersPage.tsx",
 
-    "tests/ssh-environments-ui.spec.ts"
+    "tests/ssh-environments-ui.spec.ts",
+
+    "src-server/security/remote-station-read-authority.ts",
+
+    "src-ui/src/views/connections-hub/computer-rows.ts",
+
+    "tests/paired-device-presentation.spec.ts"
   ],
 
   "checks": [
