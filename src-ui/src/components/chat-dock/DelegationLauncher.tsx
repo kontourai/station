@@ -210,19 +210,6 @@ export function DelegationLauncher({
     project?.defaultEnvironment?.kind === 'saved'
       ? project.defaultEnvironment.id
       : 'current';
-  const defaultEnvironmentExists =
-    configuredEnvironmentId === 'current' ||
-    environments?.some(
-      (environment) =>
-        environment.profile.environmentId === configuredEnvironmentId,
-    ) ||
-    peerStations.some((peer) => peer.environmentId === configuredEnvironmentId);
-  const danglingDefaultEnvironment = Boolean(
-    environmentsLoaded &&
-      peerCredentialsQuery.isSuccess &&
-      configuredEnvironmentId !== 'current' &&
-      !defaultEnvironmentExists,
-  );
   const mutation = useDelegateOrchestrationTaskMutation(apiBase);
 
   // Null follows the Project default; an explicit choice survives inventory
@@ -494,6 +481,12 @@ export function DelegationLauncher({
     : null;
   const missingDestination =
     environmentId !== 'current' && !selectedEnvironment && !selectedPeer;
+  const danglingDefaultEnvironment =
+    missingDestination &&
+    environmentId === configuredEnvironmentId &&
+    environmentsLoaded &&
+    peerCredentialsQuery.isSuccess &&
+    !ambiguousSsh.has(environmentId);
   const environmentUnavailable = Boolean(
     projectDefaultsUnavailable ||
       missingDestination ||
@@ -1007,13 +1000,11 @@ export function DelegationLauncher({
                     }}
                   >
                     <option value="current">This Station</option>
-                    {environmentId !== 'current' &&
-                      !selectedEnvironment &&
-                      !selectedPeer && (
-                        <option value={environmentId}>
-                          {environmentId} — saved environment
-                        </option>
-                      )}
+                    {missingDestination && (
+                      <option value={environmentId}>
+                        {environmentId} — saved environment
+                      </option>
+                    )}
                     {(environmentsLoaded ? (environments ?? []) : [])
                       .filter(
                         (environment) =>

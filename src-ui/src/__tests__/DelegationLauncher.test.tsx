@@ -608,6 +608,29 @@ describe('DelegationLauncher', () => {
     );
   });
 
+  test('clears the missing default warning when the user chooses a different Station', () => {
+    projectDefaultEnvironment = { kind: 'saved', id: 'deleted-environment' };
+    peerCredentials = [];
+    render(
+      <DelegationLauncher
+        isOpen
+        apiBase="http://station.test"
+        projectSlug="station"
+        initialPrompt="Keep this draft"
+        onClose={vi.fn()}
+        onDelegated={vi.fn()}
+      />,
+    );
+    const warning = /Your saved Station is still selected but unavailable/;
+    expect(screen.getByText(warning)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Change routing' }));
+    const station = screen.getByLabelText('Station');
+    fireEvent.change(station, { target: { value: 'current' } });
+    expect(station).toHaveProperty('value', 'current');
+    expect(screen.queryByText(warning)).toBeNull();
+    expect(mutateAsync).not.toHaveBeenCalled();
+  });
+
   test('keeps the configured remote while inventory loads', async () => {
     projectDefaultEnvironment = { kind: 'saved', id: 'env-media' };
     environmentsLoading = true;
