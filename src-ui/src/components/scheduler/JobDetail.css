@@ -46,7 +46,6 @@
 }
 
 .schedule__detail-logs-wrap {
-  container-type: inline-size;
   padding: var(--k-space-2) var(--k-space-3);
   overflow-x: auto;
 }
@@ -83,37 +82,35 @@
 
 /* Keep the column headers for assistive technology. As in Settings Overview,
    narrow rows label their values in place so Output never covers another cell. */
-@container (max-width: 32rem) {
-  .schedule__logs,
-  .schedule__logs tbody {
-    display: block;
-  }
-  .schedule__logs thead {
-    position: absolute;
-    inline-size: 1px;
-    block-size: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-  .schedule__logs tbody tr {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    padding-block: var(--k-space-1);
-  }
-  .schedule__logs td {
-    overflow-wrap: anywhere;
-  }
-  .schedule__logs td:first-child {
-    flex: 1 1 50%;
-  }
-  .schedule__log-status {
-    flex: 1 0 50%;
-    text-align: end;
-  }
-  .schedule__log-label {
-    display: block;
-    color: var(--k-text-muted);
-  }
+.schedule__logs[data-mobile],
+.schedule__logs[data-mobile] tbody {
+  display: block;
+}
+.schedule__logs[data-mobile] thead {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.schedule__logs[data-mobile] tbody tr {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  padding-block: var(--k-space-1);
+}
+.schedule__logs[data-mobile] td {
+  overflow-wrap: anywhere;
+}
+.schedule__logs[data-mobile] td:first-child {
+  flex: 1 1 50%;
+}
+.schedule__logs[data-mobile] .schedule__log-status {
+  flex: 1 0 50%;
+  text-align: end;
+}
+.schedule__logs[data-mobile] .schedule__log-label {
+  display: block;
+  color: var(--k-text-muted);
 }

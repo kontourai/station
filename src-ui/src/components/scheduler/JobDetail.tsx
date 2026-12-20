@@ -1,6 +1,7 @@
 import type { RunStatus, RunSummary } from '@kontourai/station-contracts/runs';
 import { Fragment, useMemo, useRef } from 'react';
 import { useNavigation } from '../../contexts/NavigationContext';
+import { useIsMobile } from '../../hooks/useIsMobile';
 import {
   useResolveIndeterminateJobMonitor,
   useRestartJobMonitor,
@@ -118,6 +119,7 @@ export function JobDetail({
   linkArrival?: number;
 }) {
   const { navigate } = useNavigation();
+  const mobile = useIsMobile();
   const runsQuery = useRunsQuery();
   const { data: runs = [] } = runsQuery;
   const historyFailure = useRetainedReadFailure(runsQuery, { held: true });
@@ -307,7 +309,7 @@ export function JobDetail({
     <div className="schedule__detail-logs-wrap">
       {monitorDetail}
       {notice}
-      <table className="schedule__logs">
+      <table className="schedule__logs" data-mobile={mobile || undefined}>
         <thead>
           <tr>
             <th>Started at</th>
