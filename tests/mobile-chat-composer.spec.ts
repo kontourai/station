@@ -2686,9 +2686,9 @@ test('switching chats before autosave keeps both messages after reload', async (
   await page.goto('/?dock=open&maximize=true&chat=conv-running');
   const switcher = page.getByRole('button', { name: 'Chats', exact: true });
   const menu = page.getByRole('region', { name: 'Chats', exact: true });
-  const textarea = page.locator('#chat-dock textarea:visible');
-  await expect(textarea).toBeEditable();
-  await closeRunSetup(page);
+  const textarea = page.getByRole('textbox', { name: 'Message', exact: true });
+  await textarea.click();
+  await expect(textarea).toBeFocused();
   // Hold the automatic save timer across both edits, regardless of host load.
   await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 250);
   await textarea.fill('First draft before switching');
