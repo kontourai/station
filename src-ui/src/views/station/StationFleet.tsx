@@ -49,6 +49,7 @@ import { useOpenBrowserSessionInRegion } from '../../contexts/useOpenInRegion';
 import { useThisStationName } from '../../hooks/useActiveStationName';
 import { useCoarseNow } from '../../hooks/useCoarseNow';
 import { STATION_READINESS_WATCH_MS } from '../../hooks/useExecutionStationCatalog';
+import { remoteInventoryBlocked } from '../../lib/queryDefaults';
 import {
   checkServerHealth,
   probeServerConnection,
@@ -703,7 +704,6 @@ export default function StationFleet() {
   const {
     peers,
     forbidden: peersForbidden,
-    operator: isOperator,
     canEnroll,
     canRead,
   } = useStationPeers(STATION_READINESS_WATCH_MS);
@@ -720,15 +720,18 @@ export default function StationFleet() {
         : 'offline';
   const peerReadFailed = canRead && peers.isError && !peersForbidden;
   const ssh = useSshEnvironmentsQuery(TELEMETRY);
+  const readRemote =
+    health === 'connected' &&
+    !!observation &&
+    !remoteInventoryBlocked(observation);
   const remote = useRemoteSessionsQuery({
     ...TELEMETRY,
-    enabled: health === 'connected' && isOperator,
+    enabled: readRemote,
   });
   const remoteSessions = new Map(
-    fresh(remote)?.environments.map(({ environmentId, sessions }) => [
-      environmentId,
-      sessions,
-    ]),
+    (readRemote ? fresh(remote) : undefined)?.environments.map(
+      ({ environmentId, sessions }) => [environmentId, sessions],
+    ),
   );
   const sshById = new Map<string, SshEnvironmentView>();
   for (const view of ssh.isSuccess ? ssh.data : []) {

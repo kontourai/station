@@ -194,10 +194,16 @@ files itself. Opening a remote row shows its history read-only, labeled with
 the computer it lives on, and pages older turns on request. The composer stays
 disabled with the reason: to continue the session, open Station on that
 computer. A host without the `remoteSessionHistory` handshake flag says it
-cannot show remote sessions rather than opening an empty transcript. Only the
-Station's owner, in person, sees remote sessions: the connection's credential
-belongs to the whole Station, so other people's paired devices and agents are
-refused. A hosted Station offers neither the list nor the reader.
+cannot show remote sessions rather than opening an empty transcript.
+
+The connection's credential belongs to the whole Station. To see remote
+sessions, sign in on the host or use one of the
+[owner’s own devices](../security/remote-access-threat-model.md#owner-device-standing-2026-11-02)
+with permission to operate Tasks. An operator token alone does not prove
+ownership. Home checks access and shows the next step if the Station
+refuses the read. The chat dock and Fleet skip background session reads
+for operator tokens and devices without that permission. A hosted Station
+offers neither the list nor the reader.
 
 In **Add computer → Run work on another computer over SSH**, enter the host
 and choose **Test connection**. Station uses the server computer's OpenSSH

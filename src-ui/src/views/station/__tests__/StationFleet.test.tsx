@@ -918,6 +918,18 @@ test('Fleet shows only execution hosts, keeps unknown readings blank, and hides 
     within(runner).getByRole('button', { name: 'Connection details' }),
   );
   expect(within(runner).getByText(/Connected over SSH/)).toBeTruthy();
+  // Operator bearer and read-only Devices must not display cached owner counts.
+  expect(
+    within(runner).getByText('Active sessions').nextElementSibling?.textContent,
+  ).toBe('Not reported');
+  state.operator = false;
+  state.scopes = ['access:manage', 'orchestration:read'];
+  view.go('/station/fleet');
+  expect(
+    within(runner).getByText('Active sessions').nextElementSibling?.textContent,
+  ).toBe('Not reported');
+  state.scopes.push('orchestration:operate');
+  view.go('/station/fleet');
   expect(
     within(runner).getByRole('link', { name: '2 active sessions. Open Work' }),
   ).toBeTruthy();
