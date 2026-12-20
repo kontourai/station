@@ -297,6 +297,7 @@ export function BranchToolbar({
   const focusChipWhenRowLeaves = useRef(false);
   const onCommit = () => {
     if (isClean || !message.trim()) return;
+    if (checkout.error) checkout.reset();
     commit.mutate(
       { message: message.trim() },
       {
@@ -310,6 +311,16 @@ export function BranchToolbar({
 
   const error =
     checkout.error || commit.error || push.error || branchesQuery.error;
+
+  function errorMessage(error: Error) {
+    if (error instanceof StationHttpError) {
+      if (error.status === 409 && error.code === 'unresolved-conflicts')
+        return 'Resolve and stage the conflicting files in Git, then commit again.';
+      if (error === checkout.error && error.status === 400 && !error.code)
+        return 'Check the current branch and local changes before switching branches again.';
+    }
+    return describeStationFailure(error).body;
+  }
 
   // The commit row exists while there may be something to commit. Only a
   // resolved, clean read takes it away; a loading or errored read keeps it,
@@ -690,11 +701,7 @@ export function BranchToolbar({
 
       {error && (
         <span className="branch-toolbar__error" role="alert">
-          {error instanceof StationHttpError &&
-          error.status === 409 &&
-          error.code === 'unresolved-conflicts'
-            ? 'Resolve and stage the conflicting files in Git, then commit again.'
-            : describeStationFailure(error).body}
+          {errorMessage(error)}
         </span>
       )}
     </div>
