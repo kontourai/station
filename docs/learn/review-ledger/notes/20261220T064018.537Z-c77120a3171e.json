@@ -1,0 +1,11 @@
+{
+  "revision": "2f18e0a0924120525453291efc7d6e1a489df28c",
+
+  "notes": [
+    {"path":"docs/guides/knowledge.md","note":"Traced the upload and resume states through the SDK. The form waits for a write to settle before checking its receipt, and the preview uses the Sources disclosure style. The example’s link uses the Station theme color without changing the source or scope.","inputs":["docs/guides/knowledge.md","examples/meeting-notes/src/meeting-notes.css","src-ui/src/views/project-settings/ProjectDocumentImport.tsx","src-ui/src/views/project-settings/__tests__/ProjectDocumentImport.test.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the Project source form and mutation lifecycle. The caller still owns local validation and the recovery pointer, with receipt checks deferred during publication.","inputs":["docs/architecture/module-map.md","src-ui/src/views/project-settings/ProjectDocumentImport.tsx"]},
+
+    {"path":"docs/design/knowledge-recall-ui.md","note":"Reviewed the light-mode contrast check for the example link. It measures the rendered foreground against its own card and leaves the SDK graph and selection boundary intact.","inputs":["docs/design/knowledge-recall-ui.md","tests/meeting-notes.spec.ts"]}
+  ]
+}
