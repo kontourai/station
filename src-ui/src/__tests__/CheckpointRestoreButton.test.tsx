@@ -49,6 +49,14 @@ function mount() {
   return invalidate;
 }
 
+function holdConfirmation() {
+  let finish!: () => void;
+  confirm.mockReturnValueOnce(
+    new Promise<void>((resolve) => (finish = resolve)),
+  );
+  return finish;
+}
+
 const result = {
   previewId: 'preview-1',
   threadId: 'session-1',
@@ -145,8 +153,7 @@ test('a busy folder requires a fresh preview before another restore', async () =
   );
   const fresh = { ...result, previewId: 'preview-2' };
   preview.mockResolvedValueOnce(fresh);
-  const pending = Promise.withResolvers<{ restored: true }>();
-  confirm.mockReturnValueOnce(pending.promise);
+  const finish = holdConfirmation();
   const trigger = screen.getByRole('button', {
     name: 'Restore workspace to here…',
   });
@@ -156,7 +163,7 @@ test('a busy folder requires a fresh preview before another restore', async () =
   fireEvent.click(restore());
   expect(trigger.matches(':disabled')).toBe(true);
   expect(screen.getByRole('status').textContent).toBe('Restoring workspace…');
-  await act(async () => pending.resolve({ restored: true }));
+  await act(async () => finish());
   await waitFor(() => expect(document.activeElement).toBe(trigger));
   expect(screen.queryByRole('alertdialog')).toBeNull();
   expect(toast).toHaveBeenCalledWith('Workspace restored.');
@@ -280,10 +287,7 @@ test('closes an open preview when its session owner changes', async () => {
 });
 
 test('a late confirmation from an expired authority cannot invalidate or reopen UI', async () => {
-  let finish!: () => void;
-  confirm.mockReturnValueOnce(
-    new Promise<void>((resolve) => (finish = resolve)),
-  );
+  const finish = holdConfirmation();
   const client = new QueryClient();
   const invalidate = vi.spyOn(client, 'invalidateQueries');
   const view = render(
