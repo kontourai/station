@@ -69,15 +69,16 @@ async function run(args: string[]) {
   const stderr = vi.spyOn(console, 'error').mockImplementation(() => {});
   const stdout = vi.spyOn(console, 'log').mockImplementation(() => {});
   const { runCli, reportCliError } = await import('../cli.js');
-  let rejected = false;
+  let failure: { error: unknown } | undefined;
   try {
     await runCli([...args, API_BASE]);
   } catch (error) {
-    rejected = true;
+    failure = { error };
     reportCliError(error);
   }
   return {
-    rejected,
+    rejected: failure !== undefined,
+    error: failure?.error,
     refused: stderr.mock.calls.map((call) => call.join(' ')).join('\n'),
     printed: stdout.mock.calls.map((call) => call.join(' ')).join('\n'),
   };
@@ -117,11 +118,11 @@ describe('station tasks set-status', () => {
       projectId: 'project-alpha',
       title: 'Never started',
     });
-    const before = service.readTask(task.id)?.status;
+    const before = service.readTask(task.id);
     // The control this case depends on: the store's own rule refuses it.
-    expect(before && canTransitionTaskStatus(before, 'done')).toBe(false);
+    expect(before && canTransitionTaskStatus(before.status, 'done')).toBe(false);
 
-    const { printed, refused, rejected } = await run([
+    const { error, printed, refused, rejected } = await run([
       'tasks',
       'set-status',
       task.id,
@@ -129,9 +130,14 @@ describe('station tasks set-status', () => {
     ]);
 
     expect(rejected).toBe(true);
-    expect(refused).toContain(`Cannot transition task from ${before} to done`);
+    expect(error).toMatchObject({
+      status: 409,
+      code: 'task_status_transition_refused',
+      details: { from: 'todo', to: 'done' },
+    });
+    expect(refused).toBe("Error: This Task can't move from To do to Done.");
     expect(printed).toBe('');
-    expect(service.readTask(task.id)?.status).toBe(before);
+    expect(service.readTask(task.id)).toEqual(before);
 
     // The remedy the help names works for the same Task.
     vi.restoreAllMocks();
