@@ -62,11 +62,29 @@ type Drag = {
   pointerId: number;
   startX: number;
   startY: number;
+  revision: number;
+  zoom: number;
   pin: SpatialBoardPin;
+  preview: SpatialBoardPin;
   mode: 'move' | 'resize';
 };
-const minWidth = 152;
-const minHeight = 240;
+
+function adjustPin(
+  pin: SpatialBoardPin,
+  mode: Drag['mode'],
+  dx: number,
+  dy: number,
+): SpatialBoardPin {
+  return mode === 'move'
+    ? { ...pin, x: pin.x + dx, y: pin.y + dy }
+    : {
+        ...pin,
+        ...spatialBoardCardBounds({
+          width: pin.width + dx,
+          height: pin.height + dy,
+        }),
+      };
+}
 
 /** Local preview only. A single revisioned CAS write happens on pointer-up. */
 export function SpatialPin({
@@ -82,13 +100,12 @@ export function SpatialPin({
   const remove = useRemoveSpatialBoardPinMutation();
   const [preview, setPreview] = useState<SpatialBoardPin | null>(null);
   const [selected, setSelected] = useState(false);
-  const latestPreview = useRef<SpatialBoardPin | null>(null);
   const drag = useRef<Drag | null>(null);
   const displayed = preview ?? pin;
   const cardBounds = spatialBoardCardBounds(displayed);
   const active = selected || drag.current !== null;
-  const change = (next: SpatialBoardPin) =>
-    replace.mutate({ expectedRevision: board.revision, pin: next });
+  const change = (next: SpatialBoardPin, expectedRevision = board.revision) =>
+    replace.mutate({ expectedRevision, pin: next });
   const begin = (event: PointerEvent<HTMLElement>, mode: Drag['mode']) => {
     if (replace.isPending || remove.isPending || event.button !== 0) return;
     event.preventDefault();
@@ -97,42 +114,37 @@ export function SpatialPin({
       pointerId: event.pointerId,
       startX: event.clientX,
       startY: event.clientY,
+      revision: board.revision,
+      zoom: board.camera.zoom,
       pin,
+      preview: pin,
       mode,
     };
-    latestPreview.current = pin;
     setPreview(pin);
   };
   const movePointer = (event: PointerEvent<HTMLElement>) => {
     const active = drag.current;
     if (!active || active.pointerId !== event.pointerId) return;
-    const dx = event.clientX - active.startX;
-    const dy = event.clientY - active.startY;
-    const zoom = Math.max(Number.EPSILON, board.camera.zoom);
-    const next =
-      active.mode === 'move'
-        ? {
-            ...active.pin,
-            x: active.pin.x + dx / zoom,
-            y: active.pin.y + dy / zoom,
-          }
-        : {
-            ...active.pin,
-            width: Math.max(minWidth, active.pin.width + dx / zoom),
-            height: Math.max(minHeight, active.pin.height + dy / zoom),
-          };
-    latestPreview.current = next;
+    const dx = (event.clientX - active.startX) / active.zoom;
+    const dy = (event.clientY - active.startY) / active.zoom;
+    const next = adjustPin(active.pin, active.mode, dx, dy);
+    active.preview = next;
     setPreview(next);
   };
   const finish = (event: PointerEvent<HTMLElement>, commit: boolean) => {
     const active = drag.current;
     if (!active || active.pointerId !== event.pointerId) return;
-    const next = latestPreview.current;
+    const { pin: start, preview: next } = active;
     drag.current = null;
-    latestPreview.current = null;
     setPreview(null);
-    if (commit && next && JSON.stringify(next) !== JSON.stringify(active.pin))
-      change(next);
+    if (
+      commit &&
+      (next.x !== start.x ||
+        next.y !== start.y ||
+        next.width !== start.width ||
+        next.height !== start.height)
+    )
+      change(next, active.revision);
   };
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (
@@ -143,47 +155,15 @@ export function SpatialPin({
       return;
     event.preventDefault();
     const delta = event.shiftKey ? 20 : 10;
-    if (event.shiftKey) {
-      change({
-        ...pin,
-        width: Math.max(
-          minWidth,
-          pin.width +
-            (event.key === 'ArrowRight'
-              ? delta
-              : event.key === 'ArrowLeft'
-                ? -delta
-                : 0),
-        ),
-        height: Math.max(
-          minHeight,
-          pin.height +
-            (event.key === 'ArrowDown'
-              ? delta
-              : event.key === 'ArrowUp'
-                ? -delta
-                : 0),
-        ),
-      });
-      return;
-    }
-    change({
-      ...pin,
-      x:
-        pin.x +
-        (event.key === 'ArrowRight'
-          ? delta
-          : event.key === 'ArrowLeft'
-            ? -delta
-            : 0),
-      y:
-        pin.y +
-        (event.key === 'ArrowDown'
-          ? delta
-          : event.key === 'ArrowUp'
-            ? -delta
-            : 0),
-    });
+    const dx =
+      event.key === 'ArrowRight'
+        ? delta
+        : event.key === 'ArrowLeft'
+          ? -delta
+          : 0;
+    const dy =
+      event.key === 'ArrowDown' ? delta : event.key === 'ArrowUp' ? -delta : 0;
+    change(adjustPin(pin, event.shiftKey ? 'resize' : 'move', dx, dy));
   };
   return (
     <article

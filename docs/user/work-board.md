@@ -13,6 +13,8 @@ exact Station Project **slug** (not its UUID); a Flow run's scope is the exact
 Project ID. You can pin Projects, Tasks, Sessions, approval requests, gate or
 Flow runs, scheduled outcomes, receipts, artifacts, and Agents. Station keeps
 the typed identity you entered and never tries to repair a mismatched owner.
+You can type the next reference ID while a pin saves. When the save succeeds,
+Station clears the ID field only if it still contains the submitted text.
 
 Each card keeps its linked title separate from its **Drag** handle, so opening
 work never starts a move. Drag that handle to move a pin, and use the small
@@ -24,7 +26,10 @@ choose **Open canvas**; this avoids duplicate canvas controls in the compact
 focus path.
 
 Use the zoom controls to zoom in or out, or **Reset** to restore the default
-camera. Drag an empty part of the canvas to pan. Motion is not animated when
+camera. Drag an empty part of the canvas to pan. Moving a pin, resizing it or
+panning saves once on release, using the Board revision from the start of the
+drag. If the Board changed during the drag, review the refreshed Board and
+repeat the move if you still want it. Motion is not animated when
 your system requests reduced motion.
 
 ## Name, clean up, and restore

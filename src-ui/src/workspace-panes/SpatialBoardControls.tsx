@@ -216,7 +216,7 @@ export function AddPinForm({
     };
     create.mutate(
       { expectedRevision: board.revision, pin },
-      { onSuccess: () => setId('') },
+      { onSuccess: () => setId((current) => (current === id ? '' : current)) },
     );
   };
   return (

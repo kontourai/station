@@ -1,7 +1,7 @@
 /** @vitest-environment jsdom */
 
 import { createWorkspaceSpatialBoardPaneInstance } from '@kontourai/station-contracts/workspace-spatial-board';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 const replace = vi.fn();
@@ -278,7 +278,7 @@ describe('SpatialBoardWorkspacePane', () => {
     });
   });
 
-  test('pins exact user-entered Session identity', () => {
+  test('pins the exact Session and preserves the next ID typed while saving', () => {
     const instance = createWorkspaceSpatialBoardPaneInstance('project-a');
     if (!instance) throw new Error('expected board instance');
     render(
@@ -301,8 +301,12 @@ describe('SpatialBoardWorkspacePane', () => {
           reference: { kind: 'session', id: 'session-new' },
         }),
       },
-      expect.objectContaining({ onSuccess: expect.any(Function) }),
+      expect.anything(),
     );
+    const field = screen.getByLabelText('Exact reference ID');
+    fireEvent.change(field, { target: { value: 'session-next' } });
+    act(() => create.mock.calls[0][1].onSuccess());
+    expect(field).toHaveProperty('value', 'session-next');
   });
 
   test('pins a Task only with its exact canonical Project slug', () => {
@@ -470,6 +474,44 @@ describe('SpatialBoardWorkspacePane', () => {
       pin: expect.objectContaining({ id: 'pin-task', x: 30, y: 50 }),
     });
   });
+
+  test.each(['move', 'resize', 'pan'])(
+    'a refresh during a %s keeps the gesture on its original Board revision',
+    (gesture) => {
+      const instance = createWorkspaceSpatialBoardPaneInstance('project-a');
+      if (!instance) throw new Error('expected board instance');
+      const pane = () => (
+        <SpatialBoardWorkspacePane
+          descriptor={WORKSPACE_SPATIAL_BOARD_PANE_DESCRIPTOR}
+          instance={instance}
+        />
+      );
+      const view = render(pane());
+      const target =
+        gesture === 'pan'
+          ? screen.getByRole('region', { name: 'Spatial canvas' })
+          : screen.getByRole('button', {
+              name: gesture === 'move' ? /Move task / : /Resize task /,
+            });
+      fireEvent.pointerDown(target, {
+        pointerId: 1,
+        button: 0,
+        clientX: 10,
+        clientY: 10,
+      });
+      fireEvent.pointerMove(target, { pointerId: 1, clientX: 30, clientY: 40 });
+      board.revision = 4;
+      board.camera = { x: 50, y: 80, zoom: 2 };
+      board.pins = board.pins.map((pin) => ({ ...pin, x: 500 }));
+      view.rerender(pane());
+      fireEvent.pointerUp(target, { pointerId: 1, clientX: 30, clientY: 40 });
+      const write = gesture === 'pan' ? setCamera : replace;
+      expect(write).toHaveBeenCalledTimes(1);
+      expect(write).toHaveBeenCalledWith(
+        expect.objectContaining({ expectedRevision: 3 }),
+      );
+    },
+  );
 
   test('raises the focused interaction card without persisting a z-order change', () => {
     const instance = createWorkspaceSpatialBoardPaneInstance('project-a');
