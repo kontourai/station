@@ -2008,7 +2008,9 @@ a Git URL or a folder are still checked.
 Update, update checks, git details, and the changelog read only the plugin
 directory's own repository (its `.git`). A plugin without one reports no git
 details and has no git update source, even when the Station home sits inside
-another git checkout.
+another git checkout. For a legacy plugin updated with Git, check that the
+installed branch tracks an upstream branch and can fast-forward. If it
+cannot, preview the new version from its source before reinstalling.
 
 A local folder that an open install proposal names (one an agent asked for)
 is copied with every `.git` entry left out, at any depth, and a proposed local
@@ -2562,7 +2564,7 @@ the registry, but no global host placement is established by that contract.
 | `examples/minimal-layout/` | Minimal entry point, no agents |
 | `examples/custom-branding/` | Branding provider only |
 | `examples/elevenlabs-voice/` | STT/TTS voice provider |
-| `examples/nova-sonic-voice/` | Nova Sonic voice provider |
+| [`examples/nova-sonic-voice/`](../../examples/nova-sonic-voice/README.md) | Nova Sonic provider structure only. The relay cannot stream voice and returns HTTP 501 even with the AWS SDK installed. |
 | `examples/meeting-transcription/` | Meeting transcription over a registered STT provider |
 | `examples/builder-delivery-viewer/` | Read-only Builder Kit lifecycle artifacts, Surface report, and exact Flow-run join |
 
