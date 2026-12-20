@@ -1,0 +1,7 @@
+{
+  "revision": "6abca93f7a8c1f77c5d0e0ce22bd060ff94837c2",
+
+  "notes": [
+    {"path":"docs/architecture/modules/background-services.md","note":"Checked the Project deletion and schedule-hold claims against the merged Delete and its lifecycle tests: it stops on a running turn or a changed held revision, lists schedules before removing that revision, and deletes them by provider and job ID after removal. The new tests add Library uploads to that flow, which this page does not describe; no change.","inputs":["docs/architecture/modules/background-services.md","src-server/routes/projects/__tests__/project-lifecycle.routes.test.ts"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "4369968303d292940119a47be58a77be16cd5558",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Reviewed the two Project settings journeys against the visible General and Folder labels. The phone test verifies that the workspace suggestions close while the URL stays on Settings until the operator confirms Discard. The failed-save journey retains its checks for the invalid draft and refusal.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/project-lifecycle.spec.ts"]}
+  ]
+}
