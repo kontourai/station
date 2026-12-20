@@ -20,6 +20,7 @@ import {
   normalizeHostInput,
   stationAddressForDisplay,
 } from '@kontourai/station-connect';
+import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import { pairingDeepLinkScheme } from '@kontourai/station-connect/pairing-deep-link';
 import { authenticatedFetch } from '@kontourai/station-sdk';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -70,7 +71,7 @@ interface GuidedConnectProps {
 function accessNotice(notice: LocalUiAccessNotice): string {
   if (typeof notice === 'string') return notice;
   if (notice.kind === 'removed')
-    return 'This browser was removed. Use a new sign-in link or code to reconnect.';
+    return `${currentDeviceNoun().sentenceStart} was removed. Use a new sign-in link or code to reconnect.`;
   const { status } = notice;
   const freshLink =
     'Get a fresh one with `station open`, or from Station in the menu bar or tray.';
