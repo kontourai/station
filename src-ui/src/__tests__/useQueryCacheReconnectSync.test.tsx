@@ -7,8 +7,12 @@
  * (same shared connection-status signal, no new offline detector).
  */
 import type { FetchSseConnection } from '@kontourai/station-sdk';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { renderHook } from '@testing-library/react';
+import {
+  QueryClient,
+  QueryClientProvider,
+  useQueries,
+} from '@tanstack/react-query';
+import { renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ensureOrchestrationEventStream as openOrchestrationEventStream } from '../hooks/orchestration/ensureOrchestrationEventStream';
@@ -77,6 +81,44 @@ beforeEach(() => {
 });
 
 describe('useQueryCacheReconnectSync', () => {
+  it.each(['reconnect', 'new boot'])(
+    'refreshes held scheduler rows, forecasts and history after %s',
+    async (transition) => {
+      connectionStatus.status = 'connected';
+      const client = new QueryClient({
+        defaultOptions: { queries: { staleTime: Infinity } },
+      });
+      const { rerender } = renderHook(() => useQueryCacheReconnectSync(), {
+        wrapper: wrapper(client),
+      });
+      const keys = [
+        ['scheduler', 'jobs'],
+        ['scheduler', 'jobs', '2026-12-14', 'UTC'],
+        ['runs'],
+      ];
+      for (const key of keys) client.setQueryData(key, 'before');
+      const read = vi.fn(async () => 'after');
+      const { result } = renderHook(
+        () =>
+          useQueries({
+            queries: keys.map((queryKey) => ({ queryKey, queryFn: read })),
+          }).map((query) => query.data),
+        { wrapper: wrapper(client) },
+      );
+      expect(result.current).toEqual(['before', 'before', 'before']);
+      expect(read).not.toHaveBeenCalled();
+      if (transition === 'reconnect') {
+        connectionStatus.status = 'error';
+        rerender();
+        connectionStatus.status = 'connected';
+      } else connectionStatus.bootId = 'boot-b';
+      rerender();
+      await waitFor(() =>
+        expect(result.current).toEqual(['after', 'after', 'after']),
+      );
+    },
+  );
+
   it('invalidates the automation capability on reconnect and a changed boot', () => {
     const queryClient = new QueryClient();
     const spy = vi.spyOn(queryClient, 'invalidateQueries');

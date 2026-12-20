@@ -92,7 +92,16 @@ export function useQueryCacheReconnectSync(): void {
       // observation, when no stream can be waiting yet. Imported on demand:
       // the stream module carries the chat event projections, which stay out
       // of the first-paint bundle (see `App.tsx`).
-      if (previousStatus !== null) wakeLiveStreams();
+      if (previousStatus !== null) {
+        wakeLiveStreams();
+        // The scheduler stream does not replay changes made while offline.
+        // A new subscription can open without having seen the old one's
+        // error, leaving successful list, forecast and history reads stale.
+        void queryClient.invalidateQueries({ queryKey: ['scheduler', 'jobs'] });
+        // The persisted-query refresh below covers runs on a reconnect.
+        if (bootChanged && previousStatus === 'connected')
+          void queryClient.invalidateQueries({ queryKey: ['runs'] });
+      }
     }
     if (previousStatus !== 'connected' && status === 'connected') {
       void invalidatePersistedQueries(queryClient);
