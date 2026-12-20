@@ -197,19 +197,54 @@ describe('chatDraftsStore', () => {
     );
   });
 
-  test('keeps at most twenty newest session drafts', () => {
-    let now = 1;
-    vi.spyOn(Date, 'now').mockImplementation(() => now++);
-    for (let index = 0; index < 21; index += 1) {
-      chatDraftsStore.set(`session-${index}`, `draft-${index}`);
-    }
-    const persisted = JSON.parse(
-      localStorage.getItem('station:chat-drafts:v1') || '{}',
-    );
-    expect(Object.keys(persisted.sessions)).toHaveLength(20);
-    expect(chatDraftsStore.get('session-0')).toBe('');
-    expect(chatDraftsStore.get('session-20')).toBe('draft-20');
-  });
+  test.each([1, 0, -60_000])(
+    'keeps the latest edits across reload at the twenty draft limit (clock step %i ms)',
+    async (step) => {
+      const { chat, prompts } = await openTab();
+      const clock = vi.spyOn(Date, 'now').mockReturnValue(200_000);
+      const write = async (id: string) => {
+        chat.set(id, id);
+        chat.setActivityDraft('station-a', id, id);
+        await prompts.stash(id, id, []);
+      };
+      try {
+        for (let index = 0; index < 20; index++) {
+          clock.mockReturnValue(200_000 + (step === 0 ? 0 : index));
+          await write(`draft-${index}`);
+        }
+        const now = step === 0 ? 200_000 : 200_019;
+        clock.mockReturnValue(now + step);
+        chat.set('draft-0', 'revised');
+        chat.setActivityDraft('station-a', 'draft-0', 'revised');
+        await write('first');
+        clock.mockReturnValue(now + 2 * step);
+        await write('second');
+      } finally {
+        clock.mockRestore();
+      }
+      for (const tab of [{ chat, prompts }, await openTab()]) {
+        expect(Object.keys(tab.chat.getSnapshot())).toHaveLength(20);
+        for (const [id, expected] of [
+          ['second', 'second'],
+          ['first', 'first'],
+          ['draft-0', 'revised'],
+          ['draft-1', ''],
+          ['draft-2', ''],
+        ] as const) {
+          expect.soft(tab.chat.get(id)).toBe(expected);
+          expect
+            .soft(tab.chat.getActivityDraft('station-a', id))
+            .toBe(expected);
+        }
+        const saved = tab.prompts.getSnapshot();
+        expect(saved).toHaveLength(20);
+        expect
+          .soft(saved.slice(0, 2).map((draft) => draft.name))
+          .toEqual(['second', 'first']);
+        expect.soft(saved.at(-1)?.name).toBe('draft-2');
+      }
+    },
+  );
 
   test('truncates each draft to twenty thousand characters', () => {
     chatDraftsStore.set('session-a', 'x'.repeat(20_100));
@@ -297,18 +332,6 @@ describe('chatDraftsStore', () => {
     expect(draft?.attachments).toEqual([image('good.png')]);
     expect(draft?.droppedImageNames).toEqual(['a.png']);
     expect(draft?.unreadableImageNames).toEqual([]);
-  });
-
-  test('caps portable drafts at twenty in newest-first order', async () => {
-    let now = 100;
-    vi.spyOn(Date, 'now').mockImplementation(() => now++);
-    for (let index = 0; index <= 20; index += 1) {
-      await portableDraftsStore.stash(`draft-${index}`, `text-${index}`, []);
-    }
-    const drafts = portableDraftsStore.getSnapshot();
-    expect(drafts).toHaveLength(20);
-    expect(drafts[0]?.name).toBe('draft-20');
-    expect(drafts.at(-1)?.name).toBe('draft-1');
   });
 
   test.each([false, true])(
