@@ -265,6 +265,30 @@ test('a permission still being read is a wait, never the sentence that says it i
   ).toBeNull();
 });
 
+test.each([
+  ['browser', 'this browser'],
+  ['native shell', 'this device'],
+])(
+  'a %s without operator access offers only local recovery cleanup',
+  (host, noun) => {
+    if (host === 'native shell') vi.stubGlobal('__TAURI_INTERNALS__', {});
+    saved();
+    render(<ProjectDocumentImport {...props} canManage={false} />);
+    const id = screen.getByText(state.data!.requestId, { selector: 'code' });
+    expect(id.closest('p')?.textContent).toContain(
+      `Set aside clears the reminder from ${noun} and leaves originals and records on Station.`,
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Saved import actions' }),
+    );
+    expect(screen.getAllByRole('menuitem')).toHaveLength(1);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Set aside' }));
+    expect(localStorage.getItem(key)).toBeNull();
+    expect(state.resume).not.toHaveBeenCalled();
+    expect(state.upload).not.toHaveBeenCalled();
+  },
+);
+
 test('uncertain retry needs explicit confirmation and cannot dispatch after permission loss', async () => {
   saved();
   const view = render(<ProjectDocumentImport {...props} />);

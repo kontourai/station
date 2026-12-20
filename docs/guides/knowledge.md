@@ -1082,7 +1082,7 @@ record body. Importing does not rebuild the retrieval index. Agents with
 authorized Knowledge tools can list and read the records without embeddings;
 registration and import alone do not establish a successful Agent answer.
 
-Before sending, the browser saves a recovery pointer scoped to the Station,
+Before sending, the app or browser saves a recovery pointer scoped to the Station,
 account and durable Project. It contains request/source identities and file
 hashes, without document content. Starting an import in another tab leaves your
 local selection in place while Station reads the files and shows the preview.
@@ -1097,8 +1097,9 @@ unavailable and is never recreated by recovery. A replaced source registration
 cannot inherit a saved import. If the original registration is gone, Station
 stops checking the receipt. You can still set the saved import aside.
 
-**Set aside** removes only the selected browser pointer. Retained originals and
-records remain on the Station; keep the displayed import ID for recovery.
+**Set aside** clears only the selected reminder in the app or browser you’re
+using. Keep the displayed import ID for recovery. The originals and records
+remain on the Station.
 Receipt observation is operator-only and may repair existing store indexes or
 record a publication witness. These effects recheck current authority after
 lock waits. Original downloads require current root visibility and registration
