@@ -1,0 +1,27 @@
+{
+  "revision": "c8b30abfb67fc9edefaf3eb4ea4f77448c306fdd",
+
+  "notes": [
+    {"path":"README.md","note":"Checked the CLI reference link for target and credential setup. The signed-out procedure only restores the private listener on an already identified home. Installation and CLI discovery stay the same.","inputs":["README.md","docs/reference/cli.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Reviewed the CLI distribution and admission boundary. The private listener refusal now explains recovery. No new command, flag, distribution or admission path was added.","inputs":["docs/architecture/abstraction-review.md","docs/reference/cli.md"]},
+
+    {"path":"docs/design/cli-triage.md","note":"Checked the triage modes and invocation against the CLI reference change. The procedure for station open leaves triage flags, redaction and artifact handling unchanged.","inputs":["docs/design/cli-triage.md","docs/reference/cli.md"]},
+
+    {"path":"docs/design/local-host-trust.md","note":"Traced home identity detection through browser enrollment and listener reconciliation. Turning the preview off retains the pin and refuses sign-in. The CLI integration covers the original pin after re-enable. A disposable instance recovered after stopping, restoring the single saved choice and starting with the same home. No native or service-manager verification.","inputs":["docs/design/local-host-trust.md","packages/cli/src/commands/pinned-local-host.ts","src-server/runtime/__tests__/pinned-host-cli.test.ts","src-server/services/connections/pinned-host-listener.ts"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Checked the Coordinator setting and delegation references. The settings edit concerns only private local sign-in. Channel coordination, portable targets and delegation policy are unchanged.","inputs":["docs/design/shared-task-channels.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Reviewed preview prerequisites. Restoring one local listener choice grants no agent permissions and changes no efficiency feature or provider prerequisites.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Verified the saved entry shape in FeaturePreviewRegistry and the preview inventory. Recovery edits one existing enabled value after stopping Station. The preview stays opt-in and retains its existing ID and owner.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked operator CLI and local MCP integration links. The open refusal still exits without a link and does not fall back to a plain listener. Recovery preserves the home and requires operator action.","inputs":["docs/guides/integrating-station.md","docs/reference/cli.md"]},
+
+    {"path":"docs/reference/cli.md","note":"Exercised station open with the private listener off after first enrollment. Confirmed refusal with no link, offline same-home recovery and re-enabling from an authorized browser on a disposable local Station. The new link redeemed once and replay was refused. No identity replacement or credential fallback.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/user/settings.md","note":"Verified the Private connection preview switch, its persisted disabled state and the surviving home identity. Added the effect on station open and a link to recovery when signed out. No change to the preview default.","inputs":["docs/user/settings.md"]},
+
+    {"path":"packages/cli/README.md","note":"Reviewed the station open --manage entry and its CLI reference. The same signed-in overview remains available when the selected listener is running. Recovery guidance changes no invocation or service lifecycle.","inputs":["packages/cli/README.md","docs/reference/cli.md"]}
+  ]
+}
