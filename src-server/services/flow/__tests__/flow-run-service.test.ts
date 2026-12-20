@@ -1688,6 +1688,62 @@ describe('FlowRunService', () => {
       });
     });
 
+    test.each([
+      ['another Session', 'review/one', 'test-flow'],
+      ['another definition', 'review-one', 'other-flow'],
+    ])(
+      'never resumes a run for %s when reopening persisted state',
+      async (_, owner, definition) => {
+        const cwd = createWorkspace();
+        writeEvidenceFile(cwd, '.flow/definitions/other-flow.json', {
+          ...TEST_DEFINITION,
+          id: 'other-flow',
+        });
+        const attach = (
+          threadId: string,
+          flowDefinition: string,
+          emitWarning = vi.fn(),
+        ) =>
+          attachFlowRunForSessionStart({
+            flowRunService: new FlowRunService(),
+            input: {
+              provider: 'codex',
+              threadId,
+              cwd,
+              metadata: { flowDefinition },
+            },
+            emitWarning,
+          });
+        const runId = 'session-review-one';
+        await expect(attach(owner, definition)).resolves.toMatchObject({
+          runId,
+          resumed: false,
+        });
+        const service = new FlowRunService();
+        const exception = await service.acceptException(cwd, runId, {
+          gate: 'build-gate',
+          authority: 'lead',
+          reason: 'Applies only to the original work',
+        });
+        const emitWarning = vi.fn();
+        await expect(
+          attach('review-one', 'test-flow', emitWarning),
+        ).resolves.toBeNull();
+        expect(emitWarning).toHaveBeenCalledWith(
+          expect.objectContaining({
+            code: 'flow.run-binding-conflict',
+          }),
+        );
+        await expect(attach(owner, definition)).resolves.toMatchObject({
+          runId,
+          resumed: true,
+        });
+        expect((await service.getRun(cwd, runId)).state.exceptions).toEqual([
+          exception,
+        ]);
+      },
+    );
+
     /**
      * M4 (independent review): a run directory that exists but is missing its
      * artifacts raises `flow.run_location.no_complete_candidate`, which matched

@@ -81,8 +81,11 @@ _Avoid_: compliance folder
 - [Flow policy](../../../src-server/services/orchestration/flow-policy-sidecar.ts)
   attempts a Session binding only for an explicitly selected, non-retired
   `metadata.flowDefinition`; a workspace definition alone is insufficient.
-  [Flow completion](../../../src-server/services/flow/orchestration-flow-gate.ts)
-  evaluates the resulting binding's gates.
+  [Session attachment](../../../src-server/services/flow/orchestration-flow-gate.ts)
+  resumes a saved run only when its Session ID, subject and definition ID
+  match. A conflict emits a warning and leaves the saved run and its exceptions
+  untouched. The Session can still start. Completion evaluates gates only for
+  a binding recorded in Session history.
 - [Readiness bridge](../../../src-server/services/flow/flow-readiness-bridge.ts)
   attaches the Veritas record using the claim semantics above.
 - [Readiness service](../../../src-server/services/evidence/veritas-readiness-service.ts)

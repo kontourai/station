@@ -80,6 +80,7 @@ function attachWarningHarness(definition: FlowDefinition) {
     definition_id: definition.id,
     definition_version: definition.version,
     subject: 'session:warning-once',
+    params: { session_thread_id: 'warning-once' },
     status: 'active',
     current_step: 'ship',
     gate_outcomes: [],
