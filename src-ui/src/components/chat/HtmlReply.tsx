@@ -4,7 +4,10 @@ import {
   type HtmlReplyPage,
   type HtmlReplyTheme,
 } from '@kontourai/station-contracts/html-reply';
-import { buildHtmlReplyDocument } from '@kontourai/station-shared/html-reply-document';
+import {
+  buildHtmlReplyDocument,
+  HTML_REPLY_SELECTION_TEXT_CHARS,
+} from '@kontourai/station-shared/html-reply-document';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { observeRootTheme } from '../../lib/root-theme';
 import { stageHtmlReplyDocument } from '../../platform/native/htmlReplyStagedDocument';
@@ -13,6 +16,7 @@ import { Button } from '../Button';
 import { Dialog } from '../Dialog';
 import { isDistinctFrameOrigin } from '../mcp-ui/frameOrigin';
 import { ConfirmModal } from '../modals/ConfirmModal';
+import { htmlReplySelectionStore } from './html-reply-selection';
 import './HtmlReply.css';
 
 const TOKENS = [
@@ -114,6 +118,15 @@ export function HtmlReply({
   const [ready, setReady] = useState<string | null>(null);
   const [expanded, setExpanded] = useState(false);
   const [zoom, setZoom] = useState(1);
+  const zoomRef = useRef(zoom);
+  zoomRef.current = zoom;
+  // A reply that goes away takes its offered selection with it.
+  useEffect(() => {
+    const element = frame.current;
+    return () => {
+      if (element) htmlReplySelectionStore.clear(element);
+    };
+  }, []);
   const [link, setLink] = useState<string | null>(null);
   const linksMuted = useRef(false);
   const [canOpenLink, setCanOpenLink] = useState(false);
@@ -147,6 +160,48 @@ export function HtmlReply({
   const [loadedStagedUrl, setLoadedStagedUrl] = useState<string | null>(null);
   const stagedReady = stagedUrl !== null && loadedStagedUrl === stagedUrl;
   useEffect(() => {
+    // A selection inside the reply, offered to the transcript's Cite
+    // toolbar. Only after the person has interacted with the page, and only
+    // within the citation limits.
+    const reportSelection = (data: Record<string, unknown>) => {
+      const element = frame.current;
+      if (!element) return;
+      const { text, before, after, rect } = data;
+      if (
+        typeof text !== 'string' ||
+        !text.trim() ||
+        text.length > HTML_REPLY_SELECTION_TEXT_CHARS ||
+        !navigator.userActivation?.hasBeenActive ||
+        !rect ||
+        typeof rect !== 'object'
+      ) {
+        htmlReplySelectionStore.clear(element);
+        return;
+      }
+      const box = rect as Record<string, unknown>;
+      const edges = [box.top, box.left, box.bottom, box.right];
+      if (
+        !edges.every(
+          (edge) => typeof edge === 'number' && Number.isFinite(edge),
+        )
+      )
+        return;
+      const [top, left, bottom, right] = edges as number[];
+      const outer = element.getBoundingClientRect();
+      htmlReplySelectionStore.set({
+        frame: element,
+        text,
+        before: typeof before === 'string' ? before.slice(-64) : '',
+        after: typeof after === 'string' ? after.slice(0, 64) : '',
+        rect: new DOMRect(
+          outer.left + left * zoomRef.current,
+          outer.top + top * zoomRef.current,
+          (right - left) * zoomRef.current,
+          (bottom - top) * zoomRef.current,
+        ),
+        at: Date.now(),
+      });
+    };
     const receive = (event: MessageEvent) => {
       if (
         event.source !== frame.current?.contentWindow ||
@@ -163,6 +218,10 @@ export function HtmlReply({
         event.data.choiceId.length <= HTML_REPLY_LIMITS.choiceIdBytes
       )
         onHighlightChoice?.(event.data.choiceId);
+      if (event.data?.type === 'html-reply-selection') {
+        reportSelection(event.data);
+        return;
+      }
       if (
         event.data?.type === 'html-reply-link' &&
         navigator.userActivation?.isActive &&
@@ -208,7 +267,7 @@ export function HtmlReply({
     return observeRootTheme(update);
   }, [ready, origin, theme, stagedReady, distinct]);
   const viewer = (
-    <span className="html-reply">
+    <span className="html-reply" data-citation-html="">
       <span className="html-reply__controls">
         <Button
           variant="ghost"
