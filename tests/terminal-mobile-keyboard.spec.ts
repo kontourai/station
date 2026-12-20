@@ -292,8 +292,11 @@ test.describe('Coding terminal on a phone keyboard', () => {
     await page
       .getByRole('button', { name: 'Close Shell 2', exact: true })
       .tap();
-    // One shell again: no strip, only its own controls (#3047).
-    await expect(page.getByRole('tab')).toHaveCount(0);
+    // One shell again: no terminal strip, only its own controls (#3047).
+    // The page around it has tabs of its own (the project frame's).
+    await expect(
+      page.getByRole('tablist', { name: 'Terminal tabs' }),
+    ).toHaveCount(0);
     await expect(
       page.getByRole('button', { name: 'Close Shell 1', exact: true }),
     ).toBeVisible();
