@@ -397,7 +397,12 @@ A browser tab keeps pinch zoom. The installed app (the native iOS or Android
 shell, or a home-screen web app) locks page zoom through
 `platform/installedAppZoom.ts`. Transient toasts dismiss with a sideways touch
 swipe. With the Notification inbox preview, swiping an Undo notice minimizes
-it for the rest of the Undo window. Approvals keep their explicit dismiss.
+it for the rest of the Undo window. An approval card in the approval queue
+also dismisses with a sideways swipe, or its ×, while no decision on it is in
+flight; the request stays open in its chat. Its body opens that chat: when the
+phone Chats list covers the chat it names, the list closes and the request's
+card is brought into view. A tap on the queue's own trigger still opens the
+queue while the chat is covered.
 
 With **Chat workspace** on, editable chats on this Station in Chats offer **More →
 Work** and **Jump to a turn…**. Work uses the inline inspector on wide screens
@@ -486,7 +491,12 @@ appear below the title when available. On desktop, open **Row details** from
 the Chats toolbar. On phones, find the same choices under **Actions for
 Chats**. These choices control the indicators at the lower right and are
 saved on this device. Issues and browser tabs are optional reads and start
-off. Approvals and swipe actions remain in the phone list.
+off. Approvals and swipe actions remain in the phone list. With the preview
+on or off, a Chats row's approval that can be answered there folds to one
+line, the request's summary and a **Review** toggle at least 44px tall, below
+the row's primary action; **Review** unfolds the request and its decisions. A
+read-only row, or one without displayable request content, shows no decision
+controls; the row opens the chat.
 
 A task opens from its row. Its work-chat disclosure stays separate. A desktop row's ⋯ menu
 appears on hover or keyboard focus. Open Search from its icon or the narrow header menu. **New chat** floats over the Chats list. This list replaces the title-triggered Chats and tasks sheet

@@ -45,7 +45,8 @@ With your own picture, Station puts your theme’s colors behind replies,
 inbox rows and chat details so a bright or dark patch stays clear of the
 text. You can still see the image between rows. Menus and sheets keep
 their own surface. Station hides pictures and scenes in forced colors and
-higher contrast modes. Backgrounds pause during approvals.
+higher contrast modes. Your own pictures pause during approvals. Station's
+landscapes stay, and approvals sit on your theme's solid panel color.
 
 The browser scales uploads to 1,920 pixels on the longest side if needed
 and embeds the result. The server accepts up to 1 MiB of decoded file
@@ -147,7 +148,9 @@ other class names change without notice. When your CSS sets a background, set it
 
 While an approval or consent prompt is on screen (a tool or permission
 approval, a plugin install, a device pairing, a sharing change), your custom
-CSS is switched off so nothing can disguise the buttons. Your palette stays.
+CSS, your own background picture and panel opacity are switched off so
+nothing can disguise the buttons. Your palette, corner rounding, text size
+and Station's landscapes stay.
 A notice that only offers **Open**, such as one for a finished reply, leaves
 your appearance on.
 

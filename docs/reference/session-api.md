@@ -3056,9 +3056,10 @@ metadata uses conservative approval display until a validated form is read. Olde
 classified from their validated input-request payload when the host projects
 its summary.
 
-The conversation pill and Inbox use **Needs input** for input and **Needs
-approval** for permission. Permission takes precedence when both wait, matching
-the attention ladder. Requests answered locally stop asking for attention while
+The Inbox uses **Needs input** for input and **Needs approval** for
+permission. The conversation pill says **Needs approval · Review** for
+permission and **Needs you** for input alone. Permission takes precedence when
+both wait, matching the attention ladder. Requests answered locally stop asking for attention while
 the engine confirms delivery. With no main turn open, the pill still shows
 server-reported background work and its count; its clock starts at the oldest
 reported child start. A pending provider follow-up reads **Waiting for background

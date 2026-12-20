@@ -148,7 +148,10 @@ describe('custom appearance in Chromium', () => {
     await browser?.close();
   });
 
-  test('typed visual styling reaches its consumers, pauses for approvals, and clears', async () => {
+  test('typed visual styling reaches its consumers, pauses only panel opacity for approvals, and clears', async () => {
+    await page.evaluate(() =>
+      document.documentElement.style.setProperty('--k-panel', '#16212c'),
+    );
     await harness('setVisual', { radius: 20, fontSize: 18, panelOpacity: 0.6 });
     expect(
       await page.evaluate(
@@ -176,34 +179,56 @@ describe('custom appearance in Chromium', () => {
     await page.evaluate(() =>
       document.documentElement.style.removeProperty('--st-font-scale'),
     );
+    const composer = () =>
+      page.evaluate(() => {
+        const style = getComputedStyle(
+          document.querySelector('[data-surface="composer"]')!,
+        );
+        return { radius: style.borderRadius, fill: style.backgroundColor };
+      });
+    const translucent = await composer();
+    expect(translucent.fill).not.toBe('rgba(0, 0, 0, 0)');
+    // Radius and text size move nothing and disguise nothing, so they stay;
+    // panel opacity could make a decision's host translucent, so it pauses.
     await harness('showApproval', true);
+    expect(await composer()).toEqual({
+      radius: '20px',
+      fill: 'rgba(0, 0, 0, 0)',
+    });
+    expect(await bodySize()).toBe('18px');
     expect(
-      await page.evaluate(
-        () =>
-          getComputedStyle(document.querySelector('[data-surface="composer"]')!)
-            .borderRadius,
-      ),
-    ).not.toBe('20px');
+      (await harness<{ suspendedForDecision: boolean }>('snapshot'))
+        .suspendedForDecision,
+    ).toBe(true);
     await harness('showApproval', false);
-    expect(
-      await page.evaluate(
-        () =>
-          getComputedStyle(document.querySelector('[data-surface="composer"]')!)
-            .borderRadius,
-      ),
-    ).toBe('20px');
+    expect(await composer()).toEqual(translucent);
     await harness('setActive', null);
     expect(await bodySize()).not.toBe('18px');
+    await page.evaluate(() =>
+      document.documentElement.style.removeProperty('--k-panel'),
+    );
   });
 
   // docs/decisions/custom-appearance.md: over a scene the chat list takes the
   // bar's panel share, and the details card stands on the whole panel, so
-  // text over the moon or sun stays readable in each.
-  test('the dock keeps the page covered: its chat list takes the bar share, its details card the whole panel', async () => {
+  // text over the moon or sun stays readable in each. A decision keeps the
+  // landscape and draws its own surface on the opaque panel.
+  test('the dock keeps the page covered: its chat list takes the bar share, its details card the whole panel, and a decision keeps the landscape on an opaque surface', async () => {
     const base = await page.addStyleTag({
-      content: `:root { --k-bg: #101820; --k-panel: #16212c }
-        .chat-dock-inbox, .session-context-card { background-color: var(--k-panel); }`,
+      content: `:root { --k-bg: #101820; --k-panel: #16212c;
+          --st-warning-soft: rgba(200, 150, 0, 0.14) }
+        .chat-dock-inbox, .session-context-card { background-color: var(--k-panel); }
+        ${readFileSync(resolve(REPO_ROOT, 'src-ui/src/components/StationLandscape.css'), 'utf8')}`,
     });
+    const landscape = () =>
+      page.evaluate(() => {
+        const layer = document.createElement('div');
+        layer.className = 'workspace-landscape';
+        document.body.append(layer);
+        const display = getComputedStyle(layer).display;
+        layer.remove();
+        return display;
+      });
     const colors = () =>
       Promise.all(
         ['.chat-dock-inbox', '.session-context-card'].map((selector) =>
@@ -215,6 +240,7 @@ describe('custom appearance in Chromium', () => {
     const solid = ['rgb(22, 33, 44)', 'rgb(22, 33, 44)'];
     try {
       expect(await colors()).toEqual(solid);
+      expect(await landscape()).toBe('none');
       await harness('setVisual', { landscape: 1, panelOpacity: 0.5 });
       const tint = await colors();
       expect(tint[0], 'the chat list').toMatch(/ \/ 0\.72\)$/);
@@ -227,13 +253,54 @@ describe('custom appearance in Chromium', () => {
           .locator('.chat-dock__workspace')
           .evaluate((el) => getComputedStyle(el).backgroundColor),
       ).toBe('rgb(16, 24, 32)');
+      // The approval card's own wash is translucent; over the scene it is
+      // laid on the theme's opaque panel instead.
+      const card = await page.evaluate(() => {
+        const call = document.createElement('div');
+        call.className = 'tool-call';
+        call.id = 'approval-probe';
+        call.style.backgroundColor = 'rgba(200, 150, 0, 0.14)';
+        const review = document.createElement('div');
+        review.className = 'approval-review-card';
+        call.append(review);
+        document.getElementById('dock-transcript')!.append(call);
+        const style = getComputedStyle(call);
+        return { color: style.backgroundColor, image: style.backgroundImage };
+      });
+      expect(card.color).toBe('rgb(22, 33, 44)');
+      expect(card.image).toContain('linear-gradient');
+      expect(await landscape()).toBe('block');
+      // Station draws the landscape itself: a decision keeps it, the
+      // columns that show it, and the card's opaque surface.
       await harness('showApproval', true);
-      expect(await colors()).toEqual(solid);
+      expect(await landscape()).toBe('block');
+      expect(await colors()).toEqual(tint);
+      expect(
+        await page
+          .locator('#approval-probe')
+          .evaluate((el) => getComputedStyle(el).backgroundColor),
+      ).toBe('rgb(22, 33, 44)');
+      // Panel opacity is what the decision holds back here…
+      expect(
+        (await harness<{ suspendedForDecision: boolean }>('snapshot'))
+          .suspendedForDecision,
+      ).toBe(true);
+      // …and a landscape alone has nothing held back.
+      await harness('setVisual', { landscape: 1 });
+      expect(await landscape()).toBe('block');
+      expect(
+        (await harness<{ suspendedForDecision: boolean }>('snapshot'))
+          .suspendedForDecision,
+      ).toBe(false);
+      await harness('setVisual', { landscape: 1, panelOpacity: 0.5 });
       await harness('showApproval', false);
       expect(await colors()).toEqual(tint);
       await harness('setActive', null);
       expect(await colors()).toEqual(solid);
     } finally {
+      await page.evaluate(() =>
+        document.getElementById('approval-probe')?.remove(),
+      );
       await harness('showApproval', false);
       await harness('setActive', null);
       await base.evaluate((element) =>

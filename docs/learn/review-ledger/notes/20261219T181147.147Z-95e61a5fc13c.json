@@ -1,0 +1,67 @@
+{
+  "revision": "8218be0744f2690203c5d3e77f9bb6d32e05819a",
+
+  "notes": [
+    {"path":"docs/architecture/abstraction-review.md","note":"Checked the docs/learn/walkthroughs.md caption rewrite for the retaken Inbox exact-approval capture; the review's citation of walkthroughs for observed appearance and sample connection state is unaffected.","inputs":["docs/architecture/abstraction-review.md","docs/learn/walkthroughs.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the inline-browser-activity spec change (the mocked request.opened now carries approvalDecisions()); the module map is an index of owners and is unaffected.","inputs":["docs/architecture/module-map.md","tests/inline-browser-activity.spec.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Checked the approvalHandlers.ts change (the toast's openChat also dispatches openApprovalChat to uncover a covered chat and reveal the card); the claim that the card's body opens the conversation and decisions answer in place still holds.","inputs":["docs/conformance/tool-policy-delivery.md","src-ui/src/hooks/orchestration/approvalHandlers.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the ChatDock.tsx change (a listener for OPEN_APPROVAL_CHAT_EVENT closes the phone Chats list when the queue card names the covered active chat's thread), approvalReveal.ts (OPEN_APPROVAL_CHAT_EVENT, openApprovalChat), useDerivedSessions.ts (a legacy preamble saved title reads as the automation name) and the orchestration-session-state.ts change (displayPromptTitle maps Station's Automation run preamble to the automation name via automationRunPromptName before trimming); the covered-chat, status pill and title claims here are unaffected.","inputs":["docs/design/chat-composer.md","src-server/services/orchestration/orchestration-session-state.ts","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/status/approvalReveal.ts","src-ui/src/hooks/useDerivedSessions.ts"]},
+
+    {"path":"docs/design/harness-conduit-alignment.md","note":"Checked the opencode-serve-session.ts article fix ('An OpenCode subagent asks to …'); the doc quotes no subagent wording and is unaffected.","inputs":["docs/design/harness-conduit-alignment.md","src-server/providers/adapters/opencode-serve-session.ts"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Checked the ChatDock.tsx change (a listener for OPEN_APPROVAL_CHAT_EVENT closes the phone Chats list when the queue card names the covered active chat's thread); pane relationship claims are unaffected.","inputs":["docs/design/pane-relationships.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Checked the ChatDock.tsx change (a listener for OPEN_APPROVAL_CHAT_EVENT closes the phone Chats list when the queue card names the covered active chat's thread); the Chats list mounting, collapse and implementation-owner claims are unaffected.","inputs":["docs/design/placement.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Checked the ChatDock.tsx change (a listener for OPEN_APPROVAL_CHAT_EVENT closes the phone Chats list when the queue card names the covered active chat's thread); the HOST classification of ChatDock is unaffected.","inputs":["docs/design/shell-plugins-distributions.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/glossary.md","note":"Checked the contracts.md edit (automationRunPromptName in the conversation-title section); the glossary's Automation entries remain accurate.","inputs":["docs/glossary.md","docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Checked the inline-browser-activity spec change (mocked approvalDecisions on the pending permission); the browser workspace guide is unaffected.","inputs":["docs/guides/browser-workspace.md","tests/inline-browser-activity.spec.ts"]},
+
+    {"path":"docs/guides/development.md","note":"Checked the orchestration-session-state.ts change (displayPromptTitle maps Station's Automation run preamble to the automation name via automationRunPromptName before trimming); the development guide makes no session-title claim and is unaffected.","inputs":["docs/guides/development.md","src-server/services/orchestration/orchestration-session-state.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the contracts.md edit (automationRunPromptName); this guide only routes to the contracts reference and is unaffected.","inputs":["docs/guides/integrating-station.md","docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Checked the ChatDock.tsx change (a listener for OPEN_APPROVAL_CHAT_EVENT closes the phone Chats list when the queue card names the covered active chat's thread); the shortcuts are unaffected.","inputs":["docs/guides/keyboard-shortcuts.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked the ChatDock.tsx change (a listener for OPEN_APPROVAL_CHAT_EVENT closes the phone Chats list when the queue card names the covered active chat's thread); the RequiredSlotHost caller claim is unaffected.","inputs":["docs/guides/plugins.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the ChatDock.tsx change (a listener for OPEN_APPROVAL_CHAT_EVENT closes the phone Chats list when the queue card names the covered active chat's thread). Edited the approval-queue sentence: the card's body opens its chat, closing the phone Chats list when it covers that chat and revealing the request card; a queue-trigger tap still opens the queue.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked the retaken inspect-request.png/.webm and media.json captures 3-4 (Inbox exact-approval row, no inspector); this guide only routes approvals to Notifications and describes no picture, so it needs no change.","inputs":["docs/guides/starter-work.md","docs/learn/media.json","docs/learn/media.json#/captures/3","docs/learn/media.json#/captures/4","docs/learn/media/inspect-request.png","docs/learn/media/inspect-request.webm"]},
+
+    {"path":"docs/learn/README.md","note":"Checked the learning-atlas browser test change (inspect-request.webm expected at 8.68s, matching ffprobe); the README's description of the browser checks and capture rules is unaffected.","inputs":["docs/learn/README.md","scripts/__tests__/learning-atlas.browser.test.ts"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Viewed the retaken PNG and sampled clip frames (Inbox row, arguments, Details with who/when, Deny, Allow once, ⋯ whose accessible name is Allow for this session; 8.68s, ⋯ hovered, no decision). The rewritten captions and alt text match, and media.json 3-4 digests match the bytes.","inputs":["docs/learn/walkthroughs.md","docs/learn/media.json#/captures/3","docs/learn/media.json#/captures/4","docs/learn/media/inspect-request.png","docs/learn/media/inspect-request.webm"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Checked the orchestration-session-state.ts change (displayPromptTitle maps Station's Automation run preamble to the automation name via automationRunPromptName before trimming); smoke confidence claims are unaffected.","inputs":["docs/reference/agent-smoke-confidence.md","src-server/services/orchestration/orchestration-session-state.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the orchestration-session-state.ts change (displayPromptTitle maps Station's Automation run preamble to the automation name via automationRunPromptName before trimming) and the ChatDock.tsx change (a listener for OPEN_APPROVAL_CHAT_EVENT closes the phone Chats list when the queue card names the covered active chat's thread); the session projection's model claims and the chat dock consumer link are unaffected.","inputs":["docs/reference/api.md","src-server/services/orchestration/orchestration-session-state.ts","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the ChatDock.tsx change (a listener for OPEN_APPROVAL_CHAT_EVENT closes the phone Chats list when the queue card names the covered active chat's thread); no config key changed.","inputs":["docs/reference/config.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the orchestration-session-state.ts change (displayPromptTitle maps Station's Automation run preamble to the automation name via automationRunPromptName before trimming) and useDerivedSessions.ts. Edited Conversation titles to document automationRunPromptName: server and client titles from an Automation run preamble read as the automation's name, as does a legacy stored title on the client.","inputs":["docs/reference/contracts.md","src-server/services/orchestration/orchestration-session-state.ts","src-ui/src/hooks/useDerivedSessions.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the orchestration-session-state.ts change (displayPromptTitle maps Station's Automation run preamble to the automation name via automationRunPromptName before trimming); the input-origin projection claim citing that file is unaffected.","inputs":["docs/reference/sdk.md","src-server/services/orchestration/orchestration-session-state.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked the orchestration-session-state.ts change (displayPromptTitle maps Station's Automation run preamble to the automation name via automationRunPromptName before trimming) and useDerivedSessions.ts; the Session API makes no derived-title claim that changes.","inputs":["docs/reference/session-api.md","src-server/services/orchestration/orchestration-session-state.ts","src-ui/src/hooks/useDerivedSessions.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Checked the orchestration-session-state.ts change (displayPromptTitle maps Station's Automation run preamble to the automation name via automationRunPromptName before trimming); the shipped manual makes no session-title claim and is unaffected.","inputs":["docs/reference/station-docs.md","src-server/services/orchestration/orchestration-session-state.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked the ChatDock.tsx change (a listener for OPEN_APPROVAL_CHAT_EVENT closes the phone Chats list when the queue card names the covered active chat's thread); concepts claims are unaffected.","inputs":["docs/user/concepts.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the retaken inspect-request captures (Inbox exact-approval row) and the ChatDock.tsx change (a listener for OPEN_APPROVAL_CHAT_EVENT closes the phone Chats list when the queue card names the covered active chat's thread). Return to a decision describes the Inbox row (command, Show all, Allow once, Allow for this session, Deny, Open chat), not the old inspector, so it matches.","inputs":["docs/user/getting-started.md","docs/learn/media.json#/captures/3","docs/learn/media.json#/captures/4","docs/learn/media/inspect-request.png","docs/learn/media/inspect-request.webm","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Checked the ChatDock.tsx change (a listener for OPEN_APPROVAL_CHAT_EVENT closes the phone Chats list when the queue card names the covered active chat's thread); Personal Boards claims are unaffected.","inputs":["docs/user/personal-boards.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Checked the contracts.md edit (automationRunPromptName); this scope file only routes to the reference.","inputs":["packages/contracts/AGENTS.md","docs/reference/contracts.md"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Retaken capture: viewed it at 1440x900 dark. Shows the Inbox exact-approval row from the exact-request fixture: fixture_read arguments, Asked by Claude Code with time, Hide details/Open chat, Deny, Allow once and the ⋯ session menu; synthetic Demo Station/OP, no private data. Digest matches media.json. Added the row's rendering sources.","inputs":["docs/learn/media/inspect-request.png","src-ui/src/components/attention/ExactRequestInline.tsx","src-ui/src/components/attention/ExactRequestInline.css","src-ui/src/components/attention/InboxApprovalDecision.tsx","src-ui/src/components/attention/AttentionCard.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Retaken clip: ffprobe 8.68s, 1440x900 VP9; sampled frames show the folded row, Details expanded with who/when, the ⋯ session menu hovered, Details hidden, no decision. Synthetic Demo Station/OP, no private data. Digest matches media.json. Added the row's rendering sources.","inputs":["docs/learn/media/inspect-request.webm","src-ui/src/components/attention/ExactRequestInline.tsx","src-ui/src/components/attention/ExactRequestInline.css","src-ui/src/components/attention/InboxApprovalDecision.tsx","src-ui/src/components/attention/AttentionCard.tsx"]}
+  ]
+}

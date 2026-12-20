@@ -259,6 +259,19 @@ describe('useDerivedSessions — ChatDock identity stability (station#726)', () 
     );
   });
 
+  test('a legacy Automation chat cached under Station’s run preamble reads as its automation', () => {
+    activeChatsStore.updateChat(SESSION_A, {
+      title:
+        '[Station] The automation "stale-pull-requests" is running. This message is…',
+      orchestrationSessionStarted: true,
+      messages: [],
+    });
+    const { result } = renderHook(() => useDerivedSessions('', null, null));
+    expect(
+      result.current.find((session) => session.id === SESSION_A)?.title,
+    ).toBe('stale-pull-requests');
+  });
+
   test('#4266: an orchestration chat titled "Continue" reads as untitled, so the dock header takes the server title', () => {
     // The issue's live case: the chat's own title was "Continue" while the
     // conversation's root prompt named it. ChatDock substitutes the active

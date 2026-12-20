@@ -1,0 +1,7 @@
+{
+  "revision": "d9a03d514ab814945172efd8663b5e6111532e5c",
+
+  "notes": [
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Checked the ExactRequestInline.tsx change (conversation rows fold only when answerable; receipts read Allowed once / Allowed for this session / Denied). This document's claims about per-engine decisions and the shared policy feeding the inline card, toast, request sheet and notifications are unaffected.","inputs":["docs/conformance/tool-policy-delivery.md","src-ui/src/components/attention/ExactRequestInline.tsx"]}
+  ]
+}

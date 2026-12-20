@@ -799,7 +799,10 @@ export const ENGINE_APPROVAL_DECISIONS = {
   'copilot-sdk': { once: true, session: false, always: false },
   muse: { once: true, session: 'tool', always: false },
   ollama: { once: false, session: false, always: false },
-  opencode: { once: true, session: false, always: false },
+  // Both transports keep the per-action and session-wide grants Station
+  // answers `once` (`opencode-serve-session.ts` `respond`, and the ACP
+  // adapter's `approvedTools`/`allApproved` for OpenCode over ACP).
+  opencode: { once: true, session: 'tool', always: false },
   'remote-task': { once: false, session: false, always: false },
   'station-agent': { once: true, session: false, always: false },
 } as const satisfies Record<string, EngineApprovalDecisions>;

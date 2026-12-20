@@ -137,6 +137,8 @@ test('a chat waiting on approval is answered from the column beside the open cha
   );
 
   const column = within(screen.getByRole('complementary', { name: 'Chats' }));
+  // The row is folded to one line; Review unfolds its decision.
+  fireEvent.click(await column.findByRole('button', { name: /Review/ }));
   const allow = await column.findByRole('button', { name: 'Allow once' });
   await waitFor(() =>
     expect((allow as HTMLButtonElement).disabled).toBe(false),
