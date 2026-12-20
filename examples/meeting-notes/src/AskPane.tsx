@@ -12,8 +12,10 @@
  * shared through `./roots.ts`.
  */
 
+import type { KnowledgeStoreRoot } from '@kontourai/station-contracts/knowledge-store';
 import type { LayoutComponentProps } from '@kontourai/station-sdk';
 import {
+  knowledgeRootIncarnationKey,
   useApiBase,
   useKnowledgeRecordQuery,
   useKnowledgeRootsQuery,
@@ -21,7 +23,7 @@ import {
   useSearchKnowledgeIndexMutation,
 } from '@kontourai/station-sdk';
 import type { KnowledgeSearchResult } from '@kontourai/station-sdk/client';
-import { type FormEvent, useState } from 'react';
+import { useState } from 'react';
 import { isRelevantRoot } from './roots';
 import { Empty, ErrorState, Skeleton } from './state';
 
@@ -58,7 +60,10 @@ interface SourceDetailProps {
  * same K3 "never treat an index hit as the record" rule the search route
  * itself already applies server-side). */
 function SourceDetail({ rootId, recordId, onClose }: SourceDetailProps) {
-  const recordQuery = useKnowledgeRecordQuery(rootId, recordId);
+  const recordQuery = useKnowledgeRecordQuery(rootId, recordId, {
+    refetchOnMount: 'always',
+    retry: false,
+  });
 
   return (
     <section
@@ -77,24 +82,38 @@ function SourceDetail({ rootId, recordId, onClose }: SourceDetailProps) {
           Close
         </button>
       </div>
-      {recordQuery.isLoading && <Skeleton variant="line" />}
-      {recordQuery.isError && (
+      {!recordQuery.isFetchedAfterMount ? (
+        <Skeleton variant="line" />
+      ) : recordQuery.isError ? (
         <ErrorState
           title="Could not load source record"
           description={errorText(recordQuery.error)}
+          action={
+            <button
+              type="button"
+              className="button button--secondary"
+              disabled={recordQuery.isFetching}
+              onClick={() => void recordQuery.refetch()}
+            >
+              Retry
+            </button>
+          }
         />
-      )}
-      {recordQuery.data && (
-        <div className="mn-ask-detail__body">
-          <p className="mn-ask-detail__meta">
-            <strong>{recordQuery.data.title}</strong> · {recordQuery.data.type}{' '}
-            / {recordQuery.data.category}
-          </p>
-          <p className="mn-ask-detail__id">
-            <code>{recordQuery.data.id}</code>
-          </p>
-          <pre className="mn-ask-detail__content">{recordQuery.data.body}</pre>
-        </div>
+      ) : (
+        recordQuery.data && (
+          <div className="mn-ask-detail__body">
+            <p className="mn-ask-detail__meta">
+              <strong>{recordQuery.data.title}</strong> ·{' '}
+              {recordQuery.data.type} / {recordQuery.data.category}
+            </p>
+            <p className="mn-ask-detail__id">
+              <code>{recordQuery.data.id}</code>
+            </p>
+            <pre className="mn-ask-detail__content">
+              {recordQuery.data.body}
+            </pre>
+          </div>
+        )
       )}
     </section>
   );
@@ -132,18 +151,20 @@ function AnswerCard({ result, isSelected, onViewSource }: AnswerCardProps) {
   );
 }
 
+interface AskDraft {
+  query: string;
+  root: KnowledgeStoreRoot | null;
+}
+
 export function AskPane(_props: LayoutComponentProps) {
   const { apiBase } = useApiBase();
-  const navigation = useNavigation();
-  const selectedProject = navigation.selectedProject ?? null;
-  const rootsQuery = useKnowledgeRootsQuery();
-
-  const [query, setQuery] = useState('');
-  const [scopeRootId, setScopeRootId] = useState<string>(ALL_ROOTS_VALUE);
-  const [selectedResult, setSelectedResult] =
-    useState<KnowledgeSearchResult | null>(null);
-
-  const searchMutation = useSearchKnowledgeIndexMutation();
+  const selectedProject = useNavigation().selectedProject ?? null;
+  const rootsQuery = useKnowledgeRootsQuery({
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: true,
+    staleTime: 0,
+  });
+  const [draft, setDraft] = useState<AskDraft>({ query: '', root: null });
 
   if (!apiBase) {
     return (
@@ -154,7 +175,7 @@ export function AskPane(_props: LayoutComponentProps) {
     );
   }
 
-  if (rootsQuery.isLoading) {
+  if (!rootsQuery.isFetchedAfterMount) {
     return (
       <div className="mn-shell" data-testid="mn-ask-pane">
         <Skeleton variant="line" className="mn-root-picker__skeleton" />
@@ -167,6 +188,16 @@ export function AskPane(_props: LayoutComponentProps) {
       <ErrorState
         title="Could not load knowledge roots"
         description={errorText(rootsQuery.error)}
+        action={
+          <button
+            type="button"
+            className="button button--secondary"
+            disabled={rootsQuery.isFetching}
+            onClick={() => void rootsQuery.refetch()}
+          >
+            Retry
+          </button>
+        }
       />
     );
   }
@@ -185,32 +216,79 @@ export function AskPane(_props: LayoutComponentProps) {
     );
   }
 
-  const handleSubmit = (event: FormEvent) => {
-    event.preventDefault();
-    const trimmed = query.trim();
-    if (!trimmed) return;
+  // A changed registration must detach even an outstanding search. Keep
+  // the draft outside that boundary so a refresh never erases typed text.
+  const registrations = relevantRoots.map(knowledgeRootIncarnationKey).sort();
+  return (
+    <AskSearch
+      key={JSON.stringify([apiBase, selectedProject, registrations])}
+      missing={
+        draft.root !== null &&
+        !registrations.includes(knowledgeRootIncarnationKey(draft.root))
+      }
+      relevantRoots={relevantRoots}
+      draft={draft}
+      setDraft={setDraft}
+    />
+  );
+}
+
+function AskSearch({
+  missing,
+  relevantRoots,
+  draft,
+  setDraft,
+}: {
+  missing: boolean;
+  relevantRoots: KnowledgeStoreRoot[];
+  draft: AskDraft;
+  setDraft: (draft: AskDraft) => void;
+}) {
+  const navigation = useNavigation();
+  const searchMutation = useSearchKnowledgeIndexMutation();
+  const [selectedResult, setSelectedResult] =
+    useState<KnowledgeSearchResult | null>(null);
+  const { query, root } = draft;
+  const canSearch = !missing && !!query.trim() && !searchMutation.isPending;
+  const search = () => {
+    if (!canSearch) return;
     setSelectedResult(null);
-    const rootIds =
-      scopeRootId === ALL_ROOTS_VALUE
-        ? relevantRoots.map((root) => root.id)
-        : [scopeRootId];
-    searchMutation.mutate({ query: trimmed, rootIds });
+    const rootIds = root ? [root.id] : relevantRoots.map((item) => item.id);
+    searchMutation.mutate({ query: query.trim(), rootIds });
   };
 
   const results = searchMutation.data ?? [];
 
   return (
     <div className="mn-shell" data-testid="mn-ask-pane">
-      <form className="mn-toolbar" onSubmit={handleSubmit}>
+      <form
+        className="mn-toolbar"
+        onSubmit={(event) => {
+          event.preventDefault();
+          search();
+        }}
+      >
         <label className="mn-field" htmlFor="mn-ask-scope">
           <span className="mn-field__label">Search scope</span>
           <select
             id="mn-ask-scope"
             data-testid="mn-ask-scope"
             className="mn-select"
-            value={scopeRootId}
-            onChange={(event) => setScopeRootId(event.target.value)}
+            value={missing ? '' : (root?.id ?? ALL_ROOTS_VALUE)}
+            onChange={(event) => {
+              const id = event.target.value;
+              const next = relevantRoots.find((item) => item.id === id);
+              if (!next && id !== ALL_ROOTS_VALUE) return;
+              searchMutation.reset();
+              setSelectedResult(null);
+              setDraft({ query, root: next ?? null });
+            }}
           >
+            {missing && (
+              <option value="" disabled>
+                Source changed. Choose a scope
+              </option>
+            )}
             <option value={ALL_ROOTS_VALUE}>
               All roots (personal + active project)
             </option>
@@ -231,14 +309,14 @@ export function AskPane(_props: LayoutComponentProps) {
             type="text"
             placeholder="e.g. what did we decide about the roadmap?"
             value={query}
-            onChange={(event) => setQuery(event.target.value)}
+            onChange={(event) => setDraft({ root, query: event.target.value })}
           />
         </label>
         <button
           type="submit"
           className="button button--primary"
           data-testid="mn-ask-submit"
-          disabled={!query.trim() || searchMutation.isPending}
+          disabled={!canSearch}
         >
           {searchMutation.isPending ? 'Searching…' : 'Ask'}
         </button>
@@ -285,7 +363,8 @@ export function AskPane(_props: LayoutComponentProps) {
               type="button"
               className="button button--secondary button--small"
               data-testid="mn-ask-retry"
-              onClick={handleSubmit as unknown as () => void}
+              disabled={!canSearch}
+              onClick={search}
             >
               Retry
             </button>
@@ -305,7 +384,7 @@ export function AskPane(_props: LayoutComponentProps) {
         <Empty
           variant="compact"
           label="No matching excerpts found"
-          description={`Nothing in the selected scope matched "${query.trim()}". Try a different phrasing or widen the scope to all roots.`}
+          description={`Nothing in the selected scope matched "${searchMutation.variables?.query}". Try a different phrasing or widen the scope to all roots.`}
         />
       )}
 
@@ -334,6 +413,7 @@ export function AskPane(_props: LayoutComponentProps) {
 
       {selectedResult && (
         <SourceDetail
+          key={JSON.stringify([selectedResult.rootId, selectedResult.recordId])}
           rootId={selectedResult.rootId}
           recordId={selectedResult.recordId}
           onClose={() => setSelectedResult(null)}

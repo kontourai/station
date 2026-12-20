@@ -11,6 +11,7 @@ import {
   type KnowledgeImportAuthority,
 } from '../../services/knowledge/knowledge-document-import-service.js';
 import { errorMessage } from '../schemas/schemas.js';
+import { projectKnowledgePersistenceError } from './knowledge-persistence-errors.js';
 
 interface Dependencies {
   service: KnowledgeDocumentImportService;
@@ -42,6 +43,12 @@ export function createKnowledgeDocumentImportRoutes(deps: Dependencies) {
     return JSON.parse(read.body);
   };
   const failure = (c: Context, error: unknown) => {
+    const persistence = projectKnowledgePersistenceError(error);
+    if (persistence)
+      return c.json(
+        { success: false, error: persistence.error },
+        persistence.status,
+      );
     if (error instanceof KnowledgeDocumentImportError)
       return c.json(
         { success: false, error: errorMessage(error) },
@@ -152,6 +159,8 @@ export function createKnowledgeDocumentImportRoutes(deps: Dependencies) {
   app.get(
     '/roots/:rootId/document-imports/:requestId/originals/:index',
     async (c) => {
+      const notFound = () =>
+        c.json({ success: false, error: 'Original not found.' }, 404);
       try {
         const { rootId, requestId } = ids(c);
         const index = z.coerce
@@ -162,7 +171,7 @@ export function createKnowledgeDocumentImportRoutes(deps: Dependencies) {
           .parse(c.req.param('index'));
         const result = await deps.service.original(rootId, requestId, index);
         if (!result || !(await deps.mayReadRoot(c.req.raw, result.root)))
-          return c.json({ success: false, error: 'Original not found.' }, 404);
+          return notFound();
         const response = new Response(result.bytes, {
           headers: {
             'Content-Type': 'text/plain; charset=utf-8',
@@ -173,6 +182,9 @@ export function createKnowledgeDocumentImportRoutes(deps: Dependencies) {
         });
         return deps.guardReadResponse(c.req.raw, [result.root], response);
       } catch (error) {
+        // A saved link must not distinguish a retired registration from a missing original.
+        if (projectKnowledgePersistenceError(error)?.status === 409)
+          return notFound();
         return failure(c, error);
       }
     },

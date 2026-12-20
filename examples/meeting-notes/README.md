@@ -14,6 +14,10 @@ qualification receipt.
 
 ## Prerequisites and local build
 
+Use a separate development Station. This example and the
+[Meeting Notes catalog app](../../docs/guides/knowledge.md#meeting-notes-capture-and-recall)
+share a plugin ID. The example uses text capture and has different graph controls.
+
 Use a configured Station and explicitly select a writable personal or active-
 Project root backed by `kit-default-store` or `kit-obsidian-store`. The picker
 filters roots by relevance, not write capability: the read-only
@@ -75,7 +79,11 @@ Agent/model. See the [plugin guide](../../docs/guides/plugins.md).
 5. **Ask:** the scope starts at all personal + active-Project roots. Choose a
    specific relevant root if needed, then search. [AskPane](src/AskPane.tsx) uses
    `useSearchKnowledgeIndexMutation` and shows title, category, excerpt, and
-   score. **View source record** fetches the current full record. The
+   score. Changing scope or refreshing to a different set of relevant store
+   registrations clears previous results, including searches still in flight.
+   Your question stays in the box. If the chosen store disappears or is
+   replaced, choose a scope again. **View source record** waits for a fresh
+   read and offers **Retry** on failure. The
    [search route](../../src-server/routes/knowledge/knowledge-index-routes.ts)
    re-reads the record and withholds an indexed excerpt the record's current
    body no longer contains. Rebuild the index after editing a record or

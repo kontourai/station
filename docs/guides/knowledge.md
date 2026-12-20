@@ -1094,7 +1094,10 @@ records remain on the Station; keep the displayed import ID for recovery.
 Receipt observation is operator-only and may repair existing store indexes or
 record a publication witness. These effects recheck current authority after
 lock waits. Original downloads require current root visibility and registration
-identity. No original download is a public URL.
+identity. After disconnect, a saved original link returns 404 and the old
+operator receipt returns 409. Reconnecting the same directory can make
+the records readable again under a new registration. It does not restore
+the old download links or transfer the import.
 
 The [import service](../../src-server/services/knowledge/knowledge-document-import-service.ts),
 [HTTP routes](../../src-server/routes/knowledge/knowledge-document-import-routes.ts)
@@ -1411,14 +1414,20 @@ alone does not configure the Station process's graph connection.
 
 ### Ask: retrieval-grounded Q&A
 
-The **Ask** tab is a search box over the retrieval index described earlier in this guide, scoped to
-your personal store plus the active project's — not a chat. Type a question, submit, and each result
-comes back as an excerpt card: title, category, the matched text, a relevance score, and a "View
-source record →" affordance that opens the full record (title, type, category, and body) inline.
-There is no generation step: nothing here composes an answer for you, it only finds and cites. If
-you want the exact wording behind an excerpt, follow its source link — every excerpt is traceable
-back to the Kit record it came from (`examples/meeting-notes/src/AskPane.tsx`, backed by
-`POST /api/knowledge/index/search`, `src-server/routes/knowledge/knowledge-index-routes.ts`).
+The Meeting Notes example starts with all personal and active Project
+stores. Choose one under **Search scope** to narrow the search. **Ask**
+returns excerpts with a title, category and relevance score. It does not
+generate an answer. **View source record** waits for a fresh read before
+showing the full text. If the read fails, choose **Retry** to check again.
+
+Changing the scope clears the results and closes the record. When
+[Ask](../../examples/meeting-notes/src/AskPane.tsx) refreshes the list of
+stores and sees a registration change, it also drops pending results and
+keeps your question. If your selected store was disconnected or replaced,
+choose a scope before searching again. Changes made elsewhere can take
+until the next refresh to appear. The
+[search route](../../src-server/routes/knowledge/knowledge-index-routes.ts)
+checks access independently.
 
 **Search without a model.** [Scoped recall](#scoped-recall-preview) can
 return direct matches from eligible file sources. With the preview off and no
