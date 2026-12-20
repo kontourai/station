@@ -10,6 +10,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { _setApiBase } from '../../../packages/sdk/src/api-core';
 import { routeSurfaceIdentity } from '../app-shell/route-identity';
@@ -58,7 +59,7 @@ const requestAuthorityScope = {
 function RoutedGuidance() {
   const { pathname } = useNavigation();
   const route = resolveViewFromPath(`${pathname}${window.location.search}`);
-  if (route.type !== 'guidance') return <div>Outside Skills</div>;
+  if (route.type !== 'guidance') return <a href="/skills">Back to Skills</a>;
   return (
     <div key={routeSurfaceIdentity(route)}>
       <SkillsPage route={route} />
@@ -549,15 +550,22 @@ test.each(['connected control', 'another skill', 'outside Guidance'])(
     const removal = deferRemoval();
     mountRoutedLibrary();
     await requestRemoval();
+    let keeper: HTMLElement;
     if (destination === 'connected control') {
-      screen.getByPlaceholderText('Search skills…').focus();
+      keeper = screen.getByPlaceholderText('Search skills…');
+      keeper.focus();
     } else if (destination === 'another skill') {
       fireEvent.click(screen.getByRole('button', { name: 'skill-b' }));
-      screen.getByRole('button', { name: 'Edit' }).focus();
+      keeper = screen.getByRole('button', { name: 'Edit' });
+      keeper.focus();
     } else {
+      const user = userEvent.setup();
       act(() => navigationStore.navigate('/'));
+      keeper = screen.getByRole('link', { name: 'Back to Skills' });
+      await user.tab();
     }
-    const keeper = document.activeElement;
+    expect(document.activeElement).toBe(keeper);
+    expect(queryClient.isMutating()).toBe(1);
     await act(async () => removal.resolve());
     await waitFor(() => expect(queryClient.isMutating()).toBe(0));
     await act(
