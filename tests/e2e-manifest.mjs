@@ -838,7 +838,7 @@ export const e2eManifest = [
     tierTarget: 'full',
     primary: true,
     rationale:
-      'station#4521 items 1/3/4, pixel claims a real browser is required for: the "Agent actions" popover (real ResponsiveDialogSurface + the real agent-actions-overlay/agent-actions-panel CSS) opens directly below its "More actions" trigger rather than centered mid-screen — the un-anchored fallback the popover regressed to before this fix, since it carried anchorRef with no overlay/panel classes to spend that measurement; and dropping the caution AgentReadinessCell chip from the header title row genuinely frees enough width for the agent name to render unclipped ("Stati…" was a real measured overflow, reproduced here against the pre-fix shape for contrast, not assumed from the CSS text). jsdom performs no layout, so neither claim is falsifiable there. Same real-source-bundled-with-esbuild technique as dialog-return-focus.spec.ts/banner-stack-bound.spec.ts, with the real editor-layout.css/DetailHeader.css/EngineChip.css/AgentReadinessCell.css and Console Kit StatusBadge styles attached as actual stylesheets; no live instance or server.',
+      'archive#4521 component geometry in a browser-local document. Measures a ResponsiveDialogSurface below a sticky trigger and compares DetailHeader title clipping with full and compact AgentReadinessCell labels. Uses bundled components, real styles and local fonts. The current AgentPage menu has separate coverage in agents-copy-existing.spec.ts.',
     exceptions: [],
   },
   {

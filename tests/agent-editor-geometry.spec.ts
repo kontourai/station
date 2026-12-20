@@ -1,47 +1,34 @@
 /**
- * E2E: agent editor pixel geometry, in a real browser (archive#4521 items
- * 3/4 — the "Agent actions" popover's anchoring, and the header title's
- * truncation).
- *
- * WHY THIS EXISTS AND NOT ONLY A UNIT TEST. jsdom performs no layout — the
- * component-level suite (`AgentsViewEditorPane.readiness-notice.test.tsx`)
- * can only prove the right CSS classes and the right prop are wired; it
- * cannot prove the popover panel actually PAINTS beside its trigger rather
- * than centered mid-screen, or that shortening the caution chip to
- * `agentReadinessCompactState`'s "Not set up" actually FREES enough width
- * for the agent name to render unclipped ("Stati…" was a real pixel
- * measurement of the FULL sentence, not a missing class). Only a real
- * browser can measure that.
- *
- * The subject is the REAL `ResponsiveDialogSurface`, `DetailHeader`,
- * `EngineChip` and `AgentReadinessCell` components, bundled from source with
- * esbuild and mounted in Chromium against the REAL, unmodified CSS files
- * from disk (`editor-layout.css`'s new `agent-actions-overlay`/
- * `agent-actions-panel` rules, `DetailHeader.css`, `EngineChip.css`,
- * `AgentReadinessCell.css`, plus the Console Kit's `StatusBadge` styles the
- * caution chip renders through) — the same technique
- * `banner-stack-bound.spec.ts` and `dialog-return-focus.spec.ts` use to run
- * real source, real CSS, inside a page with no server. Only the surrounding
- * harness markup (a stand-in for `AgentsViewEditorPane`'s own JSX, copied
- * verbatim from it) is synthetic.
+ * Browser geometry for the archived editor composition (archive#4521).
+ * These are real shared components and styles in a synthetic header. The
+ * current AgentPage uses ActionOverflowMenu. Its phone flow is exercised
+ * separately in agents-copy-existing.spec.ts.
  */
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { build } from 'esbuild';
+import {
+  assertNoImportsSurvive,
+  resolveCssImports,
+} from './helpers/css-cascade-fixture';
+import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
-const CSS_PATHS = [
-  'src-ui/src/tokens.css',
-  'node_modules/@kontourai/ui/tokens/tokens.css',
-  'node_modules/@kontourai/ui/react/styles.css',
+const ORIGIN = 'http://agent-editor.localhost/';
+const styles = [
   'src-ui/src/index.css',
   'src-ui/src/views/editor-layout.css',
+  'src-ui/src/components/ResponsiveDialogSurface.css',
   'src-ui/src/components/DetailHeader.css',
+  'src-ui/src/components/StatusChip.css',
   'src-ui/src/components/badges/EngineChip.css',
   'src-ui/src/components/AgentReadinessCell.css',
-].map((relative) => join(REPO_ROOT, relative));
+]
+  .map((relative) => resolveCssImports(join(REPO_ROOT, relative)))
+  .join('\n');
+assertNoImportsSurvive(styles);
 
 type Scenario = 'popover' | 'title-with-badge' | 'title-with-compact-badge';
 
@@ -56,13 +43,6 @@ import { DetailHeader } from './src-ui/src/components/DetailHeader';
 import { EngineChip } from './src-ui/src/components/badges/EngineChip';
 import { AgentReadinessCell } from './src-ui/src/components/AgentReadinessCell';
 
-/**
- * archive#4521 item 3: the exact "Agent actions" trigger + popover JSX from
- * \`AgentsViewEditorPane\`, copied verbatim (including the
- * \`overlayClassName="agent-actions-overlay" panelClassName="agent-actions-panel"\`
- * wiring this fix added), inside a sticky header at the TOP of a tall page —
- * the real position the trigger sits at.
- */
 function PopoverHarness() {
   const [showOverflow, setShowOverflow] = useState(false);
   const overflowTriggerRef = useRef(null);
@@ -117,16 +97,6 @@ function PopoverHarness() {
   );
 }
 
-/**
- * archive#4521 items 1/4: the real \`DetailHeader\` with the real
- * \`titleAccessory\` \`AgentsViewEditorPane\` builds — \`compact\` toggles the
- * SAME prop the real pane always passes now, reproducing the uncompacted
- * header (the badge speaking the full server sentence) against the
- * current one (\`AgentReadinessCell\`'s own \`compact\` form, "Not set up") in
- * the same harness. Both scenarios render the chip — the design ruling that
- * replaced dropping it entirely was that a caution row must still read
- * caution at a glance; what changed is only how much TEXT it carries.
- */
 function TitleHarness({ compact }) {
   const agent = {
     slug: 'station',
@@ -180,7 +150,10 @@ test.beforeAll(async () => {
     bundle: true,
     format: 'iife',
     jsx: 'automatic',
-    define: { 'process.env.NODE_ENV': '"production"' },
+    define: {
+      'process.env.NODE_ENV': '"production"',
+      'import.meta.env': '{"DEV":false}',
+    },
     loader: { '.css': 'empty' },
     write: false,
     platform: 'browser',
@@ -192,25 +165,41 @@ test.beforeAll(async () => {
 });
 
 async function mount(page: Page, scenario: Scenario) {
-  await page.setContent(
-    `<!doctype html>
-<html>
-<head><meta name="viewport" content="width=device-width, initial-scale=1"></head>
-<body style="margin:0">
-<div id="root"></div>
-</body>
-</html>`,
+  // Navigation reads localStorage at import time. Give it a real origin
+  // without contacting a server, and load only the bundled fonts we measure.
+  await page.route('**/*', rejectUnexpectedFixtureRequest);
+  await page.route(
+    /^http:\/\/agent-editor\.localhost\/fonts\/(?:dm-sans|jetbrains-mono|fraunces|hanken-grotesk|ibm-plex-mono)-[a-z0-9-]+\.woff2$/,
+    (route) => {
+      const { pathname } = new URL(route.request().url());
+      const source = /^\/fonts\/(dm-sans|jetbrains-mono)-/.test(pathname)
+        ? 'src-ui/public'
+        : 'node_modules/@kontourai/ui/tokens';
+      return route.fulfill({
+        path: join(REPO_ROOT, source, pathname),
+        contentType: 'font/woff2',
+      });
+    },
   );
-  for (const path of CSS_PATHS) {
-    await page.addStyleTag({ path });
-  }
+  await page.route(ORIGIN, (route) =>
+    route.fulfill({
+      contentType: 'text/html',
+      body: `<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">
+<body style="margin:0"><div id="root"></div></body>`,
+    }),
+  );
+  await page.goto(ORIGIN);
+  await page.addStyleTag({ content: styles });
   await page.evaluate((name) => {
     (window as unknown as { __scenario: string }).__scenario = name;
   }, scenario);
   await page.addScriptTag({ content: harnessScript });
+  await expect(page.locator('.detail-header')).toBeVisible();
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+  });
 }
 
-/** The real bundled `.status`/`.tone-caution` StatusBadge, if mounted. */
 function statusChip(page: Page) {
   return page.locator('.agent-readiness__status');
 }
@@ -222,11 +211,9 @@ test.describe('the "Agent actions" popover anchors to its trigger (station#4521 
     page,
   }) => {
     await mount(page, 'popover');
-    // Scroll the tall page so the sticky trigger sits well below the
-    // viewport's own top edge — the failure mode this proves against is a
-    // popover that renders relative to the VIEWPORT center rather than the
-    // trigger's own position.
+    // Measure the sticky trigger after scrolling its page.
     await page.evaluate(() => window.scrollTo(0, 800));
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(800);
 
     const trigger = page.getByRole('button', { name: 'More actions' });
     await expect(trigger).toBeVisible();
@@ -236,6 +223,11 @@ test.describe('the "Agent actions" popover anchors to its trigger (station#4521 
     await trigger.click();
     const dialog = page.getByRole('dialog', { name: 'Agent actions' });
     await expect(dialog).toBeVisible();
+    await dialog.evaluate(async (panel) => {
+      await Promise.all(
+        panel.getAnimations().map((animation) => animation.finished),
+      );
+    });
     const panelBox = await dialog.boundingBox();
     expect(panelBox, 'popover panel has no box').not.toBeNull();
 
@@ -294,6 +286,7 @@ test.describe('the header title does not truncate once the caution chip is compa
     // chip still renders — just shortened — so a caution row still reads
     // caution at a glance.
     await expect(statusChip(page)).toBeVisible();
+    await expect(statusChip(page)).toHaveClass(/status-pill--caution/);
     expect(await statusChip(page).textContent()).toBe('Not set up');
     const title = page.locator('.detail-header__title');
     await expect(title).toBeVisible();
