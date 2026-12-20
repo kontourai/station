@@ -1868,31 +1868,31 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                   projectOverride={projectOverride}
                 />
               )}
-              {chatWorkspace && (
-                <PageRow
-                  {...settingsRow('chat-return-behavior')}
-                  description={CHAT_RETURN_HINT}
-                  control={
-                    <Select
-                      aria-label={settingsRow('chat-return-behavior').title}
-                      value={chatReturnBehavior}
-                      onChange={(event) => {
-                        const choice = CHAT_RETURN_OPTIONS.find(
-                          ({ value }) => value === event.target.value,
-                        );
-                        if (choice)
-                          setDeviceSetting('chatReturnBehavior', choice.value);
-                      }}
-                    >
-                      {CHAT_RETURN_OPTIONS.map(({ value, label }) => (
-                        <option key={value} value={value}>
-                          {label}
-                        </option>
-                      ))}
-                    </Select>
-                  }
-                />
-              )}
+              {/* The composer reads this in every layout, so its row is never
+                  gated on a preview: Settings is its only home. */}
+              <PageRow
+                {...settingsRow('chat-return-behavior')}
+                description={CHAT_RETURN_HINT}
+                control={
+                  <Select
+                    aria-label={settingsRow('chat-return-behavior').title}
+                    value={chatReturnBehavior}
+                    onChange={(event) => {
+                      const choice = CHAT_RETURN_OPTIONS.find(
+                        ({ value }) => value === event.target.value,
+                      );
+                      if (choice)
+                        setDeviceSetting('chatReturnBehavior', choice.value);
+                    }}
+                  >
+                    {CHAT_RETURN_OPTIONS.map(({ value, label }) => (
+                      <option key={value} value={value}>
+                        {label}
+                      </option>
+                    ))}
+                  </Select>
+                }
+              />
               {chatWorkspace && (
                 <PageRow
                   {...settingsRow('reply-signature')}

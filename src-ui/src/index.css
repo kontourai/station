@@ -5511,7 +5511,6 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
      title is the one largest line. */
   .responsive-dialog-header strong,
   .station-dialog__title,
-  .chat-settings-panel .station-dialog__title,
   .agent-model-picker__header > strong {
     font-size: var(--k-text-xl);
     line-height: var(--k-leading-normal);

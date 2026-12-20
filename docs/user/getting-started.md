@@ -66,8 +66,8 @@ describes each one. For an existing Codex account, follow
 Type a request such as “Give me three questions to check before I review a
 documentation change. Use no tools.” Choose **Start** to open a direct chat,
 then read the answer. If an approval or question appears, inspect it before
-responding. To inspect the recorded inputs, choose **Basis** on the answer. On
-a phone, open the answer’s **⋯** menu to find **Basis**.
+responding. To inspect the recorded inputs, open the answer’s **⋯** menu and
+choose **About this answer**.
 
 ### 4. Open a Project and create a Task
 
@@ -184,15 +184,14 @@ Existing installations retain their choice and previously imported history.
 
 ## Inspect what a chat used
 
-With the [Chat workspace preview](#use-the-chat-workspace-preview) on, choose
-**More → Work** in Chats for a chat you can edit on this Station.
-Otherwise, choose **⋯** then **Chat inventory** in the chat header. Pick a group,
+Open **Details** from the chat header (or press ⌘I) and expand **Work**. A chat
+that runs on another Station keeps its work there, and Work says so. Pick a group,
 then **View details** on an item to read the authored message, attachment
 metadata, or recorded tool result. **Recorded origin** identifies the Session,
 turn and event; **Open session** opens the surrounding work. Output rows keep
 their **Inspect output** action. Items that cannot be read show an unavailable
-state rather than an empty result. For a single answer, choose **Basis** from
-its footer on desktop or its **⋯** menu on a phone.
+state rather than an empty result. For a single answer, an assessed answer's
+**Basis** chip opens Work scoped to that answer.
 
 To see how much of the model's context window a chat has used, read the meter
 beside Send under the message box, or choose **⋯** then **Conversation
@@ -1733,7 +1732,7 @@ Drafts are stored in this browser or app on this device, not synced to other
 devices. Station keeps the 20 newest saved drafts, with up to five images per
 draft, and lists any dropped or unreadable images. The trash icon clears the
 current message. Hold or focus
-either icon to read its label. Choose **Chat settings → Return in chat** to change
+either icon to read its label. Choose **Settings › Chat › Return in chat** to change
 Return behavior on this device. Touch devices default to a new line; desktop
 Return sends. Shift+Return adds a line and Ctrl/Cmd+Return sends.
 

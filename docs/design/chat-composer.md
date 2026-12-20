@@ -99,12 +99,11 @@ composer could send, and otherwise says why in a toast
 
 Message action rows reserve their layout space. Hover and keyboard focus may
 reveal controls, but must not change bubble size or the position of later messages.
-In Chats with **Chat workspace** on, choose **More → Work** for an editable
-chat on this Station. The inspector shows recorded outputs and observed file
-changes. In the classic header, choose **⋯ → Chat inventory** on desktop and
-phone. On desktop, the **This chat** card's footer opens the compact inventory
-beside the transcript. On phones, the menu keeps the header on one row (#4192).
-Select **View details** on an item to read its authored
+**Details** (the header's Details control or ⌘I, in every layout) holds Setup,
+Usage and Work. Work shows recorded outputs and observed file changes for a chat
+on this Station; a chat on another Station keeps its work there. The separate
+Chat inventory command and the compact inventory beside the transcript are
+retired. Select **View details** on an item to read its authored
 message, attachment metadata or safe tool result; the cue then reads **Hide
 details** and a second press closes it. Recorded decisions and other
 rows expose their metadata and link to the Session for surrounding context.
@@ -113,7 +112,7 @@ inspection remains a separate entry point.
 
 For answers on the current Station, **Answer details and actions** on a
 phone contains **Basis**. On desktop, the
-settled answer's **Basis** chip stays visible. Both open Chat inventory scoped to that answer
+settled answer's **Basis** chip stays visible. Both open Details' Work scoped to that answer
 ([#926 amendment](https://github.com/kontourai/station/issues/926#issuecomment-6273381066)).
 It reads plain **Basis** for an unassessed answer, which is nearly every answer
 today, and states that standing only in its accessible name. A notable standing
@@ -2124,7 +2123,7 @@ admission before it tears down the current provider process.
 
 ### Return on this device
 
-**Chat settings → Return in chat** is saved in the existing device-settings
+**Settings › Chat › Return in chat** is saved in the existing device-settings
 record and applies to software and attached keyboards. Automatic sends on a
 fine-pointer desktop and inserts a new line on coarse-pointer touch devices,
 including tablets and landscape phones. Narrow desktop windows retain desktop
@@ -2443,7 +2442,7 @@ with rename and delete actions. Choose a saved chat to open its transcript
 and make it the current chat under its saved title. The list stays visible
 while Station resolves the chat. **History** opens the current conversation's
 read-only timeline. Chat actions also keeps background tasks, connection
-management where needed, and chat settings. Its geometry action is **Full screen**
+management where needed, and Details. Its geometry action is **Full screen**
 or **Exit full screen**; the open phone bar also shows the same switch as a
 44px **Full screen chat** / **Restore chat size** control (#4391). Restore
 returns the chat to its last open size. A new chat opened full from Home
@@ -2727,7 +2726,7 @@ shelves behave as before.
 Appearance → Layout and motion offers Narrow, Wide and Full answer widths.
 The compact context ring places its percentage inside the ring beside Send;
 Replies show the **Agent & model** chip next to Autopilot.
-Basis stays answer-scoped. Chat inventory and Browse turns are conversation overflow actions.
+Basis stays answer-scoped. Work is part of Details; Browse turns is a conversation overflow action.
 
 The dev UI proxy uses the production unavailable envelope during API restarts.
 The access screen retries temporary unavailability while visible, preserving

@@ -84,7 +84,7 @@ release, edit an Agent's authored command definitions through its configuration.
 
 ## Usage
 
-Type `/usage` in a chat to open its Usage tab. The tab shows context size,
+Type `/usage` in a chat to open Usage in its Details sheet. Usage shows context size,
 account limits where permitted, and the usage this chat reported. Older links
 to Station’s `/stats` page redirect to `/usage`. The composer still sends an
 engine’s own `/stats` command to that engine. Reported costs and estimates
