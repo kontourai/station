@@ -461,7 +461,8 @@ interface ChatInputAreaProps {
    */
   modelResetOffered?: boolean;
   onModelClose: () => void;
-  onModelOpen: () => void;
+  /** Omit for a fixed reply target. A known identity remains visible. */
+  onModelOpen?: () => void;
   onModelRuntimeOptionChange: (
     key: string,
     value: string | number | boolean | null | undefined,
@@ -3351,52 +3352,54 @@ function ChatInputAreaContent({
           <span className="chat-controls-row__spacer" />
           {contextMeter}
           {!phoneCompact && autopilot}
-          <div className="composer-choices chat-input__settings">
-            <AgentModelChip
-              buttonRef={modelButtonRef}
-              agentMark={agentIcon}
-              engineId={
-                agentIcon && agentIconEngine === sessionEngineId
-                  ? undefined
-                  : sessionEngineId
-              }
-              // The trigger shows the model without its route
-              // ("zai-coding-plan/GLM-5.4" reads "GLM-5.4"), as the start
-              // composer and the chat header do; the accessible name, the
-              // description and the picker keep it whole.
-              model={shortModelLabel(
-                modelLabel,
-                availableModels.map((option) => modelOptionLabel(option)),
-              )}
-              effort={effortLabel}
-              label={modelAccessibleLabel}
-              description={modelDescription}
-              // The move shows on the closed trigger; a next-turn move has
-              // its own notice above the draft instead.
-              notice={
-                agentEngineMove && !agentEngineMove.nextTurn
-                  ? 'Default differs'
-                  : undefined
-              }
-              safety={
-                showApprovalMode &&
-                (approval.displayedMode === 'never' ||
-                  approval.hasPendingState ||
-                  approvalModeOverride?.state === 'requested')
-                  ? approval.approvalLabel
-                  : undefined
-              }
-              open={modelPickerOpen}
-              disabled={childReply}
-              onOpen={() => {
-                modelReturnDraft.current =
-                  textareaRef.current === document.activeElement
-                    ? textareaRef.current
-                    : null;
-                onModelOpen?.();
-              }}
-            />
-          </div>
+          {(onModelOpen || childReply || model || setupAgentLabel) && (
+            <div className="composer-choices chat-input__settings">
+              <AgentModelChip
+                buttonRef={modelButtonRef}
+                agentMark={agentIcon}
+                engineId={
+                  agentIcon && agentIconEngine === sessionEngineId
+                    ? undefined
+                    : sessionEngineId
+                }
+                // The trigger shows the model without its route
+                // ("zai-coding-plan/GLM-5.4" reads "GLM-5.4"), as the start
+                // composer and the chat header do; the accessible name, the
+                // description and the picker keep it whole.
+                model={shortModelLabel(
+                  modelLabel,
+                  availableModels.map((option) => modelOptionLabel(option)),
+                )}
+                effort={effortLabel}
+                label={modelAccessibleLabel}
+                description={modelDescription}
+                // The move shows on the closed trigger; a next-turn move has
+                // its own notice above the draft instead.
+                notice={
+                  agentEngineMove && !agentEngineMove.nextTurn
+                    ? 'Default differs'
+                    : undefined
+                }
+                safety={
+                  showApprovalMode &&
+                  (approval.displayedMode === 'never' ||
+                    approval.hasPendingState ||
+                    approvalModeOverride?.state === 'requested')
+                    ? approval.approvalLabel
+                    : undefined
+                }
+                open={modelPickerOpen}
+                disabled={!onModelOpen}
+                onOpen={() => {
+                  modelReturnDraft.current =
+                    textareaRef.current === document.activeElement
+                      ? textareaRef.current
+                      : null;
+                  onModelOpen?.();
+                }}
+              />
+            </div>
+          )}
           {/* On a phone Send and the mode picker take no room until there is
               something to send, so Stop sits after them, at the row's edge,
               and typing never moves it. Desktop keeps Stop first; its mode

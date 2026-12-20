@@ -280,6 +280,7 @@ export function NeedsInputReply({
           fileAttachmentsSupported={files}
           fontSize={14}
           dockHeight={400}
+          currentModel={context?.modelId}
           canModelSelect={false}
           availableModels={[]}
           modelQuery={null}
@@ -306,7 +307,6 @@ export function NeedsInputReply({
           onModelSelect={() => {}}
           onModelReset={() => {}}
           onModelClose={() => {}}
-          onModelOpen={() => {}}
           onModelRuntimeOptionChange={() => {}}
           onApprovalModeChange={() => {}}
           onCommandSelect={async () => {}}

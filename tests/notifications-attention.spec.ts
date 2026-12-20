@@ -168,9 +168,18 @@ test.describe('Inbox with persisted Station updates', () => {
       ).toBeVisible();
       await page.goto('/settings?view=notifications');
       await alerts.selectOption('all');
-      await page.getByRole('link', { name: 'Change motion settings' }).click();
+      await page.setViewportSize({ width: 390, height: 844 });
+      const motionLink = page.getByRole('link', {
+        name: 'Change motion settings',
+      });
+      await expect(motionLink).toBeVisible();
+      const target = await motionLink.boundingBox();
+      expect(target?.width).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+      expect(target?.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+      await motionLink.press('Enter');
       const motion = page.getByRole('radiogroup', { name: 'Motion' });
       await expect(motion.getByRole('radio', { name: 'System' })).toBeFocused();
+      await page.setViewportSize({ width: 1440, height: 900 });
       const savedMotion = page.waitForResponse(
         (response) =>
           new URL(response.url()).pathname === '/api/me/preferences' &&

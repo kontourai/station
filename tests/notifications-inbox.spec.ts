@@ -461,6 +461,9 @@ for (const width of [1440, 390]) {
         await expect(inbox.getByRole('tab', { name: 'Snoozed' })).toBeVisible();
         const replyInput = inbox.getByRole('textbox', { name: 'Message' });
         await expect(replyInput).toBeEnabled();
+        await expect(
+          inbox.getByRole('button', { name: /^Agent & model/ }),
+        ).toHaveCount(0);
         expect((await replyInput.boundingBox())!.width).toBeGreaterThan(180);
         if (width === 390) {
           await page.evaluate(() =>

@@ -91,6 +91,14 @@ updates at the displayed revision. The row menu includes the available
 snooze choices. On phones, drag the shared handle to resize the bell sheet.
 The **Swipe actions** preview exposes available management actions by swipe.
 
+An [Inbox answer](../../src-ui/src/components/attention/NeedsInputReply.tsx)
+stays bound to the inspected question. If Station reports a model,
+the composer shows its name and keeps the choice fixed.
+While Station confirms the answer, the composer shows **Sending…**. If the
+outcome is uncertain, **Retry same answer** reuses the original text, files
+and turn identifier. After confirmation, the receipt replaces the actions
+while the list refreshes.
+
 When a chat fails across several Sessions, the bell and Inbox
 show one failure row for its current Session and count the failures together.
 If the chat moves on successfully, the earlier failures leave the Inbox.
