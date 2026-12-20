@@ -458,6 +458,20 @@ test.each([1440, 390])(
           }
 
           if (section === 'tools') {
+            if (mobile) {
+              const remove = page.getByRole('button', {
+                name: 'Remove Reports',
+              });
+              const size = await remove.evaluate((button) => {
+                const style = document.documentElement.style;
+                const previous = style.getPropertyValue('--st-font-scale');
+                style.setProperty('--st-font-scale', '0.9');
+                const { width, height } = button.getBoundingClientRect();
+                style.setProperty('--st-font-scale', previous);
+                return Math.min(width, height);
+              });
+              expect(size).toBeGreaterThanOrEqual(44);
+            }
             const toolsFooter = page.getByRole('link', {
               name: 'Add and sign in to servers in Customize › Tools',
             });

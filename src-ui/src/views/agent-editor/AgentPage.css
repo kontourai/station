@@ -129,6 +129,7 @@
 .agent-page__tool-action.inline-link,
 .agent-page__tool-details.disclosure-toggle {
   font-size: var(--k-text-sm);
+  min-inline-size: var(--touch-target-min, 0px);
   min-block-size: var(--touch-target-min, 0px);
 }
 
