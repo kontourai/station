@@ -52,15 +52,14 @@ In framed shell routes, `PageFrame` owns gutters, `PageSection` owns titled sect
 
 ## UI definition of done
 
-For `src-ui`, `packages/basis-pane` and `packages/board-pane`:
-
+- Make status and the next action clear at a glance. Group controls. Give icon buttons accessible names. Label unfamiliar or risky actions. Give charts units and a text equivalent. Never rely on color alone.
 - Render loading, empty, failed with retry and partial reads. Inspect native-size PNGs at 390px and 1440px in both themes. Check clipping, alignment, hit targets and focus.
 - Walk from real entry to saved result. Compare a shipped sibling. Keep one primary action and a way back. Cut duplicate choices, wrappers and copy.
 - In a temporary home, test defaults then [combined previews](../docs/guides/testing.md#combined-preview-journey). Reload, verify switches and record paths tested.
 - Check long values at Compact 125% and editable phone fields at 90% (16px floor). Open folded controls. Review [Gallery measurements](../docs/guides/testing.md#gallery-product-assertions).
 - Use [test-audit](../.agents/skills/test-audit/SKILL.md) for behavior regressions. Record before, after and gaps. Run [deslop](../.agents/skills/deslop/SKILL.md) on the staged diff.
 
-- Use these owners. Pane packages import published packages (`@kontourai/station-sdk` and its subpaths, `@kontourai/ui/react`, `@kontourai/station-contracts`), never `src-ui` modules.
+Panes use published `@kontourai/station-sdk` exports and subpaths, `@kontourai/ui/react` and `@kontourai/station-contracts`. Never import `src-ui`.
 
 | Pattern | Shell (`src-ui`) | Pane packages |
 | --- | --- | --- |
@@ -81,8 +80,7 @@ Layout, touch targets and dialogs: [responsive UI](../docs/guides/responsive-ui.
 
 See the [UI copy guide](../docs/guides/ui-copy.md) and [glossary](../docs/glossary.md#user-facing-labels).
 
-- Lead with the outcome in user language and at most one action. Prefer status badges. Aim for descriptions under 100 characters.
-- Use sentence case and `…`. Cut internal terms, issue numbers, defensive negations, filler and repeated subtitles, hints or titles. Put detail in Details.
+- Prefer status badges and at most one action. Aim for descriptions under 100 characters. Use sentence case and `…`. Cut jargon, issue numbers, defensive negations and filler. Use Details.
 - Run `npm run ui-copy-length:ratchet`, `npm run ui-copy-style:ratchet` and for CSS `npm run ui-css-slop:ratchet`. Rewrite failures. Use `--update` only for shrinkage or reviewed exceptions.
 
 ## Design system

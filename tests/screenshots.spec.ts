@@ -4890,16 +4890,16 @@ function projectOverviewScreens(): Screen[] {
                 .getByRole('button', { name: 'Create project', exact: true })
                 .click();
               await expect(page).toHaveURL(/\/projects\/billing-platform$/);
-              const notice = page.getByText('Project created', {
-                exact: true,
-              });
-              if (phone) await expect(notice).toHaveCount(0);
-              else await expect(notice).toBeVisible();
               await expect(
                 page.getByRole('heading', {
                   name: 'Billing platform is ready',
                 }),
               ).toBeVisible();
+              // The Overview's ready card is the confirmation; no toast sits
+              // over the aside cards' actions.
+              await expect(
+                page.getByText('Project created', { exact: true }),
+              ).toHaveCount(0);
               expect(created).toBe(true);
               await expect(page.locator('html')).toHaveAttribute(
                 'data-theme',
