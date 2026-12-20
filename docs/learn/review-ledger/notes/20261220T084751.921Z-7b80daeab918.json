@@ -1,0 +1,11 @@
+{
+  "revision": "32c2269aed21f35a9d4b8c0b78457d4627507fcf",
+
+  "notes": [
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Compared the workspace host, pane relationship and placement descriptions to the resolved document and tab order. Reusing the selected tab title and the document’s admitted instance keeps unavailable placeholders, guarded exits and the selected tab aligned. All 111 cases in the region and chrome suites passed.","inputs":["src-ui/src/workspace-panes/RegionPaneHost.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Compared the workspace host, pane relationship and placement descriptions to the resolved document and tab order. Reusing the selected tab title and the document’s admitted instance keeps unavailable placeholders, guarded exits and the selected tab aligned. All 111 cases in the region and chrome suites passed.","inputs":["src-ui/src/workspace-panes/RegionPaneHost.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Compared the workspace host, pane relationship and placement descriptions to the resolved document and tab order. Reusing the selected tab title and the document’s admitted instance keeps unavailable placeholders, guarded exits and the selected tab aligned. All 111 cases in the region and chrome suites passed.","inputs":["src-ui/src/workspace-panes/RegionPaneHost.tsx"]}
+  ]
+}
