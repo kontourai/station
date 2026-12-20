@@ -12,7 +12,8 @@ checkpoints can also become unavailable after retention or Git object cleanup.
 
 Open the message or answer’s **⋯** menu and choose **Restore files to here…**.
 A message uses the checkpoint before its answer. An answer uses the checkpoint
-at the end of its turn. Review the affected paths and choose **Restore**.
+at the end of its turn. Review the affected paths and choose **Restore N files**
+(the button counts them).
 Cancel closes the preview with the files as they were.
 The preview lists at most 200 paths and tells you when more are omitted.
 
