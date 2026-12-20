@@ -1,0 +1,7 @@
+{
+  "revision": "aaee786743ee00e6491ed1c8276e1fd783440dc1",
+
+  "notes": [
+    {"path":"docs/README.md","note":"Followed the new contributor link to the functional domains section in CONTEXT-MAP.md. It routes readers to module guides, code and example tests and leaves vocabulary and live work with their existing owners.","inputs":["docs/README.md"]}
+  ]
+}
