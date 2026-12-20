@@ -21,6 +21,83 @@ const ev = (
   ({ eventId: `e${n++}`, ...base, ...e }) as unknown as CanonicalRuntimeEvent;
 
 describe('projectRuntimeEventsToMessages', () => {
+  it('shows a partial answer and one unknown outcome until the same invocation settles', () => {
+    const identity = { turnId: 'accepted', invocationId: 'call' };
+    const events = [
+      ev({ ...identity, method: 'turn.started', prompt: 'Review' }),
+      ev({
+        ...identity,
+        method: 'content.text-delta',
+        delta: 'Partial answer',
+      }),
+      ev({
+        ...identity,
+        method: 'session.state-changed',
+        sessionId: 't1',
+        sessionState: 'blocked',
+        turnObservationLost: {
+          boundaryId: 'b',
+          providerTurnId: identity.turnId,
+          invocationId: identity.invocationId,
+        },
+      }),
+      ev({ method: 'runtime.warning', message: 'Observation interrupted' }),
+    ];
+    const project = (...more: CanonicalRuntimeEvent[]) =>
+      projectRuntimeEventsToMessages([...events, ...more], {
+        markEndedTurns: true,
+      });
+    const open = project();
+    expect(open.map((row) => row.role)).toEqual([
+      'user',
+      'assistant',
+      'system',
+    ]);
+    expect(open[1]?.parts).toEqual([{ type: 'text', text: 'Partial answer' }]);
+    expect(open[1]?.metadata?.turnEnded).toBeUndefined();
+    expect(open[2]?.metadata).toMatchObject({
+      sessionId: 't1',
+      turnId: 'accepted',
+      turnObservationLost: true,
+    });
+    expect(open[2]?.metadata?.interruptedTurnBoundaryId).toBeUndefined();
+    expect(open[2]?.parts[0]?.text).toContain('Check the result');
+    const receiptCount = (...more: CanonicalRuntimeEvent[]) =>
+      project(...more).filter((row) => row.metadata?.turnObservationLost)
+        .length;
+    expect(
+      receiptCount(
+        ev({ ...identity, method: 'turn.completed', invocationId: 'stale' }),
+      ),
+    ).toBe(1);
+    expect(
+      receiptCount(
+        ev({ ...identity, method: 'turn.completed', threadId: 'other' }),
+      ),
+    ).toBe(1);
+    expect(
+      receiptCount(
+        ev({ ...identity, method: 'turn.aborted', recoveryTerminal: true }),
+      ),
+    ).toBe(1);
+    expect(
+      receiptCount(
+        ev({ ...identity, method: 'turn.started', inputKind: 'steer' }),
+      ),
+    ).toBe(1);
+    expect(
+      receiptCount(
+        ev({ method: 'turn.started', turnId: 'next', invocationId: 'new' }),
+      ),
+    ).toBe(0);
+    const settled = project(
+      ev({ ...identity, method: 'turn.completed', finishReason: 'stop' }),
+    );
+    expect(settled.map((row) => row.role)).toEqual(['user', 'assistant']);
+    expect(settled[1]?.parts).toEqual(open[1]?.parts);
+    expect(settled[1]?.metadata?.turnEnded).toBe('completed');
+  });
+
   it('restores a terminal answer from a newest-window text suffix while preserving earlier tool commentary', () => {
     const messages = projectRuntimeEventsToMessages([
       ev({ method: 'turn.started', turnId: 'tail', prompt: 'Read it' }),

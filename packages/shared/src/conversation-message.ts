@@ -271,6 +271,8 @@ export interface ConversationMessage {
      * chat's Continue keys its send on it.
      */
     interruptedTurnBoundaryId?: string;
+    /** Station lost the accepted turn’s outcome. This is not a retry grant. */
+    turnObservationLost?: true;
     /** Durable source event for an authored user row, never an optimistic id. */
     sourceEventId?: string;
     /** The model Station requested — NOT a runtime-confirmed observation. See `reportedModel`. */

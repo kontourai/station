@@ -17,8 +17,10 @@ import {
 import {
   acpCompletionFailureMessage,
   type CanonicalRuntimeEvent,
+  canonicalTerminalOutcome,
   isDeferredRetriableTurnError,
   isProviderTriggeredTurn,
+  type SessionStateChangedEvent,
 } from '@kontourai/station-contracts/runtime-events';
 import { stationControlRefusalView } from '@kontourai/station-contracts/station-control-refusal';
 import type { TurnProvenanceEnvelope } from '@kontourai/station-contracts/turn-provenance';
@@ -364,6 +366,39 @@ export function findInterleavedItemPart<P extends { type: string }>(
   return -1;
 }
 
+/** The latest retained receipt is historical after another start or a matching terminal.
+ * Neither a process exit nor a stale completion proves how this invocation ended. */
+export function currentTurnObservationLoss(
+  events: readonly CanonicalRuntimeEvent[],
+): SessionStateChangedEvent | undefined {
+  let marker: SessionStateChangedEvent | undefined;
+  for (const event of events) {
+    if (event.method === 'session.state-changed' && event.turnObservationLost) {
+      marker = event;
+      continue;
+    }
+    if (!marker) continue;
+    if (
+      event.method === 'turn.started' &&
+      event.inputKind !== 'steer' &&
+      (!marker.invocationId ||
+        event.invocationId ||
+        isProviderTriggeredTurn(event))
+    )
+      marker = undefined;
+    else if (
+      event.threadId === marker.threadId &&
+      event.provider === marker.provider &&
+      event.turnId === marker.turnId &&
+      event.invocationId === marker.invocationId &&
+      canonicalTerminalOutcome(event) &&
+      !(event.method === 'turn.aborted' && event.recoveryTerminal)
+    )
+      marker = undefined;
+  }
+  return marker;
+}
+
 export function projectRuntimeEventsToMessages(
   events: CanonicalRuntimeEvent[],
   options: ProjectRuntimeEventsOptions = {},
@@ -434,6 +469,7 @@ function createRuntimeMessageProjection(
   standingUnresolved?: StandingUnresolvedCompletions,
 ) {
   const messages: ConversationMessage[] = [];
+  const observationLoss = currentTurnObservationLoss(events);
   const turnKey = (
     sessionId: string | undefined,
     turnId: string | undefined,
@@ -2136,6 +2172,32 @@ function createRuntimeMessageProjection(
           openTurnSessionExited = true;
         break;
       case 'session.state-changed': {
+        // Closing the stream does not supply an outcome or a Continue action.
+        // If a real terminal arrived later, let it finish the original row.
+        if (ev === observationLoss && ev.turnObservationLost) {
+          if (
+            turnOpen &&
+            turnSessionId === ev.threadId &&
+            (!turnIdentity ||
+              turnIdentity === ev.turnObservationLost.providerTurnId)
+          )
+            emitAssistantTurn();
+          const label =
+            'Station could not record how this turn ended. Check the result before sending more work.';
+          pushTranscriptMarker(
+            ev,
+            { betweenTurns: label, duringTurn: label },
+            false,
+          );
+          const row = messages[messages.length - 1]!;
+          row.metadata = {
+            ...row.metadata,
+            sessionId: ev.threadId,
+            turnId: ev.turnObservationLost.providerTurnId,
+            turnObservationLost: true,
+          };
+          break;
+        }
         // station#4080 slice 1 (review round 1, M3): gate on
         // `interruptedTurnBoundary` — a field documented as written ONLY by
         // the boot-time interrupted-turn consumer — rather than on the
@@ -2144,8 +2206,7 @@ function createRuntimeMessageProjection(
         // vocabulary a future generic transition could legitimately
         // reproduce for an unrelated reason; this field cannot be minted by
         // anything else, so a fabricated triple with no field renders no
-        // banner. Every other `session.state-changed` still carries no chat
-        // content and falls through to `default` below.
+        // banner. Other state transitions carry no chat content.
         if (!ev.interruptedTurnBoundary?.boundaryId) {
           break;
         }
@@ -2174,9 +2235,7 @@ function createRuntimeMessageProjection(
       }
       default:
         // session.started/exited, token-usage.*, tool.progress, request.*,
-        // flow.*, policy.* carry no chat content — ignored. (An ordinary
-        // session.state-changed also carries none; the one exception is
-        // handled above, before it ever reaches this branch.)
+        // flow.*, policy.* carry no chat content — ignored. (State-change receipts are handled above.)
         break;
     }
     // A run of content no `turn.started` opened (an engine's history replay

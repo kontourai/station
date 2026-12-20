@@ -283,7 +283,7 @@ test('delegated Chat preserves one unknown outcome through a same-home restart',
     const prompt = 'Read the design.';
     const { handle, stream } = await start(prompt);
     const id = encodeURIComponent(handle.sessionId);
-    const path = '/api/orchestration/sessions/' + id;
+    const path = `/api/orchestration/sessions/${id}`;
     const read = async () =>
       (await api<{ data: OrchestrationSessionDetail }>(live, path)).data;
     const started = (await read()).events.find(
@@ -297,8 +297,8 @@ test('delegated Chat preserves one unknown outcome through a same-home restart',
     });
     const turnId = started!.turnId!;
     const invocationId = started!.invocationId!;
-    const destination =
-      live.ui + '/?dock=open&chat=' + encodeURIComponent(handle.conversationId);
+    const destination = `${live.ui}/?dock=open&chat=${encodeURIComponent(handle.conversationId)}`;
+    await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto(destination);
     const transcript = page.getByRole('log', {
       name: 'Conversation transcript',
@@ -352,42 +352,19 @@ test('delegated Chat preserves one unknown outcome through a same-home restart',
       'Station could not record how this turn ended. Check the result before sending more work.';
     const verify = async (phase: string) => {
       const detail = await read();
-      const liveRows = await api<{
-        data: { threadId: string; status: string }[];
-      }>(live, '/api/orchestration/sessions');
-      console.log(
-        'Adapter binding',
-        phase,
-        liveRows.data.find((item) => item.threadId === handle.sessionId)
-          ?.status ?? 'not loaded',
-      );
       const { data } = await api<{
         data: OrchestrationSessionDetail['session'][];
       }>(live, '/api/orchestration/sessions/read-model');
       const row = data.find((item) => item.threadId === handle.sessionId);
       expect(row).toBeDefined();
       const summaries = [detail.session, row!];
-      console.log(
-        'Observation facts',
-        phase,
-        JSON.stringify(
-          summaries.map((item) => ({
-            status: item.status,
-            lifecycle: item.lifecycleState,
-            loss: !!item.turnObservationLost,
-            answerable: item.answerability?.answerable,
-            pendingReview: item.pendingReview,
-            active: item.hasActiveTurn,
-          })),
-        ),
-      );
       const { data: history } = await api<{
         data: OrchestrationSessionEventPage;
-      }>(live, path + '/event-page?afterSequence=0&limit=100');
+      }>(live, `${path}/event-page?afterSequence=0&limit=100`);
       expect(history.hasMore).toBe(false);
       const { data: run } = await api<{ data: unknown }>(
         live,
-        '/api/orchestration/runs/' + id,
+        `/api/orchestration/runs/${id}`,
       );
       expect
         .soft(run)
@@ -436,11 +413,21 @@ test('delegated Chat preserves one unknown outcome through a same-home restart',
       await expect(transcript).toContainText(partial, { timeout: 30_000 });
       await expect.soft(transcript).toContainText(warning);
       await expect
-        .soft(page.locator('[data-surface="chat-header"]'))
-        .toContainText('Blocked');
+        .soft(page.getByRole('button', { name: /^This chat — Blocked/ }))
+        .toBeVisible();
+      for (const name of ['Continue', 'Needs you']) {
+        const row = page
+          .getByRole('region', { name, exact: true })
+          .getByTestId('inbox-row')
+          .filter({ hasText: prompt });
+        await expect.soft(row).toHaveAttribute('data-status-rung', 'blocked');
+        await expect.soft(row).toContainText('Blocked');
+      }
       await expect
-        .soft(page.getByTestId('inbox-row').filter({ hasText: prompt }))
-        .toContainText('Blocked');
+        .soft(
+          page.locator('.transcript-turn-rail__tick[data-marker="unknown"]'),
+        )
+        .toHaveAccessibleName(/Outcome unknown/);
       await expect
         .soft(transcript.getByText(partial, { exact: true }))
         .toHaveCount(1);
@@ -457,7 +444,7 @@ test('delegated Chat preserves one unknown outcome through a same-home restart',
       expect.soft(calls).toBe(2);
       const directory = process.env.STATION_UI_REVIEW_SCREENSHOT_DIR;
       if (directory) {
-        const file = 'unknown-' + phase + '.png';
+        const file = `unknown-${phase}.png`;
         await page.screenshot({
           path: testInfo.outputPath(file),
           animations: 'disabled',
