@@ -1,0 +1,7 @@
+{
+  "revision": "3c402a01ec60135716551642d5d168ae14871f2b",
+
+  "notes": [
+    {"path":"docs/design/placement.md","note":"Reviewed the RegionEmptyChooser test change: it finds pane chooser rows by their new content-derived names (words spaced). Citing pages describe the chooser's behaviour, which is unchanged.","inputs":["src-ui/src/workspace-panes/__tests__/RegionEmptyChooser.test.tsx"]}
+  ]
+}
