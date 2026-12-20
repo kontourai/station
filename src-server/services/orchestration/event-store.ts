@@ -16620,7 +16620,7 @@ export class EventStore extends SessionListingReader {
       start.payload.invocationId !== invocationId
     )
       return undefined;
-    const rows = this.readStatement(
+    const rows = this.cachedStatement(
       `SELECT boundary_id, invocation_id FROM orchestration_turn_boundaries
        WHERE thread_id = ? AND purpose = 'turn' AND state = 'accepted'
          AND provider_turn_id = ? LIMIT 2`,
@@ -16645,7 +16645,7 @@ export class EventStore extends SessionListingReader {
     // A different event id can report the same outcome. Compare host
     // sequence, since provider timestamps can travel backwards.
     if (
-      this.readStatement(
+      this.cachedStatement(
         `SELECT 1 FROM orchestration_events e
        WHERE e.thread_id = ? AND e.turn_id = ? AND e.sequence > ?
          AND json_extract(e.payload,'$.invocationId') IS ? AND ${CANONICAL_TERMINAL_EVENT_SQL}
@@ -16666,7 +16666,7 @@ export class EventStore extends SessionListingReader {
   // boundary intact so that only independent terminal evidence can retire it.
   private hasTurnObservationLoss(record: SessionTurnBoundaryRecord): boolean {
     if (record.state !== 'accepted' || !record.providerTurnId) return false;
-    return !!this.readStatement(
+    return !!this.cachedStatement(
       `SELECT 1 FROM orchestration_events WHERE id = ? AND thread_id = ?
         AND method = 'session.state-changed' AND turn_id = ?
         AND json_extract(payload, '$.turnObservationLost.boundaryId') = ?
