@@ -632,17 +632,19 @@ check fails, **Retry** runs it again. When both **Back to** and **Retry** are
 shown, **Manage stations** is under **More Station actions**.
 
 Forget a Station on this device from its row's **More actions** menu under
-**Stations you can open** on the Station page, and confirm. The current Station
-cannot be forgotten here. On the desktop app, Stations other channels or
-development instances left in the shared profile file can be forgotten like any
-other; only the app's own local Station is refused. If the app cannot identify
-its own local Station at startup (its local service did not start, for example),
-every local-service profile stays protected until the app is restarted.
+**Stations you can open** on the Station page, and confirm. If you forget
+the Station in use, this device can switch to another saved Station. On the
+desktop app, you can forget Stations left by other channels or development
+instances in the shared profile file. The app protects its own local Station.
+If the app cannot identify its own local Station at startup (for example,
+if its local service did not start), every local-service profile stays
+protected until the app is restarted.
 
 Open **Stations you can open** on the Station page, or **Manage Stations** from a
-connection notice, to inspect saved connections. Tap a row to reveal
-**Switch to this Station** and **Edit Station**; inspecting a row does not
-switch the active connection. Switching respects unsaved-work decisions.
+connection notice, to inspect saved connections. Tap a row to see details
+and **Edit Station** without switching. On the page, choose **Switch** on
+the row of an available Station. In the dialog, expand the row and choose
+**Switch to this Station**. Switching respects unsaved-work decisions.
 Each address wraps on narrow screens so its port stays visible. The row's
 **More actions** menu provides **Copy address** and **Check reachability**.
 Expand the row's details to select its address text, or use **Copy address**

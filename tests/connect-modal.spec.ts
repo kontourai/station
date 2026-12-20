@@ -464,6 +464,91 @@ async function approveReceiverDevice(
   return manager;
 }
 
+for (const viewport of [
+  { width: 390, height: 844 },
+  { width: 1440, height: 900 },
+]) {
+  test.describe(`Saved Stations at ${viewport.width}px`, () => {
+    const hasTouch = viewport.width === 390;
+    test.use({ viewport, hasTouch });
+
+    test('saved Station actions stay above the next row and return focus', async ({
+      page,
+    }) => {
+      await page.route('https://offline.example.test/**', (route) =>
+        route.abort('connectionrefused'),
+      );
+      await page.addInitScript(`${seedConnection()}
+        const key = 'station-connect-connections';
+        const saved = JSON.parse(localStorage.getItem(key));
+        saved.push({
+          profileVersion: 4, id: 'offline', name: 'Offline',
+          url: 'https://offline.example.test', credentialState: 'not-required'
+        });
+        localStorage.setItem(key, JSON.stringify(saved));
+      `);
+      await page.goto('/station/saved');
+      const list = page.locator('.station-saved .station-connect-list');
+      const row = list.locator('.station-connect-row').first();
+      await expect(row).toContainText('Current · Connected');
+      await expect(
+        list.getByRole('button', { name: 'More actions for Offline' }),
+      ).toBeEnabled();
+
+      const more = row.getByRole('button', { name: /^More actions for / });
+      const menu = row.getByRole('menu');
+      const items = menu.getByRole('menuitem');
+      const activate = (button: Locator) =>
+        hasTouch ? button.tap() : button.click();
+      await activate(more);
+      await expect(items.first()).toBeFocused();
+      await expect(items).toHaveText([
+        'Check reachability',
+        'Reconnect',
+        'Copy address',
+        'Edit Station',
+        'Forget Station',
+      ]);
+      // Focus can scroll a clipped list even though all the buttons have boxes.
+      await expect(row).toBeInViewport({ ratio: 0.99 });
+      await expect(menu).toBeInViewport({ ratio: 0.99 });
+      await expect(more).toBeInViewport({ ratio: 0.99 });
+      // Sample both edges too, where a button in the next row can steal a tap.
+      const obscured = await items.evaluateAll((buttons) =>
+        buttons
+          .filter((button) => {
+            const { left, right, top, height } = button.getBoundingClientRect();
+            return [left + 6, (left + right) / 2, right - 6].some(
+              (x) =>
+                !button.contains(
+                  document.elementFromPoint(x, top + height / 2),
+                ),
+            );
+          })
+          .map((button) => button.textContent),
+      );
+      expect(obscured).toEqual([]);
+      await page.keyboard.press('End');
+      await expect(items.last()).toBeFocused();
+      await page.keyboard.press('ArrowDown');
+      await expect(items.first()).toBeFocused();
+      await page.keyboard.press('Escape');
+      await expect(menu).toHaveCount(0);
+      await expect(more).toBeFocused();
+
+      await more.press('Enter');
+      await activate(menu.getByRole('menuitem', { name: 'Edit Station' }));
+      await expect(
+        list.getByRole('textbox', { name: 'Station name' }),
+      ).toBeFocused();
+      await list.getByRole('button', { name: 'Cancel', exact: true }).click();
+      await expect(
+        row.getByRole('button', { name: /^View details for / }),
+      ).toBeFocused();
+    });
+  });
+}
+
 test.describe('Connection Manager Modal', () => {
   test.afterEach(() => {
     for (const home of receiverHomes.splice(0))

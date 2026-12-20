@@ -477,11 +477,15 @@
   transition: opacity var(--motion-fast, 0.15s) ease;
 }
 
+/* The actions form a stacking context. Raise it above the next row's controls. */
+.station-connect-row__actions:has(.station-connect-row__menu) {
+  z-index: var(--layer-popover, 300);
+}
+
 .station-connect-row__menu {
   position: absolute;
   top: calc(100% + 4px);
   right: 0;
-  z-index: var(--layer-popover, 300);
   display: grid;
   min-width: 180px;
   padding: 4px;
@@ -985,11 +989,10 @@
   text-decoration: underline;
 }
 
-/* On the Station page the saved Stations are one bordered list with dividers,
-   like every other list on the page, not a stack of separate cards. */
+/* Round the outer rows directly. Clipping the list would hide the actions
+   menu and scroll its trigger away when the first item takes focus. */
 .station-connect-page .station-connect-list {
   gap: 0;
-  overflow: hidden;
   border: var(--k-border-thin, 1px) solid
     var(--k-line, var(--border-primary, #333));
   border-radius: var(--k-radius-md, 8px);
@@ -1002,7 +1005,14 @@
     var(--k-line, var(--border-primary, #333));
 }
 
+.station-connect-page .station-connect-row:first-child {
+  border-start-start-radius: inherit;
+  border-start-end-radius: inherit;
+}
+
 .station-connect-page .station-connect-row:last-child {
+  border-end-start-radius: inherit;
+  border-end-end-radius: inherit;
   border-bottom: 0;
 }
 
