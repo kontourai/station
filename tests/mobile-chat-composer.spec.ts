@@ -7100,6 +7100,78 @@ test('profiles switching between authoritative conversations', async ({
   );
 });
 
+for (const savedFirst of [true, false]) {
+  test(`two open tabs keep the saved prompt and the other chat's draft after reload (saved first: ${savedFirst})`, async ({
+    page,
+  }) => {
+    const other = await page.context().newPage();
+    const sends: string[] = [];
+    try {
+      for (const tab of [page, other]) {
+        await tab.setViewportSize({ width: 1440, height: 844 });
+        await mockChatShell(tab);
+        await tab.route('**/api/orchestration/chat{,/background}', (route) => {
+          sends.push(route.request().method());
+          return rejectUnexpectedFixtureRequest(route);
+        });
+      }
+      const first = await openComposer(page, false, 'station');
+      const second = await openComposer(other, false, 'claude');
+      const stored = (tab: Page, agent: string) =>
+        tab.evaluate((id) => {
+          const drafts = JSON.parse(
+            localStorage.getItem('station:chat-drafts:v1') ?? '{}',
+          );
+          return drafts.sessions?.[id]?.text;
+        }, `${agent}:1760000000000`);
+      // Finish the first tab's automatic write before testing either order.
+      await first.fill('Review the design');
+      await expect
+        .poll(() => stored(page, 'station'))
+        .toBe('Review the design');
+      const trigger = page.getByRole('button', { name: 'Drafts', exact: true });
+      const dialog = page.getByRole('dialog', { name: 'Saved drafts' });
+      const saved = dialog.getByRole('button', { name: /Project prompt/ });
+      const save = async () => {
+        await trigger.click();
+        await dialog
+          .getByRole('textbox', { name: /Draft name/ })
+          .fill('Project prompt');
+        await dialog
+          .getByRole('button', { name: 'Save current prompt' })
+          .click();
+        await expect(saved).toHaveCount(1);
+        await dialog
+          .getByRole('button', { name: 'Close saved drafts' })
+          .click();
+      };
+      if (savedFirst) await save();
+      await second.fill('Explain the chart');
+      await expect
+        .poll(() => stored(other, 'claude'))
+        .toBe('Explain the chart');
+      if (!savedFirst) await save();
+
+      // openComposer seeds an empty active chat on each reload. Neither tab
+      // can recover from its old textarea or sessionStorage.
+      await Promise.all([page.reload(), other.reload()]);
+      await expect(second).toBeEditable();
+      await expect.soft(second).toHaveValue('Explain the chart');
+      expect.soft(await stored(other, 'claude')).toBe('Explain the chart');
+      await expect(first).toBeEditable();
+      expect.soft(await stored(page, 'station')).toBe('Review the design');
+      await first.fill('Replace this message');
+      await trigger.click();
+      await expect(saved).toHaveCount(1);
+      await saved.click();
+      await expect(first).toHaveValue('Review the design');
+      expect(sends).toEqual([]);
+    } finally {
+      await other.close();
+    }
+  });
+}
+
 for (const width of [390, 1440]) {
   test.describe(`Saved drafts at ${width}px`, () => {
     const phone = width === 390;
