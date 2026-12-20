@@ -1,0 +1,7 @@
+{
+  "revision": "07d910ca78579847a66e5b2d39467bd5ca3fc347",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"The change gates the project-sharing Settings catalog entry on the Project sharing setting Feature Preview in search, the command palette and highlight links, and marks its anchor with settingsRow. The project-sharing-setting preview row already says the preview shows the control under System, which the gate now enforces for search and links; the heading still reads Project sharing with local accounts, and setup steps are unchanged.","inputs":["docs/user/settings.md","src-ui/src/views/settings/AccountSharingSection.tsx","src-ui/src/views/settings/settings-catalog.ts"]}
+  ]
+}

@@ -7015,12 +7015,13 @@ export class StationRuntime {
   }
 
   private composeProjectCoordination(): ProjectCoordinationRuntime {
-    const projectCoordination = composeProjectCoordinationRuntime({
+    return composeProjectCoordinationRuntime({
+      knowledge: this.knowledgeService,
       preview: this.featurePreviews.bind({
         id: 'project-coordination',
-        label: 'Project brief, memory and models',
+        label: 'Project memory, models and usage',
         description:
-          "Start every new Session in a Project with its goal, instructions and memory notes, on every engine, and set its coordinator and Task models. Adds the brief and memory index to each new Session's first turn.",
+          'Add the Project memory index to new Sessions, choose coordinator and Task models, and review Project usage.',
       }),
       projectHomeDir: this.configLoader.getProjectHomeDir(),
       getProject: (slug) => {
@@ -7030,33 +7031,7 @@ export class StationRuntime {
           return undefined;
         }
       },
-      saveProject: async (slug, update) => {
-        const revision = this.storageAdapter.projectRevision(slug);
-        await revision.replace({
-          ...revision.value,
-          ...update,
-          updatedAt: new Date().toISOString(),
-        });
-      },
-      knowledge: {
-        listDocuments: (slug, namespace) =>
-          this.knowledgeService.listDocuments(slug, namespace),
-        getDocumentContent: (slug, docId, namespace) =>
-          this.knowledgeService.getDocumentContent(slug, docId, namespace),
-      },
-      warn: (message, fields) => this.logger.warn(message, fields),
     });
-    this.knowledgeService.setBriefCarriesRules((slug) => {
-      if (!projectCoordination.enabled()) return false;
-      try {
-        return Boolean(
-          this.storageAdapter.getProject(slug).instructionsMigratedAt,
-        );
-      } catch {
-        return false;
-      }
-    });
-    return projectCoordination;
   }
 
   /**

@@ -5,16 +5,29 @@ export const fixtures: Plugin = {
   name: 'project-settings-data',
   setup(builder) {
     const modules: Record<string, string> = {
+      'fixture-project': `
+        let project={id:'demo-id',slug:'demo',name:'Demo project',workingDirectory:'/workspace/projects/station',description:'A workspace for product development'};
+        export const readProject=()=>project;
+        export function updateProject(fields) { project={...project,...fields}; return project; }
+      `,
+      '@kontourai/station-sdk/client': `
+        export * from './packages/sdk/src/client/index';
+        import {readProject} from 'fixture-project';
+        export const getProject=async()=>readProject();
+        export const readProjectSettingsCapabilities=async()=>({instructions:true,views:true});
+      `,
       '@kontourai/station-sdk': `
-        export async function mutateJson() {
-          throw new Error('Unexpected SDK write in the Project settings layout fixture');
-        }
+        export * from './packages/sdk/src/index';
         export const telemetry={track:()=>{}}; export const layoutCatalogErrorReason=()=>undefined;
-        const project={id:'demo-id',slug:'demo',name:'Demo project',workingDirectory:'/home/developer/projects/station',description:'A workspace for product development'};
+        import {readProject,updateProject} from 'fixture-project';
         const agents=[{slug:'builder',name:'Builder'},{slug:'reviewer',name:'Reviewer'}];
         const query=data=>({data,isLoading:false,isError:false,refetch:()=>{}});
-        const mutation=()=>({isPending:false,isError:false,mutate:()=>{},mutateAsync:async()=>project});
-        export const useUpdateProjectMutation=mutation,useDeleteProjectMutation=mutation,
+        const mutation=()=>({isPending:false,isError:false,mutate:()=>{},mutateAsync:async()=>readProject()});
+        export const useUpdateProjectMutation=()=>({
+          ...mutation(),
+          mutateAsync:async({slug,requestScope,...fields})=>updateProject(fields),
+        });
+        export const useDeleteProjectMutation=mutation,
           useKnowledgeBulkDeleteMutation=mutation,useKnowledgeDeleteMutation=mutation,
           useKnowledgeSaveMutation=mutation,useKnowledgeScanMutation=mutation,
           useMigratePreIndexKnowledgeMutation=mutation,useApplyProjectLayoutMutation=mutation,
@@ -26,11 +39,13 @@ export const fixtures: Plugin = {
           },
         });
         export const useNotificationPreferencesQuery=()=>query({perProject:{}});
+        export const useGitStatusQuery=()=>query({isRepo:true,branch:'main'});
+        export const useProjectLayoutQuery=()=>query(undefined),usePluginsQuery=()=>query([]);
+        export const useACPConnectionsQuery=()=>query([]),useModelPickerCatalogQuery=()=>query({agentConnections:[],modelConnections:[]});
+        export const useNewChatDefaultCapability=()=>false,useRecordNewChatDefaultMutation=mutation;
+        export const useKnowledgeDocContentQuery=()=>query(undefined);
         export const useBoardAvailabilityQuery=()=>query(undefined);
         export const useProjectDeletionPreviewQuery=()=>query(undefined);
-        // Task connections imports both hooks, but this fixture has Fleet off.
-        const unexpectedFleetQuery=()=>{throw new Error('Unexpected Project folder read with Fleet disabled')};
-        export const useProjectIdentityQuery=unexpectedFleetQuery,useProjectResolutionQuery=unexpectedFleetQuery;
         export const usePullRequestContextQuery=()=>query({available:false,reason:'The project has no repository connection.'});
         export const useProjectIconCandidatesQuery=()=>query([]),useModelConnectionsQuery=()=>query([]),
           useEngineConnectionsQuery=()=>query([]),useAgentsQuery=()=>query(agents),
@@ -46,8 +61,8 @@ export const fixtures: Plugin = {
       ConfigContext:
         'export const useConfig=()=>({defaultApprovalMode:"ask"});',
       ApiBaseContext:
-        'export const useHostRequestAuthorityScope=()=>({apiBase:"http://station.test",authorityKey:"fixture"}); export const useApiBase=()=>({apiBase:"http://station.test"});',
-      ProjectsContext: `const project={id:'demo-id',slug:'demo',name:'Demo project',workingDirectory:'/home/developer/projects/station',description:'A workspace for product development'}; export const useScopedProjectQuery=()=>({data:project}); export const useScopedProjectChatDefaultsQuery=()=>({data:undefined}); export const useScopedProjectCheckoutFreshnessQuery=()=>({data:{version:'station.project-checkout-freshness/v1',status:'stale',staleBecause:['commits'],thresholds:{commits:50,days:3},branch:'main',upstream:'origin/main',behind:183,ahead:0,upstreamFetchedAt:new Date(Date.now()-2*86400000).toISOString(),updateCommand:'git -C /home/developer/projects/station pull --ff-only',checkedAt:new Date().toISOString()},error:null,isFetching:false,refetch:async()=>{}});`,
+        'export const useHostRequestAuthorityScope=()=>({apiBase:"http://station.test",authorityKey:"fixture",isCurrent:()=>true}); export const useApiBase=()=>({apiBase:"http://station.test"});',
+      ProjectsContext: `import {readProject} from 'fixture-project'; export const useScopedProjectQuery=()=>({data:readProject(),refetch:async()=>readProject()}); export const useScopedProjectsQuery=()=>({data:[readProject()]}); export const useScopedProjectRunLocationsQuery=()=>({data:[]}); export const useScopedProjectChatDefaultsQuery=()=>({data:undefined}); export const useScopedProjectCheckoutFreshnessQuery=()=>({data:{version:'station.project-checkout-freshness/v1',status:'stale',staleBecause:['commits'],thresholds:{commits:50,days:3},branch:'main',upstream:'origin/main',behind:183,ahead:0,upstreamFetchedAt:new Date(Date.now()-2*86400000).toISOString(),updateCommand:'git -C /workspace/projects/station pull --ff-only',checkedAt:new Date().toISOString()},error:null,isFetching:false,refetch:async()=>{}});`,
       AgentsContext: 'export const useAgents=()=>[];',
       useShowSurface: 'export const useShowSurface=()=>()=>{};',
       useDevicePresentation:

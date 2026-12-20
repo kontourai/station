@@ -56,16 +56,15 @@ defaults whenever no explicit lifecycle override exists. Built-in entries missin
 `itemPolicies` default to visible and installable, so a curating profile must
 list every builtin it wants hidden — including builtins added in later Station
 versions. Users can later enable,
-disable, install, or remove eligible entries in **Browse layouts** (a project's
-**Add layout** opens it); those
+disable, install, or remove eligible entries in **Browse layouts**. These
 explicit choices are persisted separately and do not rewrite profile policy.
 
 ## Lifecycle and trust boundary
 
 Catalogue badges describe the current lifecycle honestly: `installable`,
 `disabled`, or `installed`. Only installed and enabled layouts appear in a
-project's **Add layout** picker, and applying one always calls the server's catalog
-operation. A visible entry never auto-installs, executes plugin code, or grants
+project’s **Add view** picker. Adding one calls the server’s catalog operation.
+Adding the same contribution again opens the existing view. A visible entry never auto-installs, executes plugin code, or grants
 permission to bypass plugin validation.
 
 For built-ins, install/remove changes a lifecycle override; it does not download

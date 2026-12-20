@@ -15,7 +15,8 @@ files in the [review ledger](review-ledger/captures/docs/learn/media/).
 ## Projects and Tasks
 
 A Project gives work a workspace and a durable identity. This earlier Tasks
-layout shows a saved Task before any Agent Session starts.
+layout shows a saved Task before any Agent Session starts. Open the **Tasks**
+tab to reach the current board.
 
 ![A Project Tasks view with one saved Task in Backlog.](media/project-with-task.png)
 
