@@ -166,7 +166,17 @@
 
     "src-ui/src/components/ConnectionGraph.tsx",
 
-    "src-ui/src/views/station/station-health.ts"
+    "src-ui/src/views/station/station-health.ts",
+
+    "src-server/services/ssh/ssh-environment-service.ts",
+
+    "src-server/services/ssh/ssh-environment-profile-store.ts",
+
+    "src-server/services/ssh/__tests__/ssh-environment-service.test.ts",
+
+    "src-ui/src/views/connections-hub/ComputersPage.tsx",
+
+    "tests/ssh-environments-ui.spec.ts"
   ],
 
   "checks": [
