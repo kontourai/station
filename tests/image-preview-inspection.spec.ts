@@ -102,8 +102,11 @@ test('actual size, keyboard pan, fit, image navigation and focus return', async 
   ).toBe(true);
   const image = panel.getByRole('img', { name: 'Large screenshot' });
   const view = panel.getByRole('region', { name: 'Image viewport' });
-  expect((await image.boundingBox())!.width).toBeLessThan(2400);
   await openZoom(page);
+  await expect(panel.getByLabel('Image zoom level')).toHaveText(/^\d{1,2}%$/);
+  const fittedWidth = (await image.boundingBox())!.width;
+  expect(fittedWidth).toBeGreaterThan(0);
+  expect(fittedWidth).toBeLessThan(2400);
   await panel.getByRole('button', { name: 'Actual size', exact: true }).click();
   await expect(panel.getByLabel('Image zoom level')).toHaveText('100%');
   expect((await image.boundingBox())!.width).toBe(2400);
@@ -121,7 +124,10 @@ test('actual size, keyboard pan, fit, image navigation and focus return', async 
     .getByRole('button', { name: 'Previous image', exact: true })
     .click();
   await expect(image).toBeVisible();
-  expect((await image.boundingBox())!.width).toBeLessThan(2400);
+  // The new alt text is present before the decoded image supplies its size.
+  await expect
+    .poll(async () => (await image.boundingBox())?.width)
+    .toBe(fittedWidth);
   await page.keyboard.press('Escape');
   await expect(panel).toHaveCount(0);
   await expect(

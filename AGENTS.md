@@ -1,5 +1,7 @@
 # Station agent instructions
 
+Prefer visuals over verbosity in UI, docs and reports. Lead with the outcome. Use hierarchy to show priority, familiar icons for actions and charts for trends or comparisons when they make the answer clearer.
+
 ## Start here
 
 - GitHub owns live work state. Check `git status -sb` against `origin/main`.
@@ -25,15 +27,13 @@ Tests must reach the behavior their names claim and fail when it breaks. Helper 
 
 ## Issue references
 
-`archive#NNNN` is [kontourai/station-archive](https://github.com/kontourai/station-archive), the pre-2026-08-28 history. Here, #27–#601 re-file archive issues under new numbers (see the [map](docs/migration/issue-number-map.json)), so low numbers exist in both repos.
-
-Use `#NNNN` here and `archive#NNNN` there. Check both for ambiguous pre-reset references in `packages/cli`, `packages/sdk`, `packages/connect`, `scripts` or `docs/adr`.
+Use `#NNNN` here and `archive#NNNN` for [pre-2026-08-28 issues](https://github.com/kontourai/station-archive). Numbers overlap. See the [#27–#601 map](docs/migration/issue-number-map.json). Check both for ambiguous older references, especially in `packages/cli`, `packages/sdk`, `packages/connect`, `scripts` and `docs/adr`.
 
 ## Read only the route you need
 
 For behavior or public-contract changes, use [documentation-audit](.agents/skills/documentation-audit/SKILL.md). Ship a new user-facing capability behind a [Feature Preview](docs/guides/feature-previews.md).
 
-Codex loads only this root automatically; read the routed scope explicitly. Claude's nested `CLAUDE.md` imports its paired `AGENTS.md`.
+Codex loads only this root. Read the routed scope. Claude imports it via `CLAUDE.md`.
 
 | Touched path | Read |
 | --- | --- |

@@ -147,7 +147,7 @@ describe('ChatDockInboxPanel', () => {
       expect.objectContaining({ taskView: 'plan' }),
     );
     fireEvent.click(
-      screen.getByRole('button', { name: 'Open task question-task title' }),
+      screen.getByRole('button', { name: /^Open task question-task title\b/ }),
     );
     expect(navigate).toHaveBeenLastCalledWith(
       '/tasks/question-task',
