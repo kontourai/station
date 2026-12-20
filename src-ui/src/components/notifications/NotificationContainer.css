@@ -13,9 +13,13 @@
     var(--notification-header-height, 0px),
     var(--notification-project-bar-edge, 0px)
   );
-  --notification-top: calc(
+  --notification-bar-edge: calc(
     var(--notification-page-edge) +
-    var(--notice-chat-bar-clearance, 0px) +
+    var(--notice-chat-bar-clearance, 0px)
+  );
+  /* A short touch window can put the dock over the toolbar, even at Half. */
+  --notification-top: calc(
+    var(--notice-chat-edge, var(--notification-bar-edge)) +
     8px
   );
   top: var(--notification-top);

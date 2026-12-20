@@ -657,6 +657,16 @@ test.each([390, 1440])(
       await page.getByTestId('toast-card').waitFor();
       await scene(page, { dock: 'full' });
       const home = await measure(page);
+      if (width === 390) {
+        // Supply the short dock's edge independently of the shell's media rule.
+        await page.evaluate((bottom) => {
+          document.documentElement.style.setProperty(
+            '--notice-chat-edge',
+            bottom + 'px',
+          );
+        }, home.bar!.bottom);
+      }
+      const expectedTop = width === 390 ? home.bar!.bottom + 8 : home.card!.top;
       for (const covered of ['project', 'actions']) {
         await scene(page, { covered });
         const header =
@@ -665,7 +675,7 @@ test.each([390, 1440])(
             : '.page__actions button';
         await page.locator(header).waitFor({ state: 'attached' });
         const m = await measure(page);
-        expect(m.card!.top, covered).toBe(home.card!.top);
+        expect(m.card!.top, covered).toBe(expectedTop);
         expect(m.card!.top, covered).toBeGreaterThanOrEqual(m.bar!.bottom);
         expect(m.card!.bottom, covered).toBeLessThan(height);
         expect(m.actions.length, covered).toBeGreaterThan(0);
