@@ -13,7 +13,6 @@ import {
 import { settingsDeepLinkUrl } from '../settings/settings-deep-link';
 import type { AgentEditorFormProps, AgentFormData } from './types';
 
-/** Creation-only branch state: Station, or an external engine not named yet. */
 export type EngineKind = 'model' | 'cli';
 
 /** The enabled engine connections a person may actually wrap. */
@@ -30,34 +29,13 @@ export function externalEngineOptions(
   });
 }
 
-/**
- * DESIGN.md §3.2 — the engine question, asked first, as peer engine rows.
- *
- * `engineKind` is a PROP, not a derivation, for one case the derivation
- * cannot express: during creation an external engine row is chosen
- * BEFORE any CLI is, and an absent `agentConnectionId` reads as Station
- * everywhere else in the codebase (`docs/design/agent-engine-unification.md`
- * §7.1) — so a derived answer would silently bounce the user back to the
- * model card the moment they picked the CLI branch. On a persisted agent the
- * caller passes the derived value and nothing changes.
- */
 export function AgentEditorEngineSelection({
   form,
   setForm,
   locked,
   agentConnections,
-  onEngineKindChange,
 }: Pick<AgentEditorFormProps, 'form' | 'setForm' | 'locked'> & {
   agentConnections: ConnectionConfig[];
-  engineKind: EngineKind;
-  onEngineKindChange: (kind: EngineKind) => void;
-  /**
-   * The selectable Station-engine connection to bind when "Use a model
-   * connection" is chosen, or `''` when none is ready. Passing the id keeps
-   * the model catalogue reachable (`runtimeCatalogVisibleModels`); `''` is
-   * the persisted Station shape when there is nothing ready to name.
-   */
-  stationConnectionId: string;
 }) {
   const boundConnectionId = form.execution.agentConnectionId;
   const boundConnection = agentConnections.find(
@@ -70,7 +48,6 @@ export function AgentEditorEngineSelection({
   const selected = isStationBound ? '' : boundConnectionId;
 
   function bindEngine(value: string) {
-    onEngineKindChange(value ? 'cli' : 'model');
     setForm((current: AgentFormData) => ({
       ...current,
       modelId: '',

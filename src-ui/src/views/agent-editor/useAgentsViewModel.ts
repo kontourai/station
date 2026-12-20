@@ -55,6 +55,7 @@ import {
   validateAgentForm,
 } from './agentsViewUtils';
 import type { AgentFormData } from './types';
+import { buildSystemPromptPrompt } from './utils';
 
 interface UseAgentsViewModelArgs {
   agents: AgentData[];
@@ -146,13 +147,6 @@ export function useAgentsViewModel({
   const createdParam =
     typeof window !== 'undefined' &&
     new URLSearchParams(window.location.search).get('created') === '1';
-  /**
-   * §3.2's engine question when the ANSWER is not derivable from the binding
-   * "an installed agent CLI" chosen with none named yet. `null` means
-   * "derive it", which is every persisted agent.
-   */
-  const [engineKindOverride, setEngineKindOverride] =
-    useState<EngineKind | null>(null);
   /** A created Agent waiting for the form to read clean before we open it. */
   const [pendingCreatedSlug, setPendingCreatedSlug] = useState<string | null>(
     null,
@@ -402,7 +396,6 @@ export function useAgentsViewModel({
       const blank = createEmptyAgentForm(defaultManagedRuntimeId);
       setIsCreating(false);
       setCopySource(undefined);
-      setEngineKindOverride(null);
       setForm(blank);
       setSavedForm(blank);
       setIsLocked(true);
@@ -420,7 +413,6 @@ export function useAgentsViewModel({
 
     const base = blankDraft;
     setCopySource(undefined);
-    setEngineKindOverride(null);
     setForm(base);
     setSavedForm(base);
     setActionError(null);
@@ -608,7 +600,6 @@ export function useAgentsViewModel({
 
   function handleBlank() {
     setCopySource(undefined);
-    setEngineKindOverride(null);
     setForm(blankDraft);
     setSavedForm(blankDraft);
     setActionError(null);
@@ -624,7 +615,6 @@ export function useAgentsViewModel({
       name: `${source.name.slice(0, 95)} copy`,
       slug: `${source.slug.slice(0, 45)}-copy`,
     };
-    setEngineKindOverride(null);
     setForm(next);
     setSavedForm(next);
     setCopySource(source);
@@ -655,8 +645,31 @@ export function useAgentsViewModel({
     // As in `handleSelect`: a dirty form's exit is the route guard's decision.
     if (dirty) return;
     setIsCreating(false);
-    setEngineKindOverride(null);
     setActionError(null);
+  }
+
+  async function draftInstructions() {
+    const visit = selectionVisitRef.current;
+    const stillHere = () =>
+      visit === selectionVisitRef.current &&
+      (!authority || authority.isCurrent());
+    setActionError(null);
+    try {
+      const prompt = (await enrich(buildSystemPromptPrompt(form))).trim();
+      if (!stillHere()) return;
+      if (prompt) {
+        // Typing, discarding or choosing a copy replaces the initiating draft.
+        setForm((current) =>
+          current === form ? { ...current, prompt } : current,
+        );
+        return;
+      }
+    } catch {
+      if (!stillHere()) return;
+    }
+    setActionError(
+      'Could not draft instructions. Try again or write your own.',
+    );
   }
 
   async function handleSave() {
@@ -667,12 +680,12 @@ export function useAgentsViewModel({
       setActionError('Your access changed. Reopen this agent.');
       return;
     }
-    // Keyboard/form submission reaches this handler without consulting the
-    // disabled button. Do not create an Agent on an explicitly unready
-    // connection just because another connection happens to be ready.
+    // Create and Enter both validate the selected connection before writing.
     if (isSaving || !validate()) return;
     if (isCreating && !createEngineReady) {
-      setActionError('Choose a ready engine or provider under Runs on.');
+      setValidationErrors({
+        engine: 'Choose a ready engine or provider under Runs on.',
+      });
       return;
     }
     if (!isCreating) {
@@ -779,7 +792,6 @@ export function useAgentsViewModel({
     resetKey: `${loadRetrySeq}:${detailRoute.generation}`,
   });
   const detailReadStalled = detailReadState === 'degraded';
-  const error = actionError ?? visibleRefreshError;
   const editorId = isCreating ? '__new__' : (selectedSlug ?? null);
 
   // one predicate, shared with the New Chat picker and Home's
@@ -819,12 +831,6 @@ export function useAgentsViewModel({
     }
   }
 
-  /**
-   * §3.2's engine answer. Derived from the binding for every persisted agent
-   * Station's own engine is an ABSENT binding, not a missing one — and
-   * taken from the explicit override only while creating, where "a CLI, not
-   * yet named" is a state the binding cannot represent.
-   */
   const formBoundConnection = agentConnections.find(
     (connection) => connection.id === form.execution.agentConnectionId,
   );
@@ -833,43 +839,20 @@ export function useAgentsViewModel({
     modelConnections,
     appConfig,
   });
-  const derivedEngineKind: EngineKind =
-    resolveEngineCapabilityMatrix(
-      form.execution.agentConnectionId,
-      formBoundConnection,
-    ).engineId === 'station'
-      ? 'model'
-      : 'cli';
-  const engineKind: EngineKind = engineKindOverride ?? derivedEngineKind;
-
-  /**
-   * DESIGN.md §4: Create is disabled until an engine is chosen AND that
-   * engine is Ready. Both halves are the SERVER's: a Station-engine agent
-   * needs a selectable managed runtime connection
-   * (`defaultSelectableManagedRuntimeConnection` reads `status`), a CLI agent
-   * needs its own chosen connection selectable. Nothing here re-derives
-   * readiness from anything the server did not compute.
-   */
+  const engineId = resolveEngineCapabilityMatrix(
+    form.execution.agentConnectionId,
+    formBoundConnection,
+  ).engineId;
+  const engineKind: EngineKind = engineId === 'station' ? 'model' : 'cli';
   const createEngineReady = createEngineIsReady({
     engineKind,
-    // Station's own engine runs on a MODEL connection — that, not the
-    // presence of a managed agent-runtime connection, is what decides whether
-    // it can answer. The first cut asked for the latter and disabled Create
-    // on a home with a perfectly ready model connection  It is
-    // the same question §3.3's inline repair answers, and now literally the
-    // same derivation: §3.3 renders `stationModelBinding.reason` when this is
-    // false, so the gate and the explanation beside it cannot disagree
-    // (archive#3743).
     stationEngineSelectable: stationModelBinding.kind === 'resolved',
     namedCliEngineSelectable: isAgentConnectionSelectable(formBoundConnection),
   });
   const draftConnection = form.execution.agentConnectionId;
   const creationRoute = agentRunsOn(
     {
-      engineId: resolveEngineCapabilityMatrix(
-        draftConnection,
-        formBoundConnection,
-      ).engineId,
+      engineId,
       execution: {
         ...(draftConnection && {
           agentConnectionId: engineConnectionId(draftConnection),
@@ -922,8 +905,13 @@ export function useAgentsViewModel({
     saveState: agentSave.state,
     checkSave: agentSave.check,
     editorId,
-    enrich,
-    error,
+    draftInstructions,
+    error:
+      actionError ??
+      (isCreating && !createEngineReady
+        ? validationErrors.engine
+        : undefined) ??
+      visibleRefreshError,
     form,
     handleDelete,
     handleDeselect,
@@ -975,10 +963,8 @@ export function useAgentsViewModel({
     handleDuplicate,
     handleFixAgent: navigateFix,
     engineKind,
-    setEngineKindOverride,
     createdNotice:
       createdParam && !isCreating && form.name ? `${form.name} created.` : null,
-    stationConnectionId: defaultManagedRuntimeId,
     validationErrors,
   };
 }

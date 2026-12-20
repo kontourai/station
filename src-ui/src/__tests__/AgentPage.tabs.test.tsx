@@ -2,6 +2,7 @@
 
 import { agentId } from '@kontourai/station-contracts/agent-identity';
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -26,6 +27,7 @@ const fixture = vi.hoisted(() => ({
     available: true,
   },
   update: vi.fn(),
+  enrich: vi.fn(),
   authority: undefined as
     | undefined
     | { apiBase: string; authorityKey: string; isCurrent: () => boolean },
@@ -40,7 +42,20 @@ vi.mock('@kontourai/station-sdk', () => ({
   }),
   useAgentToolsQuery: () => ({ data: [] }),
   useAgentsQuery: () => ({ data: [fixture.agent], isSuccess: true }),
-  useEngineConnectionsQuery: () => ({ data: [] }),
+  useEngineConnectionsQuery: () => ({
+    data: [
+      {
+        id: 'codex',
+        kind: 'agent',
+        type: 'codex',
+        name: 'Codex',
+        enabled: true,
+        status: 'ready',
+        capabilities: ['agent-runtime'],
+        config: { engineId: 'codex' },
+      },
+    ],
+  }),
   useModelConnectionsQuery: () => ({ data: [] }),
   useIntegrationsQuery: () => ({ data: [] }),
   useSkillsQuery: () => ({ data: [] }),
@@ -58,7 +73,7 @@ vi.mock('@kontourai/station-sdk', () => ({
 }));
 vi.mock('../contexts/ConfigContext', () => ({ useConfig: () => null }));
 vi.mock('../hooks/useAIEnrich', () => ({
-  useAIEnrich: () => ({ enrich: vi.fn(), isEnriching: false }),
+  useAIEnrich: () => ({ enrich: fixture.enrich, isEnriching: false }),
 }));
 vi.mock('../contexts/ApiBaseContext', async (original) => ({
   ...(await original<object>()),
@@ -97,6 +112,7 @@ function renderEditor() {
 
 beforeEach(() => {
   fixture.authority = undefined;
+  fixture.enrich.mockReset();
   fixture.update.mockReset().mockResolvedValue({});
   navigationStore.navigate('/agents/writer');
 });
@@ -150,6 +166,41 @@ test('the inline name draft survives Escape and saves with edits on two tabs', a
     }),
   );
   expect(window.location.pathname).toBe('/agents/writer/advanced');
+});
+
+test('discarding an engine change restores the provider and advanced controls', async () => {
+  renderEditor();
+  fireEvent.click(await screen.findByRole('tab', { name: 'Runs on' }));
+  expect(screen.getByLabelText('Provider')).toBeTruthy();
+  const engine = screen.getByLabelText('Engine');
+  fireEvent.change(engine, { target: { value: 'codex' } });
+  expect(screen.queryByLabelText('Provider')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+  expect(screen.getByLabelText('Engine')).toHaveProperty('value', '');
+  expect(screen.getByLabelText('Provider')).toBeTruthy();
+  fireEvent.click(screen.getByRole('tab', { name: 'Advanced' }));
+  expect(screen.getByLabelText('Steps per turn')).toBeTruthy();
+  expect(fixture.update).not.toHaveBeenCalled();
+});
+
+test('a late draft keeps newer instructions and a new request can still replace them', async () => {
+  let resolveDraft!: (text: string) => void;
+  const pending = new Promise<string>((resolve) => {
+    resolveDraft = resolve;
+  });
+  fixture.enrich
+    .mockReturnValueOnce(pending)
+    .mockResolvedValueOnce('New draft');
+  renderEditor();
+  fireEvent.click(await screen.findByRole('tab', { name: 'Instructions' }));
+  const draft = screen.getByRole('button', { name: 'Draft it for me' });
+  const instructions = screen.getByDisplayValue('Initial instructions');
+  fireEvent.click(draft);
+  fireEvent.change(instructions, { target: { value: 'Keep this edit' } });
+  await act(async () => resolveDraft('Stale draft'));
+  expect(instructions).toHaveProperty('value', 'Keep this edit');
+  fireEvent.click(draft);
+  await screen.findByDisplayValue('New draft');
 });
 
 test('a dirty agent refuses to save after its Station authority expires', async () => {

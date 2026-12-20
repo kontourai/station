@@ -29,6 +29,18 @@ For full field reference see [docs/reference/config.md](../reference/config.md).
 | `guardrails` | `maxTokens`, `temperature` |
 | `audience` | Who besides the operator may list, read and use the Agent; absent means operator only ([reference](../reference/config.md#audience)) |
 
+### Choose or repair an engine
+
+In **New agent**, select **Change** beside **Runs on** to choose an engine.
+Station needs a ready provider. For an external engine, select a ready
+connection. **Create** and Enter check the selection before saving. If it
+cannot run, **Runs on** opens with the available fixes. Choose a ready
+connection and submit the same draft again.
+
+On a saved Agent, **Discard** restores the saved engine and its controls.
+If you change the draft while **Draft it for me** is running, Station keeps
+your edits. Select **Draft it for me** again to request new instructions.
+
 ### Inspect shared Task models
 
 Open **Runs on**. If the Agent has a saved list, choose the model count

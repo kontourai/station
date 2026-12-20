@@ -90,10 +90,7 @@ export function AgentEditorForm(
         ?.provideSkills?.length ?? undefined)
     : undefined;
 
-  // `engineKind` remains authoritative during creation when a person has
-  // chosen the external-engine path but has not yet named a connection. An
-  // absent binding resolves to Station everywhere else by contract.
-  const stationEngine = engineKind === 'model' && matrix.engineId === 'station';
+  const stationEngine = engineKind === 'model';
   const cliModels = runtimeCatalogVisibleModels(boundConnection);
   const skillsTab = (
     <AgentEditorSkillsTab

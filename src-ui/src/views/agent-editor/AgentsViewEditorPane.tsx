@@ -36,8 +36,6 @@ interface AgentsViewEditorPaneProps {
   onDuplicate: (agent: AgentData) => void;
   onFixAgent: (agent: AgentData, route: AgentFixRoute) => void;
   engineKind: EngineKind;
-  onEngineKindChange: (kind: EngineKind) => void;
-  stationConnectionId: string;
   createdNotice: string | null;
   onChat: () => void;
   selectedSlug: string | null;
@@ -57,7 +55,7 @@ interface AgentsViewEditorPaneProps {
   availableSkills: any[];
   integrationTools: Record<string, Tool[]>;
   appConfig: any;
-  enrich: (prompt: string) => Promise<string | null>;
+  draftInstructions: () => void;
   isEnriching: boolean;
   onNavigate: (view: NavigationView) => void;
   onDeselect: () => void;
@@ -93,8 +91,6 @@ export function AgentsViewEditorPane({
   onDuplicate,
   onFixAgent,
   engineKind,
-  onEngineKindChange,
-  stationConnectionId,
   createdNotice,
   onChat,
   selectedSlug,
@@ -114,7 +110,7 @@ export function AgentsViewEditorPane({
   availableSkills,
   integrationTools,
   appConfig,
-  enrich,
+  draftInstructions,
   isEnriching,
   onNavigate,
   onDeselect,
@@ -446,8 +442,6 @@ export function AgentsViewEditorPane({
                       form={form}
                       setForm={setForm}
                       engineKind={engineKind}
-                      onEngineKindChange={onEngineKindChange}
-                      stationConnectionId={stationConnectionId}
                       isCreating={false}
                       locked={locked}
                       isPlugin={isPlugin}
@@ -458,7 +452,7 @@ export function AgentsViewEditorPane({
                       availableSkills={availableSkills}
                       integrationTools={integrationTools}
                       appConfig={appConfig}
-                      enrich={enrich}
+                      draftInstructions={draftInstructions}
                       isEnriching={isEnriching}
                       onNavigate={onNavigate}
                       onOpenAddModal={(type) => setAddModalType(type)}

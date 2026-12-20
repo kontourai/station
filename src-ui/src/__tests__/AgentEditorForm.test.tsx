@@ -107,7 +107,7 @@ function baseProps(overrides: Record<string, unknown> = {}) {
     availableSkills: [],
     integrationTools: {},
     appConfig: {},
-    enrich: vi.fn(),
+    draftInstructions: vi.fn(),
     isEnriching: false,
     onNavigate: vi.fn(),
     onOpenAddModal: vi.fn(),
@@ -115,8 +115,6 @@ function baseProps(overrides: Record<string, unknown> = {}) {
     // §3.2's engine answer is a prop now; a test that does not care about the
     // engine branch states the one its fixture's binding implies.
     engineKind: 'cli' as const,
-    onEngineKindChange: vi.fn(),
-    stationConnectionId: '',
     promptIsRequired: false,
     ...overrides,
   };

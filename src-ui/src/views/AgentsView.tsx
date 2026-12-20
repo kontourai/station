@@ -54,7 +54,7 @@ function AgentsViewForStation({
     editorId,
     enableError,
     enableInFlight,
-    enrich,
+    draftInstructions,
     error,
     form,
     handleConfigureConnection,
@@ -92,9 +92,7 @@ function AgentsViewForStation({
     handleDuplicate,
     handleFixAgent,
     engineKind,
-    setEngineKindOverride,
     createdNotice,
-    stationConnectionId,
     validationErrors,
   } = useAgentsViewModel({ agents, onNavigate, route, authority });
 
@@ -114,8 +112,6 @@ function AgentsViewForStation({
           onDuplicate={handleDuplicate}
           onFixAgent={handleFixAgent}
           engineKind={engineKind}
-          onEngineKindChange={setEngineKindOverride}
-          stationConnectionId={stationConnectionId}
           createdNotice={createdNotice}
           onChat={() =>
             dispatchNewChatIntent({
@@ -142,7 +138,7 @@ function AgentsViewForStation({
           availableSkills={availableSkills}
           integrationTools={integrationTools}
           appConfig={appConfig}
-          enrich={enrich}
+          draftInstructions={draftInstructions}
           isEnriching={isEnriching}
           onNavigate={onNavigate}
           onDeselect={handleDeselect}
@@ -186,10 +182,8 @@ function AgentsViewForStation({
           error={error}
           saving={isSaving}
           engineKind={engineKind}
-          onEngineKindChange={setEngineKindOverride}
-          stationConnectionId={stationConnectionId}
           appConfig={appConfig}
-          enrich={enrich}
+          draftInstructions={draftInstructions}
           isEnriching={isEnriching}
           validationErrors={validationErrors}
         />

@@ -6,6 +6,7 @@ import {
   engineConnectionId,
 } from '@kontourai/station-contracts/agent-identity';
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -28,6 +29,8 @@ const state = vi.hoisted(() => ({
   agents: [] as AgentData[],
   defaultAgent: undefined as string | undefined,
   create: vi.fn(),
+  enrich: vi.fn(),
+  providerReady: true,
 }));
 
 vi.mock('@kontourai/station-sdk', () => ({
@@ -69,7 +72,7 @@ vi.mock('@kontourai/station-sdk', () => ({
         type: 'openai-compat',
         name: 'Fixture Provider',
         enabled: true,
-        status: 'ready',
+        status: state.providerReady ? 'ready' : 'error',
         capabilities: ['llm'],
         config: {},
       },
@@ -113,7 +116,7 @@ vi.mock('@kontourai/station-sdk/engine-accounts', () => ({
   useEngineAccountsQuery: () => ({}),
 }));
 vi.mock('../hooks/useAIEnrich', () => ({
-  useAIEnrich: () => ({ enrich: vi.fn(), isEnriching: false }),
+  useAIEnrich: () => ({ enrich: state.enrich, isEnriching: false }),
 }));
 vi.mock('../views/agent-editor/AgentOverview', () => ({
   AgentOverview: () => <p>Agent overview</p>,
@@ -146,6 +149,8 @@ function mount(path = '/agents/new') {
 }
 
 beforeEach(() => {
+  state.providerReady = true;
+  state.enrich.mockReset();
   state.agents = [
     {
       slug: agentId('reviewer'),
@@ -217,6 +222,29 @@ test('Runs on starts as the new-chat default, and falls back to the first runnab
   ).toBeTruthy();
 });
 
+test('switching to a copy drops an outstanding draft for the blank agent', async () => {
+  let resolveDraft!: (text: string) => void;
+  const pending = new Promise<string>((resolve) => {
+    resolveDraft = resolve;
+  });
+  state.agents[0].prompt = 'Review my work';
+  state.enrich.mockReturnValueOnce(pending);
+  mount();
+  const dialog = within(screen.getByRole('dialog', { name: 'New agent' }));
+  fireEvent.change(dialog.getByLabelText('Name'), {
+    target: { value: 'Notes' },
+  });
+  fireEvent.click(dialog.getByRole('button', { name: 'Draft it for me' }));
+  expect(state.enrich).toHaveBeenCalledTimes(1);
+  fireEvent.click(dialog.getByRole('button', { name: 'Copy an agent' }));
+  fireEvent.change(dialog.getByLabelText('Agent to copy'), {
+    target: { value: 'reviewer' },
+  });
+  const instructions = dialog.getByLabelText('What should it do?');
+  await act(async () => resolveDraft('Draft for Notes'));
+  expect(instructions).toHaveProperty('value', 'Review my work');
+});
+
 test('Start from Blank or Copy an agent', () => {
   mount();
   const dialog = screen.getByRole('dialog', { name: 'New agent' });
@@ -231,6 +259,23 @@ test('Start from Blank or Copy an agent', () => {
   ).toBe('Reviewer copy');
   fireEvent.click(within(dialog).getByRole('button', { name: 'Blank' }));
   expect(within(dialog).queryByLabelText('Agent to copy')).toBeNull();
+});
+
+test('a refused Create reopens Runs on so the provider can be repaired', () => {
+  state.providerReady = false;
+  mount();
+  const dialog = within(screen.getByRole('dialog', { name: 'New agent' }));
+  fireEvent.change(dialog.getByLabelText('Name'), {
+    target: { value: 'Notes' },
+  });
+  fireEvent.click(dialog.getByRole('button', { name: 'Change' }));
+  fireEvent.change(dialog.getByLabelText('Engine'), { target: { value: '' } });
+  fireEvent.click(dialog.getByRole('button', { name: 'Done' }));
+  fireEvent.click(dialog.getByRole('button', { name: 'Create' }));
+  expect(state.create).not.toHaveBeenCalled();
+  expect(
+    dialog.getByRole('button', { name: 'Fix Fixture Provider' }),
+  ).toBeTruthy();
 });
 
 test("Change opens the Runs on fields with Use the engine's account", () => {

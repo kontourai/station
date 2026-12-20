@@ -1,5 +1,5 @@
 import { Input, Select } from '@kontourai/ui/react';
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
 import { PageRow } from '../../components/PageRow';
@@ -8,7 +8,7 @@ import type { AgentData } from '../../contexts/AgentsContext';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { AgentRunsOnFields } from './AgentRunsOnFields';
 import type { AgentEditorFormProps } from './types';
-import { buildSystemPromptPrompt, slugify } from './utils';
+import { slugify } from './utils';
 import '../../components/Segmented.css';
 import './AgentPage.css';
 
@@ -17,10 +17,8 @@ type Props = Pick<
   | 'form'
   | 'setForm'
   | 'engineKind'
-  | 'onEngineKindChange'
-  | 'stationConnectionId'
   | 'appConfig'
-  | 'enrich'
+  | 'draftInstructions'
   | 'isEnriching'
   | 'validationErrors'
 > & {
@@ -47,7 +45,7 @@ export function NewAgentDialog({
   runsOn,
   error,
   saving,
-  enrich,
+  draftInstructions,
   isEnriching,
   validationErrors,
   ...runtime
@@ -59,6 +57,9 @@ export function NewAgentDialog({
   const [changing, setChanging] = useState(false);
   const [draftHint, setDraftHint] = useState(false);
   const nameError = validationErrors.name;
+  useEffect(() => {
+    if (validationErrors.engine) setChanging(true);
+  }, [validationErrors]);
   return (
     <Dialog
       title="New agent"
@@ -136,17 +137,12 @@ export function NewAgentDialog({
               variant="ghost"
               size="sm"
               disabled={isEnriching || saving}
-              onClick={async () => {
+              onClick={() => {
                 if (!form.name.trim()) {
                   setDraftHint(true);
                   return;
                 }
-                const generated = await enrich(buildSystemPromptPrompt(form));
-                if (generated)
-                  setForm((current) => ({
-                    ...current,
-                    prompt: generated.trim(),
-                  }));
+                void draftInstructions();
               }}
             >
               {isEnriching ? 'Drafting…' : 'Draft it for me'}
