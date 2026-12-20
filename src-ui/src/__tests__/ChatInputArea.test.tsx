@@ -37,7 +37,6 @@ import {
   endConversationReferenceDrag,
   startConversationReferenceDrag,
 } from '../components/chat/conversationReferenceDrag';
-import { ScrollToBottomButton } from '../components/chat/ScrollToBottomButton';
 import {
   openChatPermissionCommand,
   useChatPermissionCommand,
@@ -3047,16 +3046,20 @@ describe('ChatInputArea dock reservation', () => {
 
     try {
       const props = renderProps({ input: 'One line\nTwo lines\nThree lines' });
+      // The transcript beside the composer carries the list's mark that the
+      // reader is away, and the list asks the composer to size itself again.
+      const reservation: { current: (() => void) | null } = { current: null };
       const composer = (reading: boolean) => (
         <ChatWorkspacePreviewContext.Provider
           value={{ ...DEFAULT_CHAT_WORKSPACE_PREVIEW, enabled: true }}
         >
-          <ChatInputArea
-            {...props}
-            activity={
-              reading ? <ScrollToBottomButton onClick={vi.fn()} /> : null
-            }
-          />
+          <div>
+            <div
+              className="chat-messages"
+              data-reader-away={reading || undefined}
+            />
+            <ChatInputArea {...props} layoutReservationRef={reservation} />
+          </div>
         </ChatWorkspacePreviewContext.Provider>
       );
       const view = render(composer(false));
@@ -3066,6 +3069,7 @@ describe('ChatInputArea dock reservation', () => {
       expect(draft.style.height).toBe('90px');
 
       view.rerender(composer(true));
+      act(() => reservation.current?.());
       await waitFor(() =>
         expect(Number.parseFloat(draft.style.height)).toBeLessThan(74),
       );

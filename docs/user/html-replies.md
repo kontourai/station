@@ -148,6 +148,10 @@ outside Station. Browsers retain transient activation for roughly five seconds;
 the request need not come from clicking the link itself.
 The Open button waits 500 ms; Cancel mutes further link requests from that reply
 until its viewer is remounted.
+With the **Citations** preview on, selecting text in a reply after you have
+interacted with it offers **Cite**, which quotes that text in your reply as
+coming from the visual reply. On iPhone and iPad, tap inside the reply once
+before selecting.
 
 Scripts run in an opaque sandbox with no Station session or tool bridge.
 On the phone or another computer the reply renders in that same opaque
@@ -187,9 +191,11 @@ page in it. See the [security and deletion decision](https://github.com/kontoura
 
 ## Which Agents receive the tools
 
-Station provides Station Control automatically to **Station Assistant** and
-designated coordinator sessions. Ordinary Agents and Project tool defaults
-cannot attach it. The runtime default Agent also loads Station Control.
+Station provides the whole of Station Control, visual replies included,
+automatically to **Station Assistant** and designated coordinator sessions.
+Ordinary Agents and Project tool defaults cannot attach it. The runtime
+default Agent also loads Station Control. The small set of Station tools every
+chat you start gets by default does not include visual replies.
 
 Claude Code, Codex and ACP connections can receive these tools when the engine
 supports MCP passthrough. A connection that cannot carry MCP servers reports

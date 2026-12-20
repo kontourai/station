@@ -54,8 +54,8 @@ identity, Session ownership, authorization, and approval policy. Delivering a
 tool server does not grant full access or operator authority.
 
 Station Docs needs no credential, but it still needs a supported tool-server
-delivery path and the genuine shipped server. For example, the Muse adapter has
-no MCP tool-server delivery channel. An engine with docs and no `station-control` can explain Station operations
+delivery path and the genuine shipped server. For example, the Muse adapter
+delivers only a chat's default Station Control tools, and no other tool server. An engine with docs and no `station-control` can explain Station operations
 but cannot perform them through the docs tools. The [connection guide](../guides/connections.md) and
 [Session API](session-api.md) describe engine capabilities and delivery limits.
 Say which capabilities are actually available; do not imply an operation ran
@@ -343,6 +343,20 @@ The built-in Station Agent receives visual replies through its default
 Station Control access. Station provides it to Station Assistant and designated
 coordinator sessions on supported engines. Ordinary Agents and Project defaults
 cannot attach it. ACP delivery requires MCP passthrough.
+
+Each chat a person starts also gets a small default set of Station Control
+tools on any Agent, on Claude Code, Codex, OpenCode and other ACP engines that
+support HTTP MCP, Muse Code versions that take session MCP servers, and the
+GitHub Copilot SDK engine: `list_conversations`, `read_conversation`,
+`search_conversations`, `list_active_work`, `get_session_digest`,
+`fork_conversation`, `settle_conversation`, `list_delegation_targets`,
+`delegate_task`, `get_task` and `list_delegated_tasks`. Station supplies it as
+the **Station tools** row in an Agent's Tools tab, where a person can remove
+it or choose its tools. A delegated task, a chat an agent started
+and a hosted Station never get it. It is off by default: an operator turns on
+**Station tools in chats** in Settings › Advanced › Feature previews, and an
+Agent without it stores `tools.stationDefaults: false`. Visual replies are not in
+the set.
 
 Two built-in servers serve different purposes here. `station-control` exposes
 Station operations as tools; `station-docs` serves static shipped prose without

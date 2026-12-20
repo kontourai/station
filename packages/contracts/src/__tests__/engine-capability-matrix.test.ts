@@ -5,6 +5,7 @@ import {
   acpApprovalControl,
   acpStationApprovalEngine,
   controlPlaneCapableEngineNames,
+  deliversAuthoredToolServers,
   ENGINE_CAPABILITY_MATRICES,
   engineControlPlaneCapability,
   externalSessionContinuationSupport,
@@ -597,7 +598,7 @@ describe('station#1549: the observation-based basis (policy in the cell, evidenc
     ).toBe('chat-only');
   });
 
-  test('station#1684: only the ACP-backed rows carry an observation basis: acp, and opencode (whose fallback is ACP)', () => {
+  test('station#1684: only reviewed rows carry an observation basis: acp and opencode (whose fallback is ACP), and the two engines that take only the default orchestration tools (#6067)', () => {
     // Slice 1's version of this test asserted that EVERY shipped cell was
     // `declared` — its way of pinning "this slice adds a type and changes no
     // behavior". Slice 2 is the change it was holding the door for, so the
@@ -621,8 +622,106 @@ describe('station#1549: the observation-based basis (policy in the cell, evidenc
     }
     // `opencode` (round 4): its ACP fallback reads the same live
     // `mcpCapabilities.http` observation as `acp`; its native transport has
-    // HTTP MCP by its verified API.
-    expect(observationBased).toEqual(['acp', 'opencode']);
+    // HTTP MCP by its verified API. `muse` and `copilot-sdk` (#6067): each
+    // adapter reads its own engine's observation, for the default
+    // orchestration tools only.
+    expect(observationBased).toEqual([
+      'muse',
+      'copilot-sdk',
+      'acp',
+      'opencode',
+    ]);
+  });
+
+  describe('#6067: an engine that takes only the default orchestration tools', () => {
+    const scoped = ['muse', 'copilot-sdk'] as const;
+
+    test('names the delivery the resolver reads, and the observation its adapter makes', () => {
+      expect(ENGINE_CAPABILITY_MATRICES.muse.toolServers).toEqual({
+        state: 'session',
+        channel: 'wire',
+        builtinStationControlDelivery: {
+          mechanism: 'http-header-token',
+          basis: 'runtime_observation',
+          observation: 'muse-session-mcp',
+          scope: 'default-tools',
+        },
+      });
+      expect(ENGINE_CAPABILITY_MATRICES['copilot-sdk'].toolServers).toEqual({
+        state: 'session',
+        channel: 'wire',
+        builtinStationControlDelivery: {
+          mechanism: 'http-header-token',
+          basis: 'runtime_observation',
+          observation: 'copilot-session-mcp',
+          scope: 'default-tools',
+        },
+      });
+      // The resolver's own question is asked of the same cell.
+      for (const engine of scoped)
+        expect(sessionDeliveryChannels(engine)?.toolServers).toBe(true);
+    });
+
+    test('cannot host the whole server, whatever is observed: never offered for the built-in assistant, never "not checked yet"', () => {
+      for (const engine of scoped) {
+        const matrix = ENGINE_CAPABILITY_MATRICES[engine];
+        expect(engineControlPlaneCapability(matrix)).toBe('chat-only');
+        expect(
+          engineControlPlaneCapability(matrix, {
+            mcpHttp: true,
+            observedAt: '2026-12-18T00:00:00.000Z',
+          }),
+        ).toBe('chat-only');
+        expect(
+          resolveBuiltinAgentEngineBinding({
+            explicitConnectionId: engineConnectionId(engine),
+            stationChatReady: false,
+            readyExternalEngines: [
+              {
+                connectionId: engineConnectionId(engine),
+                matrix,
+                controlPlaneObservation: {
+                  mcpHttp: true,
+                  observedAt: '2026-12-18T00:00:00.000Z',
+                },
+              },
+            ],
+          }),
+        ).toBeNull();
+      }
+      expect(controlPlaneCapableEngineNames()).not.toContain('Muse Code');
+    });
+
+    test("does not deliver an Agent's own tool servers, and the editor still says so", () => {
+      for (const engine of scoped) {
+        const matrix = ENGINE_CAPABILITY_MATRICES[engine];
+        expect(deliversAuthoredToolServers(matrix)).toBe(false);
+        expect(
+          agentEngineValidationFindings(
+            matrix,
+            { prompt: false, skills: false, tools: true, commands: false },
+            'Engine',
+          ),
+        ).toEqual([
+          {
+            capability: 'tools',
+            engineId: matrix.engineId,
+            message: "Engine can't receive tool servers from Station",
+          },
+        ]);
+      }
+    });
+
+    test('every other row answers as its state did', () => {
+      expect(
+        Object.entries(ENGINE_CAPABILITY_MATRICES)
+          .filter(([, matrix]) => deliversAuthoredToolServers(matrix))
+          .map(([engine]) => engine),
+      ).toEqual(['station', 'claude', 'codex', 'acp', 'opencode']);
+      expect(deliversAuthoredToolServers(UNKNOWN_EXTERNAL_ENGINE_MATRIX)).toBe(
+        false,
+      );
+    });
   });
 
   test('resolveBuiltinAgentEngineBinding never optimistically binds an unobserved connection, and binds it the moment evidence says yes', () => {

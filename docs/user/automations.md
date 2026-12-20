@@ -199,9 +199,15 @@ disable or delete the schedule after the creator loses that permission.
 While the Project is paused or archived its schedules wait: Station does not
 start a run, and **Run now** is refused. After **Resume**, a schedule that
 came due while paused runs once, unless it is more than six hours late, in
-which case that occurrence is recorded missed. Deleting the Project deletes
-its schedules. A schedule's Project is set when it is created and cannot
-change. Turning the preview off holds every Project schedule the same way.
+which case that occurrence is recorded missed. A schedule's Project is set
+when it is created and cannot change. Turning the preview off holds every
+Project schedule the same way.
+
+Station removes the Project before cleaning up its schedules. If deletion
+stops because the Project changed, the schedules stay intact. If cleanup
+fails after deletion, any remaining schedules cannot run, even after
+restart. The Station operator can open **Automations**, find the schedule
+under **All automations** and choose **⋯ → Delete**.
 
 ## What a chat shows
 

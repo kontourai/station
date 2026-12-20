@@ -81,24 +81,13 @@ export class ProjectLifecycleService {
 
   private heldBySlug(): Map<string, ProjectLifecycleState> {
     if (!this.held) {
-      this.held = new Map();
+      const held = new Map<string, ProjectLifecycleState>();
       for (const project of this.deps.listProjects())
         if (projectLifecycleHoldsWork(project.lifecycle))
-          this.held.set(project.slug, project.lifecycle!.state);
+          held.set(project.slug, project.lifecycle!.state);
+      this.held = held;
     }
     return this.held;
-  }
-
-  /** The held state of a Project, read fresh from its record. */
-  private currentHold(slug: string): ProjectLifecycleState | undefined {
-    try {
-      const lifecycle = this.deps.readProject(slug).lifecycle;
-      return projectLifecycleHoldsWork(lifecycle)
-        ? lifecycle!.state
-        : undefined;
-    } catch {
-      return undefined;
-    }
   }
 
   /**
@@ -109,9 +98,16 @@ export class ProjectLifecycleService {
     const held = this.heldBySlug();
     if (held.size === 0) return { allowed: true };
     const slug = this.deps.resolveSessionProjectSlug(input.threadId);
-    if (!slug || !held.has(slug)) return { allowed: true };
-    // The map only says where to look; the record decides.
-    const state = this.currentHold(slug);
+    if (!slug) return { allowed: true };
+    const cached = held.get(slug);
+    if (!cached) return { allowed: true };
+    let state: ProjectLifecycleState | undefined;
+    try {
+      state = this.deps.readProject(slug).lifecycle?.state;
+    } catch {
+      // A failed read cannot lift a known hold. Delete calls forget.
+      return { allowed: false, reason: projectHeldRefusalMessage(cached) };
+    }
     if (!state) {
       held.delete(slug);
       return { allowed: true };
@@ -149,48 +145,63 @@ export class ProjectLifecycleService {
       now() + (this.deps.stopWaitMs ?? PROJECT_LIFECYCLE_STOP_WAIT_MS);
     const pollMs = this.deps.pollMs ?? 100;
     const asked = new Set<string>();
-    const failedIds = new Set<string>();
+    let failed = 0;
     for (;;) {
       const running = this.runningThreadIds(slug);
-      const fresh = running.filter((threadId) => !asked.has(threadId));
-      for (const threadId of fresh) asked.add(threadId);
-      const outcomes = await Promise.allSettled(
-        fresh.map((threadId) => this.deps.interruptTurn(threadId)),
-      );
-      outcomes.forEach((outcome, index) => {
-        if (outcome.status === 'rejected') failedIds.add(fresh[index]);
-      });
-      if (running.length === 0 || now() >= deadline)
+      for (const threadId of running) {
+        if (asked.has(threadId)) continue;
+        asked.add(threadId);
+        // An engine can leave its interrupt pending even after the turn ends.
+        // The active turn list owns completion and the deadline bounds polling.
+        void this.deps.interruptTurn(threadId).catch(() => {
+          failed += 1;
+        });
+      }
+      const remaining = deadline - now();
+      if (running.length === 0 || remaining <= 0)
         return {
           interrupted: asked.size,
           stillRunning: running.length,
-          failed: failedIds.size,
+          failed,
         };
-      await sleep(pollMs);
+      await sleep(Math.min(pollMs, remaining));
     }
+  }
+
+  /** Delete needs the stored hold before waiting for chats to stop. */
+  async hold(
+    slug: string,
+    state: ProjectLifecycleState,
+  ): Promise<ProjectConfig> {
+    const current = this.deps.readProject(slug).lifecycle;
+    // A repeated Pause (including Delete's stop step) must not unarchive.
+    const nextState = current?.state === 'archived' ? 'archived' : state;
+    const lifecycle: ProjectLifecycle =
+      current?.state === nextState
+        ? current
+        : { state: nextState, changedAt: new Date().toISOString() };
+    const stored = await this.deps.writeLifecycle(slug, lifecycle);
+    this.heldBySlug().set(stored.slug, lifecycle.state);
+    return stored;
   }
 
   async apply(
     slug: string,
     action: ProjectLifecycleAction,
   ): Promise<ProjectLifecycleResult> {
-    const nextState = projectLifecycleStateAfter(action);
-    const current = this.deps.readProject(slug).lifecycle;
-    const lifecycle: ProjectLifecycle | undefined = nextState
-      ? current?.state === nextState
-        ? current
-        : { state: nextState, changedAt: new Date().toISOString() }
-      : undefined;
+    const state = projectLifecycleStateAfter(action);
+    if (state) {
+      const stored = await this.hold(slug, state);
+      const stop = await this.stopProjectTurns(stored.slug);
+      return { lifecycle: stored.lifecycle, ...stop };
+    }
     // Resume lifts a pause, not an archive; Unarchive lifts either.
+    const current = this.deps.readProject(slug).lifecycle;
     if (action === 'resume' && current?.state === 'archived')
       return { lifecycle: current, interrupted: 0, stillRunning: 0, failed: 0 };
-    const stored = await this.deps.writeLifecycle(slug, lifecycle);
-    const held = this.heldBySlug();
-    if (lifecycle) held.set(stored.slug, lifecycle.state);
-    else held.delete(stored.slug);
-    if (!lifecycle) return { interrupted: 0, stillRunning: 0, failed: 0 };
-    const stop = await this.stopProjectTurns(stored.slug);
-    return { lifecycle, ...stop };
+    await this.deps.writeLifecycle(slug, undefined);
+    this.heldBySlug().delete(slug);
+    return { interrupted: 0, stillRunning: 0, failed: 0 };
   }
 
   /** Called after a Project is deleted, so its slug can be reused unheld. */

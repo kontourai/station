@@ -3,7 +3,10 @@ import {
   type AuthoredCapabilityFlags,
   agentPromptDelivery,
 } from './agent-validation.js';
-import type { EngineCapabilityMatrix } from './engine-capability-matrix.js';
+import {
+  deliversAuthoredToolServers,
+  type EngineCapabilityMatrix,
+} from './engine-capability-matrix.js';
 
 /**
  * `AgentType`/`resolveAgentTypeFromRuntimeConnection` are retired
@@ -69,7 +72,10 @@ export function deriveAgentEditorSurfaces(
       (key === 'prompt'
         ? agentPromptDelivery(matrix)
         : matrix[SURFACE_TO_MATRIX_KEY[key]]
-      ).state !== 'unsupported';
+      ).state !== 'unsupported' &&
+      // #6067: an engine that takes only a chat's default Station tools has
+      // no tool servers for an Agent to choose.
+      (key !== 'tools' || deliversAuthoredToolServers(matrix));
     if (supported) {
       return { key, visible: true, mode: 'editable' as const };
     }

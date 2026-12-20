@@ -489,4 +489,50 @@ describe('UI CSS slop policy', () => {
       ),
     ).toEqual(['gradient', 'hex-color', 'numeric-z-index', 'hex-color']);
   });
+
+  it("counts a caller that sets the type of another sheet's owner, by any legal token", () => {
+    const caller = 'src-ui/src/views/SettingsView.css';
+    const overrides = (css: string, file = caller) =>
+      inspectCssSlop(css, file)
+        .filter(({ kind }) => kind === 'owner-type-override')
+        .map(({ declaration }) => declaration);
+    // Each type property, once per declaration, on the element the rule styles.
+    expect(
+      overrides(
+        `.settings__section .page-section__title { font-size: var(--k-text-md); font-weight: var(--st-w-strong); color: var(--k-text) }
+         .page-row__label:hover, .other { line-height: var(--st-leading) }
+         @media (max-width: 768px) { .people > .button.people__compact { font: inherit; font-family: var(--k-font-ui) } }
+         .page__header:has(.connect) .page__title { font-size: var(--st-title) }`,
+      ),
+    ).toEqual([
+      '.settings__section .page-section__title { font-size: var(--k-text-md) }',
+      '.settings__section .page-section__title { font-weight: var(--st-w-strong) }',
+      '.page-row__label:hover, .other { line-height: var(--st-leading) }',
+      '.people > .button.people__compact { font-family: var(--k-font-ui) }',
+      '.page__header:has(.connect) .page__title { font-size: var(--st-title) }',
+    ]);
+    // Not the element styled: an ancestor, an excluded element, a longer name.
+    expect(
+      overrides(
+        `.page-section__title svg { font-size: var(--st-body) }
+         .bar button:not(.button) { font-weight: var(--st-w-medium) }
+         .row:has(.tag) { font-size: var(--st-meta) }
+         .button-group, .tag-list, .page-row__label-note { font-size: var(--st-meta) }
+         .settings .page-section__title { margin: 0; font-size: inherit }`,
+      ),
+    ).toEqual([]);
+    // The owner sets its own type, and only a Station stylesheet is read.
+    const owner = '.page-section__title { font-size: var(--st-heading) }';
+    expect(overrides(owner, 'src-ui/src/views/page-layout.css')).toEqual([]);
+    expect(overrides(owner)).toHaveLength(1);
+    expect(overrides(owner, 'packages/sdk/src/components/Pill.css')).toEqual(
+      [],
+    );
+    // A button's type is the kit's, and the icon button is its one variant.
+    const button = '.button.icon-button { font-size: var(--st-body) }';
+    expect(overrides(button, 'src-ui/src/components/IconButton.css')).toEqual(
+      [],
+    );
+    expect(overrides(button)).toHaveLength(1);
+  });
 });

@@ -728,7 +728,7 @@ export class WorkerProjectionReader extends SessionListingReader {
     this.db = db;
   }
 
-  protected readStatement(sql: string) {
+  protected cachedStatement(sql: string) {
     return this.db.prepare(sql);
   }
 

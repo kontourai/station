@@ -321,8 +321,9 @@ Actual Task captures saved shared revisions but exposed a 176×32-pixel editor
 and clipped headings ([#2844](https://github.com/kontourai/station/issues/2844)).
 The Connections view's selected hover state also reduced measured label contrast
 to 1.38:1 ([#2843](https://github.com/kontourai/station/issues/2843)). The
-[walkthroughs](../learn/walkthroughs.md) retain the observed appearance and
-distinguish real persisted state from sample connection responses. Fixes need
+[walkthroughs](../learn/walkthroughs.md) retained that observed appearance until
+their captures were retaken; they still distinguish real persisted state from
+scripted or capture-supplied responses. Fixes need
 browser evidence alongside their state/contract tests.
 
 ### Examples need the same caller contracts as the product

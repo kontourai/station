@@ -49,6 +49,8 @@ function runStatusVisual(status: RunStatus): {
       return { tone: 'fail', label: WORK_STATUS_WORDS.failed };
     case 'cancelled':
       return { tone: 'idle', label: WORK_STATUS_WORDS.canceled };
+    case 'request_unavailable':
+      return { tone: 'attention', label: 'Request unavailable' };
     case 'waiting_for_approval':
       return { tone: 'attention', label: WORK_STATUS_WORDS.needsYou };
     case 'queued':

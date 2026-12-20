@@ -1,0 +1,7 @@
+{
+  "revision": "38b8108026f6de866d46aef9658c193927da9f31",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed 38b8108026: the event store reuses prepared statements on about 30 more hot call sites through its existing per-connection cache, renamed cachedStatement (it now also serves fixed-SQL writes), bounded at 128 statements instead of 32; iterated statements stay uncached; STATION_DISABLE_EVENT_STORE_CACHES=1 still prepares every statement afresh. assertPositiveTurnStartIndex accepts the caller's prepare so the store reuses one schema read. SQL text, results, schema, migrations, event shapes, retention, spill, APIs, configuration and telemetry are unchanged; event-store.test.ts (259), session-caller-reads, milestone-feed and 29 other statement-spying suites pass with caches on and off. The prepared-statement capture in event-store.test.ts now clears the cache around a capture and records each read. No cited page describes statement preparation.","inputs":["src-server/domain/migrations/019-positive-turn-start-index.ts"]}
+  ]
+}

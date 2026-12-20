@@ -13,6 +13,7 @@ import type { SavedCitation } from '../../../utils/citations';
 const native = vi.hoisted(() => ({
   has: false,
   available: [] as boolean[],
+  labels: [] as string[],
   listener: null as null | (() => void),
 }));
 const pointer = vi.hoisted(() => ({ coarse: false }));
@@ -29,8 +30,10 @@ const quoteSource = vi.hoisted(() => ({
 
 vi.mock('../../../platform/native/cite-menu', () => ({
   hasNativeCiteMenu: () => native.has,
-  setNativeCiteAvailable: (available: boolean) =>
-    native.available.push(available),
+  setNativeCiteAvailable: (available: boolean, label: string) => {
+    native.available.push(available);
+    native.labels.push(label);
+  },
   subscribeNativeCite: (listener: () => void) => {
     native.listener = listener;
     return () => {
@@ -56,12 +59,15 @@ vi.mock('../../../contexts/ApiBaseContext', () => ({
   }),
 }));
 
+import { LocaleProvider } from '../../../i18n/LocaleContext';
+import { pseudoLocalize } from '../../../i18n/pseudo';
 import { CitationPill } from '../CitationPill';
 import { CitationSelectionToolbar } from '../CitationSelectionToolbar';
 import {
   captureCitableSelection,
   resolveCitationRange,
 } from '../citation-selection';
+import { htmlReplySelectionStore } from '../html-reply-selection';
 
 function transcript() {
   document.body.innerHTML = `
@@ -103,6 +109,7 @@ const textOf = (selector: string) =>
 beforeEach(() => {
   native.has = false;
   native.available = [];
+  native.labels = [];
   native.listener = null;
   pointer.coarse = false;
   quoteSource.read.mockClear();
@@ -390,9 +397,10 @@ describe('CitationSelectionToolbar', () => {
       document.body.innerHTML = '';
       return top;
     };
-    // The selection spans 200–220px; the toolbar is 40px tall with an 8px gap.
+    // The selection spans 200–220px and the toolbar is 40px tall: 8px above
+    // it with a mouse, 32px below it on touch, clear of the selection handles.
     expect(await toolbarTop(false)).toBe('152px');
-    expect(await toolbarTop(true)).toBe('228px');
+    expect(await toolbarTop(true)).toBe('252px');
   });
 
   test('without the preview, a phone or native app gets the floating button, not the pill or OS menu item', async () => {
@@ -424,5 +432,87 @@ describe('CitationSelectionToolbar', () => {
     await new Promise((resolve) => setTimeout(resolve, 400));
     expect(screen.queryByRole('button', { name: 'Cite selection' })).toBeNull();
     expect(native.available).not.toContain(true);
+  });
+
+  test('a selection inside a visual reply is cited as the reply, with no read-back, and only with the preview', async () => {
+    const list = transcript();
+    const scope = list.querySelector<HTMLElement>(
+      '[data-citation-scope="answer-1"]',
+    )!;
+    const frame = document.createElement('iframe');
+    scope.appendChild(frame);
+    const offer = () =>
+      act(() =>
+        htmlReplySelectionStore.set({
+          frame,
+          text: 'Quarterly',
+          before: 'Report: ',
+          after: ' activity rose',
+          rect: new DOMRect(40, 300, 80, 20),
+          at: Date.now() + 1,
+        }),
+      );
+    const onCite = vi.fn();
+    const view = render(
+      <CitationSelectionToolbar
+        container={{ current: list }}
+        sources={['answer']}
+        onCite={onCite}
+      />,
+      { container: document.body.appendChild(document.createElement('div')) },
+    );
+    offer();
+    // Without the preview, a visual reply is not citable.
+    expect(screen.queryByRole('button', { name: 'Cite' })).toBeNull();
+    view.rerender(
+      <CitationSelectionToolbar
+        container={{ current: list }}
+        sources={['answer', 'message', 'tool', 'html']}
+        onCite={onCite}
+      />,
+    );
+    offer();
+    fireEvent.click(await screen.findByRole('button', { name: 'Cite' }));
+    await waitFor(() => expect(onCite).toHaveBeenCalled());
+    expect(onCite.mock.calls[0][0]).toMatchObject({
+      source: 'html',
+      messageId: 'answer-1',
+      sessionId: 'chat-1',
+      turnId: 'turn-1',
+      text: 'Quarterly',
+      prefix: 'Report: ',
+      suffix: ' activity rose',
+    });
+    expect(quoteSource.read).not.toHaveBeenCalled();
+    // Citing clears the offer.
+    expect(htmlReplySelectionStore.get()).toBeNull();
+  });
+
+  test('the native menu item shows the label the page reads from its catalog, in the UI language', async () => {
+    native.has = true;
+    const list = transcript();
+    const toolbar = (
+      <CitationSelectionToolbar
+        container={{ current: list }}
+        sources={['answer', 'message', 'tool']}
+        phoneOffers
+        onCite={vi.fn()}
+      />
+    );
+    const view = render(<LocaleProvider>{toolbar}</LocaleProvider>, {
+      container: document.body.appendChild(document.createElement('div')),
+    });
+    act(() => {
+      select(textOf('#tool'), 0, textOf('#tool'), 'exit 1'.length);
+    });
+    await waitFor(() => expect(native.available.at(-1)).toBe(true));
+    expect(native.labels.at(-1)).toBe('Cite');
+    // The development pseudo-locale stands in for a translated UI.
+    view.rerender(
+      <LocaleProvider developmentLocale="en-XA">{toolbar}</LocaleProvider>,
+    );
+    await waitFor(() => expect(native.labels.at(-1)).not.toBe('Cite'));
+    expect(native.available.at(-1)).toBe(true);
+    expect(native.labels.at(-1)).toBe(pseudoLocalize('Cite'));
   });
 });

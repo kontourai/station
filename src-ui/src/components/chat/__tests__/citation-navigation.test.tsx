@@ -154,4 +154,26 @@ describe('useCitationReveal', () => {
     expect(source.classList.contains('citation-target')).toBe(false);
     clock.mockRestore();
   });
+
+  test('a visual reply citation outlines the reply without claiming its words changed', async () => {
+    const view = render(<Transcript loaded />);
+    const scope = document.createElement('div');
+    scope.dataset.citationScope = 'reply-1';
+    const reply = document.createElement('span');
+    reply.dataset.citationHtml = '';
+    reply.tabIndex = -1;
+    scope.appendChild(reply);
+    view.container.firstElementChild!.appendChild(scope);
+    act(() =>
+      citationRevealStore.request({
+        ...target,
+        source: 'html',
+        messageId: 'reply-1',
+      }),
+    );
+    await waitFor(() =>
+      expect(reply.classList.contains('citation-target')).toBe(true),
+    );
+    expect(showToast).not.toHaveBeenCalled();
+  });
 });

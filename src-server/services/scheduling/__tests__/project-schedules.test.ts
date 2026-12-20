@@ -65,8 +65,10 @@ afterEach(async () => {
 
 const PROJECT = 'id-atlas';
 
-function harness() {
-  const root = makeTempDir('station-project-schedules-');
+function harness(
+  root = makeTempDir('station-project-schedules-'),
+  projectExists: (id: string) => boolean = (id) => id === PROJECT,
+) {
   const held = new Set<string>();
   const preview = { on: true };
   const invocations: Parameters<ScheduledProjectRunner['invoke']>[0][] = [];
@@ -82,14 +84,12 @@ function harness() {
       },
     },
     projectHold: {
-      snapshot() {
-        return {
-          ids: new Set(this.projectExists(PROJECT) ? [PROJECT] : []),
-          heldIds: held,
-          heldSlugs: new Set(),
-        };
-      },
-      projectExists: (id) => id === PROJECT,
+      snapshot: () => ({
+        ids: new Set(projectExists(PROJECT) ? [PROJECT] : []),
+        heldIds: held,
+        heldSlugs: new Set(),
+      }),
+      projectExists,
       projectRunsEnabled: () => preview.on,
     },
   });
@@ -98,6 +98,43 @@ function harness() {
 }
 
 describe('a Project job', () => {
+  test('a leftover job after Project deletion stays unclaimed across restart and can be removed', async () => {
+    const root = makeTempDir('station-deleted-project-');
+    const first = harness(root);
+    await first.scheduler.addJob({
+      name: 'digest',
+      schedule: {
+        kind: 'at',
+        timeMs: Date.now() - 1_000,
+        deleteAfterRun: false,
+      },
+      prompt: 'Summarize',
+      projectId: PROJECT,
+    });
+    const [job] = await first.scheduler.listJobs();
+    const jobId = job.unattendedPrincipal?.jobId;
+    expect(jobId).toBeTruthy();
+    await first.scheduler.stop();
+
+    const { scheduler, ledger, invocations } = harness(root, () => false);
+    scheduler.start();
+    await expect(scheduler.runJob('digest', jobId)).rejects.toThrow(
+      'belongs to a paused or archived Project',
+    );
+    expect(ledger.logs('digest')).toEqual({ kind: 'available', value: [] });
+    expect(invocations).toEqual([]);
+    expect(await scheduler.listJobs()).toMatchObject([
+      {
+        name: 'digest',
+        unattendedPrincipal: { jobId },
+        projectHold: 'unavailable',
+        nextRun: undefined,
+      },
+    ]);
+    await scheduler.removeJob('digest', jobId);
+    expect(await scheduler.listJobs()).toEqual([]);
+  });
+
   test('is created with its Project and runs as a Project run, not a bare turn', async () => {
     const { scheduler, invocations, turnAdapter } = harness();
     await scheduler.addJob({

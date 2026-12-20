@@ -1,0 +1,21 @@
+{
+  "revision": "750ef280965afba1e12485355a2cfec9bd28d93a",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Citation follow-ups: ConversationBody adds the html source to the Citations preview's sources; HtmlReply reports in-frame selections for citing; cite-menu sends the page's label to the shell. This page's claims about these sources remain accurate.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Citation follow-ups: ConversationBody adds the html source to the Citations preview's sources; HtmlReply reports in-frame selections for citing; cite-menu sends the page's label to the shell. This page's claims about these sources remain accurate.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Citation follow-ups: ConversationBody adds the html source to the Citations preview's sources; HtmlReply reports in-frame selections for citing; cite-menu sends the page's label to the shell. This page's claims about these sources remain accurate.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Citation follow-ups: ConversationBody adds the html source to the Citations preview's sources; HtmlReply reports in-frame selections for citing; cite-menu sends the page's label to the shell. This page's claims about these sources remain accurate.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/troubleshoot-in-app.md","note":"Citation follow-ups: ConversationBody adds the html source to the Citations preview's sources; HtmlReply reports in-frame selections for citing; cite-menu sends the page's label to the shell. This page's claims about these sources remain accurate.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"Citation follow-ups: ConversationBody adds the html source to the Citations preview's sources; HtmlReply reports in-frame selections for citing; cite-menu sends the page's label to the shell. This page's claims about these sources remain accurate.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/user/html-replies.md","note":"Citation follow-ups: ConversationBody adds the html source to the Citations preview's sources; HtmlReply reports in-frame selections for citing; cite-menu sends the page's label to the shell. This page's claims about these sources remain accurate.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Citation follow-ups: ConversationBody adds the html source to the Citations preview's sources; HtmlReply reports in-frame selections for citing; cite-menu sends the page's label to the shell. This page's claims about these sources remain accurate.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]}
+  ]
+}
