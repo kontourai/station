@@ -808,6 +808,41 @@ describe('useConnectionStatus', () => {
     expect(probeEndpoint.mock.calls.length).toBeGreaterThan(blockedCallCount);
   });
 
+  it('parks browser polling when an application read rejects the session and wakes on re-pairing', async () => {
+    vi.useFakeTimers();
+    const store = storeWithUrl(window.location.origin);
+    const { id } = store.getAll()[0];
+    store.markDeviceSession(id);
+    const checkHealth = vi.fn().mockResolvedValue(true);
+    const { result, unmount } = renderHook(
+      () => useConnectionStatus({ checkHealth, pollInterval: 10_000 }),
+      { wrapper: wrapper(store) },
+    );
+    try {
+      await act(async () => vi.advanceTimersByTimeAsync(0));
+      expect(result.current.status).toBe('connected');
+      expect(checkHealth).toHaveBeenCalledOnce();
+      await act(async () => store.markCredentialRequired(id));
+      act(() => {
+        window.dispatchEvent(new Event('focus'));
+        window.dispatchEvent(new Event('pageshow'));
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+      await act(async () => vi.advanceTimersByTimeAsync(30_000));
+      expect(checkHealth).toHaveBeenCalledOnce();
+      expect(result.current.completedProbes).toBe(1);
+      expect(result.current.blocked).toBe(true);
+      expect(result.current.reason).toBe('authentication-failed');
+      await act(async () => store.markDeviceSession(id));
+      expect(checkHealth).toHaveBeenCalledTimes(2);
+      expect(result.current.status).toBe('connected');
+      expect(result.current.blocked).toBe(false);
+    } finally {
+      unmount();
+      vi.useRealTimers();
+    }
+  });
+
   // station#3602: a BROWSER device session has no credential value — it is
   // `undefined` before pairing and `undefined` after — so the value comparison
   // this wake used to make could not see re-pairing happen, and the supervisor

@@ -244,12 +244,22 @@ export function useConnectionStatus({
       entry.coordinator.trigger();
   }, [key, nativeRoutesKey, entry]);
 
+  const rejectedSession =
+    !nativeShell &&
+    !activeConnection?.brokerRoute &&
+    activeConnection?.credentialState === 'required' &&
+    activeConnection.displacedCredentialState === 'device-session';
+  useEffect(() => {
+    if (rejectedSession) entry.coordinator.blockRejectedSession();
+  }, [entry, rejectedSession]);
+
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const onOnline = () => entry.coordinator.trigger();
     let lastResumeProbeAt = Number.NEGATIVE_INFINITY;
     const resumeSuppressionMs = 250;
     const scheduleResumeProbe = () => {
+      if (rejectedSession) return;
       const now = performance.now();
       if (now - lastResumeProbeAt < resumeSuppressionMs) return;
       if (entry.coordinator.trigger() !== 'skipped') lastResumeProbeAt = now;
@@ -272,7 +282,7 @@ export function useConnectionStatus({
       window.removeEventListener('pageshow', onResume);
       document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [entry]);
+  }, [entry, rejectedSession]);
 
   // station#1094 R3/R4: a credential regaining authority is one of the three
   // signals allowed to wake a `blocked` (terminal auth failure) coordinator

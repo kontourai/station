@@ -367,11 +367,14 @@ without an HTTP status. The probe keeps its original `reason` for compatibility.
 The coordinator uses the additional evidence to keep rate limits, scope refusals
 and verification failures out of the pairing state. It
 consults this classifier on each failure and, for a terminal reason, stops
-scheduling its automatic retry ladder (surfaced as a new `blocked: boolean`
-on `ConnectionHealthSnapshot` / `ConnectionStatusResult`). It resumes on the next explicit
-`trigger()` — already reachable through a manual "Try now", the browser
-regaining network, or a saved-credential change). The coordinator keeps its own
-multi-endpoint polling loop; it does not instantiate `ConnectionSupervisor`.
+scheduling automatic retries and reports `blocked: true` on
+`ConnectionHealthSnapshot` and `ConnectionStatusResult`. When an application
+request rejects a browser Device session between probes, the hook stops the
+pending check and timer. Returning to the tab leaves polling paused. **Try now**,
+regaining network connectivity or pairing again can start a new health check.
+The separate authority observation retries transient errors on reconnect and
+waits for a new credential after a 401. The coordinator owns multi-endpoint
+polling independently of `ConnectionSupervisor`.
 The hook shares coordinators through a registry, which is separate from the
 proposed reusable supervisor registry (#1096). See the
 [supervisor](../../packages/connect/src/core/ConnectionSupervisor.ts),

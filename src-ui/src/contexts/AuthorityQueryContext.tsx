@@ -378,8 +378,10 @@ export function AuthorityQueryProvider({
     // Re-reading a VERIFIED observation on the browser's `online` event would
     // unverify it for the length of the fetch and replace the whole protected
     // tree, so every Wi-Fi/cellular handoff discarded each mounted view's
-    // state. Only a FAILED observation is retried on reconnect.
-    refetchOnReconnect: (query) => query.state.status === 'error',
+    // state. Only retry a transient failure, never a refused credential.
+    refetchOnReconnect: (query) =>
+      query.state.status === 'error' &&
+      !isUnauthorizedObservationFailure(query.state.error),
   });
   const refetchObservation = observationQuery.refetch;
   const reobserve = useCallback(() => {

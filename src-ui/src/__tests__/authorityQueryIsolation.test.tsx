@@ -1560,6 +1560,14 @@ describe('authority query isolation (real provider tree, mocked wire)', () => {
     expect(
       (Probe as unknown as { reobserve?: () => void }).reobserve,
     ).toBeUndefined();
+    const refusedReads = harness.observationCalls.length;
+    try {
+      act(() => onlineManager.setOnline(false));
+      await act(async () => onlineManager.setOnline(true));
+      expect(harness.observationCalls).toHaveLength(refusedReads);
+    } finally {
+      onlineManager.setOnline(true);
+    }
   });
 
   it('offline with no observation shows zero A rows and retains the blob byte-identical', async () => {
