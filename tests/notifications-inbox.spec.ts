@@ -462,6 +462,18 @@ for (const width of [1440, 390]) {
         const replyInput = inbox.getByRole('textbox', { name: 'Message' });
         await expect(replyInput).toBeEnabled();
         expect((await replyInput.boundingBox())!.width).toBeGreaterThan(180);
+        if (width === 390) {
+          await page.evaluate(() =>
+            document.documentElement.style.setProperty(
+              '--st-font-scale',
+              '0.9',
+            ),
+          );
+          await expect(replyInput).toHaveCSS('font-size', '16px');
+          await page.evaluate(() =>
+            document.documentElement.style.removeProperty('--st-font-scale'),
+          );
+        }
         await expect(
           inbox.getByText('Check the report changes', { exact: true }),
         ).toHaveCount(1);
@@ -1398,9 +1410,23 @@ for (const width of [1440, 390]) {
           'Details and Open chat share a row',
         )
         .toBeLessThan(6);
+      const denyBox = (await deny.boundingBox())!;
+      const bar = (await approval
+        .locator('.exact-request__bar')
+        .boundingBox())!;
+      const actions = (await approval
+        .locator('.exact-request__actions')
+        .boundingBox())!;
       expect
-        .soft(openBox.x, 'decision buttons sit to the right of the links')
-        .toBeLessThan((await deny.boundingBox())!.x);
+        .soft(actions.x + actions.width, 'decisions align with the right edge')
+        .toBeCloseTo(bar.x + bar.width, 0);
+      expect
+        .soft(
+          denyBox.x >= openBox.x + openBox.width ||
+            denyBox.y >= openBox.y + openBox.height,
+          'decisions follow the links without overlapping when they wrap',
+        )
+        .toBe(true);
       const questionLink = (await question
         .getByRole('link', { name: 'Open chat' })
         .boundingBox())!;
@@ -1453,6 +1479,8 @@ for (const width of [1440, 390]) {
         .toBeLessThanOrEqual(2);
     }
     const openInbox = bell.getByRole('link', { name: 'Open inbox' });
+    // On a phone the sheet puts this link under the pointer that opened it.
+    await bell.getByRole('heading', { name: 'Needs you · 2' }).hover();
     expect
       .soft(
         await openInbox.evaluate(
