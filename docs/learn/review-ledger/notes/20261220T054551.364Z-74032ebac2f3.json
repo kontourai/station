@@ -1,0 +1,19 @@
+{
+  "revision": "c06790a9eb35b04931c931ca76c7c2275d7e161a",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed Task Details sizing and keyboard tab reveal against the linked workspace owner. The existing Tasks composition, readers, and request ownership still apply. The narrow Details link participates in inline flex layout so its 44 px block size takes effect. The Task header annotation uses the projected board type and reads the same mounted Task.","inputs":["docs/architecture/module-map.md","src-ui/src/views/TaskWorkspaceView.css","src-ui/src/views/task-workspace/TaskRoomPage.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Reviewed Task workspace styles cited by the design. The changes allow keyboard reveal in the Task tab strip and give the Subtasks section its content height. Station routing, principal binding and conversation controls are outside those selectors. The narrow Details link participates in inline flex layout so its 44 px block size takes effect. The Task header annotation uses the projected board type and reads the same mounted Task.","inputs":["docs/design/station-connection.md","src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Traced Board and List through the new stored-status partition and Details through the actual capability and Subtasks controls. The documented view selection, linked chats and Project tool catalog paths still apply. The narrow Details link participates in inline flex layout so its 44 px block size takes effect. The Task header annotation uses the projected board type and reads the same mounted Task.","inputs":["docs/guides/starter-work.md","src-ui/src/views/TaskWorkspaceView.css","src-ui/src/views/task-workspace/TaskRoomPage.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Reviewed the current Overview, Chat, Plan and Details descriptions against the Task tab strip and Details layout. The earlier saved Brief screenshot remains dated evidence. The narrow Details link participates in inline flex layout so its 44 px block size takes effect. The Task header annotation uses the projected board type and reads the same mounted Task.","inputs":["docs/learn/walkthroughs.md","src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Checked the collaboration fixture scope against the changed Task Details and tab CSS. The changes affect Subtasks height and tab scrolling. The documented operator and guest sharing, access and authentication steps remain scoped to their existing fixtures. The narrow Details link participates in inline flex layout so its 44 px block size takes effect. The Task header annotation uses the projected board type and reads the same mounted Task.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Reviewed the cited CSS change against the existing historical Brief image and its caption. The image records an earlier saved Plan. The new Details Subtasks sizing and tab reveal do not add evidence about that capture. The narrow Details link participates in inline flex layout so its 44 px block size takes effect. The Task header annotation uses the projected board type and reads the same mounted Task.","inputs":["docs/learn/media/shared-task-document.png","src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Checked the Task header type change against the Share and publication design. The agent line takes the derived board data. Share still appears for the operator through the existing audience and approval paths.","inputs":["docs/design/shared-task-channels.md","src-ui/src/views/task-workspace/TaskRoomPage.tsx"]}
+  ]
+}
