@@ -186,15 +186,13 @@ test.each([undefined, 0])(
   },
 );
 
-test('More retains engine-reported units and the subscription’s separate estimate', () => {
+test('More retains engine-reported units without converting them to dollars', () => {
   render(
     <ConversationUsage
-      accountKind="subscription"
       stats={{
         modelId: 'fixture',
         turns: 2,
         toolCalls: 0,
-        estimatedCost: 0.96,
         reportedCosts: [{ unit: 'credit', amount: 0.0745 }],
         measurement: { source: 'engine-events', provider: 'acp' },
       }}
@@ -204,8 +202,27 @@ test('More retains engine-reported units and the subscription’s separate estim
   const more = screen.getByText('More').closest('details')!;
   expect(more.open).toBe(false);
   expect(within(more).getByText('0.0745 credits')).toBeTruthy();
-  expect(within(more).getByText('API-equivalent, not a bill.')).toBeTruthy();
   expect(screen.queryByText(/\$0\.0745/)).toBeNull();
+});
+
+test('a subscription’s API-equivalent estimate is in More', () => {
+  render(
+    <ConversationUsage
+      accountKind="subscription"
+      stats={{
+        modelId: 'fixture',
+        turns: 2,
+        toolCalls: 0,
+        estimatedCost: 0.96,
+        measurement: { source: 'engine-events', provider: 'claude' },
+      }}
+      retryTree={() => {}}
+    />,
+  );
+  const more = screen.getByText('More').closest('details')!;
+  expect(more.open).toBe(false);
+  expect(within(more).getByText('$0.9600 est.')).toBeTruthy();
+  expect(within(more).getByText('API-equivalent, not a bill.')).toBeTruthy();
 });
 
 test('an unverified cache convention has no segmented aggregate', () => {
