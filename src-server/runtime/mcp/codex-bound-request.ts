@@ -18,7 +18,8 @@ export function bindCodexToolRequest(
     request.method !== 'POST' ||
     !(
       path.startsWith('/api/browser-agent/') ||
-      path.startsWith('/api/device-agent/')
+      path.startsWith('/api/device-agent/') ||
+      path.startsWith('/api/computer-agent/')
     )
   )
     throw new Error('bound-tool-request-refused');
