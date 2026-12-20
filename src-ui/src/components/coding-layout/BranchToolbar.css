@@ -37,7 +37,7 @@
   flex-wrap: wrap;
   align-items: center;
   /* Keep 44px hit areas apart when the branch moves below the view switch. */
-  gap: 16px var(--space-4);
+  gap: var(--k-space-4) var(--space-4);
   min-height: 32px;
   min-width: 0;
 }
