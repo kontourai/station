@@ -1,4 +1,5 @@
 /** @vitest-environment jsdom */
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
   cleanup,
@@ -15,6 +16,10 @@ import { navigationStore } from '../../contexts/navigation-store';
 import { ProjectFrame } from './ProjectFrame';
 import { ProjectViewsCard } from './ProjectViewsCard';
 
+vi.mock('../../contexts/ApiBaseContext', async (load) => ({
+  ...(await load<typeof import('../../contexts/ApiBaseContext')>()),
+  useHostRequestAuthorityScope: () => null,
+}));
 const mobile = vi.hoisted(() => ({ current: false }));
 vi.mock('../../hooks/useIsMobile', () => ({
   useIsMobile: () => mobile.current,
@@ -75,9 +80,11 @@ function mount({ member = false, phone = false } = {}) {
   navigationStore.navigate('/navigation-test-reset');
   navigationStore.navigate('/projects/demo');
   return render(
-    <NavigationProvider>
-      <Frame member={member} />
-    </NavigationProvider>,
+    <QueryClientProvider client={new QueryClient()}>
+      <NavigationProvider>
+        <Frame member={member} />
+      </NavigationProvider>
+    </QueryClientProvider>,
   );
 }
 
@@ -140,13 +147,17 @@ test('phone strip omits the repeated project name and Add view but shows Setting
 test('the Views card opens the same Add view dialog at desktop and phone widths', () => {
   const desktop = mount();
   fireEvent.click(screen.getByRole('button', { name: 'Add a view' }));
-  expect(screen.getByRole('dialog', { name: 'Add layout' })).toBeTruthy();
+  expect(
+    screen.getByRole('dialog', { name: 'Views in Docs Site' }),
+  ).toBeTruthy();
   desktop.unmount();
 
   mount({ phone: true });
   expect(screen.queryByRole('button', { name: 'Add a view' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Add view' }));
-  expect(screen.getByRole('dialog', { name: 'Add layout' })).toBeTruthy();
+  expect(
+    screen.getByRole('dialog', { name: 'Views in Docs Site' }),
+  ).toBeTruthy();
 });
 
 test('while git status is read the branch slot keeps the width its tag last had', () => {

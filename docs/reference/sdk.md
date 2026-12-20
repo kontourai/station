@@ -3812,6 +3812,11 @@ Adds a layout from an installed plugin to a project.
 
 ### Knowledge API Functions
 
+`listKnowledgeRoots` and `useKnowledgeRootsQuery` return the library
+registrations visible to the current caller. The Station operator also receives
+`storeRoot`. Other callers receive the registration metadata with that field
+omitted.
+
 Project Knowledge reads and writes use the active Station's authenticated
 transport. A saved encrypted broker route never sends Knowledge documents or
 rules through a direct Station HTTP request.
@@ -8703,8 +8708,7 @@ owner loads bounded body pages only after a turn is selected.
 carry the Station and authority; pass the host request scope, and an
 `isCurrent` check when the connection can change. A malformed entry is
 withheld and the page reads as `partial`. Gate on `readProjectLibraryCapability`
-(the `projectLibrary` flag); with the `project-library` preview off, routes
-answer `feature_preview_disabled`.
+(the `projectLibrary` flag). A hosted Station leaves the Library unmounted.
 
 ## Reviewed Project context and learning
 

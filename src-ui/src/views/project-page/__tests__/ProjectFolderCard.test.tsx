@@ -71,7 +71,7 @@ test('the operator Folder card shows the branch, Changes and workspace mode afte
   });
   expect(await screen.findByText('2 files changed')).toBeTruthy();
   expect(screen.getByText('main')).toBeTruthy();
-  expect(screen.getByText('The current checkout')).toBeTruthy();
+  expect(screen.getByText('the folder')).toBeTruthy();
 });
 
 test.each([403, 409])(

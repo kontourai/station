@@ -23,6 +23,8 @@ type Project = {
   workingDirectory?: string;
   defaultModel?: string;
   agents?: string[];
+  defaultEnvironment?: { kind: 'current' } | { kind: 'saved'; id: string };
+  repositoryDisplay?: string;
 };
 
 async function seedProjectRoutes(page: Page) {
@@ -261,6 +263,40 @@ async function seedProjectRoutes(page: Page) {
       return;
     }
 
+    if (path === '/api/projects/demo/deletion-preview' && method === 'GET') {
+      await route.fulfill(
+        json({
+          success: true,
+          data: {
+            removes: {
+              layouts: state.layouts.demo.length,
+              knowledgeDocuments: 0,
+              libraryFiles: 0,
+              schedules: 0,
+            },
+            stops: { runningSessions: 0 },
+            keeps: { tasks: 0, sessions: 0 },
+          },
+        }),
+      );
+      return;
+    }
+
+    if (path === '/api/projects/demo/worktrees' && method === 'GET') {
+      await route.fulfill(
+        json({
+          success: true,
+          data: {
+            kept: [],
+            unrecorded: [],
+            repositories: [],
+            inventoryLimited: false,
+          },
+        }),
+      );
+      return;
+    }
+
     const projectMatch = path.match(/^\/api\/projects\/([^/]+)$/);
     if (projectMatch) {
       const slug = decodeURIComponent(projectMatch[1]);
@@ -293,6 +329,7 @@ async function seedProjectRoutes(page: Page) {
                 code: 'validation_failed',
                 error: 'Name rejected by policy',
                 details: { fieldErrors: { name: ['Name rejected by policy'] } },
+                persisted: false,
               },
               400,
             ),
@@ -369,6 +406,7 @@ async function seedProjectRoutes(page: Page) {
     await route.fulfill(json({ success: true, data: [] }));
   });
   await mockShellRecoveryStatus(page);
+  return state;
 }
 
 test('project tabs remain reachable at 390px and open canonical Files and Settings', async ({
@@ -397,17 +435,32 @@ test('project tabs remain reachable at 390px and open canonical Files and Settin
   await files.click();
   await expect.poll(tabOffset).toBeCloseTo(overviewTabsOffset, 0);
   await expect(page).toHaveURL(/\/projects\/demo\/files$/);
-  const addPane = page.getByRole('button', { name: 'Add a pane' });
+  const addPane = page.getByRole('button', { name: 'Browse files' });
   await expect(addPane).toBeVisible();
-  expect((await addPane.boundingBox())?.x).toBeGreaterThanOrEqual(16);
+  const panels = page
+    .getByRole('region', { name: 'Files', exact: true })
+    .locator(':scope > [data-page-section]');
+  await expect(panels.first()).toBeVisible();
+  const bounds = await panels.first().boundingBox();
+  expect(bounds?.x).toBeGreaterThanOrEqual(16);
+  await expect(
+    page.getByRole('button', { name: 'Import documents', exact: true }),
+  ).toHaveCount(0);
   await expect(
     page.locator('.app-toolbar__breadcrumb--project').getByText('Demo Project'),
   ).toBeVisible();
   await tabs.getByRole('tab', { name: 'Settings' }).click();
   await expect(page).toHaveURL(/\/projects\/demo\/settings$/);
-  await expect(page.locator('.project-settings__name-input')).toHaveValue(
-    'Demo Project',
+  await page.getByRole('link', { name: 'General Demo Project' }).click();
+  await expect(page).toHaveURL(/section=general$/);
+  const back = page.getByRole('link', { name: /^‹?\s*Settings$/ });
+  expect((await back.boundingBox())?.height).toBeGreaterThanOrEqual(
+    MIN_TOUCH_TARGET_PX,
   );
+  await back.click();
+  await expect(
+    page.getByRole('link', { name: 'General Demo Project' }),
+  ).toBeVisible();
   await expect(
     page.locator('.app-toolbar__breadcrumb--project').getByText('Demo Project'),
   ).toBeVisible();
@@ -457,7 +510,7 @@ test('Project workspace path suggestions dismiss before leaving settings on a ph
   await page.goto('/projects/demo/settings?section=workspace');
 
   const directory = page.getByRole('textbox', {
-    name: 'Working Directory',
+    name: 'Folder',
     exact: true,
   });
   await directory.fill('/tmp/pro');
@@ -475,6 +528,9 @@ test('Project workspace path suggestions dismiss before leaving settings on a ph
     exact: true,
   });
   await expect(guard).toBeVisible();
+  await expect(page).toHaveURL(
+    /\/projects\/demo\/settings\?section=workspace$/,
+  );
   await expect(options).toHaveCount(0);
   await guard.getByRole('button', { name: 'Discard', exact: true }).click();
   await expect(page).toHaveURL(/\/projects\/demo$/);
@@ -628,12 +684,12 @@ test.describe('Project lifecycle', () => {
   }) => {
     await page.goto('/projects/demo/edit?section=basic-info');
     await expect(page).toHaveURL(
-      /\/projects\/demo\/settings\?section=basic-info$/,
+      /\/projects\/demo\/settings\?section=general$/,
     );
 
     await page
       .getByRole('navigation', { name: 'Project settings sections' })
-      .getByRole('link', { name: 'Basic info', exact: true })
+      .getByRole('link', { name: 'General', exact: true })
       .click();
     const nameInput = page.getByRole('textbox', {
       name: 'Name *',
@@ -641,7 +697,7 @@ test.describe('Project lifecycle', () => {
     });
     await expect(nameInput).toBeVisible();
     await nameInput.fill('Draft Project Name');
-    await expect(page.getByText('unsaved')).toBeVisible();
+    await expect(page.getByText('Unsaved changes')).toBeVisible();
 
     await page.getByRole('tab', { name: 'Overview' }).click();
     await expect(page.getByRole('dialog')).toBeVisible();
@@ -651,14 +707,282 @@ test.describe('Project lifecycle', () => {
 
     await nameInput.fill('Reject Save');
     await page.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByText('Not saved', { exact: true })).toBeVisible();
     await expect(
-      page
-        .getByRole('alert')
-        .getByText('Name rejected by policy', { exact: true }),
-    ).toBeVisible();
+      page.getByRole('status').filter({ hasText: 'Not saved' }),
+    ).toContainText('It said: Name rejected by policy');
     await expect(nameInput).toHaveValue('Reject Save');
     await expect(page).toHaveURL(
-      /\/projects\/demo\/settings\?section=basic-info$/,
+      /\/projects\/demo\/settings\?section=general$/,
     );
   });
 });
+
+test('phone Views keeps the switch tappable and opens reorder and remove actions from the row', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await seedProjectRoutes(page);
+  await page.route('**/api/projects/demo/layouts', async (route) => {
+    if (route.request().method() !== 'GET') return route.fallback();
+    await route.fulfill(
+      json({
+        success: true,
+        data: [
+          { id: 'tasks', slug: 'tasks', name: 'Tasks', type: 'tasks' },
+          {
+            id: 'notes',
+            slug: 'notes',
+            name: 'Notes',
+            type: 'custom',
+            plugin: 'notes',
+          },
+        ],
+      }),
+    );
+  });
+  await page.goto('/projects/demo/settings?section=views');
+  const notes = page.getByRole('switch', { name: 'Show Notes as a tab' });
+  await expect(notes).toBeChecked();
+  await expect(page.getByRole('button', { name: 'Move Notes' })).toHaveCount(0);
+  const target = await notes.boundingBox();
+  expect(target?.height).toBeLessThan(MIN_TOUCH_TARGET_PX);
+  if (!target) throw new Error('Missing Notes switch');
+  await page.mouse.click(
+    target.x + target.width / 2,
+    target.y + target.height / 2 - 20,
+  );
+  await expect(notes).not.toBeChecked();
+  await expect(page.getByText('Unsaved changes')).toBeVisible();
+  await page.getByRole('button', { name: 'Notes', exact: true }).click();
+  const sheet = page.getByRole('dialog', { name: 'Notes' });
+  await expect(sheet).toBeVisible();
+  await expect
+    .poll(async () => {
+      const panel = await sheet.boundingBox();
+      return panel ? Math.round(panel.y + panel.height) : 0;
+    })
+    .toBe(844);
+  await expect(sheet.getByRole('button', { name: 'Move up' })).toBeEnabled();
+  await expect(sheet.getByRole('button', { name: 'Move down' })).toBeDisabled();
+  await expect(sheet.getByRole('button', { name: 'Remove' })).toBeEnabled();
+  await sheet.getByRole('button', { name: 'Move up' }).click();
+  await expect(sheet.getByRole('button', { name: 'Move down' })).toBeEnabled();
+  await sheet.getByRole('button', { name: 'Close view actions' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('tab', { name: 'Notes', exact: true }),
+  ).toHaveCount(0);
+});
+
+test('Workspace shows the folder, Browse and the checked Git branch and remote', async ({
+  page,
+}) => {
+  const state = await seedProjectRoutes(page);
+  state.projects[0].repositoryDisplay = 'github.com/example/dispatch';
+  await page.route('**/api/coding/git/status?**', (route) =>
+    route.fulfill(
+      json({ success: true, data: { isRepo: true, branch: 'main' } }),
+    ),
+  );
+  await page.goto('/projects/demo/settings?section=workspace');
+  await expect(page.getByRole('textbox', { name: 'Folder' })).toHaveValue(
+    '/tmp/demo',
+  );
+  await expect(
+    page.getByRole('button', { name: 'Browse', exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByText('Branch main · Remote github.com/example/dispatch'),
+  ).toBeVisible();
+});
+
+test('Workspace Runs on saves the chosen computer with the project draft', async ({
+  page,
+}) => {
+  const state = await seedProjectRoutes(page);
+  state.projects[0].defaultEnvironment = {
+    kind: 'saved',
+    id: 'fixture-computer',
+  };
+  await page.goto('/projects/demo/settings?section=workspace');
+  await expect(page.getByRole('heading', { name: 'Computer' })).toBeVisible();
+  const computer = page.getByRole('combobox', { name: 'Runs on' });
+  await expect(computer).toHaveValue('fixture-computer');
+  await computer.selectOption('current');
+  await expect(page.getByText('Unsaved changes')).toBeVisible();
+  expect(state.projects[0].defaultEnvironment).toEqual({
+    kind: 'saved',
+    id: 'fixture-computer',
+  });
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+  expect(state.projects[0].defaultEnvironment).toEqual({ kind: 'current' });
+});
+
+test('Workspace resolves the Station mode and disables worktrees for a non-Git folder', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await seedProjectRoutes(page);
+  await page.route('**/api/coding/git/status?**', (route) =>
+    route.fulfill(json({ success: true, data: { isRepo: false } })),
+  );
+  await page.goto('/projects/demo/settings?section=workspace');
+  const modes = page.getByRole('radiogroup', {
+    name: 'How chats use the folder',
+  });
+  await expect(modes.getByRole('radio')).toHaveCount(3);
+  await expect(
+    modes.getByRole('radio', { name: 'Station default (the folder)' }),
+  ).toBeChecked();
+  await expect(
+    modes.getByRole('radio', { name: 'Work in the folder' }),
+  ).toBeEnabled();
+  await expect(
+    modes.getByRole('radio', { name: 'A Git worktree per chat' }),
+  ).toBeDisabled();
+  await expect(
+    modes.getByText('Worktrees need a Git repository'),
+  ).toBeVisible();
+  const shared = modes.getByText('Work in the folder', { exact: true });
+  const target = await shared.locator('xpath=ancestor::label').boundingBox();
+  expect(target?.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+  await shared.click();
+  await expect(
+    modes.getByRole('radio', { name: 'Work in the folder' }),
+  ).toBeChecked();
+});
+
+for (const width of [390, 1440]) {
+  test(`project settings and Files controls fit at ${width}px`, async ({
+    page,
+  }) => {
+    const phone = width === 390;
+    await page.setViewportSize({ width, height: 844 });
+    const fixture = await seedProjectRoutes(page);
+    fixture.layouts.demo = [
+      { id: 'notes', slug: 'notes', name: 'Notes', type: 'custom' },
+    ];
+
+    await page.goto('/projects/demo/settings');
+    const navigation = page.getByRole('navigation', {
+      name: 'Project settings sections',
+    });
+    if (phone) {
+      const general = navigation.getByRole('link', {
+        name: 'General Demo Project',
+      });
+      await expect(general).toBeVisible();
+      const colors = await general.evaluate((link) => {
+        const label = Array.from(link.querySelectorAll('span')).find(
+          (span) => span.textContent === 'General',
+        );
+        const value = Array.from(link.querySelectorAll('span')).find(
+          (span) => span.textContent === 'Demo Project',
+        );
+        if (!label || !value)
+          throw new Error('Missing settings label or value');
+        return {
+          decoration: getComputedStyle(link).textDecorationLine,
+          label: getComputedStyle(label).color,
+          value: getComputedStyle(value).color,
+        };
+      });
+      expect(colors.decoration).toBe('none');
+      expect(colors.value).not.toBe(colors.label);
+      await general.click();
+      const back = page.getByRole('link', { name: /^‹?\s*Settings$/ });
+      await expect(back).toBeVisible();
+      expect((await back.boundingBox())?.height).toBeGreaterThanOrEqual(
+        MIN_TOUCH_TARGET_PX,
+      );
+      await back.click();
+      await expect(general).toBeVisible();
+    } else {
+      await expect(
+        navigation.getByRole('link', { name: 'General', exact: true }),
+      ).toBeVisible();
+    }
+
+    await page.goto('/projects/demo/settings?section=views');
+    const toggle = page.getByRole('switch', { name: 'Show Notes as a tab' });
+    await expect(toggle).toBeChecked();
+    await toggle.scrollIntoViewIfNeeded();
+    const track = await toggle.boundingBox();
+    if (!track) throw new Error('Missing Notes switch');
+    expect(track.width).toBe(36);
+    expect(track.height).toBe(20);
+    if (phone) {
+      const action = await page
+        .getByRole('button', { name: 'Notes', exact: true })
+        .boundingBox();
+      if (!action) throw new Error('Missing Notes action');
+      expect(action.x + action.width).toBeLessThanOrEqual(track.x - 4);
+      await page.mouse.click(
+        track.x + track.width / 2,
+        track.y + track.height / 2 + 20,
+      );
+    } else {
+      await toggle.click();
+    }
+    await expect(toggle).not.toBeChecked();
+    await page.getByRole('button', { name: 'Discard', exact: true }).click();
+
+    await page.goto('/projects/demo/settings?section=workspace');
+    await expect(page.getByRole('combobox', { name: 'Runs on' })).toBeVisible();
+    const workspace = page.getByRole('radiogroup', {
+      name: 'How chats use the folder',
+    });
+    const folderOption = workspace.getByText('Work in the folder', {
+      exact: true,
+    });
+    await expect(folderOption).toBeVisible();
+    expect(
+      (await folderOption.locator('xpath=ancestor::label').boundingBox())
+        ?.height,
+    ).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+    await folderOption.click();
+    await expect(
+      workspace.getByRole('radio', { name: 'Work in the folder' }),
+    ).toBeChecked();
+    await page.getByRole('button', { name: 'Discard', exact: true }).click();
+
+    await page.goto('/projects/demo/files');
+    const files = page.getByRole('region', { name: 'Files', exact: true });
+    const repository = files.locator(':scope > [data-page-section]').filter({
+      has: page.getByRole('heading', { name: 'Folder and repositories' }),
+    });
+    await expect(
+      repository.getByRole('button', { name: 'Browse files' }),
+    ).toBeVisible();
+    const paneBounds = await repository.boundingBox();
+    const filesBounds = await files.boundingBox();
+    if (!paneBounds || !filesBounds)
+      throw new Error('Missing Files layout bounds');
+    expect(paneBounds.x - filesBounds.x).toBeGreaterThanOrEqual(16);
+    expect(
+      filesBounds.x + filesBounds.width - (paneBounds.x + paneBounds.width),
+    ).toBeGreaterThanOrEqual(16);
+    await expect(
+      files.getByRole('button', { name: /Add documents · \.md/ }),
+    ).toBeVisible();
+    await expect(
+      files.getByRole('button', { name: 'Import documents', exact: true }),
+    ).toHaveCount(0);
+    await expect(files.locator('input[type="file"]:visible')).toHaveCount(0);
+
+    await page.goto('/projects/demo/settings?section=general');
+    const goal = page.getByRole('textbox', { name: 'Goal', exact: true });
+    await expect(goal).toBeVisible();
+    const paste = 'x'.repeat(201);
+    await goal.fill(paste);
+    await expect(goal).toHaveValue(paste);
+    await expect(goal).toHaveAttribute('aria-invalid', 'true');
+    await expect(page.getByText(/201 \/ 200/)).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Save', exact: true }),
+    ).toBeDisabled();
+  });
+}

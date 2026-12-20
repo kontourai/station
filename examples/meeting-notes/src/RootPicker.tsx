@@ -1,4 +1,4 @@
-import type { KnowledgeStoreRoot } from '@kontourai/station-contracts/knowledge-store';
+import type { KnowledgeStoreRootView } from '@kontourai/station-contracts/knowledge-store';
 import {
   knowledgeRootIncarnationKey,
   useKnowledgeRootsQuery,
@@ -8,7 +8,7 @@ import { useState } from 'react';
 import { isRelevantRoot } from './roots';
 import { Empty, ErrorState, Skeleton } from './state';
 
-function canCapture(root: KnowledgeStoreRoot) {
+function canCapture(root: KnowledgeStoreRootView) {
   return (
     !!root.registrationId &&
     (root.adapterId === 'kit-default-store' ||
@@ -37,7 +37,7 @@ export function useRootPicker(onChange: () => void, writable = false) {
         )
       : undefined;
   const missing = choice !== null && !root;
-  const select = (next: KnowledgeStoreRoot) => {
+  const select = (next: KnowledgeStoreRootView) => {
     setChoice(knowledgeRootIncarnationKey(next));
     onChange();
   };

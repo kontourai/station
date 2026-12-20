@@ -12,7 +12,7 @@
  * shared through `./roots.ts`.
  */
 
-import type { KnowledgeStoreRoot } from '@kontourai/station-contracts/knowledge-store';
+import type { KnowledgeStoreRootView } from '@kontourai/station-contracts/knowledge-store';
 import type { LayoutComponentProps } from '@kontourai/station-sdk';
 import {
   knowledgeRootIncarnationKey,
@@ -153,7 +153,7 @@ function AnswerCard({ result, isSelected, onViewSource }: AnswerCardProps) {
 
 interface AskDraft {
   query: string;
-  root: KnowledgeStoreRoot | null;
+  root: KnowledgeStoreRootView | null;
 }
 
 export function AskPane(_props: LayoutComponentProps) {
@@ -240,7 +240,7 @@ function AskSearch({
   setDraft,
 }: {
   missing: boolean;
-  relevantRoots: KnowledgeStoreRoot[];
+  relevantRoots: KnowledgeStoreRootView[];
   draft: AskDraft;
   setDraft: (draft: AskDraft) => void;
 }) {

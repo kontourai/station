@@ -676,14 +676,14 @@ Project's lifecycle. `PUT /api/projects/:slug` and `POST /api/projects`
 refuse a body naming `lifecycle` (400).
 
 `GET /api/projects/:slug/deletion-preview` counts what
-`DELETE /api/projects/:slug` removes (Layouts, knowledge documents, the
-Project's schedules), the running chats it stops, and what it keeps (Tasks,
-chats). `DELETE` holds the Project and stops its running turns as Pause does.
+`DELETE /api/projects/:slug` removes (Layouts, knowledge documents, Library
+uploads, the Project's schedules), the running chats it stops, and what it
+keeps (Tasks, chats). `DELETE` holds the Project and stops its running turns as Pause does.
 If a chat is still running at the deadline, Delete returns 409 and leaves the
 Project and schedules on hold. Retry once the chat stops. Station reads the
 Project's jobs before removing the exact revision it put on hold. A Resume,
 edit or replacement while chats stop or jobs are read returns 409 without
-deleting jobs. After removal, Station cleans up each listed job by its recorded ID.
+deleting jobs or Library uploads. After removal, Station cleans up each listed job by its recorded ID.
 Deletion still succeeds if cleanup fails. Station logs the failure and
 holds any remaining jobs because their Project is missing.
 Shared members cannot preview or delete a Project. The request guard
@@ -2713,6 +2713,15 @@ with 400, and no Station Control tool reaches it. A paired device needs
 `orchestration:operate`, the Task family operate tier that close-on-merge also uses.
 An older host without the route answers 404, which the SDK reports as
 `TaskOverviewReopenUnsupportedError`.
+
+`PATCH /api/tasks/:taskId/status` accepts a stored Task status. A transition the
+Task cannot make returns 409 with `task_status_transition_refused` and
+`persisted: false`. The `details.from` and `details.to` fields contain the stored
+and requested status codes. The error sentence uses their labels. While
+dispatch is establishing its execution, the Task graph projects `statusLocked: true`
+and the write returns 409 with `task_status_locked` and `persisted: false`. Both refusals leave the Task unchanged.
+An unknown Task returns 404. An unexpected status write failure returns 500.
+Both responses use fixed text.
 
 `PUT /api/tasks/:taskId/close-on-merge` accepts `{enabled}` and sets or clears the
 Task's `closeOnMerge` flag. It is a person's opt-in: no Station Control tool
@@ -11904,7 +11913,7 @@ Older hosts or disabled previews return unavailable/preview guidance.
 | --- | --- | --- |
 | GET | `/api/projects/:slug/working-configuration` | Discover bounded repository guidance and read the current reviewed defaults. |
 | PUT | `/api/projects/:slug/working-configuration` | Apply an exact Project/revision/source-digest draft with a stable operation id. Runs no command. |
-| GET | `/api/projects/:slug/library` | The Project Library: uploads and kept Task outputs, newest first (`project-library` preview, Project operator). |
+| GET | `/api/projects/:slug/library` | The Project Library: uploads and kept Task outputs, newest first (personal Station, operator only). |
 | PUT | `/api/projects/:slug/library/uploads?path=` | Add or replace one upload (raw bytes, up to 25 MB). Hidden paths and `node_modules` are refused. |
 | DELETE | `/api/projects/:slug/library/uploads?path=` | Remove one upload. |
 | GET | `/api/projects/:slug/library/uploads/content?path=` | One upload's bytes; text, JSON and a validated PNG inline, everything else as a download. |
@@ -11919,11 +11928,10 @@ Older hosts or disabled previews return unavailable/preview guidance.
 | GET | `/api/analytics/reviewed-tariffs` | Read the private reviewed tariff configuration and revision. |
 | PUT | `/api/analytics/reviewed-tariffs` | Review bounded Bearing catalog bytes and exact tariff bindings under a stable operation id/revision. |
 
-The Project Library routes serve only while the `project-library` Feature
-Preview is on; with it off they answer 404 `feature_preview_disabled`. A
-personal Station advertises the `projectLibrary` capability flag either way, as
-it does `pullRequestFeedback` and `projectSchedules`; a hosted Station mounts
-none of them and withdraws the flag.
+A personal Station advertises the `projectLibrary` capability flag. A hosted
+Station leaves the Library routes unmounted. Each Project accepts up to 2,000
+uploads and 2 GiB of uploaded data. An upload that crosses either limit returns
+413 `library-full` with `persisted: false`.
 
 Set `publishToProject: true` on both a standing Task proposal and its
 `activate` intent to publish the reviewed title and body. An audience mismatch

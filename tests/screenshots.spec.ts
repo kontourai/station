@@ -21,9 +21,15 @@ import {
   type PublicStationHandshake,
 } from '@kontourai/station-contracts/environment-security';
 import { BUILTIN_TASKS_LAYOUT } from '@kontourai/station-contracts/layout';
+import type { TaskPullRequestWatchView } from '@kontourai/station-contracts/pull-request-watch';
 import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
 import type { ExternalEngineReadinessProjection } from '@kontourai/station-contracts/system-status';
 import type { TaskBenchmarkReplayEnginesView } from '@kontourai/station-contracts/task-benchmark-replay';
+import type { TaskRecord } from '@kontourai/station-contracts/task-graph';
+import type {
+  TaskPullRequestFact,
+  TaskPullRequestFactsProjection,
+} from '@kontourai/station-contracts/task-lane';
 import {
   createWorkspaceCodingDiffPaneInstance,
   createWorkspaceCodingFileBrowserPaneInstance,
@@ -3089,11 +3095,76 @@ function stationSwitcherScreens(): Screen[] {
 
 /**
  * #5066: a Task's pull request watch on its Overview, and the Project's
- * Pull requests setting. The Task and Project are real; only the Task's watch
- * read is routed, to a fixed view a real forge would take a day to produce
- * (one pull request ready, one out of fix attempts, two refused actions).
+ * Pull requests setting. The Task and Project are real. The kept pull request
+ * facts and watch read represent the same three pull requests and two refusals.
  */
 function pullRequestWatchScreens(): Screen[] {
+  const observedAt = '2026-11-17T09:12:00.000Z';
+  const identity = (ref: string) => ({
+    provider: 'github',
+    host: 'github.com',
+    repository: { owner: 'acme', name: 'widgets' },
+    ref,
+  });
+  const pullRequests = [
+    {
+      identity: identity('42'),
+      url: 'https://github.com/acme/widgets/pull/42',
+      watch: {
+        state: 'ready',
+        headSha: 'a1b2c3d4e5f60718293a4b5c6d7e8f9012345678',
+        at: '2026-11-17T09:12:00.000Z',
+      },
+      fixAttempts: 1,
+      maxFixAttempts: 3,
+    },
+    {
+      identity: identity('57'),
+      url: 'https://github.com/acme/widgets/pull/57',
+      watch: {
+        state: 'budget-spent',
+        failing: ['ci / unit-tests', 'ci / lint'],
+        headSha: 'b2c3d4e5f60718293a4b5c6d7e8f901234567890',
+      },
+      fixAttempts: 3,
+      maxFixAttempts: 3,
+    },
+    {
+      identity: identity('63'),
+      url: 'https://github.com/acme/widgets/pull/63',
+      watch: {
+        state: 'review-needed',
+        headSha: 'c3d4e5f60718293a4b5c6d7e8f90123456789012',
+        detail: 'Required findings were dismissed. Choose Review again.',
+      },
+      fixAttempts: 1,
+      maxFixAttempts: 3,
+    },
+  ] satisfies TaskPullRequestWatchView['pullRequests'];
+  const pullRequestFacts = pullRequests.map(({ identity, url, watch }) => {
+    const failing = watch.state === 'budget-spent';
+    return {
+      ...identity,
+      url,
+      observedAt,
+      status: {
+        state: 'current',
+        pullRequestState: 'OPEN',
+        mergeability: 'mergeable',
+        checks: failing ? 'failing' : 'passing',
+        readiness: failing ? 'checks-not-passing' : 'clean',
+        headSha: watch.headSha,
+      },
+      ...(watch.state === 'review-needed' && {
+        feedback: {
+          state: 'review-needed',
+          reviewEachHead: true,
+          headSha: watch.headSha,
+        },
+      }),
+    } satisfies TaskPullRequestFact;
+  });
+
   return (['dark', 'light'] as const).flatMap((theme) =>
     [DESKTOP, MOBILE].flatMap((viewport): Screen[] => {
       const form = viewport.width === DESKTOP.width ? 'desktop' : 'mobile';
@@ -3133,20 +3204,13 @@ function pullRequestWatchScreens(): Screen[] {
       const taskSlug = `gallery-pr-watch-${theme}-${viewport.width}`;
       let taskFixture: ReturnType<typeof preview> | undefined;
       let taskProject = false;
-      let pageForTask: Page | undefined;
+      let restoreTaskFacts: (() => Promise<void>) | undefined;
+      let restoreTaskWatch: (() => Promise<void>) | undefined;
       let restoreHandshake: (() => Promise<void>) | undefined;
-      const watchRoute = async (route: Route) => {
-        if (route.request().method() !== 'GET') return route.continue();
-        const taskId = decodeURIComponent(
-          new URL(route.request().url()).pathname.split('/')[3] ?? '',
-        );
-        const identity = (ref: string) => ({
-          provider: 'github',
-          host: 'github.com',
-          repository: { owner: 'acme', name: 'widgets' },
-          ref,
-        });
-        await route.fulfill({
+      const watchRoute = (route: Route, taskId: string) => {
+        if (route.request().method() !== 'GET')
+          return rejectUnexpectedFixtureRequest(route);
+        return route.fulfill({
           json: {
             success: true,
             data: {
@@ -3157,42 +3221,7 @@ function pullRequestWatchScreens(): Screen[] {
               projectEnabled: true,
               maxFixAttempts: 3,
               available: true,
-              pullRequests: [
-                {
-                  identity: identity('42'),
-                  url: 'https://github.com/acme/widgets/pull/42',
-                  watch: {
-                    state: 'ready',
-                    headSha: 'a1b2c3d4e5f60718293a4b5c6d7e8f9012345678',
-                    at: '2026-11-17T09:12:00.000Z',
-                  },
-                  fixAttempts: 1,
-                  maxFixAttempts: 3,
-                },
-                {
-                  identity: identity('57'),
-                  url: 'https://github.com/acme/widgets/pull/57',
-                  watch: {
-                    state: 'budget-spent',
-                    failing: ['ci / unit-tests', 'ci / lint'],
-                    headSha: 'b2c3d4e5f60718293a4b5c6d7e8f901234567890',
-                  },
-                  fixAttempts: 3,
-                  maxFixAttempts: 3,
-                },
-                {
-                  identity: identity('63'),
-                  url: 'https://github.com/acme/widgets/pull/63',
-                  watch: {
-                    state: 'review-needed',
-                    headSha: 'c3d4e5f60718293a4b5c6d7e8f90123456789012',
-                    detail:
-                      'Required findings were dismissed. Choose Review again.',
-                  },
-                  fixAttempts: 1,
-                  maxFixAttempts: 3,
-                },
-              ],
+              pullRequests,
               refusals: [
                 {
                   id: 'refusal-2',
@@ -3211,7 +3240,7 @@ function pullRequestWatchScreens(): Screen[] {
                   detail: 'gh pr merge 42 --auto --squash',
                 },
               ],
-            },
+            } satisfies TaskPullRequestWatchView,
           },
         });
       };
@@ -3222,7 +3251,6 @@ function pullRequestWatchScreens(): Screen[] {
         viewport,
         captureTheme: theme,
         async beforeGoto(page) {
-          pageForTask = page;
           taskFixture = preview(page);
           await taskFixture.enable();
           const project = await taskFixture.request.post(
@@ -3242,8 +3270,11 @@ function pullRequestWatchScreens(): Screen[] {
             },
           );
           expect(task.ok()).toBe(true);
-          const created = await task.json();
-          taskScreen.path = `/tasks/${encodeURIComponent(created.data.id)}?taskView=overview`;
+          const {
+            data: created,
+          }: { data: Pick<TaskRecord, 'id' | 'createdAt'> } = await task.json();
+          const taskPath = `/tasks/${encodeURIComponent(created.id)}`;
+          taskScreen.path = `${taskPath}?taskView=overview`;
           // The gallery's global handshake names no capability; the panel
           // shows only on a host that serves pull request feedback.
           restoreHandshake = await withRoute(
@@ -3254,7 +3285,40 @@ function pullRequestWatchScreens(): Screen[] {
                 pullRequestFeedback: true,
               }),
           );
-          await page.route('**/api/tasks/*/pull-request-watch', watchRoute);
+          restoreTaskFacts = await withRoute(
+            page,
+            '**/api/tasks/pull-request-facts?*',
+            (route) => {
+              const { searchParams } = new URL(route.request().url());
+              if (
+                searchParams.get('projectId') !== taskSlug ||
+                searchParams.get('taskId') !== created.id
+              ) {
+                return route.fallback();
+              }
+              if (route.request().method() !== 'GET')
+                return rejectUnexpectedFixtureRequest(route);
+              return route.fulfill({
+                json: {
+                  success: true,
+                  data: {
+                    observedAt,
+                    tasks: {
+                      [created.id]: {
+                        taskCreatedAt: created.createdAt,
+                        pullRequests: pullRequestFacts,
+                      },
+                    },
+                  } satisfies TaskPullRequestFactsProjection,
+                },
+              });
+            },
+          );
+          restoreTaskWatch = await withRoute(
+            page,
+            `**/api${taskPath}/pull-request-watch`,
+            (route) => watchRoute(route, created.id),
+          );
         },
         async afterGoto(page) {
           const panel = page.getByRole('region', {
@@ -3277,10 +3341,8 @@ function pullRequestWatchScreens(): Screen[] {
         },
         async cleanup() {
           try {
-            await pageForTask?.unroute(
-              '**/api/tasks/*/pull-request-watch',
-              watchRoute,
-            );
+            await restoreTaskWatch?.();
+            await restoreTaskFacts?.();
             await restoreHandshake?.();
             if (taskProject) {
               const deleted = await taskFixture!.request.delete(
@@ -3819,15 +3881,14 @@ function taskCapabilityScreens(): Screen[] {
           await detailsPanel.evaluate((panel) => {
             panel.scrollTop = 100;
           });
-          const panelScroll = await detailsPanel.evaluate(
-            (panel) => panel.scrollTop,
-          );
-          expect(panelScroll).toBeGreaterThan(0);
+          const readPanelScroll = () =>
+            detailsPanel.evaluate((panel) => panel.scrollTop);
+          expect(await readPanelScroll()).toBeGreaterThan(0);
           expect(await page.evaluate(() => window.scrollY)).toBe(
             readingPosition,
           );
           if (viewport.width === MOBILE.width) {
-            // The five default tabs should fit without a horizontal swipe.
+            // The four default tabs should fit without a horizontal swipe.
             for (const width of [320, 390, 393]) {
               await page.setViewportSize({ width, height: viewport.height });
               expect(
@@ -3849,9 +3910,12 @@ function taskCapabilityScreens(): Screen[] {
           await expect(details).toHaveAttribute('aria-selected', 'true');
           await visibleWithinStrip();
           if (viewport.width === MOBILE.width) {
-            // Review adds a sixth tab. Exercise focus and touch only with
-            // real overflow so a missing scroll cannot pass unnoticed.
+            // The five tabs fit on a phone. Constrain the strip to exercise
+            // its focus and touch behavior with real horizontal overflow.
             const overflowWidths = [320, 330];
+            await tabs.evaluate((strip) => {
+              strip.style.maxInlineSize = 'calc(100vw - 144px)';
+            });
             for (const width of overflowWidths) {
               await page.setViewportSize({ width, height: viewport.height });
               await tabs.evaluate((strip) => {
@@ -3874,13 +3938,18 @@ function taskCapabilityScreens(): Screen[] {
                   ),
                 }),
               );
+              const stripBeforeFocus = (await tabs.boundingBox())!;
+              const detailsBeforeFocus = (await details.boundingBox())!;
+              expect(
+                detailsBeforeFocus.x + detailsBeforeFocus.width,
+              ).toBeGreaterThan(stripBeforeFocus.x + stripBeforeFocus.width);
+              const panelScroll = await readPanelScroll();
+              expect(panelScroll).toBeGreaterThan(0);
               await page.keyboard.press('Shift+Tab');
               await page.keyboard.press('Tab');
               await expect(details).toBeFocused();
               await expect(details).toHaveAttribute('aria-selected', 'true');
-              expect(
-                await detailsPanel.evaluate((panel) => panel.scrollTop),
-              ).toBe(panelScroll);
+              expect(await readPanelScroll()).toBe(panelScroll);
               await visibleWithinStrip();
               const outline = await details.evaluate(
                 (button) => getComputedStyle(button).outlineWidth,
@@ -3915,6 +3984,8 @@ function taskCapabilityScreens(): Screen[] {
                 await tabs.evaluate((strip) => {
                   strip.scrollLeft = 0;
                 });
+                const panelScroll = await readPanelScroll();
+                expect(panelScroll).toBeGreaterThan(0);
                 const y = box!.y + box!.height / 2;
                 await cdp.send('Input.dispatchTouchEvent', {
                   type: 'touchStart',
@@ -3932,9 +4003,7 @@ function taskCapabilityScreens(): Screen[] {
                   .poll(() => tabs.evaluate((strip) => strip.scrollLeft))
                   .toBeGreaterThan(0);
                 await expect(details).toHaveAttribute('aria-selected', 'true');
-                expect(
-                  await detailsPanel.evaluate((panel) => panel.scrollTop),
-                ).toBe(panelScroll);
+                expect(await readPanelScroll()).toBe(panelScroll);
               }
             } catch (error) {
               touchFailure = error;
@@ -3953,16 +4022,28 @@ function taskCapabilityScreens(): Screen[] {
               }
             }
             if (touchFailure) throw touchFailure;
+            await tabs.evaluate((strip) => {
+              strip.style.removeProperty('max-inline-size');
+            });
             await page.setViewportSize(viewport);
           }
-          await tabs.getByRole('tab', { name: 'Conversation' }).click();
+          const chat = tabs.getByRole('tab', { name: 'Chat' });
+          const plan = tabs.getByRole('tab', { name: 'Plan' });
+          await chat.click();
+          await expect(page).toHaveURL(/taskView=chat/);
+          await page.keyboard.press('ArrowRight');
+          await expect(plan).toBeFocused();
+          await expect(page).toHaveURL(/taskView=plan/);
+          await page.keyboard.press('ArrowRight');
+          await expect(details).toBeFocused();
+          await expect(page).toHaveURL(/taskView=details/);
           await page.keyboard.press('ArrowRight');
           await expect(review).toBeFocused();
           await expect(review).toHaveAttribute('aria-selected', 'true');
           await expect(page).toHaveURL(/taskView=review/);
-          await page.keyboard.press('ArrowRight');
-          await expect(page).toHaveURL(/taskView=work-chats/);
           await page.keyboard.press('ArrowLeft');
+          await expect(page).toHaveURL(/taskView=details/);
+          await page.keyboard.press('ArrowRight');
           await expect(page).toHaveURL(/taskView=review/);
           await page.goto(screen.path);
           await page.goBack();
@@ -3997,7 +4078,9 @@ function taskCapabilityScreens(): Screen[] {
               document.documentElement.setAttribute('data-theme', selected),
             theme,
           );
-          const panel = page.getByRole('region', {
+          await details.click();
+          await expect(page).toHaveURL(/taskView=details/);
+          const panel = detailsPanel.getByRole('region', {
             name: 'Capabilities and evidence',
           });
           await expect(panel).toBeVisible();
@@ -4019,16 +4102,29 @@ function taskCapabilityScreens(): Screen[] {
           await expect(
             panel.getByText('Project permits source', { exact: true }),
           ).toBeVisible();
+          const subtaskTitle = detailsPanel.getByRole('textbox', {
+            name: 'Subtask title',
+          });
+          await subtaskTitle.click();
+          await expect(subtaskTitle).toBeFocused();
+          await expect(subtaskTitle).toBeInViewport();
+          if (viewport.width === MOBILE.width) {
+            const findApps = detailsPanel.getByRole('link', {
+              name: 'Find apps',
+            });
+            const bounds = await findApps.boundingBox();
+            expect(bounds?.height).toBeGreaterThanOrEqual(44);
+          }
           const heading = panel.getByRole('heading', {
             name: 'Capabilities and evidence',
           });
           const headingBox = await heading.boundingBox();
-          const tabBox = await page
-            .getByRole('tablist', { name: 'Task views' })
-            .boundingBox();
           expect(headingBox).not.toBeNull();
-          expect(tabBox).not.toBeNull();
-          const top = tabBox!.y + tabBox!.height + 16;
+          const top = await detailsPanel.evaluate(
+            (element) =>
+              element.getBoundingClientRect().top +
+              Number.parseFloat(getComputedStyle(element).paddingBlockStart),
+          );
           await page.mouse.move(
             viewport.width / 2,
             (top + viewport.height) / 2,
@@ -6556,108 +6652,188 @@ function channelNavigationScreens(): Screen[] {
   );
 }
 
+function withProjectGalleryIdentity(page: Page) {
+  return withRoute(page, '**/api/auth/status', async (route) => {
+    if (route.request().method() !== 'GET')
+      return rejectUnexpectedFixtureRequest(route);
+    await route.fulfill({
+      json: {
+        authenticated: true,
+        user: { alias: 'fixture', name: 'Gallery operator' },
+      },
+    });
+  });
+}
+
 function projectLibraryScreens(): Screen[] {
+  const states = [
+    'library',
+    'library-empty',
+    'library-error',
+    'library-recovered',
+    'library-full',
+    'files-top',
+    'knowledge-libraries-connect',
+    'knowledge-libraries-disconnect',
+    'knowledge-libraries-attach',
+    'knowledge-libraries-read-only',
+    'knowledge-libraries-error',
+  ] as const;
+  return states.flatMap(projectLibraryStateScreens);
+}
+
+function projectLibraryStateScreens(state: string): Screen[] {
+  const capturesKnowledgeLibraries = state.startsWith('knowledge-libraries-');
   return (['dark', 'light'] as const).flatMap((theme) =>
     [DESKTOP, MOBILE].map((device): Screen => {
       const width = device.width === DESKTOP.width ? 'desktop' : 'mobile';
       const viewport =
         device === DESKTOP ? { width: DESKTOP.width, height: 3000 } : device;
-      const slug = `gallery-library-${theme}-${device.width}`;
-      const previewId = 'project-library';
+      const slug = `gallery-${state}-${theme}-${device.width}`;
       let request: ReturnType<typeof createAuthenticatedE2ERequest>;
-      let previousEnabled: boolean | undefined;
       let createdProjectSlug: string | undefined;
-      let restoreHandshake: (() => Promise<void>) | undefined;
+      let recovered = false;
+      const cleanups: (() => Promise<void>)[] = [];
       const screen: Screen = {
-        name: `project-library-${theme}-${width}`,
-        title: `Project Library — ${theme}, ${viewport.width}px`,
+        name: `project-${state}-${theme}-${width}`,
+        title: `Project ${state} — ${theme}, ${viewport.width}px`,
         path: `/projects/${slug}/files`,
         viewport,
         async beforeGoto(page) {
           request = createAuthenticatedE2ERequest(page.request);
-          const previews = await request.get(
-            `${resolveE2EApiBase()}/api/feature-previews`,
-          );
-          expect(previews.ok()).toBe(true);
-          const preview = (await previews.json()).data.find(
-            (entry: { id: string }) => entry.id === previewId,
-          );
-          expect(preview).toBeDefined();
-          previousEnabled = preview.enabled;
-          const enabled = await request.put(
-            `${resolveE2EApiBase()}/api/feature-previews/${previewId}`,
-            { data: { enabled: true } },
-          );
-          expect(enabled.ok()).toBe(true);
+          cleanups.push(await withProjectGalleryIdentity(page));
           const project = await request.post(
             `${resolveE2EApiBase()}/api/projects`,
             { data: { name: 'Quarterly research', slug } },
           );
           expect(project.ok()).toBe(true);
           createdProjectSlug = slug;
-          const projectId = (await project.json()).data.id as string;
+          const fixture = (await project.json()).data;
+          const projectId = fixture.id as string;
+          if (capturesKnowledgeLibraries) {
+            cleanups.push(
+              ...(await withGalleryKnowledgeLibraries(
+                page,
+                state,
+                slug,
+                projectId,
+              )),
+            );
+          }
+          cleanups.push(
+            await withRoute(page, `**/api/projects/${slug}`, (route) => {
+              if (route.request().method() !== 'GET')
+                return rejectUnexpectedFixtureRequest(route);
+              return route.fulfill({
+                json: {
+                  success: true,
+                  data: { ...fixture, workingDirectory: '/work/research' },
+                },
+              });
+            }),
+          );
           // The Library mounts only when the host advertises it; the
           // gallery's shared handshake advertises nothing by default.
-          restoreHandshake = await withRoute(
-            page,
-            '**/.well-known/station/v1',
-            (route) =>
+          cleanups.push(
+            await withRoute(page, '**/.well-known/station/v1', (route) =>
               fulfillGalleryStationHandshake(route, false, {
                 projectLibrary: true,
               }),
+            ),
           );
-          await page.route(`**/api/projects/${slug}/library`, async (route) => {
-            if (route.request().method() !== 'GET') return route.continue();
-            await route.fulfill({
-              json: {
-                success: true,
-                data: {
-                  version: 'project-library/v1',
-                  projectId,
-                  partial: false,
-                  truncated: false,
-                  items: [
-                    {
-                      kind: 'upload',
-                      relativePath: 'sources/interview-notes.md',
-                      byteLength: 18_432,
-                      mediaType: 'text/markdown',
-                      modifiedAt: '2026-11-14T16:20:00.000Z',
+          cleanups.push(
+            await withRoute(
+              page,
+              `**/api/projects/${slug}/library`,
+              async (route) => {
+                if (route.request().method() !== 'GET')
+                  return rejectUnexpectedFixtureRequest(route);
+                if (
+                  state === 'library-error' ||
+                  (state === 'library-recovered' && !recovered)
+                ) {
+                  return route.fulfill({
+                    status: 503,
+                    json: { success: false, error: 'Library unavailable.' },
+                  });
+                }
+                await route.fulfill({
+                  json: {
+                    success: true,
+                    data: {
+                      version: 'project-library/v1',
+                      projectId,
+                      partial: false,
+                      truncated: false,
+                      items:
+                        state === 'library' || state === 'library-full'
+                          ? [
+                              {
+                                kind: 'upload',
+                                relativePath: 'sources/interview-notes.md',
+                                byteLength: 18_432,
+                                mediaType: 'text/markdown',
+                                modifiedAt: '2026-11-14T16:20:00.000Z',
+                              },
+                              {
+                                kind: 'task-output',
+                                outputId: 'gallery-output-report',
+                                taskId: 'gallery-task-report',
+                                title: 'Findings report',
+                                fileName: 'findings-report.md',
+                                sourcePath: 'out/findings-report.md',
+                                mediaType: 'text/markdown',
+                                byteLength: 9_216,
+                                contentAvailable: true,
+                                createdAt: '2026-11-13T11:05:00.000Z',
+                                task: {
+                                  state: 'present',
+                                  title: 'Summarize the customer interviews',
+                                },
+                              },
+                              {
+                                kind: 'task-output',
+                                outputId: 'gallery-output-draft',
+                                taskId: 'gallery-task-deleted',
+                                title: 'Early draft',
+                                fileName: 'early-draft.txt',
+                                sourcePath: 'early-draft.txt',
+                                mediaType: 'text/plain',
+                                byteLength: 2_048,
+                                contentAvailable: true,
+                                createdAt: '2026-11-02T09:40:00.000Z',
+                                task: { state: 'orphaned' },
+                              },
+                            ]
+                          : [],
                     },
-                    {
-                      kind: 'task-output',
-                      outputId: 'gallery-output-report',
-                      taskId: 'gallery-task-report',
-                      title: 'Findings report',
-                      fileName: 'findings-report.md',
-                      sourcePath: 'out/findings-report.md',
-                      mediaType: 'text/markdown',
-                      byteLength: 9_216,
-                      contentAvailable: true,
-                      createdAt: '2026-11-13T11:05:00.000Z',
-                      task: {
-                        state: 'present',
-                        title: 'Summarize the customer interviews',
-                      },
-                    },
-                    {
-                      kind: 'task-output',
-                      outputId: 'gallery-output-draft',
-                      taskId: 'gallery-task-deleted',
-                      title: 'Early draft',
-                      fileName: 'early-draft.txt',
-                      sourcePath: 'early-draft.txt',
-                      mediaType: 'text/plain',
-                      byteLength: 2_048,
-                      contentAvailable: true,
-                      createdAt: '2026-11-02T09:40:00.000Z',
-                      task: { state: 'orphaned' },
-                    },
-                  ],
-                },
+                  },
+                });
               },
-            });
-          });
+            ),
+          );
+          if (state === 'library-full') {
+            cleanups.push(
+              await withRoute(
+                page,
+                `**/api/projects/${slug}/library/uploads?*`,
+                (route) => {
+                  if (route.request().method() !== 'PUT')
+                    return rejectUnexpectedFixtureRequest(route);
+                  return route.fulfill({
+                    status: 413,
+                    json: {
+                      success: false,
+                      persisted: false,
+                      code: 'library-full',
+                      error:
+                        "This project's Library is full (2 GB or 2,000 files).",
+                    },
+                  });
+                },
+              ),
+            );
+          }
         },
         async afterGoto(page) {
           await page.evaluate(
@@ -6665,6 +6841,86 @@ function projectLibraryScreens(): Screen[] {
               document.documentElement.setAttribute('data-theme', selected),
             theme,
           );
+          const files = page.getByRole('region', {
+            name: 'Files',
+            exact: true,
+          });
+          const folder = files.getByRole('heading', {
+            name: 'Folder and repositories',
+          });
+          await expect(folder).toBeVisible();
+          const gutter = await files
+            .locator(':scope > [data-page-section]')
+            .first()
+            .boundingBox();
+          expect(gutter?.x).toBeGreaterThanOrEqual(16);
+          await expect(
+            files.getByRole('button', {
+              name: 'Import documents',
+              exact: true,
+            }),
+          ).toHaveCount(0);
+          if (capturesKnowledgeLibraries) {
+            await showGalleryKnowledgeLibraries(
+              files,
+              state,
+              width === 'mobile',
+            );
+            return;
+          }
+          if (state === 'files-top') {
+            await expect(
+              files.getByText('/work/research', { exact: true }),
+            ).toBeVisible();
+            await expect(
+              files.getByRole('button', { name: 'Browse files' }),
+            ).toBeVisible();
+            return;
+          }
+          if (state === 'library-error' || state === 'library-recovered') {
+            const failure = files.getByText("Couldn't load the Library");
+            await expect(failure).toBeVisible();
+            await failure.scrollIntoViewIfNeeded();
+            const retry = files
+              .getByRole('button', { name: 'Retry', exact: true })
+              .first();
+            await expect(retry).toBeVisible();
+            if (state === 'library-recovered') {
+              recovered = true;
+              await retry.click();
+              await expect(
+                files.getByText('This Library is empty', { exact: true }),
+              ).toBeVisible();
+            }
+            return;
+          }
+          if (state === 'library-empty') {
+            const empty = files.getByText('This Library is empty', {
+              exact: true,
+            });
+            await expect(empty).toBeVisible();
+            await empty.scrollIntoViewIfNeeded();
+            return;
+          }
+          if (state === 'library-full') {
+            await expect(
+              files
+                .getByRole('list', { name: 'Library files' })
+                .getByRole('listitem'),
+            ).toHaveCount(3);
+            await files.getByLabel('Choose files to add').setInputFiles({
+              name: 'interview-notes.md',
+              mimeType: 'text/markdown',
+              buffer: Buffer.from('Fixture notes'),
+            });
+            const refusal = files.getByText(
+              'Library is full (2 GB or 2,000 files)',
+              { exact: true },
+            );
+            await expect(refusal).toBeVisible();
+            await refusal.scrollIntoViewIfNeeded();
+            return;
+          }
           const list = page.getByRole('list', { name: 'Library files' });
           await expect(list).toBeVisible();
           await expect(list.getByText('Orphaned')).toBeVisible();
@@ -6677,8 +6933,7 @@ function projectLibraryScreens(): Screen[] {
           await page.mouse.move(0, 0);
         },
         async cleanup() {
-          await restoreHandshake?.();
-          restoreHandshake = undefined;
+          for (const release of cleanups.splice(0)) await release();
           if (createdProjectSlug) {
             const removed = await request.delete(
               `${resolveE2EApiBase()}/api/projects/${createdProjectSlug}`,
@@ -6686,19 +6941,190 @@ function projectLibraryScreens(): Screen[] {
             expect(removed.ok()).toBe(true);
             createdProjectSlug = undefined;
           }
-          if (previousEnabled !== undefined) {
-            const restored = await request.put(
-              `${resolveE2EApiBase()}/api/feature-previews/${previewId}`,
-              { data: { enabled: previousEnabled } },
-            );
-            expect(restored.ok()).toBe(true);
-            previousEnabled = undefined;
-          }
         },
       };
       return screen;
     }),
   );
+}
+
+async function withGalleryKnowledgeLibraries(
+  page: Page,
+  state: string,
+  slug: string,
+  projectId: string,
+) {
+  const readOnly = state === 'knowledge-libraries-read-only';
+  const attach = state === 'knowledge-libraries-attach';
+  const displayName = attach ? 'Research archive' : 'Research notes';
+  const root = {
+    id: 'root:fixture-research',
+    scope: { kind: 'project', projectSlug: slug },
+    ...(!attach && { projectId, registrationId: 'fixture-research' }),
+    adapterId: 'kit-default-store',
+    displayName,
+    ...(!readOnly && { storeRoot: '/work/research-notes' }),
+    createdAt: '2026-11-14T16:20:00.000Z',
+  };
+  return [
+    await withRoute(page, '**/api/knowledge/roots', (route) => {
+      if (route.request().method() !== 'GET')
+        return rejectUnexpectedFixtureRequest(route);
+      if (state === 'knowledge-libraries-error')
+        return route.fulfill({
+          status: 503,
+          json: {
+            success: false,
+            error: 'Knowledge libraries could not be loaded.',
+          },
+        });
+      return route.fulfill({
+        json: {
+          success: true,
+          data: state === 'knowledge-libraries-connect' ? [] : [root],
+        },
+      });
+    }),
+    await withRoute(page, '**/api/knowledge/adapters', (route) =>
+      route.request().method() === 'GET'
+        ? route.fulfill({
+            json: {
+              success: true,
+              data: [
+                {
+                  id: 'kit-default-store',
+                  displayName: 'Station file library',
+                },
+              ],
+            },
+          })
+        : rejectUnexpectedFixtureRequest(route),
+    ),
+    await withRoute(page, '**/api/knowledge/capabilities', (route) =>
+      route.request().method() === 'GET'
+        ? route.fulfill({
+            json: {
+              success: true,
+              data: {
+                canManageSources: !readOnly,
+                canAttachLegacy: !readOnly,
+                canCheckHostPaths: !readOnly,
+              },
+            },
+          })
+        : rejectUnexpectedFixtureRequest(route),
+    ),
+    await withRoute(page, '**/api/knowledge/roots/validate', (route) => {
+      if (
+        route.request().method() !== 'POST' ||
+        state !== 'knowledge-libraries-connect'
+      )
+        return rejectUnexpectedFixtureRequest(route);
+      expect(route.request().postDataJSON()).toEqual({
+        adapterId: 'kit-default-store',
+        storeRoot: '/work/research-notes',
+      });
+      return route.fulfill({ json: { success: true, data: { ok: true } } });
+    }),
+  ];
+}
+
+async function showGalleryKnowledgeLibraries(
+  files: Locator,
+  state: string,
+  mobile: boolean,
+) {
+  const libraries = files.getByRole('region', { name: 'Knowledge libraries' });
+  const heading = libraries.getByRole('heading', {
+    name: 'Knowledge libraries',
+  });
+  await expect(heading).toBeVisible();
+  if (state === 'knowledge-libraries-connect') {
+    await libraries
+      .getByText('Connect an existing library on this Station')
+      .click();
+    const path = libraries.getByRole('textbox', {
+      name: 'Path on the Station host',
+    });
+    const name = libraries.getByRole('textbox', {
+      name: 'Library name (optional)',
+    });
+    await name.fill('Research notes');
+    await path.fill('/work/research-notes');
+    if (mobile) {
+      for (const input of [name, path]) {
+        const box = await input.boundingBox();
+        expect(box?.height).toBeGreaterThanOrEqual(44);
+        expect(box?.width).toBeGreaterThan(270);
+      }
+    }
+    await libraries.getByRole('button', { name: 'Check library' }).click();
+    const ready = libraries
+      .getByRole('status')
+      .filter({ hasText: 'Ready to connect.' });
+    await expect(ready).toBeVisible();
+    await libraries.evaluate((section) =>
+      section.scrollIntoView({ block: 'center' }),
+    );
+    const checkBox = await libraries
+      .getByRole('button', { name: 'Check library' })
+      .boundingBox();
+    const connectBox = await libraries
+      .getByRole('button', { name: 'Connect library' })
+      .boundingBox();
+    expect(
+      checkBox && connectBox && connectBox.x - checkBox.x - checkBox.width,
+    ).toBeGreaterThan(0);
+    if (mobile) {
+      const box = await ready.boundingBox();
+      expect(box && box.y + box.height).toBeLessThan(MOBILE.height - 60);
+    }
+    return;
+  }
+  if (state === 'knowledge-libraries-error') {
+    await expect(
+      libraries.getByText("Couldn't load knowledge libraries"),
+    ).toBeVisible();
+    await heading.scrollIntoViewIfNeeded();
+    return;
+  }
+  if (state === 'knowledge-libraries-read-only') {
+    await expect(
+      libraries.getByText(
+        'You can read connected libraries. The Station operator manages them.',
+      ),
+    ).toBeVisible();
+    await expect(
+      libraries.getByRole('button', { name: 'Disconnect' }),
+    ).toHaveCount(0);
+    await libraries.getByText('Library details', { exact: true }).click();
+    await expect(
+      libraries.getByText('Format: Station file library'),
+    ).toBeVisible();
+    await expect(libraries.locator('code')).toHaveCount(0);
+    await libraries.evaluate((section) =>
+      section.scrollIntoView({ block: 'center' }),
+    );
+    return;
+  }
+  const attach = state === 'knowledge-libraries-attach';
+  await libraries
+    .getByRole('button', {
+      name: attach ? 'Attach to this Project' : 'Disconnect',
+    })
+    .click();
+  const dialog = files.page().getByRole('dialog', {
+    name: attach ? 'Attach this library?' : 'Disconnect this library?',
+  });
+  await expect(dialog).toBeVisible();
+  if (mobile) {
+    await expect
+      .poll(async () => {
+        const box = await dialog.boundingBox();
+        return box ? Math.abs(box.y + box.height - 844) : Infinity;
+      })
+      .toBeLessThan(2);
+  }
 }
 
 /** Real dock composition with an engine-owned child transcript, under a controlled provider. */
@@ -7850,17 +8276,46 @@ function factoryRehearsalScreens(): Screen[] {
 }
 
 function projectCoordinationScreens(): Screen[] {
-  const sections = ['brief', 'memory', 'models', 'usage'] as const;
+  const sections = [
+    'brief',
+    'memory',
+    'models',
+    'usage',
+    'workspace',
+    'views',
+    'views-remove',
+    'settings-list',
+    'add-view',
+    'draft',
+    'refused',
+    'rules-offer',
+    'unavailable',
+    'pull-requests-unavailable',
+    'partial-save',
+  ] as const;
   return sections.flatMap((section) =>
     (['dark', 'light'] as const).flatMap((theme) =>
       [
         PROJECT_SETTINGS_DESKTOP_PAGE,
-        section === 'brief' || section === 'models'
+        section === 'brief' || section === 'models' || section === 'workspace'
           ? PROJECT_SETTINGS_PHONE_PAGE
           : MOBILE,
       ].map((viewport): Screen => {
         const size = viewport.width === DESKTOP.width ? 'desktop' : 'mobile';
         const slug = `gallery-brief-${section}-${theme}-${size}`;
+        const settingsSection =
+          section === 'draft' ||
+          section === 'refused' ||
+          section === 'rules-offer'
+            ? 'general'
+            : section === 'unavailable'
+              ? 'memory'
+              : section === 'pull-requests-unavailable' ||
+                  section === 'partial-save'
+                ? 'pull-requests'
+                : section === 'views-remove'
+                  ? 'views'
+                  : section;
         let request: ReturnType<typeof createAuthenticatedE2ERequest>;
         const cleanups: (() => Promise<void>)[] = [];
         let created = false;
@@ -7868,10 +8323,25 @@ function projectCoordinationScreens(): Screen[] {
         return {
           name: `project-${section}-${theme}-${size}`,
           title: `Project settings ${section} — ${theme}, ${viewport.width}px`,
-          path: `/projects/${slug}/edit?section=${section}`,
+          path:
+            section === 'settings-list'
+              ? `/projects/${slug}/settings`
+              : section === 'add-view'
+                ? `/projects/${slug}`
+                : `/projects/${slug}/settings?section=${settingsSection}`,
           viewport,
           async beforeGoto(page) {
             request = createAuthenticatedE2ERequest(page.request);
+            cleanups.push(await withProjectGalleryIdentity(page));
+            cleanups.push(
+              await withRoute(page, '**/.well-known/station/v1', (route) =>
+                fulfillGalleryStationHandshake(route, false, {
+                  projectAgentInstructions: true,
+                  projectViewPreferences: true,
+                  projectLibrary: true,
+                }),
+              ),
+            );
             const previews = await request.get(
               `${resolveE2EApiBase()}/api/feature-previews`,
             );
@@ -7883,7 +8353,7 @@ function projectCoordinationScreens(): Screen[] {
             previousPreview = preview.enabled;
             const enabled = await request.put(
               `${resolveE2EApiBase()}/api/feature-previews/project-coordination`,
-              { data: { enabled: true } },
+              { data: { enabled: section !== 'unavailable' } },
             );
             expect(enabled.ok()).toBe(true);
             cleanups.push(async () => {
@@ -7915,6 +8385,239 @@ function projectCoordinationScreens(): Screen[] {
             );
             expect(response.ok()).toBe(true);
             created = true;
+            let project = (await response.json()).data;
+            if (section === 'rules-offer') {
+              project = {
+                ...project,
+                instructionsMigratedAt: project.createdAt,
+              };
+              cleanups.push(
+                await withRoute(
+                  page,
+                  `**/api/projects/${slug}/knowledge/ns/rules`,
+                  (route) => {
+                    if (route.request().method() !== 'GET')
+                      return rejectUnexpectedFixtureRequest(route);
+                    return route.fulfill({
+                      json: {
+                        success: true,
+                        data: [
+                          {
+                            id: 'fixture-rules',
+                            filename: 'project-rules.md',
+                            namespace: 'rules',
+                            chunkCount: 1,
+                          },
+                        ],
+                      },
+                    });
+                  },
+                ),
+              );
+            }
+            if (section === 'partial-save') {
+              const previewId = 'pull-request-agent-feedback';
+              const prior = (await previews.json()).data.find(
+                (item: { id: string }) => item.id === previewId,
+              );
+              expect(prior).toBeDefined();
+              const previewUrl = `${resolveE2EApiBase()}/api/feature-previews/${previewId}`;
+              expect(
+                (
+                  await request.put(previewUrl, { data: { enabled: true } })
+                ).ok(),
+              ).toBe(true);
+              cleanups.push(async () => {
+                expect(
+                  (
+                    await request.put(previewUrl, {
+                      data: { enabled: prior.enabled },
+                    })
+                  ).ok(),
+                ).toBe(true);
+              });
+              cleanups.push(
+                await withRoute(
+                  page,
+                  '**/api/pull-requests/context?*',
+                  (route) => {
+                    if (route.request().method() !== 'GET')
+                      return rejectUnexpectedFixtureRequest(route);
+                    if (
+                      new URL(route.request().url()).searchParams.get(
+                        'project',
+                      ) !== slug
+                    )
+                      return route.fallback();
+                    return route.fulfill({
+                      json: {
+                        success: true,
+                        data: {
+                          available: true,
+                          provider: 'github',
+                          host: 'github.com',
+                          repository: { owner: 'example', name: 'export' },
+                          automation: {
+                            feedback: true,
+                            taskBranchDiscovery: true,
+                          },
+                        },
+                      },
+                    });
+                  },
+                ),
+                await withRoute(
+                  page,
+                  `**/api/pull-request-feedback/projects/${slug}/defaults`,
+                  (route) => {
+                    if (route.request().method() === 'PUT')
+                      return route.fulfill({
+                        status: 409,
+                        json: {
+                          success: false,
+                          persisted: false,
+                          error:
+                            'Reload to see the current pull request settings, then retry.',
+                        },
+                      });
+                    if (route.request().method() !== 'GET')
+                      return rejectUnexpectedFixtureRequest(route);
+                    return route.fulfill({
+                      json: {
+                        success: true,
+                        data: {
+                          projectSlug: slug,
+                          canChange: true,
+                          settings: {
+                            fixFailingChecks: false,
+                            addressReviewComments: false,
+                            reviewEachHead: false,
+                          },
+                          stillOn: 0,
+                        },
+                      },
+                    });
+                  },
+                ),
+              );
+            }
+            cleanups.push(
+              await withRoute(page, `**/api/projects/${slug}`, (route) => {
+                const method = route.request().method();
+                if (method === 'PUT' && section === 'refused') {
+                  return route.fulfill({
+                    status: 400,
+                    json: {
+                      success: false,
+                      persisted: false,
+                      error: 'Choose a unique project name.',
+                    },
+                  });
+                }
+                if (method === 'PUT' && section === 'partial-save')
+                  project = { ...project, ...route.request().postDataJSON() };
+                else if (method !== 'GET')
+                  return rejectUnexpectedFixtureRequest(route);
+                return route.fulfill({
+                  json: {
+                    success: true,
+                    data: {
+                      ...project,
+                      workingDirectory: '/work/export',
+                      ...(settingsSection === 'views'
+                        ? { views: { hidden: ['notes'] } }
+                        : {}),
+                    },
+                  },
+                });
+              }),
+            );
+            if (settingsSection === 'views') {
+              cleanups.push(
+                await withRoute(
+                  page,
+                  `**/api/projects/${slug}/layouts`,
+                  (route) => {
+                    if (route.request().method() !== 'GET')
+                      return rejectUnexpectedFixtureRequest(route);
+                    return route.fulfill({
+                      json: {
+                        success: true,
+                        data: [
+                          {
+                            id: 'notes',
+                            slug: 'notes',
+                            name: 'Release notes',
+                            type: 'custom',
+                            plugin: 'Release desk',
+                          },
+                        ],
+                      },
+                    });
+                  },
+                ),
+              );
+            }
+            if (section === 'add-view') {
+              cleanups.push(
+                await withRoute(page, '**/api/plugins', (route) => {
+                  if (route.request().method() !== 'GET')
+                    return rejectUnexpectedFixtureRequest(route);
+                  return route.fulfill({
+                    json: {
+                      success: true,
+                      plugins: [
+                        {
+                          name: 'knowledge-docs',
+                          displayName: 'Knowledge Docs',
+                          version: '1.0.0',
+                        },
+                        {
+                          name: 'daily-brief',
+                          displayName: 'Daily brief',
+                          version: '1.0.0',
+                        },
+                      ],
+                    },
+                  });
+                }),
+                await withRoute(
+                  page,
+                  '**/api/projects/layouts/available',
+                  (route) => {
+                    if (route.request().method() !== 'GET')
+                      return rejectUnexpectedFixtureRequest(route);
+                    return route.fulfill({
+                      json: {
+                        success: true,
+                        data: [
+                          {
+                            id: 'plugin:knowledge-docs:docs',
+                            source: 'plugin',
+                            name: 'Knowledge Docs',
+                            slug: 'docs',
+                            type: 'custom',
+                            plugin: 'knowledge-docs',
+                            visible: true,
+                            installable: true,
+                            enabled: true,
+                            policy: {},
+                            sourceIdentity: {
+                              id: 'gallery-docs',
+                              kind: 'local',
+                            },
+                            lifecycle: {
+                              itemId: 'gallery-docs',
+                              state: 'installed',
+                            },
+                          },
+                        ],
+                      },
+                    });
+                  },
+                ),
+              );
+            }
             if (section === 'memory') {
               for (const note of [
                 {
@@ -8017,8 +8720,119 @@ function projectCoordinationScreens(): Screen[] {
                 document.documentElement.setAttribute('data-theme', selected),
               theme,
             );
-            const body = page.locator('.project-settings__body');
-            if (section === 'brief') {
+            const body = page.locator('.project-settings__content');
+            if (section === 'draft' || section === 'refused') {
+              const goal = body.getByRole('textbox', {
+                name: 'Goal',
+                exact: true,
+              });
+              await goal.fill('Verify every export before the release');
+              await expect(
+                body.getByText('Unsaved changes', { exact: true }),
+              ).toBeVisible();
+              const discard = body.getByRole('button', {
+                name: 'Discard',
+                exact: true,
+              });
+              const save = body.getByRole('button', {
+                name: 'Save',
+                exact: true,
+              });
+              await expect(discard).toBeVisible();
+              if (size === 'mobile') {
+                await goal.blur();
+                await goal.evaluate((field) =>
+                  field.scrollIntoView({ block: 'center' }),
+                );
+                await expect(save).toBeInViewport({ ratio: 1 });
+                await expect
+                  .poll(() =>
+                    save.evaluate((button) => {
+                      const { x, y, width, height } =
+                        button.getBoundingClientRect();
+                      return button.contains(
+                        document.elementFromPoint(
+                          x + width / 2,
+                          y + height / 2,
+                        ),
+                      );
+                    }),
+                  )
+                  .toBe(true);
+              }
+              if (section === 'refused') {
+                await save.click();
+                await expect(
+                  body.getByText('Not saved', { exact: true }),
+                ).toBeVisible();
+                await expect(goal).toHaveValue(
+                  'Verify every export before the release',
+                );
+                await expect(
+                  body.getByRole('status').filter({ hasText: 'Not saved' }),
+                ).toContainText('It said: Choose a unique project name.');
+              }
+            } else if (section === 'rules-offer') {
+              const notice = body.getByText(
+                "Agents on Station's engine still get this project's rules from Knowledge › Rules & Steering.",
+                { exact: true },
+              );
+              await expect(notice).toBeVisible();
+              await expect(
+                body.getByText(
+                  'Copy them into Instructions, or dismiss them so agents stop getting them. Save to apply.',
+                  { exact: true },
+                ),
+              ).toBeVisible();
+              await expect(
+                body.getByRole('button', { name: 'Copy them here' }),
+              ).toBeVisible();
+              const dismiss = body.getByRole('button', {
+                name: 'Dismiss',
+                exact: true,
+              });
+              await expect(dismiss).toBeVisible();
+              await notice.evaluate((element) =>
+                element.scrollIntoView({ block: 'center' }),
+              );
+              if (size === 'mobile') {
+                const box = await dismiss.boundingBox();
+                expect(box?.height).toBeGreaterThanOrEqual(44);
+                expect(box?.width).toBeGreaterThanOrEqual(44);
+              }
+            } else if (section === 'partial-save') {
+              await body
+                .getByRole('switch', { name: 'Watch Task pull requests' })
+                .click();
+              const feedback = body.getByRole('switch', {
+                name: 'Fix failing checks automatically',
+              });
+              await feedback.click();
+              await body
+                .getByRole('button', { name: 'Save', exact: true })
+                .click();
+              await expect(
+                body.getByText(
+                  'Some settings were saved. Unsaved changes are kept here until you retry.',
+                ),
+              ).toBeVisible();
+              await expect(feedback).toBeChecked();
+            } else if (section === 'unavailable') {
+              await expect(
+                body.getByText('Project memory, models and usage is off', {
+                  exact: true,
+                }),
+              ).toBeVisible();
+              await expect(
+                body.getByRole('button', {
+                  name: 'Enable it in Feature previews',
+                }),
+              ).toBeVisible();
+            } else if (section === 'pull-requests-unavailable') {
+              await expect(
+                body.getByRole('button', { name: 'Choose a folder' }),
+              ).toBeVisible();
+            } else if (section === 'brief') {
               await expect(
                 body.getByRole('textbox', { name: 'Goal', exact: true }),
               ).toHaveValue('Ship the new export flow by Friday');
@@ -8028,11 +8842,93 @@ function projectCoordinationScreens(): Screen[] {
               ).toBeVisible();
             } else if (section === 'models') {
               await expect(
-                body.getByRole('combobox', {
-                  name: 'Project chat effort',
-                  exact: true,
+                body.getByRole('combobox', { name: 'Agent', exact: true }),
+              ).toBeVisible();
+            } else if (section === 'workspace') {
+              await expect(
+                body.getByRole('textbox', { name: 'Folder' }),
+              ).toBeVisible();
+            } else if (settingsSection === 'views') {
+              await expect(
+                body.getByRole('button', { name: 'Add one of your apps' }),
+              ).toBeVisible();
+              await expect(
+                body.getByText(
+                  'From your app Release desk · this project only',
+                ),
+              ).toBeVisible();
+              await expect(
+                body.getByRole('switch', {
+                  name: 'Show Release notes as a tab',
                 }),
-              ).toHaveValue('medium');
+              ).not.toBeChecked();
+              if (section === 'views-remove') {
+                if (size === 'mobile') {
+                  await body
+                    .getByRole('button', { name: 'Release notes', exact: true })
+                    .click();
+                  const actions = page.getByRole('dialog', {
+                    name: 'Release notes',
+                  });
+                  await expect(actions).toBeVisible();
+                  await expect
+                    .poll(async () => {
+                      const panel = await actions.boundingBox();
+                      return panel ? Math.round(panel.y + panel.height) : 0;
+                    })
+                    .toBe(viewport.height);
+                  await actions
+                    .getByRole('button', { name: 'Remove', exact: true })
+                    .click();
+                } else {
+                  await body
+                    .getByRole('button', { name: 'Remove', exact: true })
+                    .click();
+                }
+                await expect(
+                  page.getByRole('heading', {
+                    name: 'Remove Release notes from Export redesign?',
+                  }),
+                ).toBeVisible();
+              }
+            } else if (section === 'settings-list') {
+              await expect(
+                page.getByRole('navigation', {
+                  name: 'Project settings sections',
+                }),
+              ).toBeVisible();
+            } else if (section === 'add-view') {
+              await page
+                .getByRole('button', {
+                  name: viewport.width === 390 ? 'Add view' : 'Add a view',
+                  exact: true,
+                })
+                .click();
+              const picker = page.getByRole('dialog', {
+                name: 'Views in Export redesign',
+              });
+              await expect(
+                picker.getByRole('link', {
+                  name: 'Find apps with a project view',
+                }),
+              ).toBeVisible();
+              await expect(picker.getByText('Not for projects')).toBeVisible();
+              await expect(
+                picker.getByRole('button', { name: 'Add', exact: true }),
+              ).toBeEnabled();
+              await picker.evaluate((element) =>
+                Promise.all(
+                  element
+                    .getAnimations({ subtree: true })
+                    .filter(
+                      (animation) =>
+                        animation.effect?.getTiming().iterations !== Infinity,
+                    )
+                    .map((animation) =>
+                      animation.finished.catch(() => undefined),
+                    ),
+                ),
+              );
             } else {
               await expect(
                 body.getByRole('table', { name: 'By Task' }),

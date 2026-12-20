@@ -1,5 +1,6 @@
 /* @vitest-environment jsdom */
 
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
   fireEvent,
@@ -8,6 +9,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { InstallPreviewModal } from '../views/plugin-management/InstallPreviewModal';
 import {
@@ -197,6 +199,27 @@ vi.mock('@kontourai/station-sdk/plugin-local-sources-query', () => ({
   usePluginLocalSourcesQuery: () => ({ data: mocks.localSources }),
 }));
 
+vi.mock('@kontourai/station-sdk/client', async (original) => ({
+  ...(await original<typeof import('@kontourai/station-sdk/client')>()),
+  readProjectSettingsCapabilities: vi.fn(async () => ({
+    instructions: false,
+    views: false,
+  })),
+}));
+
+// The view model reads Project settings capabilities with `useQuery`, which
+// needs a provider even though `useQueryClient` is mocked above.
+function renderViewModel() {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  return renderHook(() => usePluginManagementViewModel(), {
+    wrapper: ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    ),
+  });
+}
+
 describe('usePluginManagementViewModel', () => {
   beforeEach(() => {
     mocks.addLayoutApp.mockClear();
@@ -268,7 +291,7 @@ describe('usePluginManagementViewModel', () => {
         { plugin: 'different-plugin', name: 'Other', slug: 'other' },
         { plugin: starter.name, name: 'Planning', slug: 'renamed-2' },
       ];
-      const { result } = renderHook(() => usePluginManagementViewModel());
+      const { result } = renderViewModel();
       expect(result.current.projectViews).toHaveLength(1);
       result.current.projectViews[0].open();
       expect(mocks.setLayout).toHaveBeenCalledWith('demo', 'renamed-2');
@@ -277,7 +300,7 @@ describe('usePluginManagementViewModel', () => {
 
     test('adds straight to the only project and opens it, without asking', async () => {
       mocks.projects = [{ slug: 'demo', name: 'Demo' }];
-      const { result } = renderHook(() => usePluginManagementViewModel());
+      const { result } = renderViewModel();
 
       await act(async () => {
         await result.current.addPluginLayout(starter);
@@ -296,7 +319,7 @@ describe('usePluginManagementViewModel', () => {
       mocks.addLayoutFromPlugin
         .mockResolvedValueOnce({ slug: 'getting-started' })
         .mockResolvedValueOnce({ slug: 'getting-started-2' });
-      const { result } = renderHook(() => usePluginManagementViewModel());
+      const { result } = renderViewModel();
       await act(async () => {
         await result.current.addPluginLayout(starter);
       });
@@ -323,7 +346,7 @@ describe('usePluginManagementViewModel', () => {
       mocks.addLayoutFromPlugin
         .mockResolvedValueOnce({ slug: 'getting-started-2' })
         .mockResolvedValueOnce({ slug: 'getting-started-5' });
-      const { result } = renderHook(() => usePluginManagementViewModel());
+      const { result } = renderViewModel();
       await act(async () => {
         await result.current.addPluginLayout(starter);
       });
@@ -353,7 +376,7 @@ describe('usePluginManagementViewModel', () => {
         { slug: 'demo', name: 'Demo' },
         { slug: 'other', name: 'Other' },
       ];
-      const { result } = renderHook(() => usePluginManagementViewModel());
+      const { result } = renderViewModel();
 
       await act(async () => {
         await result.current.addPluginLayout(starter);
@@ -368,7 +391,7 @@ describe('usePluginManagementViewModel', () => {
     });
 
     test('opens the picker with no projects, so the create-a-project path is reachable', async () => {
-      const { result } = renderHook(() => usePluginManagementViewModel());
+      const { result } = renderViewModel();
 
       await act(async () => {
         await result.current.addPluginLayout(starter);
@@ -383,7 +406,7 @@ describe('usePluginManagementViewModel', () => {
       mocks.projects = [{ slug: 'demo', name: 'Demo' }];
       mocks.addLayoutFromPlugin.mockRejectedValue(new Error('nope'));
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-      const { result } = renderHook(() => usePluginManagementViewModel());
+      const { result } = renderViewModel();
 
       await act(async () => {
         await result.current.addPluginLayout(starter);
@@ -399,7 +422,7 @@ describe('usePluginManagementViewModel', () => {
 
     test('does nothing for a plugin that contributes no layout', async () => {
       mocks.projects = [{ slug: 'demo', name: 'Demo' }];
-      const { result } = renderHook(() => usePluginManagementViewModel());
+      const { result } = renderViewModel();
 
       await act(async () => {
         await result.current.addPluginLayout({ name: 'smart-routing' });
@@ -412,13 +435,13 @@ describe('usePluginManagementViewModel', () => {
 
   test('surfaces the query error as pluginsError (Review H1)', () => {
     mocks.pluginsError = new Error('plugins read failed');
-    const { result } = renderHook(() => usePluginManagementViewModel());
+    const { result } = renderViewModel();
 
     expect(result.current.pluginsError).toBe(mocks.pluginsError);
   });
 
   test('refetchPlugins is the query refetch, not a no-op (Review H1)', () => {
-    const { result } = renderHook(() => usePluginManagementViewModel());
+    const { result } = renderViewModel();
 
     result.current.refetchPlugins();
     expect(mocks.refetchPlugins).toHaveBeenCalledTimes(1);
@@ -446,7 +469,7 @@ describe('usePluginManagementViewModel', () => {
       isError: false,
       error: null,
     });
-    const { result } = renderHook(() => usePluginManagementViewModel());
+    const { result } = renderViewModel();
 
     await act(async () => {
       await result.current.reloadRejectedPlugin();
@@ -500,9 +523,7 @@ describe('usePluginManagementViewModel', () => {
             });
         }),
     );
-    const { result, rerender } = renderHook(() =>
-      usePluginManagementViewModel(),
-    );
+    const { result, rerender } = renderViewModel();
 
     let reload!: Promise<void>;
     act(() => {
@@ -544,7 +565,7 @@ describe('usePluginManagementViewModel', () => {
       isError: false,
       error: null,
     });
-    const { result } = renderHook(() => usePluginManagementViewModel());
+    const { result } = renderViewModel();
 
     await act(async () => {
       await result.current.reloadRejectedPlugin();
@@ -580,7 +601,7 @@ describe('usePluginManagementViewModel', () => {
       isError: false,
       error: null,
     });
-    const { result } = renderHook(() => usePluginManagementViewModel());
+    const { result } = renderViewModel();
 
     await act(async () => {
       await result.current.reloadRejectedPlugin();
@@ -598,7 +619,7 @@ describe('usePluginManagementViewModel', () => {
     mocks.reloadClientRegistry.mockRejectedValueOnce(
       new Error('registry is still unavailable'),
     );
-    const { result } = renderHook(() => usePluginManagementViewModel());
+    const { result } = renderViewModel();
 
     await act(async () => {
       await result.current.reloadRejectedPlugin();
@@ -614,7 +635,7 @@ describe('usePluginManagementViewModel', () => {
 
   test('treats a degraded client-registry reload as recovery failure', async () => {
     mocks.reloadClientRegistry.mockResolvedValueOnce('degraded');
-    const { result } = renderHook(() => usePluginManagementViewModel());
+    const { result } = renderViewModel();
 
     await act(async () => {
       await result.current.reloadRejectedPlugin();
@@ -634,7 +655,7 @@ describe('usePluginManagementViewModel', () => {
       isError: true,
       error: new Error('collection is still unavailable'),
     });
-    const { result } = renderHook(() => usePluginManagementViewModel());
+    const { result } = renderViewModel();
 
     await act(async () => {
       await result.current.reloadRejectedPlugin();
@@ -671,7 +692,7 @@ describe('usePluginManagementViewModel', () => {
             resolve({ isError: false, error: null });
         }),
     );
-    const { result } = renderHook(() => usePluginManagementViewModel());
+    const { result } = renderViewModel();
 
     let first!: Promise<void>;
     act(() => {
@@ -765,7 +786,7 @@ describe('usePluginManagementViewModel', () => {
               ? { status, operationId: 'operation-1', generation: 1 }
               : { status, failures: ['provider-retirement'] },
       });
-      const { result } = renderHook(() => usePluginManagementViewModel());
+      const { result } = renderViewModel();
 
       await act(() =>
         result.current.revokePermission('plugin-a', 'network.fetch'),
@@ -794,7 +815,7 @@ describe('usePluginManagementViewModel', () => {
         granted: [],
         reconciliation: { status: 'completed', effects: [] },
       });
-    const { result } = renderHook(() => usePluginManagementViewModel());
+    const { result } = renderViewModel();
     await act(() =>
       result.current.revokePermission('plugin-a', 'providers.register'),
     );
@@ -813,7 +834,7 @@ describe('usePluginManagementViewModel', () => {
   // A trusted grant asks before it goes; the others revoke at once. This
   // drives the caller, not the `revokeNeedsConfirmation` helper.
   test('asks before revoking a trusted grant and revokes nothing until confirmed', () => {
-    const { result } = renderHook(() => usePluginManagementViewModel());
+    const { result } = renderViewModel();
 
     act(() =>
       result.current.requestRevokePermission(
@@ -834,7 +855,7 @@ describe('usePluginManagementViewModel', () => {
   test.each(['passive', 'active'] as const)(
     'revokes a %s grant without asking',
     async (tier) => {
-      const { result } = renderHook(() => usePluginManagementViewModel());
+      const { result } = renderViewModel();
 
       act(() =>
         result.current.requestRevokePermission(
@@ -915,7 +936,7 @@ describe('usePluginManagementViewModel', () => {
       window.history.replaceState(null, '', '/plugins?proposal=proposal-1');
       mocks.proposal = installProposal;
       mocks.requestInstallConsent.mockResolvedValue(true);
-      const { result } = renderHook(() => usePluginManagementViewModel());
+      const { result } = renderViewModel();
 
       await waitFor(() => expect(result.current.showInstallModal).toBe(true));
       expect(mocks.proposalQueryIds).toContain('proposal-1');
@@ -950,7 +971,7 @@ describe('usePluginManagementViewModel', () => {
       window.history.replaceState(null, '', '/plugins?proposal=proposal-1');
       mocks.proposal = installProposal;
       mocks.requestInstallConsent.mockResolvedValue(true);
-      const { result } = renderHook(() => usePluginManagementViewModel());
+      const { result } = renderViewModel();
       await waitFor(() => expect(result.current.showInstallModal).toBe(true));
 
       act(() => {
@@ -980,7 +1001,7 @@ describe('usePluginManagementViewModel', () => {
         source: undefined,
         pluginName: 'network-kit',
       };
-      const { result } = renderHook(() => usePluginManagementViewModel());
+      const { result } = renderViewModel();
       await waitFor(() =>
         expect(result.current.updateConfirm).toMatchObject({
           id: 'proposal-2',
@@ -1004,7 +1025,7 @@ describe('usePluginManagementViewModel', () => {
         source: undefined,
         pluginName: 'network-kit',
       };
-      const { result } = renderHook(() => usePluginManagementViewModel());
+      const { result } = renderViewModel();
       await waitFor(() =>
         expect(result.current.removeConfirm).toBe('network-kit'),
       );
@@ -1026,7 +1047,7 @@ describe('usePluginManagementViewModel', () => {
         source: undefined,
         pluginName: 'network-kit',
       };
-      const { result } = renderHook(() => usePluginManagementViewModel());
+      const { result } = renderViewModel();
       await waitFor(() =>
         expect(result.current.removeConfirm).toBe('network-kit'),
       );
@@ -1042,7 +1063,7 @@ describe('usePluginManagementViewModel', () => {
     test('a proposal that is no longer open opens nothing and says so', async () => {
       window.history.replaceState(null, '', '/plugins?proposal=proposal-1');
       mocks.proposal = { ...installProposal, status: 'dismissed' };
-      const { result } = renderHook(() => usePluginManagementViewModel());
+      const { result } = renderViewModel();
       await waitFor(() =>
         expect(result.current.message?.text).toBe(
           'That plugin proposal was already dismissed.',
@@ -1055,7 +1076,7 @@ describe('usePluginManagementViewModel', () => {
 
   test('missing installed plugin details remain unknown and cannot prompt from preview identity', async () => {
     mocks.requestInstallConsent.mockResolvedValue(true);
-    const { result } = renderHook(() => usePluginManagementViewModel());
+    const { result } = renderViewModel();
     await primePreview(result);
     await act(async () => {
       await result.current.install([]);
@@ -1082,7 +1103,7 @@ describe('usePluginManagementViewModel', () => {
    */
   test('asks before installing, and a decline never sends an install request', async () => {
     mocks.requestInstallConsent.mockResolvedValue(false);
-    const { result } = renderHook(() => usePluginManagementViewModel());
+    const { result } = renderViewModel();
     await primePreview(result);
 
     await act(async () => {
@@ -1103,7 +1124,7 @@ describe('usePluginManagementViewModel', () => {
 
   test('carries the reviewed permission set, digest and dependencies into the install', async () => {
     mocks.requestInstallConsent.mockResolvedValue(true);
-    const { result } = renderHook(() => usePluginManagementViewModel());
+    const { result } = renderViewModel();
     await primePreview(result);
 
     await act(async () => {
@@ -1131,7 +1152,7 @@ describe('usePluginManagementViewModel', () => {
 
   test('carries a preview that excluded git metadata back as part of the approval (#2719)', async () => {
     mocks.requestInstallConsent.mockResolvedValue(true);
-    const { result } = renderHook(() => usePluginManagementViewModel());
+    const { result } = renderViewModel();
     await primePreview(result, { ...PREVIEW, gitMetadata: 'excluded' });
 
     await act(async () => {
@@ -1147,7 +1168,7 @@ describe('usePluginManagementViewModel', () => {
 
   test('names dependency permissions in the decision and carries their byte-bound approval', async () => {
     mocks.requestInstallConsent.mockResolvedValue(true);
-    const { result } = renderHook(() => usePluginManagementViewModel());
+    const { result } = renderViewModel();
     await primePreview(result, {
       ...PREVIEW,
       dependencies: [
@@ -1220,7 +1241,7 @@ describe('usePluginManagementViewModel', () => {
     'uses installed dependency permission truth (reported=%s), never pending preview state',
     async (reported) => {
       mocks.requestInstallConsent.mockResolvedValue(true);
-      const { result } = renderHook(() => usePluginManagementViewModel());
+      const { result } = renderViewModel();
       await primePreview(result, {
         ...PREVIEW,
         dependencies: [
@@ -1266,7 +1287,7 @@ describe('usePluginManagementViewModel', () => {
   );
 
   test('will not install a source it has no preview to approve against', async () => {
-    const { result } = renderHook(() => usePluginManagementViewModel());
+    const { result } = renderViewModel();
 
     act(() => {
       result.current.setInstallSourceAndReset('/tmp/network-kit');
@@ -1283,7 +1304,7 @@ describe('usePluginManagementViewModel', () => {
   });
 
   test('installs without a prompt when the preview derived nothing to answer for', async () => {
-    const { result } = renderHook(() => usePluginManagementViewModel());
+    const { result } = renderViewModel();
     await primePreview(result, {
       ...PREVIEW,
       dependencies: [],
@@ -1312,7 +1333,7 @@ describe('usePluginManagementViewModel', () => {
    */
   test('puts the installed app in the sidebar and a chosen project, as the review said', async () => {
     mocks.projects = [{ slug: 'demo', name: 'Demo' }];
-    const { result } = renderHook(() => usePluginManagementViewModel());
+    const { result } = renderViewModel();
     await primePreview(result, {
       ...PREVIEW,
       dependencies: [],
@@ -1347,7 +1368,7 @@ describe('usePluginManagementViewModel', () => {
   test('declining trusted access still puts the installed app where the review said', async () => {
     mocks.requestInstallConsent.mockResolvedValue(true);
     mocks.requestConsent.mockResolvedValue(false);
-    const { result } = renderHook(() => usePluginManagementViewModel());
+    const { result } = renderViewModel();
     await primePreview(result, {
       ...PREVIEW,
       permissions: {
@@ -1385,7 +1406,7 @@ describe('usePluginManagementViewModel', () => {
     mocks.addLayoutApp.mockRejectedValueOnce(
       new Error('Plugin layout not found'),
     );
-    const { result } = renderHook(() => usePluginManagementViewModel());
+    const { result } = renderViewModel();
     await primePreview(result, {
       ...PREVIEW,
       dependencies: [],
@@ -1421,7 +1442,7 @@ describe('usePluginManagementViewModel', () => {
   test('still routes trusted permissions to host approval after the install', async () => {
     mocks.requestInstallConsent.mockResolvedValue(true);
     mocks.requestConsent.mockResolvedValue(false);
-    const { result } = renderHook(() => usePluginManagementViewModel());
+    const { result } = renderViewModel();
     await primePreview(result, {
       ...PREVIEW,
       permissions: {
@@ -1498,7 +1519,7 @@ describe('usePluginManagementViewModel', () => {
   }
 
   test('an install saved without completing its activation is reported as installed but not active, on its Needs recovery row, not as failed and not as ready', async () => {
-    const { result } = renderHook(() => usePluginManagementViewModel());
+    const { result } = renderViewModel();
     await installPending(result);
 
     expect(result.current.message).toEqual({
@@ -1514,7 +1535,7 @@ describe('usePluginManagementViewModel', () => {
   });
 
   test('the trusted approval owed by an inactive install is not asked while its host review cannot record it', async () => {
-    const { result } = renderHook(() => usePluginManagementViewModel());
+    const { result } = renderViewModel();
     await installPending(result);
 
     // Asked once, before the install, as the decision...
@@ -1526,7 +1547,7 @@ describe('usePluginManagementViewModel', () => {
   });
 
   test('pressing Install again after a saved-but-inactive install does not send a second install', async () => {
-    const { result } = renderHook(() => usePluginManagementViewModel());
+    const { result } = renderViewModel();
     await installPending(result);
 
     await act(async () => {
@@ -1547,7 +1568,7 @@ describe('usePluginManagementViewModel', () => {
       },
     ];
     mocks.requestInstallConsent.mockResolvedValue(true);
-    const { result } = renderHook(() => usePluginManagementViewModel());
+    const { result } = renderViewModel();
     await primePreview(result);
     await act(async () => {
       await result.current.install([]);
@@ -1569,7 +1590,7 @@ describe('usePluginManagementViewModel', () => {
   });
 
   test('a recorded selection whose listing is unfinished reloads plugins rather than reporting a failure', async () => {
-    const { result } = renderHook(() => usePluginManagementViewModel());
+    const { result } = renderViewModel();
     await installPending(result, {
       success: false,
       error:
@@ -1602,7 +1623,7 @@ describe('update and remove saved without being applied', () => {
     mocks.updateMutate.mockImplementation((_target, options) =>
       options.onSuccess(SAVED),
     );
-    const { result } = renderHook(() => usePluginManagementViewModel());
+    const { result } = renderViewModel();
     act(() => result.current.updatePlugin('network-kit'));
 
     expect(result.current.message).toEqual({
@@ -1613,7 +1634,7 @@ describe('update and remove saved without being applied', () => {
   });
 
   test('an update the server says finishes on its own reads as a success, and an older server defers to the row', () => {
-    const { result } = renderHook(() => usePluginManagementViewModel());
+    const { result } = renderViewModel();
     mocks.updateMutate.mockImplementationOnce((_target, options) =>
       options.onSuccess({
         ...SAVED,
@@ -1645,7 +1666,7 @@ describe('update and remove saved without being applied', () => {
     mocks.removeMutate.mockImplementation((_target, options) => {
       finish = () => options.onSuccess({ success: true });
     });
-    const { result } = renderHook(() => usePluginManagementViewModel());
+    const { result } = renderViewModel();
     act(() => result.current.remove('network-kit', ['network', 'network-2']));
     expect(mocks.removeAppsMutate).not.toHaveBeenCalled();
     mocks.removeAppsMutate.mockImplementation((_input, options) =>
@@ -1667,7 +1688,7 @@ describe('update and remove saved without being applied', () => {
     mocks.removeMutate.mockImplementationOnce((_target, options) =>
       options.onError(new Error('Removal failed')),
     );
-    const { result } = renderHook(() => usePluginManagementViewModel());
+    const { result } = renderViewModel();
     await act(async () => {
       result.current.remove('network-kit', ['network']);
     });
@@ -1685,7 +1706,7 @@ describe('update and remove saved without being applied', () => {
     mocks.removeMutate.mockImplementation((_target, options) =>
       options.onSuccess({ success: true }),
     );
-    const { result } = renderHook(() => usePluginManagementViewModel());
+    const { result } = renderViewModel();
     await act(async () => {
       result.current.remove('network-kit');
     });
@@ -1727,7 +1748,7 @@ describe('update and remove saved without being applied', () => {
         options.onSuccess(response),
       );
       try {
-        const { result } = renderHook(() => usePluginManagementViewModel());
+        const { result } = renderViewModel();
         await act(async () => {
           result.current.remove('marker-d');
         });
@@ -1754,7 +1775,7 @@ describe('update and remove saved without being applied', () => {
     mocks.removeMutate.mockImplementation((_target, options) =>
       options.onSuccess(SAVED),
     );
-    const { result } = renderHook(() => usePluginManagementViewModel());
+    const { result } = renderViewModel();
     await act(async () => {
       result.current.remove('network-kit');
     });
@@ -1849,13 +1870,13 @@ describe('#2323 S4 reinstall from source', () => {
   });
 
   test('the selected plugin carries its local source status', () => {
-    const { result } = renderHook(() => usePluginManagementViewModel());
+    const { result } = renderViewModel();
     expect(result.current.selectedLocalSource).toEqual(status);
   });
 
   test('previews the Project folder, then installs through the same consent with the data kept and the previewed revision', async () => {
     mocks.requestInstallConsent.mockResolvedValue(true);
-    const { result } = renderHook(() => usePluginManagementViewModel());
+    const { result } = renderViewModel();
 
     act(() => {
       result.current.reinstallFromSource(installed, status);
@@ -1920,7 +1941,7 @@ describe('#2323 S4 reinstall from source', () => {
 
   test('declining the consent installs nothing and ends the reinstall', async () => {
     mocks.requestInstallConsent.mockResolvedValue(false);
-    const { result } = renderHook(() => usePluginManagementViewModel());
+    const { result } = renderViewModel();
     act(() => {
       result.current.reinstallFromSource(installed, status);
     });
@@ -1935,7 +1956,7 @@ describe('#2323 S4 reinstall from source', () => {
   });
 
   test('a folder that now holds a different plugin is refused before any preview is shown', () => {
-    const { result } = renderHook(() => usePluginManagementViewModel());
+    const { result } = renderViewModel();
     act(() => {
       result.current.reinstallFromSource(installed, status);
     });
@@ -1952,7 +1973,7 @@ describe('#2323 S4 reinstall from source', () => {
   });
 
   test('closing the preview ends the reinstall', () => {
-    const { result } = renderHook(() => usePluginManagementViewModel());
+    const { result } = renderViewModel();
     act(() => {
       result.current.reinstallFromSource(installed, status);
     });
