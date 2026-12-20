@@ -1,0 +1,15 @@
+{
+  "revision": "7d0c7a6cce10269df01110aca26f2febb5191b23",
+
+  "notes": [
+    {"path":"docs/design/motion.md","note":"The refusal capture reads the visible shared status and still waits on the same draft and save transition.","inputs":["docs/design/motion.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"The Project lifecycle journey verifies the shared Not saved status and server sentence after the rejected write, then checks the retained draft and committed URL.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/project-lifecycle.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"The refused-save fixture asserts the server sentence inside the shared status and checks the draft value. Capture behavior uses the same fixture and settlement checks.","inputs":["docs/guides/testing.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Both Project settings fixtures check the server refusal through the shared write status while the field retains the draft.","inputs":["docs/reference/shared.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Reviewed the Project refused-save assertion. It verifies the wording inside the shared status and continues to use the existing fixture startup and consent setup.","inputs":["docs/reference/usage-telemetry.md","tests/screenshots.spec.ts"]}
+  ]
+}
