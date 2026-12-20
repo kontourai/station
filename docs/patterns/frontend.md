@@ -386,7 +386,8 @@ and never for an ACP-bound or unresolved Agent.
 
 [src-ui/src/i18n/](../../src-ui/src/i18n/) holds Station UI's message catalog
 and locale formatters. It covers the route shell's loading, stalled-route
-recovery, chunk, authority and generic error states. The UI runs in `en-US`; `navigator.language` is not read. Settings rows use their own
+recovery, chunk, authority and generic error states, and the citation **Cite**
+labels (which the page also sends to the native selection menu). The UI runs in `en-US`; `navigator.language` is not read. Settings rows use their own
 `SETTINGS_MESSAGES` table in `views/settings/settings-catalog.ts`.
 
 - Read a message with `const { message } = useLocale()` and call
@@ -400,8 +401,9 @@ recovery, chunk, authority and generic error states. The UI runs in `en-US`; `na
   `catalog.en-XA.ts` is derived from it, and a test keeps the two key sets
   identical.
 - The `no dead catalog keys` test in `i18n/__tests__/LocaleContext.test.tsx`
-  requires the keys called from `RoutePendingSkeleton.tsx` and
-  `RouteViewBoundary.tsx` to equal the catalog. When another file starts using
+  requires the keys called from `RoutePendingSkeleton.tsx`,
+  `RouteViewBoundary.tsx`, `CitationSelectionToolbar.tsx` and
+  `CitationPill.tsx` to equal the catalog. When another file starts using
   `message(...)`, add it to that test's file list.
 - Check layout against longer text with the pseudo-locale: open a development
   build with `?locale=en-XA`. Production builds do not include it.

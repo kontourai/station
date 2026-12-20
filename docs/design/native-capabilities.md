@@ -160,13 +160,15 @@ image intake; the web adapter reports `image-share-intake` unsupported, so
 
 ### Text-selection Cite
 
-The media-intake plugin also adds a fixed **Cite** item to the system
+The media-intake plugin also adds a **Cite** item to the system
 text-selection menu: first in Android's floating selection toolbar and first
-in the iOS edit menu. The page owns every decision about what is citable
-through [`cite-menu.ts`](../../src-ui/src/platform/native/cite-menu.ts):
+in the iOS edit menu. The page owns every decision about what is citable,
+and what the item says, through
+[`cite-menu.ts`](../../src-ui/src/platform/native/cite-menu.ts):
 
 - **Availability.** The page reports whether its current selection is citable
-  with the plugin's `set_cite_available` command. The command is in the
+  with the plugin's `set_cite_available` command (`{ available, label }`).
+  The command is in the
   plugin's default permission, which the per-platform capability files grant
   to the bundled app origin only. The native side offers Cite only while the
   last report is true, the webview is on the app origin and the selection is
@@ -175,6 +177,18 @@ through [`cite-menu.ts`](../../src-ui/src/platform/native/cite-menu.ts):
   report rebuilds an open menu (Android invalidates the action mode; iOS
   reloads the visible edit menu). Android forgets the report when the WebView
   detaches.
+- **Label.** The same report carries the item's label from the page's locale
+  catalog, and a new label is sent even when availability did not change.
+  Both shells use it only when it is one non-empty line (no control
+  characters or line or paragraph separators) of at most 40 Unicode code
+  points after trimming, and otherwise show "Cite".
+- **Order on Android.** The framework's floating toolbar always sorts the item
+  with id `android.R.id.textAssist` (the text classifier's smart action, such
+  as Translate) first, whatever its menu order. While Cite is shown, that item
+  is replaced by a copy under another id with the same group, order, title,
+  icon and intent, placed after Cite. A tap on the copy is passed to Chromium
+  as its original item. When Cite goes away, the original id comes back. The
+  smart action keeps working; a smart action that is not first shows no icon.
 - **Tap.** The shell evaluates an origin-guarded script that dispatches
   `station:native-cite` on `window`. Android finishes its action mode only
   after that script returns, because Chromium clears the DOM selection when the
@@ -188,7 +202,7 @@ through [`cite-menu.ts`](../../src-ui/src/platform/native/cite-menu.ts):
   paste. iOS adds it in `buildMenu(with:)` for the `UIMenuSystem.context`
   builder, installed on the Tauri webview's own class only.
 
-JVM tests cover the Android placement, availability and dispatch rules. They
+JVM tests cover the Android placement, label, availability and dispatch rules. They
 do not prove the rendered toolbar or the iOS edit menu; those need device
 evidence.
 

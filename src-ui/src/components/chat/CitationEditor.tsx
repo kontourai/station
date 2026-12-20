@@ -16,6 +16,7 @@ const SOURCE_LABEL: Record<CitationSource, string> = {
   answer: 'From an answer',
   message: 'From a message',
   tool: 'From tool output',
+  html: 'From a visual reply',
 };
 
 /**

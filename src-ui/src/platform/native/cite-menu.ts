@@ -1,12 +1,16 @@
 /**
  * The native text-selection **Cite** item on the mobile shells.
  *
- * The station-media-intake plugin adds a fixed Cite item to Android's
- * floating selection toolbar and to the iOS edit menu
+ * The station-media-intake plugin adds a Cite item to Android's floating
+ * selection toolbar and to the iOS edit menu
  * (`src-desktop/plugins/media-intake`). The page owns every decision about
- * what is citable: it reports availability with {@link setNativeCiteAvailable}
- * and the shell shows the item only while that report is true, the webview is
- * on the bundled app origin and the selection is read-only. A tap dispatches
+ * what is citable and what the item says: it reports availability and its
+ * localized label with {@link setNativeCiteAvailable}, and the shell shows the
+ * item only while that report is true, the webview is on the bundled app
+ * origin and the selection is read-only. The shell uses the label when it is
+ * a non-empty single line of at most 40 code points (`SelectionCite.LABEL_MAX`
+ * on Android, `SelectionCite.labelMax` on iOS)
+ * and otherwise falls back to "Cite". A tap dispatches
  * {@link NATIVE_CITE_EVENT} on `window`; listeners run before the shell closes
  * its menu, so `window.getSelection()` still holds the cited text.
  *
@@ -23,8 +27,13 @@ export const NATIVE_CITE_EVENT = 'station:native-cite';
 const NATIVE_CITE_MENU_MARKER = '__STATION_NATIVE_CITE_MENU__';
 const SET_CITE_AVAILABLE = 'plugin:station-media-intake|set_cite_available';
 
-/** The last value the shell accepted; `null` until one succeeds or after a failure. */
-let reported: boolean | null = null;
+interface CiteReport {
+  readonly available: boolean;
+  readonly label: string;
+}
+
+/** The last report the shell accepted; `null` until one succeeds or after a failure. */
+let reported: CiteReport | null = null;
 
 /** True when this shell's native text-selection menu can show "Cite" (Tauri iOS/Android with the hook installed). */
 export function hasNativeCiteMenu(): boolean {
@@ -35,14 +44,23 @@ export function hasNativeCiteMenu(): boolean {
   );
 }
 
-/** Tell the native shell whether the current DOM selection is citable. Cheap; called on settled selectionchange. No-op off native. */
-export function setNativeCiteAvailable(available: boolean): void {
-  if (!hasNativeCiteMenu() || reported === available) return;
-  reported = available;
-  invokeTauri<void>(SET_CITE_AVAILABLE, { available }).catch(
+/**
+ * Tell the native shell whether the current DOM selection is citable, and the
+ * label its menu item should show. Cheap; called on settled selectionchange.
+ * Sent again whenever either value changes. No-op off native.
+ */
+export function setNativeCiteAvailable(
+  available: boolean,
+  label: string,
+): void {
+  if (!hasNativeCiteMenu()) return;
+  if (reported?.available === available && reported.label === label) return;
+  const report: CiteReport = { available, label };
+  reported = report;
+  invokeTauri<void>(SET_CITE_AVAILABLE, { available, label }).catch(
     (error: unknown) => {
       // Unknown again, so the next report is sent rather than deduplicated.
-      if (reported === available) reported = null;
+      if (reported === report) reported = null;
       console.warn('station: native Cite availability failed', error);
     },
   );
