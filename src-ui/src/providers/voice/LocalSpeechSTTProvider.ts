@@ -175,7 +175,7 @@ export class LocalSpeechSTTProvider implements STTProvider {
       this.fail(
         capture,
         error instanceof DOMException && error.name === 'NotAllowedError'
-          ? 'Microphone permission was denied. Allow microphone access in this browser’s site settings, then try again.'
+          ? 'Microphone permission was denied. Allow microphone access for Station, then try again.'
           : 'The microphone could not start. Check the input device and browser microphone permissions, then try again.',
       );
     }

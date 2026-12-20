@@ -1,9 +1,11 @@
 import { createHash } from 'node:crypto';
 import {
   copyFileSync,
+  existsSync,
   mkdirSync,
   readFileSync,
   realpathSync,
+  rmSync,
   writeFileSync,
 } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -19,9 +21,15 @@ import {
   type PublicStationHandshake,
 } from '@kontourai/station-contracts/environment-security';
 import { BUILTIN_TASKS_LAYOUT } from '@kontourai/station-contracts/layout';
+import type { TaskPullRequestWatchView } from '@kontourai/station-contracts/pull-request-watch';
 import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
 import type { ExternalEngineReadinessProjection } from '@kontourai/station-contracts/system-status';
 import type { TaskBenchmarkReplayEnginesView } from '@kontourai/station-contracts/task-benchmark-replay';
+import type { TaskRecord } from '@kontourai/station-contracts/task-graph';
+import type {
+  TaskPullRequestFact,
+  TaskPullRequestFactsProjection,
+} from '@kontourai/station-contracts/task-lane';
 import {
   createWorkspaceCodingDiffPaneInstance,
   createWorkspaceCodingFileBrowserPaneInstance,
@@ -3087,11 +3095,76 @@ function stationSwitcherScreens(): Screen[] {
 
 /**
  * #5066: a Task's pull request watch on its Overview, and the Project's
- * Pull requests setting. The Task and Project are real; only the Task's watch
- * read is routed, to a fixed view a real forge would take a day to produce
- * (one pull request ready, one out of fix attempts, two refused actions).
+ * Pull requests setting. The Task and Project are real. The kept pull request
+ * facts and watch read represent the same three pull requests and two refusals.
  */
 function pullRequestWatchScreens(): Screen[] {
+  const observedAt = '2026-11-17T09:12:00.000Z';
+  const identity = (ref: string) => ({
+    provider: 'github',
+    host: 'github.com',
+    repository: { owner: 'acme', name: 'widgets' },
+    ref,
+  });
+  const pullRequests = [
+    {
+      identity: identity('42'),
+      url: 'https://github.com/acme/widgets/pull/42',
+      watch: {
+        state: 'ready',
+        headSha: 'a1b2c3d4e5f60718293a4b5c6d7e8f9012345678',
+        at: '2026-11-17T09:12:00.000Z',
+      },
+      fixAttempts: 1,
+      maxFixAttempts: 3,
+    },
+    {
+      identity: identity('57'),
+      url: 'https://github.com/acme/widgets/pull/57',
+      watch: {
+        state: 'budget-spent',
+        failing: ['ci / unit-tests', 'ci / lint'],
+        headSha: 'b2c3d4e5f60718293a4b5c6d7e8f901234567890',
+      },
+      fixAttempts: 3,
+      maxFixAttempts: 3,
+    },
+    {
+      identity: identity('63'),
+      url: 'https://github.com/acme/widgets/pull/63',
+      watch: {
+        state: 'review-needed',
+        headSha: 'c3d4e5f60718293a4b5c6d7e8f90123456789012',
+        detail: 'Required findings were dismissed. Choose Review again.',
+      },
+      fixAttempts: 1,
+      maxFixAttempts: 3,
+    },
+  ] satisfies TaskPullRequestWatchView['pullRequests'];
+  const pullRequestFacts = pullRequests.map(({ identity, url, watch }) => {
+    const failing = watch.state === 'budget-spent';
+    return {
+      ...identity,
+      url,
+      observedAt,
+      status: {
+        state: 'current',
+        pullRequestState: 'OPEN',
+        mergeability: 'mergeable',
+        checks: failing ? 'failing' : 'passing',
+        readiness: failing ? 'checks-not-passing' : 'clean',
+        headSha: watch.headSha,
+      },
+      ...(watch.state === 'review-needed' && {
+        feedback: {
+          state: 'review-needed',
+          reviewEachHead: true,
+          headSha: watch.headSha,
+        },
+      }),
+    } satisfies TaskPullRequestFact;
+  });
+
   return (['dark', 'light'] as const).flatMap((theme) =>
     [DESKTOP, MOBILE].flatMap((viewport): Screen[] => {
       const form = viewport.width === DESKTOP.width ? 'desktop' : 'mobile';
@@ -3131,20 +3204,13 @@ function pullRequestWatchScreens(): Screen[] {
       const taskSlug = `gallery-pr-watch-${theme}-${viewport.width}`;
       let taskFixture: ReturnType<typeof preview> | undefined;
       let taskProject = false;
-      let pageForTask: Page | undefined;
+      let restoreTaskFacts: (() => Promise<void>) | undefined;
+      let restoreTaskWatch: (() => Promise<void>) | undefined;
       let restoreHandshake: (() => Promise<void>) | undefined;
-      const watchRoute = async (route: Route) => {
-        if (route.request().method() !== 'GET') return route.continue();
-        const taskId = decodeURIComponent(
-          new URL(route.request().url()).pathname.split('/')[3] ?? '',
-        );
-        const identity = (ref: string) => ({
-          provider: 'github',
-          host: 'github.com',
-          repository: { owner: 'acme', name: 'widgets' },
-          ref,
-        });
-        await route.fulfill({
+      const watchRoute = (route: Route, taskId: string) => {
+        if (route.request().method() !== 'GET')
+          return rejectUnexpectedFixtureRequest(route);
+        return route.fulfill({
           json: {
             success: true,
             data: {
@@ -3155,42 +3221,7 @@ function pullRequestWatchScreens(): Screen[] {
               projectEnabled: true,
               maxFixAttempts: 3,
               available: true,
-              pullRequests: [
-                {
-                  identity: identity('42'),
-                  url: 'https://github.com/acme/widgets/pull/42',
-                  watch: {
-                    state: 'ready',
-                    headSha: 'a1b2c3d4e5f60718293a4b5c6d7e8f9012345678',
-                    at: '2026-11-17T09:12:00.000Z',
-                  },
-                  fixAttempts: 1,
-                  maxFixAttempts: 3,
-                },
-                {
-                  identity: identity('57'),
-                  url: 'https://github.com/acme/widgets/pull/57',
-                  watch: {
-                    state: 'budget-spent',
-                    failing: ['ci / unit-tests', 'ci / lint'],
-                    headSha: 'b2c3d4e5f60718293a4b5c6d7e8f901234567890',
-                  },
-                  fixAttempts: 3,
-                  maxFixAttempts: 3,
-                },
-                {
-                  identity: identity('63'),
-                  url: 'https://github.com/acme/widgets/pull/63',
-                  watch: {
-                    state: 'review-needed',
-                    headSha: 'c3d4e5f60718293a4b5c6d7e8f90123456789012',
-                    detail:
-                      'Required findings were dismissed. Choose Review again.',
-                  },
-                  fixAttempts: 1,
-                  maxFixAttempts: 3,
-                },
-              ],
+              pullRequests,
               refusals: [
                 {
                   id: 'refusal-2',
@@ -3209,7 +3240,7 @@ function pullRequestWatchScreens(): Screen[] {
                   detail: 'gh pr merge 42 --auto --squash',
                 },
               ],
-            },
+            } satisfies TaskPullRequestWatchView,
           },
         });
       };
@@ -3220,7 +3251,6 @@ function pullRequestWatchScreens(): Screen[] {
         viewport,
         captureTheme: theme,
         async beforeGoto(page) {
-          pageForTask = page;
           taskFixture = preview(page);
           await taskFixture.enable();
           const project = await taskFixture.request.post(
@@ -3240,8 +3270,11 @@ function pullRequestWatchScreens(): Screen[] {
             },
           );
           expect(task.ok()).toBe(true);
-          const created = await task.json();
-          taskScreen.path = `/tasks/${encodeURIComponent(created.data.id)}?taskView=overview`;
+          const {
+            data: created,
+          }: { data: Pick<TaskRecord, 'id' | 'createdAt'> } = await task.json();
+          const taskPath = `/tasks/${encodeURIComponent(created.id)}`;
+          taskScreen.path = `${taskPath}?taskView=overview`;
           // The gallery's global handshake names no capability; the panel
           // shows only on a host that serves pull request feedback.
           restoreHandshake = await withRoute(
@@ -3252,7 +3285,40 @@ function pullRequestWatchScreens(): Screen[] {
                 pullRequestFeedback: true,
               }),
           );
-          await page.route('**/api/tasks/*/pull-request-watch', watchRoute);
+          restoreTaskFacts = await withRoute(
+            page,
+            '**/api/tasks/pull-request-facts?*',
+            (route) => {
+              const { searchParams } = new URL(route.request().url());
+              if (
+                searchParams.get('projectId') !== taskSlug ||
+                searchParams.get('taskId') !== created.id
+              ) {
+                return route.fallback();
+              }
+              if (route.request().method() !== 'GET')
+                return rejectUnexpectedFixtureRequest(route);
+              return route.fulfill({
+                json: {
+                  success: true,
+                  data: {
+                    observedAt,
+                    tasks: {
+                      [created.id]: {
+                        taskCreatedAt: created.createdAt,
+                        pullRequests: pullRequestFacts,
+                      },
+                    },
+                  } satisfies TaskPullRequestFactsProjection,
+                },
+              });
+            },
+          );
+          restoreTaskWatch = await withRoute(
+            page,
+            `**/api${taskPath}/pull-request-watch`,
+            (route) => watchRoute(route, created.id),
+          );
         },
         async afterGoto(page) {
           const panel = page.getByRole('region', {
@@ -3275,10 +3341,8 @@ function pullRequestWatchScreens(): Screen[] {
         },
         async cleanup() {
           try {
-            await pageForTask?.unroute(
-              '**/api/tasks/*/pull-request-watch',
-              watchRoute,
-            );
+            await restoreTaskWatch?.();
+            await restoreTaskFacts?.();
             await restoreHandshake?.();
             if (taskProject) {
               const deleted = await taskFixture!.request.delete(
@@ -3817,15 +3881,14 @@ function taskCapabilityScreens(): Screen[] {
           await detailsPanel.evaluate((panel) => {
             panel.scrollTop = 100;
           });
-          const panelScroll = await detailsPanel.evaluate(
-            (panel) => panel.scrollTop,
-          );
-          expect(panelScroll).toBeGreaterThan(0);
+          const readPanelScroll = () =>
+            detailsPanel.evaluate((panel) => panel.scrollTop);
+          expect(await readPanelScroll()).toBeGreaterThan(0);
           expect(await page.evaluate(() => window.scrollY)).toBe(
             readingPosition,
           );
           if (viewport.width === MOBILE.width) {
-            // The five default tabs should fit without a horizontal swipe.
+            // The four default tabs should fit without a horizontal swipe.
             for (const width of [320, 390, 393]) {
               await page.setViewportSize({ width, height: viewport.height });
               expect(
@@ -3847,9 +3910,12 @@ function taskCapabilityScreens(): Screen[] {
           await expect(details).toHaveAttribute('aria-selected', 'true');
           await visibleWithinStrip();
           if (viewport.width === MOBILE.width) {
-            // Review adds a sixth tab. Exercise focus and touch only with
-            // real overflow so a missing scroll cannot pass unnoticed.
+            // The five tabs fit on a phone. Constrain the strip to exercise
+            // its focus and touch behavior with real horizontal overflow.
             const overflowWidths = [320, 330];
+            await tabs.evaluate((strip) => {
+              strip.style.maxInlineSize = 'calc(100vw - 144px)';
+            });
             for (const width of overflowWidths) {
               await page.setViewportSize({ width, height: viewport.height });
               await tabs.evaluate((strip) => {
@@ -3872,13 +3938,18 @@ function taskCapabilityScreens(): Screen[] {
                   ),
                 }),
               );
+              const stripBeforeFocus = (await tabs.boundingBox())!;
+              const detailsBeforeFocus = (await details.boundingBox())!;
+              expect(
+                detailsBeforeFocus.x + detailsBeforeFocus.width,
+              ).toBeGreaterThan(stripBeforeFocus.x + stripBeforeFocus.width);
+              const panelScroll = await readPanelScroll();
+              expect(panelScroll).toBeGreaterThan(0);
               await page.keyboard.press('Shift+Tab');
               await page.keyboard.press('Tab');
               await expect(details).toBeFocused();
               await expect(details).toHaveAttribute('aria-selected', 'true');
-              expect(
-                await detailsPanel.evaluate((panel) => panel.scrollTop),
-              ).toBe(panelScroll);
+              expect(await readPanelScroll()).toBe(panelScroll);
               await visibleWithinStrip();
               const outline = await details.evaluate(
                 (button) => getComputedStyle(button).outlineWidth,
@@ -3913,6 +3984,8 @@ function taskCapabilityScreens(): Screen[] {
                 await tabs.evaluate((strip) => {
                   strip.scrollLeft = 0;
                 });
+                const panelScroll = await readPanelScroll();
+                expect(panelScroll).toBeGreaterThan(0);
                 const y = box!.y + box!.height / 2;
                 await cdp.send('Input.dispatchTouchEvent', {
                   type: 'touchStart',
@@ -3930,9 +4003,7 @@ function taskCapabilityScreens(): Screen[] {
                   .poll(() => tabs.evaluate((strip) => strip.scrollLeft))
                   .toBeGreaterThan(0);
                 await expect(details).toHaveAttribute('aria-selected', 'true');
-                expect(
-                  await detailsPanel.evaluate((panel) => panel.scrollTop),
-                ).toBe(panelScroll);
+                expect(await readPanelScroll()).toBe(panelScroll);
               }
             } catch (error) {
               touchFailure = error;
@@ -3951,16 +4022,28 @@ function taskCapabilityScreens(): Screen[] {
               }
             }
             if (touchFailure) throw touchFailure;
+            await tabs.evaluate((strip) => {
+              strip.style.removeProperty('max-inline-size');
+            });
             await page.setViewportSize(viewport);
           }
-          await tabs.getByRole('tab', { name: 'Conversation' }).click();
+          const chat = tabs.getByRole('tab', { name: 'Chat' });
+          const plan = tabs.getByRole('tab', { name: 'Plan' });
+          await chat.click();
+          await expect(page).toHaveURL(/taskView=chat/);
+          await page.keyboard.press('ArrowRight');
+          await expect(plan).toBeFocused();
+          await expect(page).toHaveURL(/taskView=plan/);
+          await page.keyboard.press('ArrowRight');
+          await expect(details).toBeFocused();
+          await expect(page).toHaveURL(/taskView=details/);
           await page.keyboard.press('ArrowRight');
           await expect(review).toBeFocused();
           await expect(review).toHaveAttribute('aria-selected', 'true');
           await expect(page).toHaveURL(/taskView=review/);
-          await page.keyboard.press('ArrowRight');
-          await expect(page).toHaveURL(/taskView=work-chats/);
           await page.keyboard.press('ArrowLeft');
+          await expect(page).toHaveURL(/taskView=details/);
+          await page.keyboard.press('ArrowRight');
           await expect(page).toHaveURL(/taskView=review/);
           await page.goto(screen.path);
           await page.goBack();
@@ -3995,7 +4078,9 @@ function taskCapabilityScreens(): Screen[] {
               document.documentElement.setAttribute('data-theme', selected),
             theme,
           );
-          const panel = page.getByRole('region', {
+          await details.click();
+          await expect(page).toHaveURL(/taskView=details/);
+          const panel = detailsPanel.getByRole('region', {
             name: 'Capabilities and evidence',
           });
           await expect(panel).toBeVisible();
@@ -4017,16 +4102,29 @@ function taskCapabilityScreens(): Screen[] {
           await expect(
             panel.getByText('Project permits source', { exact: true }),
           ).toBeVisible();
+          const subtaskTitle = detailsPanel.getByRole('textbox', {
+            name: 'Subtask title',
+          });
+          await subtaskTitle.click();
+          await expect(subtaskTitle).toBeFocused();
+          await expect(subtaskTitle).toBeInViewport();
+          if (viewport.width === MOBILE.width) {
+            const findApps = detailsPanel.getByRole('link', {
+              name: 'Find apps',
+            });
+            const bounds = await findApps.boundingBox();
+            expect(bounds?.height).toBeGreaterThanOrEqual(44);
+          }
           const heading = panel.getByRole('heading', {
             name: 'Capabilities and evidence',
           });
           const headingBox = await heading.boundingBox();
-          const tabBox = await page
-            .getByRole('tablist', { name: 'Task views' })
-            .boundingBox();
           expect(headingBox).not.toBeNull();
-          expect(tabBox).not.toBeNull();
-          const top = tabBox!.y + tabBox!.height + 16;
+          const top = await detailsPanel.evaluate(
+            (element) =>
+              element.getBoundingClientRect().top +
+              Number.parseFloat(getComputedStyle(element).paddingBlockStart),
+          );
           await page.mouse.move(
             viewport.width / 2,
             (top + viewport.height) / 2,
@@ -7604,6 +7702,8 @@ function factoryRehearsalScreens(): Screen[] {
         let previous: boolean | undefined;
         let created = false;
         let run: { id: string; revision: number; grantId: string } | undefined;
+        let repository: string | undefined;
+        let attempt = 0;
         let answers = 0;
         let trackedPage: Page | undefined;
         const countAnswer = (req: { url(): string }) => {
@@ -7623,6 +7723,7 @@ function factoryRehearsalScreens(): Screen[] {
           async beforeGoto(page) {
             created = false;
             run = undefined;
+            previous = undefined;
             answers = 0;
             trackedPage = page;
             page.on('request', countAnswer);
@@ -7641,7 +7742,14 @@ function factoryRehearsalScreens(): Screen[] {
                 })
               ).ok(),
             ).toBe(true);
-            const workingDirectory = test.info().outputPath(slug);
+            // Deleting the Project leaves its checkout intact. A second
+            // capture needs its own initial commit in a fresh repository.
+            attempt++;
+            const workingDirectory = test
+              .info()
+              .outputPath(attempt === 1 ? slug : `${slug}-attempt-${attempt}`);
+            mkdirSync(workingDirectory);
+            repository = workingDirectory;
             mkdirSync(join(workingDirectory, 'workers/foreman'), {
               recursive: true,
             });
@@ -7816,12 +7924,19 @@ function factoryRehearsalScreens(): Screen[] {
                   (await request.delete(`${api}/api/projects/${slug}`)).ok(),
                 ).toBe(true);
             } finally {
-              if (previous !== undefined)
-                expect(
-                  (
-                    await request.put(setting, { data: { enabled: previous } })
-                  ).ok(),
-                ).toBe(true);
+              try {
+                if (previous !== undefined)
+                  expect(
+                    (
+                      await request.put(setting, {
+                        data: { enabled: previous },
+                      })
+                    ).ok(),
+                  ).toBe(true);
+              } finally {
+                if (repository) rmSync(repository, { recursive: true });
+                repository = undefined;
+              }
             }
           },
         };
@@ -12582,4 +12697,40 @@ test('build gallery — capture key screens', async ({ page }) => {
     expect(body?.transform).toBe('none');
     expect(body?.opacity).toBe('1');
   }
+});
+
+test('Factory rehearsal can start a fresh capture after stopping before navigation', async ({
+  page,
+}) => {
+  const name = 'factory-rehearsal-off-dark-desktop';
+  const screen = factoryRehearsalScreens().find((entry) => entry.name === name);
+  if (!screen?.beforeGoto || !screen.cleanup)
+    throw new Error(`Missing rehearsal fixture for ${name}`);
+  const request = createAuthenticatedE2ERequest(page.request);
+  const url = `${resolveE2EApiBase()}/api/projects/gallery-${name}`;
+  const directories = new Set<string>();
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    try {
+      await screen.beforeGoto(page);
+      const response = await request.get(url);
+      expect(response.ok()).toBe(true);
+      const { workingDirectory } = (await response.json()).data;
+      expect(workingDirectory).toBeTruthy();
+      directories.add(workingDirectory);
+      const committed = execFileSyncBounded(
+        'git',
+        ['ls-tree', '-r', '--name-only', 'HEAD'],
+        { cwd: workingDirectory, encoding: 'utf8', timeout: 10_000 },
+      );
+      expect(committed.trim().split(/\r?\n/)).toEqual([
+        'factory.yaml',
+        'workers/foreman/worker.md',
+      ]);
+    } finally {
+      await screen.cleanup();
+    }
+  }
+  expect(directories.size).toBe(2);
+  for (const directory of directories)
+    expect(existsSync(directory)).toBe(false);
 });

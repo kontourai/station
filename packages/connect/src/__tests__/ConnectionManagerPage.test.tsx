@@ -10,6 +10,7 @@ import {
 import type { ComponentProps } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ConnectionStore } from '../core/ConnectionStore';
+import { publishCurrentDevicePlatform } from '../core/currentDevice';
 import type { SavedConnection, StorageAdapter } from '../core/types';
 import {
   ConnectionManagerModal,
@@ -51,6 +52,11 @@ function seededStore({ buildBoxAccess = true } = {}) {
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
+  publishCurrentDevicePlatform({
+    isTauri: false,
+    isMobile: false,
+    isDesktop: false,
+  });
 });
 
 function renderPage(
@@ -381,6 +387,18 @@ describe('opening another Station from the page: what to allow', () => {
       within(form).getByRole('checkbox', {
         name: /Let Studio Mac send work to Notes box/,
       }),
+    ).toBeTruthy();
+  });
+
+  it('says the phone app approves this device, not a browser', async () => {
+    publishCurrentDevicePlatform({
+      isTauri: true,
+      isMobile: true,
+      isDesktop: false,
+    });
+    const { form } = await openForm();
+    expect(
+      within(form).getByText('Saves it here. It approves this device first.'),
     ).toBeTruthy();
   });
 

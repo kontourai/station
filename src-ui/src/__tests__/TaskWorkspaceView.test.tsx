@@ -3,8 +3,12 @@
  */
 
 import { createHash, webcrypto } from 'node:crypto';
+import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import type { TaskCodeReviewView } from '@kontourai/station-contracts/task-review';
+import type { OrchestrationSessionSummary } from '@kontourai/station-sdk';
+import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
 import type { FlowGateEvaluationProjection } from '@kontourai/station-sdk/flow-gate-evaluations';
+import { approvalDecisions } from '@kontourai/station-shared/input-request';
 import {
   QueryClient,
   QueryClientProvider,
@@ -36,7 +40,8 @@ import {
 import { installCodeViewViewport } from './helpers/code-view-viewport';
 
 vi.mock('../views/task-workspace/TaskRelationships', () => ({
-  TaskRelationships: () => null,
+  TaskRelationships: ({ kind }: { kind: string }) =>
+    kind === 'work-chats' ? <section aria-label="Linked chats" /> : null,
 }));
 vi.mock('../views/task-workspace/TaskWriteBackSection', () => ({
   TaskWriteBackSection: ({ canSend }: { canSend?: boolean }) => (
@@ -169,8 +174,20 @@ const starterQueryClient = vi.hoisted(() => ({
   setQueryData: vi.fn(),
   invalidateQueries: vi.fn(async () => {}),
 }));
-vi.mock('@kontourai/station-sdk', () => ({
+let taskSessionSummaries: OrchestrationSessionSummary[] = [];
+let taskExecutionEvents: CanonicalRuntimeEvent[] = [];
+vi.mock('../hooks/orchestration/useSessionTranscriptEvents', () => ({
+  useSessionTranscriptEvents: () => ({
+    events: taskExecutionEvents,
+    settled: true,
+  }),
+}));
+vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   resolveApiBase: async (apiBase?: string) => apiBase ?? '',
+  resolveOrchestrationRequest: (
+    await importOriginal<typeof import('@kontourai/station-sdk')>()
+  ).resolveOrchestrationRequest,
+  useAgentsQuery: () => ({ data: [] }),
   useFeaturePreviewsQuery: () => ({ data: featurePreviews }),
   // #5066: the Task's pull request watch panel; this host does not serve it.
   usePullRequestFeedbackCapability: () => ({ data: false }),
@@ -202,6 +219,9 @@ vi.mock('@kontourai/station-sdk', () => ({
     }),
   }),
   telemetry: { track: vi.fn() },
+  readEnvelopeOrThrow: (
+    await importOriginal<typeof import('@kontourai/station-sdk')>()
+  ).readEnvelopeOrThrow,
   getJson: vi.fn(
     async () => new Response(JSON.stringify({ success: true, data: [] })),
   ),
@@ -249,6 +269,8 @@ vi.mock('@kontourai/station-sdk', () => ({
   bindStarterWork: (...args: unknown[]) => bindStarterWork(...args),
   useQueryClient: () => starterQueryClient,
   useTaskGraphQuery: () => queryResult,
+  useOrchestrationSessionsQuery: () => ({ data: taskSessionSummaries }),
+  useTaskPullRequestFactsQuery: () => ({ data: undefined }),
   useTaskWorkItemQuery: (taskId: string) => useTaskWorkItemQuery(taskId),
   // The Task memory panel's own behavior is TaskMemoryPanel.test.tsx.
   useTaskMemoryQuery: () => ({
@@ -651,6 +673,8 @@ describe('TaskWorkspaceView', () => {
   beforeEach(() => {
     chatHold.held = false;
     chatHold.reads = [];
+    taskSessionSummaries = [];
+    taskExecutionEvents = [];
     featurePreviews = [];
     flowPreview = false;
     taskReviewView = undefined;
@@ -920,12 +944,12 @@ describe('TaskWorkspaceView', () => {
     expect(screen.getByRole('tab', { name: 'Plan' }).tabIndex).toBe(-1);
     expect(screen.queryByRole('textbox', { name: 'Task brief' })).toBeNull();
     fireEvent.click(screen.getByRole('tab', { name: 'Plan' }));
-    expect(screen.getByRole('tab', { name: 'Conversation' }).tabIndex).toBe(-1);
+    expect(screen.getByRole('tab', { name: 'Chat' }).tabIndex).toBe(-1);
     expect(screen.getByRole('tab', { name: 'Plan' }).tabIndex).toBe(0);
     fireEvent.click(screen.getByRole('button', { name: 'Edit brief' }));
     const editor = screen.getByRole('textbox', { name: 'Task brief' });
     fireEvent.change(editor, { target: { value: '# Goal\nA revised room' } });
-    fireEvent.click(screen.getByRole('tab', { name: 'Conversation' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Chat' }));
     fireEvent.click(screen.getByRole('tab', { name: 'Plan' }));
     expect(
       (
@@ -946,7 +970,7 @@ describe('TaskWorkspaceView', () => {
     );
     expect(screen.getByRole('textbox', { name: 'Task brief' })).toBe(editor);
     fireEvent.click(screen.getByRole('tab', { name: 'Overview' }));
-    expect(screen.getByRole('list', { name: 'Kept results' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Activity' })).toBeTruthy();
     fireEvent.click(screen.getByRole('tab', { name: 'Details' }));
     expect(screen.getByText('Raw room history')).toBeTruthy();
     expect(screen.queryByRole('tab', { name: 'Task document' })).toBeNull();
@@ -1143,7 +1167,7 @@ describe('TaskWorkspaceView', () => {
     ).toBeTruthy();
   });
 
-  test('the Task Overview links passing and failing workflow runs', () => {
+  test('Task Details links passing and failing workflow runs', () => {
     const taskGraph = graph({ createdBy: 'automation-rule' });
     queryResult.data = {
       ...taskGraph,
@@ -1167,7 +1191,7 @@ describe('TaskWorkspaceView', () => {
       ],
     };
     render(<TaskWorkspaceView taskId="task-alpha" />);
-    fireEvent.click(screen.getByRole('tab', { name: 'Overview' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Details' }));
     const history = within(
       screen.getByRole('region', { name: 'Workflow history' }),
     );
@@ -1615,7 +1639,7 @@ describe('TaskWorkspaceView', () => {
         <TaskWorkspaceView taskId="task-alpha" />
       </QueryClientProvider>,
     );
-    fireEvent.click(await screen.findByRole('tab', { name: 'Conversation' }));
+    fireEvent.click(await screen.findByRole('tab', { name: 'Chat' }));
     fireEvent.click(
       await screen.findByRole('button', { name: 'Ask an agent' }),
     );
@@ -2388,7 +2412,7 @@ describe('TaskWorkspaceView', () => {
     expect(row('Project Git top-level')).toBe('Unavailable');
     // Missing workspace facts remain visibly unavailable; the hidden items
     // are only the three product experiences that cannot actually open.
-    expect(screen.getAllByText('Unavailable')).toHaveLength(3);
+    expect(screen.getAllByText('Unavailable')).toHaveLength(4);
     expect(screen.getByText('/task')).toBeTruthy();
 
     const workspaceBinding = {
@@ -2412,6 +2436,47 @@ describe('TaskWorkspaceView', () => {
     expect(row('Task worktree')).toBe('Unknown (worktree record unreadable)');
     expect(row('Branch')).toBe('Unknown (worktree record unreadable)');
   });
+
+  test.each([
+    ['uncommitted', 'it has uncommitted changes'],
+    ['branch-recreated', 'its branch was recreated during cleanup'],
+  ] as const)(
+    'Details explains why the Task worktree was kept (%s)',
+    (reason, text) => {
+      const workspaceBinding = {
+        availability: 'available' as const,
+        workingDirectory: '/project',
+        repoRoot: '/project',
+        worktreePath: '/project',
+        branch: 'main',
+      };
+      queryResult.data = graph({
+        workspaceBinding,
+        taskWorktree: {
+          path: '/isolated',
+          branch: 'station/task/isolated',
+          kept: { reason, at: '2026-05-03T00:00:00.000Z' },
+        },
+      });
+      const view = render(<TaskWorkspaceView taskId="task-alpha" />);
+      const row = (label: string) =>
+        within(
+          screen.getByRole('region', { name: 'Local workspace' }),
+        ).getByText(label, { selector: 'dt' }).nextElementSibling?.textContent;
+      expect(row('Branch')).toBe('station/task/isolated');
+      expect(row('Working directory')).toBe('/isolated');
+      expect(row('Project Git top-level')).toBe('/project');
+      expect(row('Task worktree')).toBe('/isolated');
+      expect(row('Kept')).toBe(text);
+      queryResult.data = graph({ workspaceBinding, taskWorktreeUnknown: true });
+      view.rerender(<TaskWorkspaceView taskId="task-alpha" />);
+      expect(row('Working directory')).toBe('Unavailable');
+      expect(row('Task worktree')).toBe('Unknown (worktree record unreadable)');
+      queryResult.data = graph({ workspaceBinding });
+      view.rerender(<TaskWorkspaceView taskId="task-alpha" />);
+      expect(row('Working directory')).toBe('/project');
+    },
+  );
 
   test('remains useful when optional integrations are absent', () => {
     render(<TaskWorkspaceView taskId="task-alpha" />);
@@ -2941,7 +3006,7 @@ describe('TaskWorkspaceView', () => {
     ).toBe('true');
   });
 
-  test('Task Overview keeps incomplete review and retained gate evidence distinct', () => {
+  test('Task Details keeps incomplete review and retained gate evidence distinct', () => {
     const task = graph();
     const checkedAt = task.task.createdAt;
     const headSha = 'a'.repeat(40);
@@ -3056,8 +3121,9 @@ describe('TaskWorkspaceView', () => {
     flowPreview = true;
     view.rerender(<TaskWorkspaceView taskId={task.task.id} />);
 
-    const overview = screen.getByRole('tabpanel', { name: 'Overview' });
-    const strip = within(overview).getByRole('region', {
+    fireEvent.click(screen.getByRole('tab', { name: 'Details' }));
+    const details = screen.getByRole('tabpanel', { name: 'Details' });
+    const strip = within(details).getByRole('region', {
       name: 'Verification evidence',
     });
     const review = within(strip).getByRole('button', {
@@ -3110,7 +3176,7 @@ describe('TaskWorkspaceView', () => {
     ).toBeTruthy();
     expect(within(strip).getByText('fix')).toBeTruthy();
     expect(
-      within(overview).getByText('Some gate evaluations are unavailable'),
+      within(details).getByText('Some gate evaluations are unavailable'),
     ).toBeTruthy();
     fireEvent.click(
       within(strip).getByRole('button', { name: 'Inspect route-back' }),
@@ -3121,45 +3187,32 @@ describe('TaskWorkspaceView', () => {
     );
   });
 
-  test('reveals the capability path only with its preview and follows canonical Task navigation', () => {
+  test('Details holds the capability path and its Linked chats affordance opens Overview', () => {
     const view = render(<TaskWorkspaceView taskId="task-alpha" />, {
       openDetails: false,
     });
+    featurePreviews = [{ id: 'task-capabilities', enabled: true }];
+    view.rerender(<TaskWorkspaceView taskId="task-alpha" />);
     expect(
       screen.queryByRole('region', { name: 'Capabilities and evidence' }),
     ).toBeNull();
-    featurePreviews = [{ id: 'task-capabilities', enabled: true }];
-    view.rerender(<TaskWorkspaceView taskId="task-alpha" />);
+    fireEvent.click(screen.getByRole('tab', { name: 'Details' }));
     const path = screen.getByRole('region', {
       name: 'Capabilities and evidence',
     });
-    fireEvent.click(within(path).getByRole('button', { name: 'Work chats' }));
+    fireEvent.click(within(path).getByRole('button', { name: 'Linked chats' }));
     expect(
       screen
-        .getByRole('tab', { name: 'Work chats' })
+        .getByRole('tab', { name: 'Overview' })
         .getAttribute('aria-selected'),
     ).toBe('true');
-    expect(
-      screen.queryByRole('region', { name: 'Capabilities and evidence' }),
-    ).toBeNull();
-    expect(document.activeElement).toBe(
-      screen.getByRole('tab', { name: 'Work chats' }),
-    );
-    fireEvent.click(screen.getByRole('tab', { name: 'Overview' }));
-    fireEvent.click(
-      within(
-        screen.getByRole('region', { name: 'Capabilities and evidence' }),
-      ).getByRole('button', { name: 'Artifacts and receipts' }),
-    );
-    expect(new URLSearchParams(window.location.search).get('taskView')).toBe(
-      'details',
-    );
-    featurePreviews = [];
-    fireEvent.click(screen.getByRole('tab', { name: 'Overview' }));
-    view.rerender(<TaskWorkspaceView taskId="task-alpha" />);
-    expect(
-      screen.queryByRole('region', { name: 'Capabilities and evidence' }),
-    ).toBeNull();
+    expect(screen.getByRole('region', { name: 'Linked chats' })).toBeTruthy();
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+      'Overview',
+      'Chat',
+      'Plan',
+      'Details',
+    ]);
   });
 
   test.each([
@@ -3225,6 +3278,309 @@ describe('TaskWorkspaceView', () => {
     expect(screen.queryByTestId('task-write-back-section')).toBeNull();
   });
 
+  test.each(['unrelated', 'original', 'successor'] as const)(
+    'the Task shows and answers only its current execution approval (%s event)',
+    async (source) => {
+      const current =
+        source === 'successor' ? 'session-successor' : 'session-alpha';
+      taskSessionSummaries = [
+        {
+          threadId: current,
+          provider: 'claude',
+          status: 'ready',
+          controlMode: 'station-owned',
+          answerability: { answerable: true },
+          lifecycleState: 'review_pending',
+          pendingReview: true,
+          isLoaded: true,
+          isPersisted: true,
+          eventCount: 1,
+          createdAt: '2026-07-19T00:00:00.000Z',
+          updatedAt: '2026-07-19T00:00:00.000Z',
+        },
+      ];
+      const event = {
+        method: 'request.opened',
+        provider: 'claude',
+        createdAt: '2026-07-19T00:00:01.000Z',
+        threadId: 'linked-chat',
+        eventId: 'approval-linked',
+        requestId: 'request-linked',
+        requestType: 'approval',
+        title: 'Run a fixture action',
+        payload: { toolName: 'Bash', command: 'printf fixture' },
+        allowedDecisions: approvalDecisions({ onceLabel: 'Allow once' }),
+      } as const;
+      if (source === 'successor') {
+        taskSessionSummaries.push({
+          ...taskSessionSummaries[0]!,
+          threadId: 'session-alpha',
+          currentSessionId: current,
+          lifecycleState: 'completed',
+          pendingReview: false,
+        });
+      }
+      taskExecutionEvents =
+        source !== 'unrelated'
+          ? [
+              event,
+              {
+                ...event,
+                threadId: current,
+                eventId: 'approval-task',
+                requestId: 'request-task',
+              },
+            ]
+          : [event];
+      setClientCredentialResolver(() => ({
+        origin: taskWorkspaceAuthorityScope.apiBase,
+        requestAuthority: taskWorkspaceAuthorityScope,
+      }));
+      const command = vi.fn();
+      const network = vi
+        .spyOn(globalThis, 'fetch')
+        .mockImplementation(async (input, init) => {
+          const url = new URL(
+            input instanceof Request ? input.url : String(input),
+            'http://station.test',
+          );
+          if (url.pathname === '/api/orchestration/commands') {
+            command(
+              JSON.parse(
+                input instanceof Request
+                  ? await input.text()
+                  : String(init?.body),
+              ),
+            );
+            return Response.json({ success: true, data: {} });
+          }
+          return Response.json({ success: false }, { status: 404 });
+        });
+      try {
+        render(<TaskWorkspaceView taskId="task-alpha" />, {
+          openDetails: false,
+        });
+        expect(screen.getByText('Waiting on you')).toBeTruthy();
+        if (source === 'unrelated') {
+          expect(
+            screen.queryByRole('region', { name: 'Approvals waiting on you' }),
+          ).toBeNull();
+          expect(command).not.toHaveBeenCalled();
+          return;
+        }
+        const overview = screen.getByRole('tabpanel', { name: 'Overview' });
+        const approvals = within(overview).getByRole('region', {
+          name: 'Approvals waiting on you',
+        });
+        expect(
+          approvals.compareDocumentPosition(
+            within(overview).getByRole('heading', { name: 'Goal' }),
+          ) & Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBeTruthy();
+        expect(
+          await within(approvals).findByRole('button', { name: 'Deny' }),
+        ).toBeTruthy();
+        fireEvent.click(
+          within(approvals).getByRole('button', { name: 'Allow once' }),
+        );
+        await waitFor(() =>
+          expect(command).toHaveBeenCalledExactlyOnceWith(
+            expect.objectContaining({
+              type: 'respondToRequest',
+              threadId: current,
+              requestId: 'request-task',
+              expectedRequestEventId: 'approval-task',
+              decision: 'accept',
+            }),
+          ),
+        );
+      } finally {
+        network.mockRestore();
+        setClientCredentialResolver(undefined);
+      }
+    },
+  );
+
+  test('Activity merges kept answers, file outputs, pull requests and Task sessions newest first', async () => {
+    taskSessionSummaries = [
+      {
+        threadId: 'session-alpha',
+        provider: 'claude',
+        status: 'ready',
+        lifecycleState: 'completed',
+        displayTitle: 'Release checks',
+        lifecycleChangedAt: '2026-07-19T00:04:00.000Z',
+        controlMode: 'station-owned',
+        answerability: { answerable: true },
+        isLoaded: true,
+        isPersisted: true,
+        eventCount: 2,
+        createdAt: '2026-07-19T00:00:00.000Z',
+        updatedAt: '2026-07-19T00:04:00.000Z',
+      },
+    ];
+    turnReferencesResult.data = [
+      {
+        id: 'answer-fixture',
+        state: 'available',
+        sessionId: 'session-alpha',
+        answer: {
+          role: 'assistant',
+          content: 'The checks passed.',
+          timestamp: '2026-07-19T00:01:00.000Z',
+        },
+        support: { state: 'unassessed' },
+      },
+    ];
+    taskOutputsResult.data = [
+      taskOutput({
+        id: 'file-fixture',
+        createdAt: '2026-07-19T00:02:00.000Z',
+        materialization: { fileName: 'checklist.txt' },
+      }),
+    ];
+    const sdk = await import('@kontourai/station-sdk');
+    const reader = vi.mocked(sdk.getJson);
+    const previous = reader.getMockImplementation();
+    reader.mockImplementation(async (url, options) =>
+      url.endsWith('/kept-pull-requests')
+        ? Response.json({
+            success: true,
+            data: [
+              {
+                provider: 'github',
+                host: 'github.com',
+                nativeId: 'fixture-pr',
+                repository: { owner: 'fixture', name: 'release' },
+                provenance: { sessionId: 'session-alpha' },
+                ref: '12',
+                keptAt: '2026-07-19T00:03:00.000Z',
+              },
+            ],
+          })
+        : ((await previous?.(url, options)) ??
+          Response.json({ success: true, data: [] })),
+    );
+    try {
+      render(<TaskWorkspaceView taskId="task-alpha" />, { openDetails: false });
+      await screen.findByText('Kept PR #12');
+      const heading = screen.getByRole('heading', { name: 'Activity' });
+      const section = heading.closest('section');
+      expect(section).not.toBeNull();
+      expect(
+        within(section!)
+          .getAllByRole('listitem')
+          .map((row) => row.querySelector('span')?.textContent),
+      ).toEqual([
+        'Release checks finished',
+        'Kept PR #12',
+        'Kept checklist.txt',
+        'Kept an answer from Release checks',
+        'Started Release checks',
+      ]);
+      expect(
+        within(section!).queryByRole('heading', {
+          name: /Ready to review|Blockers/,
+        }),
+      ).toBeNull();
+      expect(
+        screen.getAllByRole('heading', { name: 'Ready to review' }),
+      ).toHaveLength(1);
+    } finally {
+      if (previous) reader.mockImplementation(previous);
+    }
+  });
+
+  test('Activity names a kept GitLab merge request MR !n (#4834)', async () => {
+    taskSessionSummaries = [
+      {
+        threadId: 'session-alpha',
+        provider: 'claude',
+        status: 'ready',
+        lifecycleState: 'completed',
+        displayTitle: 'Release checks',
+        lifecycleChangedAt: '2026-07-19T00:04:00.000Z',
+        controlMode: 'station-owned',
+        answerability: { answerable: true },
+        isLoaded: true,
+        isPersisted: true,
+        eventCount: 2,
+        createdAt: '2026-07-19T00:00:00.000Z',
+        updatedAt: '2026-07-19T00:04:00.000Z',
+      },
+    ];
+    turnReferencesResult.data = [
+      {
+        id: 'answer-fixture',
+        state: 'available',
+        sessionId: 'session-alpha',
+        answer: {
+          role: 'assistant',
+          content: 'The checks passed.',
+          timestamp: '2026-07-19T00:01:00.000Z',
+        },
+        support: { state: 'unassessed' },
+      },
+    ];
+    taskOutputsResult.data = [
+      taskOutput({
+        id: 'file-fixture',
+        createdAt: '2026-07-19T00:02:00.000Z',
+        materialization: { fileName: 'checklist.txt' },
+      }),
+    ];
+    const sdk = await import('@kontourai/station-sdk');
+    const reader = vi.mocked(sdk.getJson);
+    const previous = reader.getMockImplementation();
+    reader.mockImplementation(async (url, options) =>
+      url.endsWith('/kept-pull-requests')
+        ? Response.json({
+            success: true,
+            data: [
+              {
+                provider: 'gitlab',
+                host: 'gitlab.com',
+                nativeId: 'fixture-pr',
+                repository: { owner: 'fixture', name: 'release' },
+                provenance: { sessionId: 'session-alpha' },
+                ref: '12',
+                keptAt: '2026-07-19T00:03:00.000Z',
+              },
+            ],
+          })
+        : ((await previous?.(url, options)) ??
+          Response.json({ success: true, data: [] })),
+    );
+    try {
+      render(<TaskWorkspaceView taskId="task-alpha" />, { openDetails: false });
+      await screen.findByText('Kept MR !12');
+      const heading = screen.getByRole('heading', { name: 'Activity' });
+      const section = heading.closest('section');
+      expect(section).not.toBeNull();
+      expect(
+        within(section!)
+          .getAllByRole('listitem')
+          .map((row) => row.querySelector('span')?.textContent),
+      ).toEqual([
+        'Release checks finished',
+        'Kept MR !12',
+        'Kept checklist.txt',
+        'Kept an answer from Release checks',
+        'Started Release checks',
+      ]);
+      expect(
+        within(section!).queryByRole('heading', {
+          name: /Ready to review|Blockers/,
+        }),
+      ).toBeNull();
+      expect(
+        screen.getAllByRole('heading', { name: 'Ready to review' }),
+      ).toHaveLength(1);
+    } finally {
+      if (previous) reader.mockImplementation(previous);
+    }
+  });
+
   test('reads Task view deep links and browser Back without carrying the view to a different Task', async () => {
     navigationStore.navigate(
       '/projects/project-alpha/tasks/task-alpha?taskView=conversation',
@@ -3233,9 +3589,7 @@ describe('TaskWorkspaceView', () => {
       openDetails: false,
     });
     expect(
-      screen
-        .getByRole('tab', { name: 'Conversation' })
-        .getAttribute('aria-selected'),
+      screen.getByRole('tab', { name: 'Chat' }).getAttribute('aria-selected'),
     ).toBe('true');
     fireEvent.click(screen.getByRole('tab', { name: 'Plan' }));
     act(() =>

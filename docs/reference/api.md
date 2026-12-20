@@ -2711,6 +2711,15 @@ with 400, and no Station Control tool reaches it. A paired device needs
 An older host without the route answers 404, which the SDK reports as
 `TaskOverviewReopenUnsupportedError`.
 
+`PATCH /api/tasks/:taskId/status` accepts a stored Task status. A transition the
+Task cannot make returns 409 with `task_status_transition_refused` and
+`persisted: false`. The `details.from` and `details.to` fields contain the stored
+and requested status codes. The error sentence uses their labels. While
+dispatch is establishing its execution, the Task graph projects `statusLocked: true`
+and the write returns 409 with `task_status_locked` and `persisted: false`. Both refusals leave the Task unchanged.
+An unknown Task returns 404. An unexpected status write failure returns 500.
+Both responses use fixed text.
+
 `PUT /api/tasks/:taskId/close-on-merge` accepts `{enabled}` and sets or clears the
 Task's `closeOnMerge` flag. It is a person's opt-in: no Station Control tool
 reaches it, and the authority guard refuses an agent's request to it. A Task with

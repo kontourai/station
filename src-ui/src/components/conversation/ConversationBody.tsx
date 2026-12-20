@@ -1,4 +1,5 @@
 import { useConnections } from '@kontourai/station-connect';
+import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import type { ToolPolicyDelivery } from '@kontourai/station-contracts/engine-capability-matrix';
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import {
@@ -2396,7 +2397,7 @@ function LiveConversationBody({
         <ErrorState
           variant="compact"
           title="Could not read this Station's chat records"
-          description="Showing the chat this browser still holds."
+          description={`Showing the chat ${currentDeviceNoun().noun} still holds.`}
           action={
             onRetryOrchestrationSessions ? (
               <button

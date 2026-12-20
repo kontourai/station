@@ -15,7 +15,7 @@ import { activeChatsStore } from '../../contexts/active-chats-store';
 import { chatDraftsStore } from '../../contexts/chat-drafts-store';
 import { useConversationOnScreen } from '../../contexts/conversation-on-screen-store';
 import { useSessionWorkClaims } from '../../contexts/WorkClaimsContext';
-import { useTranscriptWindowPrefetch } from '../../hooks/orchestration/useTranscriptWindowPrefetch';
+import { useTranscriptWindowPrefetch } from '../../hooks/orchestration/useSessionEventWindow';
 import {
   type ContextMenuPoint,
   useContextMenuGesture,
