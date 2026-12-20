@@ -634,7 +634,7 @@ function ToastCard({
   );
 }
 
-export function ConnectedNotificationContainer({
+export default function ConnectedNotificationContainer({
   openRequest,
 }: {
   openRequest: number;

@@ -46,25 +46,22 @@ const notifications = vi.hoisted(
     ] as Array<Record<string, unknown>>,
 );
 
-// A failed import: reading the module's export throws while `chunk.fail` is
-// set, which rejects the loader's promise as a dropped chunk request does.
-vi.mock(
-  '../components/notifications/NotificationContainer',
-  async (importOriginal) => {
-    const actual =
-      await importOriginal<
-        typeof import('../components/notifications/NotificationContainer')
-      >();
-    return {
-      get ConnectedNotificationContainer() {
-        chunk.attempts += 1;
-        if (chunk.fail)
-          throw new Error('Failed to fetch dynamically imported module');
-        return actual.NotificationContainer;
-      },
-    };
-  },
-);
+// Reject the download, then let Retry load the real stack. The built UI
+// test in tests/notifications.spec.ts covers the browser's failed URL cache.
+vi.mock('../lib/retryableUiChunk', () => ({
+  retryableUiChunk: (_name: string, load: () => Promise<unknown>) => ({
+    resetFailure: vi.fn(),
+    async load() {
+      chunk.attempts += 1;
+      if (chunk.fail)
+        throw new TypeError('Failed to fetch dynamically imported module');
+      return load();
+    },
+  }),
+}));
+vi.mock('../hooks/useSurfaceVisibilityFlags', () => ({
+  useSurfaceVisibility: () => ({ flags: new Set(), previewsLoading: false }),
+}));
 vi.mock('../contexts/ToastContext', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../contexts/ToastContext')>()),
   useNotificationHistory: () => notifications,
@@ -167,9 +164,7 @@ describe('a failed load of the toast stack', () => {
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toContain("Couldn't load notifications.");
     expect(alert.textContent).not.toContain('this part of Station');
-    expect(alert.parentElement?.className).toBe(
-      'notification-container-unavailable',
-    );
+    expect(alert.dataset.lazySurface).toBe('notifications');
     // Nothing of the stack is drawn while it is unavailable.
     expect(
       screen.queryByText('Raised while the stack was unavailable'),
@@ -347,18 +342,13 @@ describe.skipIf(!chromiumAvailable)(
             const workspace = document
               .getElementById('workspace')!
               .getBoundingClientRect();
-            const box = document
-              .querySelector('.notification-container-unavailable')
-              ?.getBoundingClientRect();
+            const error = document.querySelector(
+              '[data-lazy-surface="notifications"]',
+            );
+            const box = error?.getBoundingClientRect();
             return {
               workspaceHeight: workspace.height,
-              position: box
-                ? getComputedStyle(
-                    document.querySelector(
-                      '.notification-container-unavailable',
-                    )!,
-                  ).position
-                : null,
+              position: error ? getComputedStyle(error).position : null,
               top: box?.top ?? null,
               right: box ? window.innerWidth - box.right : null,
               width: box?.width ?? null,

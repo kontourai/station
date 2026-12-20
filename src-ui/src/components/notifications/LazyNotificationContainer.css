@@ -1,5 +1,5 @@
 /* The failure must be readable without the notification chunk. */
-.notification-container-unavailable {
+.lazy-boundary__error[data-lazy-surface="notifications"] {
   position: fixed;
   z-index: var(--layer-notification);
   top: calc(
@@ -14,9 +14,6 @@
   );
   right: var(--toast-right-offset, 20px);
   width: min(400px, calc(100vw - 40px));
-}
-
-.notification-container-unavailable > .lazy-boundary__error {
   margin: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;
@@ -29,15 +26,16 @@
     .project-frame__bar,
     [data-callout-id="settings-save-error"]
   ):not(:has(.chat-dock.is-maximized))
-  .notification-container-unavailable {
+  .lazy-boundary__error[data-lazy-surface="notifications"] {
   position: var(--notice-chat-position, static);
   order: -1;
   flex: none;
   left: 20px;
   width: auto;
-  padding-top: var(--safe-top);
+  margin-top: var(--safe-top);
 }
 
-:root:has(.app__main[inert]) .notification-container-unavailable {
+:root:has(.app__main[inert])
+  .lazy-boundary__error[data-lazy-surface="notifications"] {
   visibility: hidden;
 }

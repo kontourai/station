@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNotificationHistory } from '../../contexts/ToastContext';
 import { retryableUiChunk } from '../../lib/retryableUiChunk';
-import { LazyBoundary, LazyBoundaryError } from '../LazyBoundary';
+import { LazyBoundary } from '../LazyBoundary';
 import { OPEN_APPROVAL_QUEUE_EVENT } from '../status/approvalReveal';
 import './LazyNotificationContainer.css';
 
@@ -15,11 +15,11 @@ const stack = retryableUiChunk(
   () => true,
 );
 
-async function loadNotificationContainer() {
+function loadNotificationContainer() {
   // LazyBoundary retries React's load. The browser may still remember the
   // failed module URL after the Station comes back.
   stack.resetFailure();
-  return { default: (await stack.load()).ConnectedNotificationContainer };
+  return stack.load();
 }
 
 const NOTIFICATIONS_SURFACE = { id: 'notifications', label: 'notifications' };
@@ -46,11 +46,6 @@ export function LazyNotificationContainer() {
       pending={null}
       componentProps={{ openRequest }}
       surface={NOTIFICATIONS_SURFACE}
-      unavailable={(retry) => (
-        <div className="notification-container-unavailable">
-          <LazyBoundaryError onRetry={retry} surface={NOTIFICATIONS_SURFACE} />
-        </div>
-      )}
     />
   );
 }
