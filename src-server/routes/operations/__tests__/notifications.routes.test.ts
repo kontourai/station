@@ -484,7 +484,7 @@ describe('Notification Routes', () => {
       (id: string): string => `/${id}/action/default`,
       { method: 'POST' },
     ],
-    ['snooze', (id: string): string => `/${id}/snooze`, snoozeRequest()],
+    ['snooze', (id: string): string => `/${id}/snooze`, snoozeRequest],
     ['clear all', (_id: string): string => '/', { method: 'DELETE' }],
   ] as const)(
     'request %s awaits the durable mutation before responding',
@@ -506,7 +506,10 @@ describe('Notification Routes', () => {
 
       let settled = false;
       const response = Promise.resolve(
-        contendedApp.request(pathFor(existing.id), request),
+        contendedApp.request(
+          pathFor(existing.id),
+          typeof request === 'function' ? request() : request,
+        ),
       ).then((result) => {
         settled = true;
         return result;
