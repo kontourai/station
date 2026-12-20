@@ -339,8 +339,8 @@ export function ProjectKnowledgeSection({
         </div>
         {knowledgeStatus && knowledgeStatus.totalChunks > 0 && (
           <div className="project-page__knowledge-stats">
-            {knowledgeStatus.documentCount} documents ·{' '}
-            {knowledgeStatus.totalChunks} chunks
+            {plural(knowledgeStatus.documentCount, 'document')} ·{' '}
+            {plural(knowledgeStatus.totalChunks, 'chunk')}
             {knowledgeStatus.lastIndexed &&
               ` · updated ${timeAgo(knowledgeStatus.lastIndexed)}`}
           </div>

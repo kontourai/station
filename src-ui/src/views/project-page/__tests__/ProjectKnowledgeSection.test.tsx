@@ -107,6 +107,11 @@ describe('ProjectKnowledgeSection', () => {
     vi.unstubAllGlobals();
   });
 
+  test('the index counts documents and chunks independently', () => {
+    renderSection({ knowledgeStatus: { documentCount: 1, totalChunks: 2 } });
+    expect(screen.getByText('1 document · 2 chunks')).toBeTruthy();
+  });
+
   test('a refused rules read cannot expose an empty editor and Retry loads that document (#771)', async () => {
     request
       .mockResolvedValueOnce(refusal())
