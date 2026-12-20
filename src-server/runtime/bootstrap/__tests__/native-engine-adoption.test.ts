@@ -62,7 +62,17 @@ vi.mock('node:child_process', async (original) => {
       );
       return;
     }
-    if (keychain.home) throw new Error(`Unexpected engine process: ${command}`);
+    // Registry writes verify this process's birth time on macOS. Let the
+    // lock check its owner, while still refusing any actual engine probe.
+    const ownBirthCheck =
+      command === 'ps' &&
+      args.length === 4 &&
+      args[0] === '-o' &&
+      args[1] === 'lstart=' &&
+      args[2] === '-p' &&
+      args[3] === String(process.pid);
+    if (keychain.home && !ownBirthCheck)
+      throw new Error(`Unexpected engine process: ${command}`);
     return Reflect.apply(processes.execFile, undefined, [
       command,
       args,
@@ -207,14 +217,16 @@ describe('adoptDetectedNativeEngines (#1575)', () => {
           : join(codexHome, 'auth.json');
       expect(existsSync(credentialFile)).toBe(false);
 
+      const warn = vi.fn();
       const { outcomes } = await runAdoption({
         configLoader,
-        logger: silentLogger,
+        logger: { info: vi.fn(), warn },
         detect: async (command) => command === engine,
         delaysMs: [0],
         env: { USER: 'fixture-user', CODEX_HOME: codexHome },
       });
 
+      expect(warn).not.toHaveBeenCalled();
       expect(outcomes[engine]).toBe(signedIn ? 'adopted' : 'found');
       const { engineConnections } =
         await loadOrCreateAgentRegistry(configLoader);
