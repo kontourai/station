@@ -65,25 +65,9 @@ function capDraftText(text: string): string {
   return open > capped.lastIndexOf(']') ? capped.slice(0, open) : capped;
 }
 
-function draftsWithText(
-  drafts: StoredDrafts,
-  key: string,
-  text: string,
-): StoredDrafts {
-  if (!text && !liveQuoteCount(drafts[key], text)) {
-    if (!(key in drafts)) return drafts;
-    const { [key]: _removed, ...rest } = drafts;
-    return rest;
-  }
+function newest(drafts: StoredDrafts): StoredDrafts {
   return Object.fromEntries(
-    Object.entries({
-      ...drafts,
-      [key]: {
-        quotes: drafts[key]?.quotes,
-        text: capDraftText(text),
-        updatedAt: Date.now(),
-      },
-    })
+    Object.entries(drafts)
       .sort((a, b) => b[1].updatedAt - a[1].updatedAt)
       .slice(0, MAX_DRAFTS),
   );
@@ -132,11 +116,7 @@ function readSessionDrafts(value: unknown): StoredDrafts {
       updatedAt: candidateValue.updatedAt,
     };
   }
-  return Object.fromEntries(
-    Object.entries(result)
-      .sort((a, b) => b[1].updatedAt - a[1].updatedAt)
-      .slice(0, MAX_DRAFTS),
-  );
+  return newest(result);
 }
 
 /** A portable draft's text and quotes, with v1 answer quotes as citations. */
@@ -154,7 +134,7 @@ function migratedPortableText(draft: PortableDraft): {
   return { text: restored.text, quotes: boundDraftQuotes(restored.quotes) };
 }
 
-function readState(): StoredState {
+function readState(): StoredState | undefined {
   try {
     const parsed = JSON.parse(
       window.localStorage.getItem(CHAT_DRAFTS_STORAGE_KEY) || '{}',
@@ -203,7 +183,8 @@ function readState(): StoredState {
         .slice(0, MAX_DRAFTS),
     };
   } catch {
-    return { sessions: {}, activitySessions: {}, portable: [] };
+    // A failed read cannot establish that other chats have no drafts.
+    return undefined;
   }
 }
 
@@ -218,14 +199,61 @@ function writeState(state: StoredState): boolean {
 }
 
 const EMPTY_QUOTES: readonly DraftQuote[] = [];
-let state = readState();
+let state: StoredState = readState() ?? {
+  sessions: {},
+  activitySessions: {},
+  portable: [],
+};
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((listener) => listener());
 
-function savePortable(portable: PortableDraft[]): void {
-  const next = { ...state, portable };
-  if (!writeState(next)) throw new Error('Draft storage unavailable');
-  state = next;
+type DraftGroup = 'sessions' | 'activitySessions';
+
+// Other tabs may have saved or discarded a draft since this tab opened.
+// Commit only this entry. Keep the live copies (including quote identities)
+// separate so failed writes remain editable without replaying them later.
+function saveDraft(
+  key: string,
+  draft?: StoredDraft,
+  group: DraftGroup = 'sessions',
+) {
+  const patch = (drafts: StoredDrafts) => {
+    if (draft) return newest({ ...drafts, [key]: draft });
+    const { [key]: _removed, ...rest } = drafts;
+    return rest;
+  };
+  state = { ...state, [group]: patch(state[group]) };
+  const latest = readState();
+  if (latest) writeState({ ...latest, [group]: patch(latest[group]) });
+  notify();
+}
+
+function saveText(group: DraftGroup, key: string, text: string) {
+  const current = state[group][key];
+  if (!text && !liveQuoteCount(current, text)) {
+    if (current) saveDraft(key, undefined, group);
+    return;
+  }
+  saveDraft(
+    key,
+    {
+      quotes: current?.quotes,
+      text: capDraftText(text),
+      updatedAt: Date.now(),
+    },
+    group,
+  );
+}
+
+function savePortable(
+  change: (drafts: PortableDraft[]) => PortableDraft[],
+): void {
+  const latest = readState();
+  if (!latest) throw new Error('Draft storage unavailable');
+  const portable = change(latest.portable);
+  if (!writeState({ ...latest, portable }))
+    throw new Error('Draft storage unavailable');
+  state = { ...state, portable };
   notify();
 }
 
@@ -261,58 +289,32 @@ export const chatDraftsStore = {
       throw new Error(
         'Remove terminal output or a comment before adding another. A draft can hold three.',
       );
-    state = {
-      ...state,
-      sessions: {
-        ...state.sessions,
-        [sessionId]: {
-          text: current?.text ?? '',
-          updatedAt: Date.now(),
-          quotes: boundDraftQuotes(
-            [
-              ...quotes.filter(
-                (saved) =>
-                  !(
-                    isCitation(saved) &&
-                    isCitation(quote) &&
-                    saved.id === quote.id
-                  ),
+    saveDraft(sessionId, {
+      text: current?.text ?? '',
+      updatedAt: Date.now(),
+      quotes: boundDraftQuotes(
+        [
+          ...quotes.filter(
+            (saved) =>
+              !(
+                isCitation(saved) &&
+                isCitation(quote) &&
+                saved.id === quote.id
               ),
-              quote,
-            ],
-            current?.text,
           ),
-        },
-      },
-    };
-    state = {
-      ...state,
-      sessions: Object.fromEntries(
-        Object.entries(state.sessions)
-          .sort((a, b) => b[1].updatedAt - a[1].updatedAt)
-          .slice(0, MAX_DRAFTS),
+          quote,
+        ],
+        current?.text,
       ),
-    };
-    writeState(state);
-    notify();
+    });
   },
   consumeQuotes(sessionId: string, sent: readonly DraftQuote[]): void {
     const current = state.sessions[sessionId];
     if (!current) return;
-    state = {
-      ...state,
-      sessions: {
-        ...state.sessions,
-        [sessionId]: {
-          ...current,
-          quotes: (current.quotes ?? []).filter(
-            (quote) => !sent.includes(quote),
-          ),
-        },
-      },
-    };
-    writeState(state);
-    notify();
+    saveDraft(sessionId, {
+      ...current,
+      quotes: (current.quotes ?? []).filter((quote) => !sent.includes(quote)),
+    });
   },
   /** Replaces the saved citation with the same id (a comment change). */
   updateCitation(sessionId: string, citation: SavedCitation): void {
@@ -324,37 +326,21 @@ export const chatDraftsStore = {
     )
       return;
     if (!parseDraftQuote(citation)) throw new Error('Invalid citation');
-    state = {
-      ...state,
-      sessions: {
-        ...state.sessions,
-        [sessionId]: {
-          ...current,
-          updatedAt: Date.now(),
-          quotes: current.quotes.map((quote) =>
-            isCitation(quote) && quote.id === citation.id ? citation : quote,
-          ),
-        },
-      },
-    };
-    writeState(state);
-    notify();
+    saveDraft(sessionId, {
+      ...current,
+      updatedAt: Date.now(),
+      quotes: current.quotes.map((quote) =>
+        isCitation(quote) && quote.id === citation.id ? citation : quote,
+      ),
+    });
   },
   removeQuote(sessionId: string, index: number): void {
     const current = state.sessions[sessionId];
     if (!current) return;
-    state = {
-      ...state,
-      sessions: {
-        ...state.sessions,
-        [sessionId]: {
-          ...current,
-          quotes: (current.quotes ?? []).filter((_, i) => i !== index),
-        },
-      },
-    };
-    writeState(state);
-    notify();
+    saveDraft(sessionId, {
+      ...current,
+      quotes: (current.quotes ?? []).filter((_, i) => i !== index),
+    });
   },
   hasDraft(sessionId: string): boolean {
     return Boolean(
@@ -363,11 +349,7 @@ export const chatDraftsStore = {
     );
   },
   set(sessionId: string, text: string): void {
-    const sessions = draftsWithText(state.sessions, sessionId, text);
-    if (sessions === state.sessions) return;
-    state = { ...state, sessions };
-    writeState(state);
-    notify();
+    saveText('sessions', sessionId, text);
   },
   getActivityDraft(apiBase: string, threadId: string): string {
     return (
@@ -375,25 +357,13 @@ export const chatDraftsStore = {
     );
   },
   setActivityDraft(apiBase: string, threadId: string, text: string): void {
-    const activitySessions = draftsWithText(
-      state.activitySessions,
-      activityDraftKey(apiBase, threadId),
-      text,
-    );
-    if (activitySessions === state.activitySessions) return;
-    state = { ...state, activitySessions };
-    writeState(state);
-    notify();
+    saveText('activitySessions', activityDraftKey(apiBase, threadId), text);
   },
   clearActivityDraft(apiBase: string, threadId: string): void {
     this.setActivityDraft(apiBase, threadId, '');
   },
   clear(sessionId: string): void {
-    if (!(sessionId in state.sessions)) return;
-    const { [sessionId]: _removed, ...sessions } = state.sessions;
-    state = { ...state, sessions };
-    writeState(state);
-    notify();
+    if (sessionId in state.sessions) saveDraft(sessionId);
   },
   async stash(
     name: string,
@@ -403,7 +373,7 @@ export const chatDraftsStore = {
     quotes: readonly DraftQuote[] = [],
   ): Promise<PortableDraft> {
     const createdAt = Date.now();
-    const id = `draft-${createdAt}`;
+    const id = `draft-${createdAt}-${globalThis.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2)}`;
     const images = attachments.filter((item) => item.type.startsWith('image/'));
     const files = attachments.filter((item) => !item.type.startsWith('image/'));
     const kept = images.slice(0, MAX_STASHED_IMAGES);
@@ -429,11 +399,10 @@ export const chatDraftsStore = {
         .map((item) => item.name),
       unreadableImageNames: [],
     };
-    savePortable([draft, ...state.portable].slice(0, MAX_DRAFTS));
+    savePortable((saved) => [draft, ...saved].slice(0, MAX_DRAFTS));
     if (!encode) return draft;
     // When image work is needed, the words must survive an interrupted encode.
     for (const attachment of kept) {
-      const previous = draft;
       try {
         const image = await encode(attachment);
         draft = { ...draft, attachments: [...draft.attachments, image] };
@@ -446,16 +415,13 @@ export const chatDraftsStore = {
           ],
         };
       }
-      savePortable(
-        state.portable.map((item) => (item === previous ? draft : item)),
+      savePortable((saved) =>
+        saved.map((item) => (item.id === id ? draft : item)),
       );
     }
     return draft;
   },
   clearPortable(): void {
-    if (state.portable.length === 0) return;
-    state = { ...state, portable: [] };
-    writeState(state);
-    notify();
+    savePortable(() => []);
   },
 };

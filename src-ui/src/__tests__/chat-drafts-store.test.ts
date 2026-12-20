@@ -19,6 +19,102 @@ describe('chatDraftsStore', () => {
     vi.restoreAllMocks();
   });
 
+  const openTab = async () => {
+    vi.resetModules();
+    return (await import('../contexts/chat-drafts-store')).chatDraftsStore;
+  };
+
+  test('an unrelated edit in a stale tab cannot restore cleared text or prompts', async () => {
+    const first = await openTab();
+    first.set('discard', 'clear me');
+    first.setActivityDraft('station-a', 'chat', 'clear here too');
+    await first.stash('discard', 'old', []);
+    const stale = await openTab();
+    first.clear('discard');
+    first.clearActivityDraft('station-a', 'chat');
+    first.clearPortable();
+    first.setActivityDraft('station-b', 'chat', 'keep me');
+    await first.stash('keep', 'new', []);
+    stale.set('other', 'a new message');
+    const cold = await openTab();
+    expect(cold.get('discard')).toBe('');
+    expect(cold.get('other')).toBe('a new message');
+    expect(cold.getActivityDraft('station-a', 'chat')).toBe('');
+    expect(cold.getActivityDraft('station-b', 'chat')).toBe('keep me');
+    expect(cold.getPortableSnapshot().map((draft) => draft.text)).toEqual([
+      'new',
+    ]);
+  });
+
+  test('a stale tab never writes through a failed read or drops unsaved text', async () => {
+    const first = await openTab();
+    const stale = await openTab();
+    first.set('safe', 'other tab');
+    const get = vi
+      .spyOn(Storage.prototype, 'getItem')
+      .mockImplementation(() => {
+        throw new DOMException('Cannot read', 'SecurityError');
+      });
+    try {
+      stale.set('mine', 'in memory');
+      await expect(stale.stash('blocked', 'unwritten', [])).rejects.toThrow();
+    } finally {
+      get.mockRestore();
+    }
+    await stale.stash('saved', 'separate', []);
+    expect(stale.get('mine')).toBe('in memory');
+    const cold = await openTab();
+    expect(cold.get('safe')).toBe('other tab');
+    expect(cold.getPortableSnapshot().map((draft) => draft.text)).toEqual([
+      'separate',
+    ]);
+  });
+
+  test('a refused automatic write stays editable while another tab clears its draft', async () => {
+    const first = await openTab();
+    first.set('discard', 'discard me');
+    const other = await openTab();
+    const blocked = vi
+      .spyOn(Storage.prototype, 'setItem')
+      .mockImplementation(() => {
+        throw new DOMException('Full', 'QuotaExceededError');
+      });
+    try {
+      other.set('edit', 'keep working');
+    } finally {
+      blocked.mockRestore();
+    }
+    first.clear('discard');
+    await other.stash('name', 'copy', []);
+    expect(other.get('edit')).toBe('keep working');
+    other.set('edit', 'keep working here');
+    const cold = await openTab();
+    expect(cold.get('discard')).toBe('');
+    expect(cold.get('edit')).toBe('keep working here');
+    expect(cold.getPortableSnapshot()).toMatchObject([{ name: 'name' }]);
+  });
+
+  test('a deferred image cannot overwrite a newer prompt saved in the same millisecond', async () => {
+    const first = await openTab();
+    const other = await openTab();
+    vi.spyOn(Date, 'now').mockReturnValue(100);
+    const ready = Promise.withResolvers<FileAttachment>();
+    const pending = first.stash(
+      'old',
+      'discarded',
+      [image('old.png')],
+      () => ready.promise,
+    );
+    other.clearPortable();
+    await other.stash('new', 'keep', [image('new.png')]);
+    ready.resolve(image('old.png'));
+    await pending;
+    const cold = await openTab();
+    expect(cold.getPortableSnapshot()).toMatchObject([
+      { name: 'new', attachments: [{ name: 'new.png' }] },
+    ]);
+  });
+
   test('chat and Station-scoped Activity drafts survive fresh reads and clear after send', async () => {
     chatDraftsStore.set('session-a', 'unsent message');
     chatDraftsStore.setActivityDraft(

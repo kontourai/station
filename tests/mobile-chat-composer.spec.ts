@@ -7165,6 +7165,18 @@ for (const savedFirst of [true, false]) {
       await expect(saved).toHaveCount(1);
       await saved.click();
       await expect(first).toHaveValue('Review the design');
+      // Both tabs loaded the second draft. A newer write to the first chat
+      // must not restore the second chat's explicitly discarded message.
+      await second.fill('');
+      await expect.poll(() => stored(other, 'claude')).toBeUndefined();
+      await first.fill('New work after clearing the other chat');
+      await expect
+        .poll(() => stored(page, 'station'))
+        .toBe('New work after clearing the other chat');
+      await other.reload();
+      await expect(second).toBeEditable();
+      await expect(second).toHaveValue('');
+      expect(await stored(other, 'claude')).toBeUndefined();
       expect(sends).toEqual([]);
     } finally {
       await other.close();
