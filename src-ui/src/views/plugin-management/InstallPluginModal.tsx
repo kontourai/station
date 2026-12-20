@@ -6,6 +6,7 @@ import {
   ResponsiveDialogCloseButton,
   ResponsiveDialogSurface,
 } from '../../components/ResponsiveDialogSurface';
+import { ErrorState } from '../../components/state';
 import type { PluginMessage } from './types';
 
 export function InstallPluginModal({
@@ -49,12 +50,12 @@ export function InstallPluginModal({
       </div>
       <div className="plugins__modal-body plugins__modal-body--visible">
         {installMessage && (
-          <div
-            id="install-plugin-message"
-            role={installMessage.type === 'error' ? 'alert' : 'status'}
-            className={`plugins__modal-message plugins__message--${installMessage.type}`}
-          >
-            {installMessage.text}
+          <div id="install-plugin-message">
+            <ErrorState
+              variant="compact"
+              className="plugins__confirm-error"
+              title={installMessage.text}
+            />
           </div>
         )}
         <div className="plugins__install plugins__install--modal">

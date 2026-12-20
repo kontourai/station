@@ -357,7 +357,6 @@
   flex: 1;
 }
 .plugins__modal-message {
-  overflow-wrap: anywhere;
   padding: 0.5rem 0.75rem;
   margin-bottom: 0.75rem;
   border-radius: 0.375rem;
