@@ -686,7 +686,10 @@ describe('unconfirmed terminal after a delegated send (#4230)', () => {
   async function rejectTerminal(
     boot: Boot,
     identity: Awaited<ReturnType<typeof startDelegation>>['identity'],
-    rejectMarker = false,
+    options: {
+      rejectMarker?: boolean;
+      terminal?: 'turn.aborted' | 'runtime.error';
+    } = {},
   ) {
     const eventId = randomUUID();
     const append = boot.store.appendEvent.bind(boot.store);
@@ -695,7 +698,7 @@ describe('unconfirmed terminal after a delegated send (#4230)', () => {
       .mockImplementation((event, ...rest) => {
         if (
           event.eventId === eventId ||
-          (rejectMarker &&
+          (options.rejectMarker &&
             event.method === 'session.state-changed' &&
             event.turnObservationLost)
         )
@@ -710,8 +713,16 @@ describe('unconfirmed terminal after a delegated send (#4230)', () => {
         ...identity,
         eventId,
         createdAt: new Date().toISOString(),
-        method: 'turn.completed',
-        finishReason: 'stop',
+        ...(options.terminal === 'runtime.error'
+          ? {
+              method: 'runtime.error',
+              severity: 'error',
+              message: 'fixture engine error',
+              retriable: false,
+            }
+          : options.terminal === 'turn.aborted'
+            ? { method: 'turn.aborted', reason: 'fixture stop' }
+            : { method: 'turn.completed', finishReason: 'stop' }),
       } as CanonicalRuntimeEvent);
       await vi.waitFor(() =>
         expect(
@@ -745,6 +756,13 @@ describe('unconfirmed terminal after a delegated send (#4230)', () => {
           event.method === 'session.state-changed' && event.turnObservationLost,
       );
       expect(markers).toHaveLength(1);
+      expect(
+        events.some(
+          (event) =>
+            event.method === 'session.state-changed' &&
+            event.interruptedTurnBoundary,
+        ),
+      ).toBe(false);
       const lost = {
         providerTurnId: identity.turnId,
         invocationId: identity.invocationId,
@@ -778,7 +796,8 @@ describe('unconfirmed terminal after a delegated send (#4230)', () => {
         });
         expect(summary.conversationActivity).toBeDefined();
         expect(summary.conversationActivity?.openTurn).toBeUndefined();
-        expect(summary).not.toHaveProperty('interruptedTurnBoundary');
+        expect(summary.activeTurnId).toBeUndefined();
+        expect(summary.activeInvocationId).toBeUndefined();
       }
       const run = await service.readAgentRun(threadId, authority);
       expect(run).toMatchObject({
@@ -795,7 +814,7 @@ describe('unconfirmed terminal after a delegated send (#4230)', () => {
       ).toBeNull();
       expect(
         store.sessionTurnBoundaryAuthority().hasPossibleEffect(threadId),
-      ).toBe(true);
+      ).toEqual({ kind: 'available', active: true });
       return markers[0]!.eventId;
     };
     const receipt = await read(first);
@@ -806,6 +825,29 @@ describe('unconfirmed terminal after a delegated send (#4230)', () => {
     expect(await read(boot)).toBe(receipt);
     expect(boot.adapter.sends).toHaveLength(0);
   });
+
+  test.each(['turn.aborted', 'runtime.error'] as const)(
+    'a lost %s neither settles the turn nor allows retry',
+    async (terminal) => {
+      const { first, identity } = await startDelegation();
+      await rejectTerminal(first, identity, { terminal });
+      const detail = await first.service.readSession(threadId, authority);
+      expect(detail?.session).toMatchObject({
+        lifecycleState: 'blocked',
+        hasActiveTurn: false,
+        turnObservationLost: {
+          providerTurnId: identity.turnId,
+          invocationId: identity.invocationId,
+        },
+      });
+      expect(detail?.events.some((event) => event.method === terminal)).toBe(
+        false,
+      );
+      expect(
+        await first.service.readAgentRun(threadId, authority),
+      ).toMatchObject({ status: 'outcome_unknown', retryEligible: false });
+    },
+  );
 
   test('a later committed terminal supersedes the receipt without erasing history', async () => {
     const { first, identity } = await startDelegation();
@@ -855,7 +897,7 @@ describe('unconfirmed terminal after a delegated send (#4230)', () => {
 
   test('a failed receipt write cannot change the visible state or grant a retry', async () => {
     const { first, identity } = await startDelegation();
-    await rejectTerminal(first, identity, true);
+    await rejectTerminal(first, identity, { rejectMarker: true });
     const detail = await first.service.readSession(threadId, authority);
     expect(detail?.session).toMatchObject({
       lifecycleState: 'running',
@@ -864,7 +906,7 @@ describe('unconfirmed terminal after a delegated send (#4230)', () => {
     expect(detail?.session.turnObservationLost).toBeUndefined();
     expect(
       first.store.sessionTurnBoundaryAuthority().hasPossibleEffect(threadId),
-    ).toBe(true);
+    ).toEqual({ kind: 'available', active: true });
     expect(first.adapter.sends).toHaveLength(1);
   });
 });
