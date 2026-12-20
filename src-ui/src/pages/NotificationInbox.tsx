@@ -203,19 +203,20 @@ export function NotificationInbox({
   function detail(row: NotificationRow) {
     if (row.kind === 'attention') {
       const item = row.item;
+      const receipt = inbox.receiptFor(item);
       return (
         <AttentionCard
           item={item}
           context={row.context}
           pendingPairingCount={pendingPairingCount}
           focused={row.key === linked}
-          confirmedDecision={inbox.receiptFor(item)}
+          confirmedDecision={receipt}
           onMarkDone={(request) =>
             change(() => completion.offer([update(request)]))
           }
           markDoneAvailable={eligible(item)}
           menuItems={
-            snooze.enabled
+            snooze.enabled && !receipt
               ? snoozeMenuItems(
                   (until) => change(() => snooze.attention(item, until)),
                   snooze.pending,

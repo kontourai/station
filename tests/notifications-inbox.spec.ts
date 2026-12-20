@@ -6,6 +6,7 @@ import {
 } from '@kontourai/station-contracts/attention';
 import type { PullRequestLinkIdentity } from '@kontourai/station-contracts/conversation-pull-request-links';
 import type { Notification } from '@kontourai/station-contracts/notification';
+import { approvalDecisions } from '@kontourai/station-shared/input-request';
 import {
   expect,
   type Locator,
@@ -76,6 +77,7 @@ async function fixture(
     command?: string;
     longFailure?: boolean;
     settleApproval?: boolean;
+    splitInbox?: boolean;
     additionalItems?: AttentionItem[];
     additionalNotifications?: Notification[];
   } = {},
@@ -153,7 +155,10 @@ async function fixture(
     return route.fulfill({
       json: {
         success: true,
-        data: [{ id: 'attention-snooze', label: 'Snooze', enabled: true }],
+        data: [
+          { id: 'attention-snooze', label: 'Snooze', enabled: true },
+          { id: 'notification-inbox', enabled: !!options.splitInbox },
+        ],
       },
     });
   });
@@ -214,6 +219,9 @@ async function fixture(
                 title: 'Check the report changes',
                 openedAt: stamp,
                 decisionBody: options.command ?? command,
+                allowedDecisions: approvalDecisions({
+                  sessionGrantLabel: 'Allow for this session',
+                }),
                 canRespond: true,
                 answerability: { answerable: true },
               },
@@ -583,6 +591,7 @@ for (const width of [1440, 390]) {
           }),
         ]);
         await bell.getByRole('textbox').fill('Compare the weekly report.');
+        expect((await bellReply.boundingBox())!.width).toBeGreaterThan(180);
         await bell.getByRole('button', { name: 'Send answer' }).click();
         await expect(bell.getByText('Answer sent.')).toBeVisible();
         expect(replies).toEqual([
@@ -1256,6 +1265,32 @@ test('the Inbox question row sends one exact answer and stays on the page', asyn
     }),
   ]);
   await expect(page).toHaveURL(/\/inbox$/);
+});
+
+test('a split Inbox answer replaces Snooze and Send with the receipt while the read is stale', async ({
+  page,
+}) => {
+  const { replies } = await fixture(page, { splitInbox: true });
+  await page.goto('/inbox');
+  await page
+    .getByRole('button', { name: 'Which report should I compare?' })
+    .click();
+  const detail = page.getByRole('region', { name: 'Notification details' });
+  const more = detail.getByRole('button', { name: 'More actions' });
+  await more.click();
+  await expect(
+    page.getByRole('menuitem', { name: /^In 1 hour/ }),
+  ).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(more).toBeFocused();
+  await detail.getByRole('textbox', { name: 'Message' }).fill('Weekly report');
+  const send = detail.getByRole('button', { name: 'Send answer' });
+  await send.click();
+  await expect(detail.getByText('Answer sent.')).toBeVisible();
+  await expect(more).toHaveCount(0);
+  await expect(send).toHaveCount(0);
+  await expect(detail.getByRole('link', { name: 'Open chat' })).toBeVisible();
+  expect(replies).toHaveLength(1);
 });
 
 test('phone: a long failure title and cause stay inside the Inbox and bell', async ({
