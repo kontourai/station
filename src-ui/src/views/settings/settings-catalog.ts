@@ -1348,6 +1348,7 @@ const SETTING_SCOPE_OVERRIDES: Readonly<
   Partial<Record<SettingsCatalogId, NonNullable<SettingsCatalogEntry['scope']>>>
 > = {
   'backup-restore': 'mixed',
+  'project-sharing': 'station',
   // #2144 slice 6 item F: in the Station's System section, but it writes
   // this device's store and nothing on the Station.
   'reset-device-defaults': 'device',
