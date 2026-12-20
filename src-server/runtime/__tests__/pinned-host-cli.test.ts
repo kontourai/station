@@ -572,10 +572,27 @@ describe('#6019 station open against a pinned host', () => {
     expect(requests).toEqual([]);
   });
 
-  test('a home with an identity never falls back to the local-grant secret', async () => {
+  test('a disabled preview gives signed-out recovery steps and reopens only on the same pin', async () => {
     const station = await startStation({ localGrant: true });
+    const { pin } = resolvePinnedHost(station.homeDir);
     await station.setPreview(false);
-    await expect(openPrint(station)).rejects.toThrow(/unreachable/);
+    await expect(openPrint(station)).rejects.toThrow(
+      /unreachable.*config\/feature-previews\.json.*pinned-local-host.*true/s,
+    );
     expect(station.audit).toEqual([]);
+    expect(station.issued).toEqual([]);
+
+    await station.setPreview(true);
+    expect(resolvePinnedHost(station.homeDir).pin).toBe(pin);
+    const lines = await openPrint(station);
+    const token = new URL(lines[1]!).hash.split('=')[1];
+    expect((await redeem(station, token!)).status).toBe(200);
+    expect(station.audit).toEqual([
+      expect.objectContaining({
+        event: 'station.host_enrollment.issued',
+        purpose: 'browser',
+      }),
+    ]);
+    expect(station.issued).toEqual([]);
   });
 });

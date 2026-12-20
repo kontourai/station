@@ -1360,6 +1360,24 @@ describe('server build package portability', () => {
       ).toBe(false);
   });
 
+  it('loads a staged ESM entry under a CommonJS parent package', async () => {
+    const project = makeTempDir('station-desktop-bridge-');
+    writeFileSync(join(project, 'package.json'), '{"type":"commonjs"}');
+    mkdirSync(join(project, 'dist-server'));
+    const entry = 'dist-server/instance-registry-bridge.js';
+    writeFileSync(
+      join(project, entry),
+      'import { basename } from "node:path"; console.log(basename(import.meta.filename));',
+    );
+    const output = join(project, 'release');
+    stageDesktopServerBundle(project, output);
+    const probe = await execFileAsync(process.execPath, [join(output, entry)], {
+      cwd: output,
+      windowsHide: true,
+    });
+    expect(probe.stdout.trim()).toBe('instance-registry-bridge.js');
+  });
+
   it('omits server source maps from the installed tree while retaining the debug build output', async () => {
     const project = makeTempDir('station-desktop-server-maps-');
     mkdirSync(join(project, 'dist-server'));

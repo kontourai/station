@@ -13551,17 +13551,11 @@ export function configureRuntimeRoutes(
         projectLifecyclePreview: projectLifecycle.pauseArchivePreview,
         roomCoordinatorPreview,
         projectSchedules: {
-          count: async (projectId) =>
-            (await projectScheduler?.listJobs())?.filter(
+          list: async (projectId) =>
+            ((await projectScheduler?.listBuiltinJobs()) ?? []).filter(
               (job) => job.projectId === projectId,
-            ).length ?? 0,
-          removeAll: async (projectId) => {
-            const jobs = ((await projectScheduler?.listJobs()) ?? []).filter(
-              (job) => job.projectId === projectId,
-            );
-            for (const job of jobs) await projectScheduler!.removeJob(job.name);
-            return jobs.length;
-          },
+            ),
+          remove: (job) => projectScheduler!.removeJob(job.name, job),
         },
         countProjectTasks: (projectId) =>
           context.taskGraphService.listTasks(projectId).length,

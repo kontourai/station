@@ -477,10 +477,16 @@ function packageCopyOptions(sourceRoot, target, work) {
 
 /** Keep full source maps in the build output, outside the installed payload. */
 export function stageDesktopServerBundle(projectRoot, outputRoot) {
-  cpSync(join(projectRoot, 'dist-server'), join(outputRoot, 'dist-server'), {
+  const destination = join(outputRoot, 'dist-server');
+  cpSync(join(projectRoot, 'dist-server'), destination, {
     recursive: true,
     filter: (source) =>
       !NON_RUNTIME_ARTIFACT.test(source) || lstatSync(source).isDirectory(),
+  });
+  // The server and registry bridge ship as ESM .js files. Without a local
+  // package scope Node can try to read a manifest outside the app sandbox.
+  writeFileSync(join(destination, 'package.json'), '{"type":"module"}\n', {
+    flag: 'wx',
   });
 }
 

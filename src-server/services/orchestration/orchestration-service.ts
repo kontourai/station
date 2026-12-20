@@ -16572,6 +16572,19 @@ export class OrchestrationService {
             });
             continue;
           }
+          if (
+            event.method === 'session.state-changed' &&
+            event.turnObservationLost
+          ) {
+            this.options.logger.warn(
+              'Ignored adapter-provided turn observation loss',
+              {
+                provider: adapter.provider,
+                threadId: event.threadId,
+              },
+            );
+            continue;
+          }
           if (event.method === 'session.stop-settled') {
             // This is an orchestration-owned derivation. Accepting it from an
             // adapter would let an engine label a forced stop cooperative.
@@ -20377,6 +20390,54 @@ export class OrchestrationService {
     return true;
   }
 
+  private recordTurnObservationLoss(
+    store: EventStore,
+    terminal: CanonicalRuntimeEvent,
+  ): void {
+    try {
+      const target = store.observationLossTarget(terminal);
+      if (!target) return;
+      const { threadId, provider, turnId, invocationId } = terminal;
+      // A separate append avoids the failed terminal retirement path. Preserve
+      // the original error for the stream owner even if storage is still down.
+      this.publishCanonicalEvent(
+        {
+          method: 'session.state-changed',
+          eventId: `turn-observation-lost:${target.boundaryId}`,
+          provider,
+          threadId,
+          sessionId: threadId,
+          turnId,
+          invocationId,
+          createdAt: new Date().toISOString(),
+          from: 'running',
+          to: 'review_pending',
+          sessionState: 'blocked',
+          transitionSource: 'system_recovery',
+          transitionReason: 'unknown',
+          reason:
+            'Station could not record how this turn ended. Check the result before sending more work.',
+          turnObservationLost: target,
+        },
+        () => {
+          if (
+            store.observationLossTarget(terminal)?.boundaryId !==
+            target.boundaryId
+          )
+            throw new Error(
+              'The accepted turn changed before observation loss could be recorded.',
+            );
+        },
+      );
+    } catch (error) {
+      this.options.logger.warn('Turn observation loss could not be recorded', {
+        threadId: terminal.threadId,
+        turnId: terminal.turnId,
+        error: errorMessage(error),
+      });
+    }
+  }
+
   /**
    * #3561: the append half of {@link publishCanonicalEvent}, in store-before-
    * show order. Before the append runs only what is a pure precondition or
@@ -20443,6 +20504,16 @@ export class OrchestrationService {
       const handles = declaredOutputs.map((admission) => admission.handle);
       this.nativeOutputDeclarations.rollback(handles);
       this.stationControlPullRequests?.rollback(handles);
+      if (
+        this.immediateObservedWrite &&
+        eventStore &&
+        !(error instanceof EventStoreIngressError) &&
+        !isSqliteContentionError(error) &&
+        canonicalTerminalOutcome(projectedEvent) &&
+        this.sessionExecutionCoordinator.ownsTurnEvent(projectedEvent)
+      ) {
+        this.recordTurnObservationLoss(eventStore, projectedEvent);
+      }
       throw error;
     }
     return {
