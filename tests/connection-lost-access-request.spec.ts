@@ -482,6 +482,10 @@ test.describe('a paired connection that lost access (station#3850)', () => {
         await expect(composer).toBeVisible();
         expect(await expectLimitedSession(page, deviceId)).toBe(replacement);
         expect(refusals).not.toContain(429);
+        await test.step('previews leave reduced access in force and cancelling setup keeps sharing off', async () => {
+          await checkSharingAccess(authenticatedRequest, approvingPage, page);
+          expect(await expectLimitedSession(page, deviceId)).toBe(replacement);
+        });
       } finally {
         await context.close();
       }
@@ -556,22 +560,23 @@ test.describe('a paired connection that lost access (station#3850)', () => {
   });
 });
 
-test('preview setup keeps sign-in changes operator-only and cancellation leaves sharing off', async ({
-  authenticatedRequest,
-  page,
-}) => {
-  test.setTimeout(180_000);
+async function checkSharingAccess(
+  authenticatedRequest: AuthenticatedE2ERequest,
+  page: Page,
+  limited: Page,
+) {
   const path = '/api/operator/account-sharing';
   const off = await authenticatedRequest.get(path);
   expect(off.status()).toBe(404);
   expect(await off.json()).toMatchObject({ code: 'feature_preview_disabled' });
   await withOfferedPreviews(authenticatedRequest, page, async () => {
-    // The page SDK has an operator bearer. Its cookie-only request context
-    // has just the launcher Device, even while every preview is enabled.
+    // The host launcher's cookie carries owner standing. The newly paired
+    // browser has only the selected permissions, even with previews enabled.
     const device = await page.request.get('/api/auth/authority');
     expect(device.status()).toBe(200);
     expect(await device.json()).toMatchObject({ grant: { kind: 'device' } });
-    expect((await page.request.get(path)).status()).toBe(403);
+    expect((await page.request.get(path)).status()).toBe(200);
+    expect((await limited.request.get(path)).status()).toBe(403);
 
     const changes: string[] = [];
     page.on('request', (request) => {
@@ -606,7 +611,7 @@ test('preview setup keeps sign-in changes operator-only and cancellation leaves 
       data: { active: { localAccounts: false } },
     });
   });
-});
+}
 
 /**
  * Submits the request from the panel the row opened, and returns the id the
