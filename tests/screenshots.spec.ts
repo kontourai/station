@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import {
   copyFileSync,
+  existsSync,
   mkdirSync,
   readFileSync,
   realpathSync,
@@ -12582,4 +12583,40 @@ test('build gallery — capture key screens', async ({ page }) => {
     expect(body?.transform).toBe('none');
     expect(body?.opacity).toBe('1');
   }
+});
+
+test('Factory rehearsal can start a fresh capture after stopping before navigation', async ({
+  page,
+}) => {
+  const name = 'factory-rehearsal-off-dark-desktop';
+  const screen = factoryRehearsalScreens().find((entry) => entry.name === name);
+  if (!screen?.beforeGoto || !screen.cleanup)
+    throw new Error(`Missing rehearsal fixture for ${name}`);
+  const request = createAuthenticatedE2ERequest(page.request);
+  const url = `${resolveE2EApiBase()}/api/projects/gallery-${name}`;
+  const directories = new Set<string>();
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    try {
+      await screen.beforeGoto(page);
+      const response = await request.get(url);
+      expect(response.ok()).toBe(true);
+      const { workingDirectory } = (await response.json()).data;
+      expect(workingDirectory).toBeTruthy();
+      directories.add(workingDirectory);
+      const committed = execFileSyncBounded(
+        'git',
+        ['ls-tree', '-r', '--name-only', 'HEAD'],
+        { cwd: workingDirectory, encoding: 'utf8', timeout: 10_000 },
+      );
+      expect(committed.trim().split(/\r?\n/)).toEqual([
+        'factory.yaml',
+        'workers/foreman/worker.md',
+      ]);
+    } finally {
+      await screen.cleanup();
+    }
+  }
+  expect(directories.size).toBe(2);
+  for (const directory of directories)
+    expect(existsSync(directory)).toBe(false);
 });
