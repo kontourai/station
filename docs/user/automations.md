@@ -86,13 +86,16 @@ unavailable, paused or archived, or because the Project schedules preview is
 off. The schedule keeps its rule, but **Run now** is disabled and there is
 no forecast while the hold lasts. You can still pause or delete it.
 
-- **When** says the schedule in its own zone ("Weekdays at 8:00 AM, Denver
-  time") and lists the next five runs. A paused automation says it has no runs
-  while paused and when it would resume.
+- **When** shows the schedule in its own zone ("Weekdays at 8:00 AM, Denver
+  time"). For a cron schedule it lists up to three upcoming runs. For an
+  interval it shows the next run and how often the automation repeats.
+  A paused schedule shows when it would resume if that time is available.
 - **What it does** shows the instructions exactly as written.
-- **Runs** has a strip of the last 16 finished runs and a log of the newest
-  five, with **Show more** for the rest: when, how it ended, how long it took,
-  and for a run that did not work, the reason on one line. A skipped run says
+- **Runs** has a strip of the last 16 finished runs. For chat and Project
+  schedules the log starts with the newest five, with **Show more** for
+  the rest. File-output and monitor schedules show a table with **Output**
+  beside each attempt. The history shows when a run started, how it ended,
+  how long it took and any recorded failure reason. A skipped run says
   "It was more than 6 hours late." under "Skipped". Station records the
   lateness, not why, so the page does not say Station was off. **Open in chat** opens the
   chat the run was sent to (for a Project schedule, **Open task** opens the
