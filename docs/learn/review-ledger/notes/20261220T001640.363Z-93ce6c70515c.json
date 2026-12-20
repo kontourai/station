@@ -1,0 +1,7 @@
+{
+  "revision": "02df5b1aa8228a0ba510951222c947680295389b",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Inbox phone rows now use the compact recency (3m, now) and the linked chip keeps its reserved room on status-column rows; the composer draft shows a GitLab reference as !n, matching this doc's chip and sent-text description. No claim here contradicts either.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-dock/ChatDockInboxPanel.css","src-ui/src/components/chat-dock/ChatDockInboxRows.tsx"]}
+  ]
+}

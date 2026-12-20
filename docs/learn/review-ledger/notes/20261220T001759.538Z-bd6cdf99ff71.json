@@ -1,0 +1,7 @@
+{
+  "revision": "02df5b1aa8228a0ba510951222c947680295389b",
+
+  "notes": [
+    {"path":"docs/user/appearance.md","note":"The Mode hint's shortcut is now drawn as a keycap; the hint's wording and when it shows are unchanged.","inputs":["docs/user/appearance.md","src-ui/src/__tests__/AppearancePage.test.tsx","src-ui/src/pages/AppearancePage.tsx"]}
+  ]
+}
