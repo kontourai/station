@@ -9,9 +9,8 @@ import {
 import { useMemo } from 'react';
 import {
   AMBIGUOUS_SSH_NOTICE,
-  ambiguousSshStationIds,
+  executionRoutes,
 } from '../utils/executionPlacement';
-import { selectablePeerStations } from '../utils/peerEnvironmentOptions';
 
 export const MISSING_ENVIRONMENT_NOTICE =
   "This project's saved environment is not available in the current list. Its selection is preserved; choose another environment or repair the connection.";
@@ -50,12 +49,11 @@ export function EnvironmentPicker({
   // peer inventory here. The portable delegation launcher keeps its own
   // authorized peer options through the same shared derivation.
   const peerCredentialsQuery = usePeerCredentialsQuery();
-  const peerStations = useMemo(
-    () => selectablePeerStations(peerCredentialsQuery.data, environments),
+  const { ambiguous, peerStations } = useMemo(
+    () => executionRoutes(environments, peerCredentialsQuery.data),
     [environments, peerCredentialsQuery.data],
   );
   const savedId = value.kind === 'saved' ? value.id : null;
-  const ambiguous = ambiguousSshStationIds(environments ?? []);
   const conflict = Boolean(savedId && ambiguous.has(savedId));
   const sshListed = environments?.some(
     (item) => item.profile.environmentId === savedId,

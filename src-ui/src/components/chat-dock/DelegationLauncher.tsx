@@ -25,14 +25,11 @@ import {
 } from '../../lib/connectionModalEvents';
 import {
   AMBIGUOUS_SSH_NOTICE,
-  ambiguousSshStationIds,
+  executionRoutes,
   peerPlacementRefusals,
+  peerStationLabel,
   sshPlacementRefusals,
 } from '../../utils/executionPlacement';
-import {
-  peerStationLabel,
-  selectablePeerStations,
-} from '../../utils/peerEnvironmentOptions';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { STATION_FLEET_PREVIEW } from '../../views/station/station-sections';
 import { Button } from '../Button';
@@ -175,21 +172,20 @@ export function DelegationLauncher({
     { enabled: isOpen && !!requestScope && !!projectSlug },
     requestScope,
   ).data?.some((item) => item.id === STATION_FLEET_PREVIEW && item.enabled);
-  const peerStations = useMemo(
+  const { peerStations, ambiguous: ambiguousSsh } = useMemo(
     () =>
-      environmentsLoaded && peerCredentialsQuery.isSuccess
-        ? selectablePeerStations(peerCredentialsQuery.data, environments)
-        : [],
+      executionRoutes(
+        environments,
+        environmentsLoaded && peerCredentialsQuery.isSuccess
+          ? peerCredentialsQuery.data
+          : undefined,
+      ),
     [
       environments,
       environmentsLoaded,
       peerCredentialsQuery.data,
       peerCredentialsQuery.isSuccess,
     ],
-  );
-  const ambiguousSsh = useMemo(
-    () => ambiguousSshStationIds(environments ?? []),
-    [environments],
   );
   // Portable identity loads under the CAPTURED current Home/authority +
   // Project scope, keyed by all three — a late response for a previous

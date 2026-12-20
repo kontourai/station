@@ -54,9 +54,11 @@ import {
   checkServerHealth,
   probeServerConnection,
 } from '../../lib/serverHealth';
-import { peerPlacementRefusals } from '../../utils/executionPlacement';
+import {
+  peerPlacementRefusals,
+  peerStationLabel,
+} from '../../utils/executionPlacement';
 import { formatBytes } from '../../utils/formatBytes';
-import { peerStationLabel } from '../../utils/peerEnvironmentOptions';
 import { type FleetHost, FleetMap } from './FleetMap';
 import { RunnerCapacityControls } from './RunnerCapacityControls';
 import {

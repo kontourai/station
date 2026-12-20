@@ -22,7 +22,7 @@ import type {
 } from '@kontourai/station-sdk';
 import {
   AMBIGUOUS_SSH_NOTICE,
-  ambiguousSshStationIds,
+  executionRoutes,
 } from '../../utils/executionPlacement';
 
 /** What kind of relationship this Station has with the computer in the row. */
@@ -273,7 +273,7 @@ export function buildComputerRows(input: ComputerRowInput): ComputerRowModel[] {
   );
   // The identity fold hides extra SSH folders and can leave no way to
   // remove a conflicting profile. Keep each such binding actionable.
-  const ambiguous = ambiguousSshStationIds(input.sshEnvironments);
+  const { ambiguous } = executionRoutes(input.sshEnvironments);
   const environments = input.environments.filter(
     (entry) =>
       !(

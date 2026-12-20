@@ -4,9 +4,14 @@ import type { PeerCredentialSummary } from '@kontourai/station-sdk';
 export const AMBIGUOUS_SSH_NOTICE =
   'Multiple SSH folders for this Station. Keep one in Computers to run Tasks.';
 
-/** The dispatch request names a Station, so it cannot choose between two folders there. */
-export function ambiguousSshStationIds(
-  environments: readonly { profile: { environmentId?: string | null } }[],
+/**
+ * A dispatch names a Station, not a folder. SSH takes precedence over a
+ * direct peer, even when several saved folders make the SSH route unusable.
+ * Keep the current Station sentinel out of the paired choices too.
+ */
+export function executionRoutes(
+  environments: readonly { profile: { environmentId?: string | null } }[] = [],
+  peers: readonly PeerCredentialSummary[] = [],
 ) {
   const seen = new Set<string>();
   const ambiguous = new Set<string>();
@@ -16,7 +21,20 @@ export function ambiguousSshStationIds(
     if (seen.has(id)) ambiguous.add(id);
     seen.add(id);
   }
-  return ambiguous;
+  return {
+    ambiguous,
+    peerStations: peers.filter(
+      ({ environmentId }) =>
+        environmentId !== 'current' && !seen.has(environmentId),
+    ),
+  };
+}
+
+/** Display name for a peer option; the endpoint stands in when unlabeled. */
+export function peerStationLabel(
+  peer: Pick<PeerCredentialSummary, 'apiBase' | 'label'>,
+): string {
+  return peer.label ?? peer.apiBase;
 }
 
 /**

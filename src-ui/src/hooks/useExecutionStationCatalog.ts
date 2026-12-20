@@ -11,14 +11,11 @@ import { getAuthorityObservation } from '@kontourai/station-sdk/authority-observ
 import { useQuery } from '@tanstack/react-query';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 import {
-  ambiguousSshStationIds,
+  executionRoutes,
   peerPlacementRefusals,
+  peerStationLabel,
   sshPlacementRefusals,
 } from '../utils/executionPlacement';
-import {
-  peerStationLabel,
-  selectablePeerStations,
-} from '../utils/peerEnvironmentOptions';
 import { useDevicePresentation } from './useDevicePresentation';
 
 export type ExecutionStation = {
@@ -106,13 +103,15 @@ export function useExecutionStations({
     },
   });
   const grant = authority.data?.grant;
-  const canStartTasks = authority.isError
-    ? true
-    : grant?.kind === 'operator' ||
-      (grant?.kind === 'device' &&
-        grant.grantedScopes.includes(PAIRING_SCOPE_ORCHESTRATION_OPERATE));
+  const canStartTasks =
+    authority.isError ||
+    grant?.kind === 'operator' ||
+    grant?.grantedScopes.includes(PAIRING_SCOPE_ORCHESTRATION_OPERATE);
   const saved = environments.isSuccess ? (environments.data ?? []) : [];
-  const ambiguous = ambiguousSshStationIds(saved);
+  const { ambiguous, peerStations } = executionRoutes(
+    saved,
+    peers.isSuccess && environments.isSuccess ? peers.data : undefined,
+  );
   const currentName = device?.hostName ?? 'This Station';
   const stations: ExecutionStation[] = [
     { id: 'current', name: currentName, kind: 'current' },
@@ -133,16 +132,12 @@ export function useExecutionStations({
           state.phase === 'idle',
       });
   }
-  // SSH wins resolution on the server. Until that inventory answers, a
-  // seemingly paired choice could send the task to a saved SSH folder.
-  if (peers.isSuccess && environments.isSuccess) {
-    for (const peer of selectablePeerStations(peers.data, saved)) {
-      const id = peer.environmentId;
-      const name = peerStationLabel(peer);
-      names.set(id, name);
-      if (canStartTasks && !peerPlacementRefusals(peer).length)
-        stations.push({ id, name, kind: 'paired', readiness: peer.readiness });
-    }
+  for (const peer of peerStations) {
+    const id = peer.environmentId;
+    const name = peerStationLabel(peer);
+    names.set(id, name);
+    if (canStartTasks && !peerPlacementRefusals(peer).length)
+      stations.push({ id, name, kind: 'paired', readiness: peer.readiness });
   }
   return {
     enabled,
