@@ -10,6 +10,8 @@ import {
   useInsightsQuery,
 } from '@kontourai/station-sdk';
 import { useId, useState } from 'react';
+import { navigationStore } from '../../contexts/navigation-store';
+import { UnsavedGuardOwnerContext } from '../../contexts/UnsavedGuardOwnerContext';
 import { Button } from '../Button';
 import { TOOL_CALL_OUTCOME_WORDS } from '../chat/tool-call-labels';
 import {
@@ -614,9 +616,12 @@ function FeedbackTab() {
 
 // ── Combined Dashboard ─────────────────────────────────
 
-export function InsightsDashboard() {
+export function InsightsDashboard({ guardOwner }: { guardOwner?: string }) {
   const [tab, setTab] = useState<Tab>('usage');
   const tabsId = useId();
+  // Personal views and source setup each own a draft. Only ask this
+  // dashboard's guards when a local selection would unmount them.
+  const owner = guardOwner ?? tabsId;
 
   return (
     <div className="insights-dashboard">
@@ -632,8 +637,11 @@ export function InsightsDashboard() {
         ]}
         activeKey={tab}
         onSelect={(key) => {
+          if (key === tab) return;
           if (key === 'usage' || key === 'feedback' || key === 'personal')
-            setTab(key);
+            navigationStore.runNavigationGuards(() => setTab(key), undefined, {
+              owner,
+            });
         }}
       />
       <div
@@ -642,7 +650,9 @@ export function InsightsDashboard() {
         aria-labelledby={tabElementId(tabsId, tab)}
       >
         {tab === 'personal' ? (
-          <PersonalInsights />
+          <UnsavedGuardOwnerContext.Provider value={owner}>
+            <PersonalInsights />
+          </UnsavedGuardOwnerContext.Provider>
         ) : tab === 'usage' ? (
           <UsageTab />
         ) : (
