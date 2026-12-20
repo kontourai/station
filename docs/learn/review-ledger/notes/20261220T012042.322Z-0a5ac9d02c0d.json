@@ -1,0 +1,17 @@
+{
+  "revision": "4caa9731ad246d38e482da5085b248cb6bade9a9",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Only the pairedStationName import path changed (helper moved into StationRunLabel.tsx to keep one first-paint chunk); no behavior, label text, or documented claim changed.","inputs":["src-ui/src/views/home/work-facts.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Only the pairedStationName import path changed (helper moved into StationRunLabel.tsx to keep one first-paint chunk); no behavior, label text, or documented claim changed.","inputs":["src-ui/src/views/home/work-facts.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Only the pairedStationName import path changed (helper moved into StationRunLabel.tsx to keep one first-paint chunk); no behavior, label text, or documented claim changed.","inputs":["src-ui/src/views/home/work-facts.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Only the pairedStationName import path changed (helper moved into StationRunLabel.tsx to keep one first-paint chunk); no behavior, label text, or documented claim changed.","inputs":["src-ui/src/views/home/work-facts.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Only the pairedStationName import path changed (helper moved into StationRunLabel.tsx to keep one first-paint chunk); no behavior, label text, or documented claim changed.","inputs":["src-ui/src/views/home/work-facts.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Only the pairedStationName import path changed (helper moved into StationRunLabel.tsx to keep one first-paint chunk); no behavior, label text, or documented claim changed.","inputs":["src-ui/src/views/home/work-facts.ts"]}
+  ]
+}
