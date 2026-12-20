@@ -2,14 +2,19 @@ import type {
   AttentionRequestInspection,
   AttentionRequestReference,
 } from '@kontourai/station-contracts/attention';
+import { eventRequestInstance } from '@kontourai/station-contracts/attention-request-instance';
 import { useApiQuery, useQueryClient } from '@kontourai/station-sdk';
 import { loadApprovalContent } from '@kontourai/station-sdk/runtime-event-content';
 import { useMutation, useMutationState } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import type { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
+import { useCaptureInboxDecision } from '../../hooks/useRecordInboxDecision';
 import { userFacingErrorMessage } from '../../utils/errorText';
 import { Button } from '../Button';
-import { useApprovalAnswering } from '../conversation/useApprovalAnswering';
+import {
+  isAcceptedRequestReceipt,
+  useApprovalAnswering,
+} from '../conversation/useApprovalAnswering';
 import { Dialog } from '../Dialog';
 import { LazyBoundary } from '../LazyBoundary';
 import { ResponsiveSurfaceActions } from '../ResponsiveDialogSurface';
@@ -24,6 +29,8 @@ import './RequestInspectionDialog.css';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
 
 import { GuardianApprovalReason } from './GuardianApprovalReason';
+
+export type ExactRequestDecision = 'accept' | 'decline';
 
 const loadAutomationRequestMarker = () => import('../AutomationRequestMarker');
 
@@ -54,7 +61,11 @@ export function useExactRequestDecision(
   reference: AttentionRequestReference,
   authority: CapturedAuthority,
   answer: ReturnType<typeof useApprovalAnswering>,
+  requireConfirmedReceipt = false,
+  onConfirmed?: (decision: ExactRequestDecision) => void,
+  instanceKey = eventRequestInstance(reference.requestEventId),
 ) {
+  const captureDecision = useCaptureInboxDecision();
   const current = authority.isCurrent();
   const inspectionKey = answer.inspectionKey(reference, authority);
   const inspection = useApiQuery(
@@ -219,20 +230,32 @@ export function useExactRequestDecision(
   const attempted = attempts.some((status) => status !== 'idle');
   const response = useMutation({
     mutationKey,
-    meta: { isAuthorityCurrent: authority.isCurrent },
-    mutationFn: async (decision: 'accept' | 'decline') => {
+    meta: {
+      isAuthorityCurrent: authority.isCurrent,
+      inboxAuthorityKey: authority.authorityKey,
+      inboxApiBase: authority.apiBase,
+      inboxRequestInstanceKey: instanceKey,
+    },
+    mutationFn: async (decision: ExactRequestDecision) => {
       if (!authority.isCurrent())
         throw new Error(
           'Station authorization changed. Close and inspect the request again.',
         );
       if (decision === 'accept' && !currentContentMatches())
         throw new Error('Load the full request before allowing it.');
-      return answer.exact(
+      const publishDecision = captureDecision(instanceKey, authority);
+      const result = await answer.exact(
         reference,
         decision,
         authority,
         decision === 'accept' ? loadedContent?.viewedContentDigest : undefined,
       );
+      if (
+        requireConfirmedReceipt &&
+        !isAcceptedRequestReceipt(result.receipt, reference.threadId)
+      )
+        throw new Error('Check the chat for the request outcome.');
+      return { ...result, publishDecision };
     },
     onError: () => {
       for (const mutation of queryClient
@@ -246,7 +269,21 @@ export function useExactRequestDecision(
         });
       }
     },
-    onSuccess: () => {
+    onSuccess: (result, decision) => {
+      if (requireConfirmedReceipt && authority.isCurrent()) {
+        onConfirmed?.(decision);
+        void queryClient.invalidateQueries({
+          queryKey: [
+            'notifications',
+            authority.apiBase,
+            authority.authorityKey,
+          ],
+        });
+      }
+      if (isAcceptedRequestReceipt(result.receipt, reference.threadId))
+        result.publishDecision(
+          decision === 'accept' ? 'Allowed once.' : 'Denied.',
+        );
       void queryClient.invalidateQueries({ queryKey: ['attention'] });
     },
   });
@@ -464,7 +501,7 @@ export function RequestInspectionDialog({
               </dl>
             </details>
             {result.requiresAnswers ? (
-              <p>Answer the agent’s questions in the chat.</p>
+              <p>Respond to this request in the chat.</p>
             ) : !result.canRespond ? (
               <p role="status">This chat can’t answer the request right now.</p>
             ) : capacityReached ? (

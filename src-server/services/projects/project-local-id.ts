@@ -43,3 +43,11 @@ export function projectSlugFor(
     listed.find((project) => project.slug === identity)?.slug
   );
 }
+
+/** A Task keeps the id or slug its creator originally used. */
+export function taskBelongsToProject(
+  task: { readonly projectId: string },
+  projectRefs: readonly string[],
+): boolean {
+  return projectRefs.includes(task.projectId);
+}

@@ -52,9 +52,8 @@ export function composeProjectLifecycle(context: {
 } {
   const pauseArchivePreview = context.featurePreviews.bind({
     id: 'project-pause-archive',
-    label: 'Pause and archive Projects',
-    description:
-      'Pause or archive a Project: stops its running chats and holds its schedules until you resume it.',
+    label: 'Pause Projects',
+    description: 'Pause a project.',
   });
   const schedulesPreview = context.featurePreviews.bind({
     id: 'project-schedules',

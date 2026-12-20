@@ -207,8 +207,23 @@ function mount() {
     </QueryClientProvider>,
   );
 }
-const row = async (text: string) =>
-  (await screen.findByText(text)).closest('.room-row') as HTMLElement;
+/**
+ * The room row showing `text`, found whole on every retry. Two other things
+ * can show the same text, so the lookup never holds the text node itself:
+ * - a message body that mounted before the Markdown renderer chunk arrived is
+ *   replaced when it does, and that can happen while `findByText` hands its
+ *   match back, leaving a detached element with no row around it;
+ * - the composer holds an edited message's text, and React mirrors a
+ *   textarea's value into its text content.
+ */
+const row = (text: string) =>
+  waitFor(() => {
+    const found = screen
+      .getByText(text, { selector: '.room-row *' })
+      .closest<HTMLElement>('.room-row');
+    if (!found) throw new Error(`No room row shows "${text}".`);
+    return found;
+  });
 beforeEach(() => {
   sessionStorage.clear();
   localStorage.clear();
@@ -707,4 +722,26 @@ test('a failed edit keeps its text and can be retried', async () => {
   await waitFor(() => expect(screen.queryByText('Editing message')).toBeNull());
   const edited = await row('Retried edit.');
   expect(within(edited).getByText('edited')).toBeTruthy();
+});
+
+test('a loading room shows the channel header every settled room shows, so the header never arrives with the room', async () => {
+  // Hold the room's own read (everything that is not channels, events,
+  // presence or messages) so the room stays loading.
+  const answer = globalThis.fetch as unknown as (
+    input: string,
+    init?: RequestInit,
+  ) => Promise<Response>;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((input: string, init?: RequestInit) => {
+      const path = new URL(String(input)).pathname;
+      return /\/projects\/team\/room$/.test(path)
+        ? new Promise<Response>(() => {})
+        : answer(input, init);
+    }),
+  );
+  mount();
+  await screen.findByRole('status', { name: 'Loading room' });
+  const section = screen.getByRole('region', { name: 'Project room' });
+  expect(within(section).getByRole('heading', { level: 3 })).toBeTruthy();
 });

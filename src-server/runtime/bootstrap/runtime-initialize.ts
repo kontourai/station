@@ -62,7 +62,10 @@ import {
 import type { AttachedSessionSource } from '../../providers/sessions/attached-session-source.js';
 import { selectCredentialFromSettings } from '../../routes/connections/app-home.js';
 import type { ExternalSessionHistoryRouteDeps } from '../../routes/external-session-history.js';
-import { attachVoiceWebSocket } from '../../routes/operations/voice.js';
+import {
+  attachVoiceWebSocket,
+  pinnedVoiceUpgrade,
+} from '../../routes/operations/voice.js';
 import { allowedAddressStoreFor } from '../../security/allowed-addresses.js';
 import { loadConfinedNetworkPlan } from '../../security/confinement/confinement-provider.js';
 import {
@@ -194,6 +197,10 @@ import { installManagedVoltAgentObservability } from './voltagent-observability.
 type RuntimeFramework = VoltAgentFramework | StrandsFramework;
 
 export interface InitializeRuntimeDeps {
+  repositoryAcquisitions?: Pick<
+    import('../../services/projects/repository-acquisition-service.js').RepositoryAcquisitionService,
+    'reconcileInterrupted'
+  >;
   getReviewedTariffConfiguration?: () =>
     | ReviewedTariffConfigurationService
     | undefined;
@@ -615,7 +622,7 @@ export async function initializeRuntime(
   const durableOwner = stationAgentRuntimeOwner(
     configLoader.getProjectHomeDir(),
   );
-  const stationAgentAdapter = new StationAgentAdapter({
+  const stationAgentAdapter = StationAgentAdapter.forLocalRuntime(port, {
     durable: {
       enabled: durableOwner.enabled,
       owns: durableOwner.owns,
@@ -646,7 +653,6 @@ export async function initializeRuntime(
           .list()
           .some((value) => value.spec.key.conversationId === threadId),
     },
-    apiBase: `http://127.0.0.1:${port}`,
     // archive#1049: the active set alone under-recognizes agents the real
     // chat route can still report on (a persisted agent whose model failed
     // to resolve at registration is "known" to /chat, which returns a
@@ -1195,6 +1201,7 @@ export async function initializeRuntime(
     createUsageAggregator: usageAggregator ? () => usageAggregator : undefined,
     orchestrationUsageRef,
     runStartupMigrations,
+    repositoryAcquisitions: deps.repositoryAcquisitions,
     checkBedrockCredentials:
       process.env.STATION_E2E_FIRST_RUN === '1'
         ? async () => false
@@ -1473,6 +1480,10 @@ export async function initializeRuntime(
     }),
     audit: (record) => logger.warn('Voice authentication denied', record),
   });
+  // #6019: the Station app on the pinned local listener reaches voice there.
+  pinnedHostListenerFor(configLoader).setVoiceUpgrade(
+    pinnedVoiceUpgrade(voiceService),
+  );
   // Keep external history scans off the initial readiness path (archive#1997).
   attachedSessionFollowService.start(5_000);
   logger.info('Voice WebSocket listening', { port: port + 2 });

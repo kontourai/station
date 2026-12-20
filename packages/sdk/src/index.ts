@@ -574,6 +574,7 @@ export {
   clearFeedbackAnalysis,
   clearNotificationActivity,
   clearNotifications,
+  completeInboxUpdate,
   confirmLanListenerNetwork,
   connectAndMaterializeACPRegistryEngine,
   createACPConnection,

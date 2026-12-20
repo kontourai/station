@@ -577,7 +577,7 @@ describe('Connect Station grant composition', () => {
   test('Connect for tasks goes through approval without adding this device or switching Stations', async () => {
     const setup = render(
       <NavigationProvider>
-        <StationPeerSetup />
+        <StationPeerSetup canEnroll />
       </NavigationProvider>,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Connect for tasks' }));
@@ -585,7 +585,17 @@ describe('Connect Station grant composition', () => {
     expect(intent?.mode).toBe('connect-station');
     setup.unmount();
     mount(false, undefined, intent ?? {});
+    expect(
+      screen.getByText(
+        'Ask the receiving Station’s operator to approve task access.',
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Done' })).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Station address', pressed: true }),
+    ).toBeTruthy();
     await identify();
+    expect(screen.getByRole('button', { name: 'Done' })).toBeTruthy();
     expect(
       screen.getByRole('checkbox', {
         name: /Let Kontour send work/,

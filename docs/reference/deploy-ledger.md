@@ -28,6 +28,9 @@ The public raw JSON URL can be read without authentication. Publishing workflows
 
 | Date (UTC) | Channel | Version | Ship SHA | Gate | Run |
 | --- | --- | --- | --- | --- | --- |
+| 2026-12-19T19:46:14Z | nightly-desktop | 0.2.0-nightly.20261219.1 | `2be655a` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/50526017127) |
+| 2026-12-19T19:46:14Z | nightly-android | 0.2.0-nightly.20261219.1 | `2be655a` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/50526017127) |
+| 2026-12-19T19:00:37Z | nightly-npm | 0.13.0-nightly.20261219.50526017127 | `2be655a` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/50526017127) |
 | 2026-12-19T09:37:13Z | nightly-desktop | 0.2.0-nightly.20261219 | `7f1a1d2` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/50466135784) |
 | 2026-12-19T09:37:13Z | nightly-android | 0.2.0-nightly.20261219 | `7f1a1d2` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/50466135784) |
 | 2026-12-19T08:47:55Z | nightly-npm | 0.13.0-nightly.20261219.50466135784 | `7f1a1d2` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/50466135784) |
@@ -681,6 +684,93 @@ The public raw JSON URL can be read without authentication. Publishing workflows
 | 2026-08-28T16:30:48Z | stable-npm | 0.7.0 | `b4fe42e` | npm trusted-publisher OIDC preflight success; changeset publish from refs/heads/main (b4fe42e5cc089fc95f8f513d549d78b82f198d96) | [run](https://github.com/kontourai/station/actions/runs/33188020921) |
 | 2026-08-28T16:25:30Z | stable-npm | 0.7.0 | `b4fe42e` | npm trusted-publisher OIDC preflight success; changeset publish from refs/heads/main (b4fe42e5cc089fc95f8f513d549d78b82f198d96) | [run](https://github.com/kontourai/station/actions/runs/33188020921) |
 | 2026-08-27T10:54:02Z | nightly-android | 0.1.2-nightly.2430 | `c4229f4` | no test gate existed for this ship: the nightly test gate landed after it (station#4565 merged 2026-08-27T16:04:07Z, this nightly job completed 2026-08-27T10:54:02Z) | [run](https://github.com/kontourai/station-archive/actions/runs/33064078473) |
+
+## 2026-12-19T19:46:14Z · nightly-desktop · 0.2.0-nightly.20261219.1
+
+- Ship SHA: `2be655a8d10562069a4e1ba4d06ae8e83110c523`
+- Artifact built at: `2026-12-19T18:57:59.770Z` (not provider upload/record time)
+- Artifact: github-release:nightly-desktop (cohort-finalized)
+- Note: ios: TestFlight delivery success (run 50526017127)
+
+### Changelog
+
+Commits since `7f1a1d2` ([full sha](https://github.com/kontourai/station/commit/7f1a1d2a8a8cb4d66bbe38f98d37134644132a35)):
+
+**Features**
+
+- [#6696](https://github.com/kontourai/station/pull/6696) feat(chat): mention chats with @ and retire the Reference chat row
+- [#6131](https://github.com/kontourai/station/pull/6131) feat(ui): first-release new projects, Task search, Inbox and bell, plain refusals (Phase 3/4 part 1)
+
+**Fixes**
+
+- [#6708](https://github.com/kontourai/station/pull/6708) fix(ui): let the Working orbit move in rows, chips and cards
+- [#6703](https://github.com/kontourai/station/pull/6703) fix(chat): stop an Escape the composer consumed from reaching outer handlers (#6692)
+- [#6702](https://github.com/kontourai/station/pull/6702) fix(settings): hide Log requests in chat on hosted Stations
+- [#6699](https://github.com/kontourai/station/pull/6699) fix(ci): give fast-checks plans dense in process-heavy files more shards (#6693)
+
+**Other**
+
+- [#6707](https://github.com/kontourai/station/pull/6707) perf(ui): steady Project overview and phone chat on reopen
+- [#6704](https://github.com/kontourai/station/pull/6704) test(terminal): give the bounded setup command time to outlast its first read
+- [#6662](https://github.com/kontourai/station/pull/6662) perf(ui): smoother navigation, steadier layout, faster input, and Expressive page transitions
+
+## 2026-12-19T19:46:14Z · nightly-android · 0.2.0-nightly.20261219.1
+
+- Ship SHA: `2be655a8d10562069a4e1ba4d06ae8e83110c523`
+- Artifact built at: `2026-12-19T18:57:27.324Z` (not provider upload/record time)
+- Artifact: play-internal-aab:cohort-finalized
+- Note: ios: TestFlight delivery success (run 50526017127)
+
+### Changelog
+
+Commits since `7f1a1d2` ([full sha](https://github.com/kontourai/station/commit/7f1a1d2a8a8cb4d66bbe38f98d37134644132a35)):
+
+**Features**
+
+- [#6696](https://github.com/kontourai/station/pull/6696) feat(chat): mention chats with @ and retire the Reference chat row
+- [#6131](https://github.com/kontourai/station/pull/6131) feat(ui): first-release new projects, Task search, Inbox and bell, plain refusals (Phase 3/4 part 1)
+
+**Fixes**
+
+- [#6708](https://github.com/kontourai/station/pull/6708) fix(ui): let the Working orbit move in rows, chips and cards
+- [#6703](https://github.com/kontourai/station/pull/6703) fix(chat): stop an Escape the composer consumed from reaching outer handlers (#6692)
+- [#6702](https://github.com/kontourai/station/pull/6702) fix(settings): hide Log requests in chat on hosted Stations
+- [#6699](https://github.com/kontourai/station/pull/6699) fix(ci): give fast-checks plans dense in process-heavy files more shards (#6693)
+
+**Other**
+
+- [#6707](https://github.com/kontourai/station/pull/6707) perf(ui): steady Project overview and phone chat on reopen
+- [#6704](https://github.com/kontourai/station/pull/6704) test(terminal): give the bounded setup command time to outlast its first read
+- [#6662](https://github.com/kontourai/station/pull/6662) perf(ui): smoother navigation, steadier layout, faster input, and Expressive page transitions
+
+## 2026-12-19T19:00:37Z · nightly-npm · 0.13.0-nightly.20261219.50526017127
+
+- Ship SHA: `2be655a8d10562069a4e1ba4d06ae8e83110c523`
+- Artifact built at: `unknown` (no immutable artifact manifest binding)
+- Artifact: npm:@kontourai/station-cli@0.13.0-nightly.20261219.50526017127 (dist-tag nightly; artifactBuiltAt unknown)
+- Note: artifactBuiltAt is null: npm package has no native artifact manifest
+
+### Changelog
+
+Commits since `7f1a1d2` ([full sha](https://github.com/kontourai/station/commit/7f1a1d2a8a8cb4d66bbe38f98d37134644132a35)):
+
+**Features**
+
+- [#6696](https://github.com/kontourai/station/pull/6696) feat(chat): mention chats with @ and retire the Reference chat row
+- [#6131](https://github.com/kontourai/station/pull/6131) feat(ui): first-release new projects, Task search, Inbox and bell, plain refusals (Phase 3/4 part 1)
+
+**Fixes**
+
+- [#6708](https://github.com/kontourai/station/pull/6708) fix(ui): let the Working orbit move in rows, chips and cards
+- [#6703](https://github.com/kontourai/station/pull/6703) fix(chat): stop an Escape the composer consumed from reaching outer handlers (#6692)
+- [#6702](https://github.com/kontourai/station/pull/6702) fix(settings): hide Log requests in chat on hosted Stations
+- [#6699](https://github.com/kontourai/station/pull/6699) fix(ci): give fast-checks plans dense in process-heavy files more shards (#6693)
+
+**Other**
+
+- [#6707](https://github.com/kontourai/station/pull/6707) perf(ui): steady Project overview and phone chat on reopen
+- [#6704](https://github.com/kontourai/station/pull/6704) test(terminal): give the bounded setup command time to outlast its first read
+- [#6662](https://github.com/kontourai/station/pull/6662) perf(ui): smoother navigation, steadier layout, faster input, and Expressive page transitions
 
 ## 2026-12-19T09:37:13Z · nightly-desktop · 0.2.0-nightly.20261219
 

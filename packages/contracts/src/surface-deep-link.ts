@@ -1,3 +1,5 @@
+export const INBOX_PATH = '/inbox';
+
 /** Legacy URL spelling only; no Activity surface is registered. */
 export const ACTIVITY_SURFACE_ID = 'activity' as const;
 
@@ -89,5 +91,5 @@ export function surfaceDeepLink(input: SurfaceDeepLinkInput): string {
 export function activityDeepLink(intent?: ActivityDeepLinkIntent): string {
   return intent?.sessionId
     ? surfaceDeepLink({ surfaceId: 'chat', ...intent })
-    : '/notifications';
+    : INBOX_PATH;
 }

@@ -83,7 +83,7 @@ function startSession(
 }
 
 export function useRelatedTerminalSessions(): RelatedTerminalSessions {
-  const { apiBase, connectionId } = useApiBase();
+  const { apiBase, connectionId, pinnedConnection: pinned } = useApiBase();
   const { observation } = useAuthorityPersistence();
   const authority = viewerTerminalAuthority(observation);
   return useMemo(
@@ -104,7 +104,11 @@ export function useRelatedTerminalSessions(): RelatedTerminalSessions {
         return typeof slug === 'string' ? slug : null;
       },
       async running(scope, terminalId) {
-        const borrowed = borrowTerminalSessionStore(apiBase, connectionId);
+        const borrowed = borrowTerminalSessionStore(
+          apiBase,
+          connectionId,
+          pinned,
+        );
         try {
           const records = await borrowed.store.list(scope);
           return records.some(
@@ -119,7 +123,11 @@ export function useRelatedTerminalSessions(): RelatedTerminalSessions {
         }
       },
       start(scope, launch) {
-        const borrowed = borrowTerminalSessionStore(apiBase, connectionId);
+        const borrowed = borrowTerminalSessionStore(
+          apiBase,
+          connectionId,
+          pinned,
+        );
         if (borrowed.store.failure) borrowed.store.restart();
         return startSession(
           borrowed.store.open(scope, { cols: 80, rows: 24, launch }),
@@ -132,6 +140,6 @@ export function useRelatedTerminalSessions(): RelatedTerminalSessions {
         );
       },
     }),
-    [apiBase, authority, connectionId],
+    [apiBase, authority, connectionId, pinned],
   );
 }

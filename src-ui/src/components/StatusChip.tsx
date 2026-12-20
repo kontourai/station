@@ -1,10 +1,15 @@
-import { type SemanticTone, toneForValue } from '@kontourai/ui/react';
+import { type SemanticTone, Spinner, toneForValue } from '@kontourai/ui/react';
 import type { ReactNode } from 'react';
 import { StatusChipFrame } from './StatusChipFrame';
 import { LiveStatusGlyph, workStatusGlyph } from './status/LiveStatusGlyph';
 
 /** The tones are the kit's, which the app's status data already speaks. */
 type StatusChipTone = SemanticTone;
+
+// Keep the setup and connection spinner in the same chunk as the status chip.
+export function StatusSpinner({ label }: { label: string }) {
+  return <Spinner size={16} label={label} />;
+}
 
 /**
  * The one chip for a state a screen says in a sentence-case word or two
@@ -48,7 +53,9 @@ export function StatusChip({
     <StatusChipFrame
       tone={resolved}
       running={running}
-      glyph={kind && <LiveStatusGlyph kind={kind} animate={false} />}
+      glyph={
+        kind && <LiveStatusGlyph kind={kind} animate={kind === 'working'} />
+      }
       role={role}
       className={className}
     >

@@ -225,11 +225,19 @@ export class ScheduledProjectRuns implements ScheduledProjectRunner {
       case 'completed':
         return { kind: 'completed', output };
       case 'failed':
-        return { kind: 'failed', error: outcome.error };
+        return {
+          kind: 'failed',
+          error: outcome.error,
+          failureCode: outcome.failureCode,
+        };
       case 'definitely-not-invoked':
         // The Task's Session started; a retry would start another. Report it
         // as a failure of this run, never as "nothing happened".
-        return { kind: 'failed', error: outcome.error };
+        return {
+          kind: 'failed',
+          error: outcome.error,
+          failureCode: outcome.failureCode,
+        };
       case 'indeterminate':
         return { kind: 'indeterminate', error: outcome.error };
     }

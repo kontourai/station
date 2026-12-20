@@ -11,7 +11,13 @@
 Station motion communicates state and spatial relationships. It is not a
 decoration layer. Components consume the semantic tokens in `tokens.css`; new
 hard-coded durations/easings and `transition: all` are rejected by
-`motion-contract:ratchet`.
+`motion-contract:ratchet`. Keyframe names share one document-wide namespace,
+so the ratchet also rejects an animation that plays a name no stylesheet
+declares (it never runs) and a name declared in two stylesheets (the last one
+loaded wins everywhere). The kit's stylesheets count as declarations.
+Feature keyframes carry a feature prefix (`agent-status-pulse`, not
+`pulse`). The host's generic `spin` stays in `index.css` because plugin
+stylesheets use it.
 
 The three duration steps read the shared kit's tokens: `--motion-fast`,
 `--motion-base` and `--motion-slow` are `--k-dur-fast`, `--k-dur` and
@@ -44,8 +50,11 @@ an arriving turn enters. Revealed action icons have one bounded arrival. These e
 communicate placement, not command success. No stagger delays or repeated motion
 are added, and reduced motion keeps the final row and action states visible.
 Needs you stays still in Home, Inbox and the chat pill. Working uses the same
-orbit mark across surfaces. The orbit moves in the live chat pill, Task board
-and Workflow plan. Rows and chips draw its resting frame.
+orbit mark across surfaces, and the orbit moves wherever it is drawn: the live
+chat pill, Task board, Workflow plan, Inbox and Home rows, status chips,
+delegated work cards and Automation runs. A still ring with a dot reads as a
+stalled spinner, so no surface draws Working at rest. Lists keep the Done mark
+still: its one-shot settle plays only in the chat pill.
 
 The Notification inbox preview uses the **Motion** choice in Appearance.
 System gives alerts a short entrance, a gentle count change and a checkmark
@@ -150,6 +159,23 @@ Do not animate layout properties per frame (`width`, `height`, positional
 insets, margin, padding) during direct manipulation. Never use
 `transition: all`.
 
+A shell's first layout correction is where it starts, not a resize. The chat
+dock mounts at the height it was given and corrects to the level it rests on
+(a phone's Half, measured against the viewport). While Chat's chunk is still
+loading (`.chat-pane-loading` inside the dock panel), `index.css` turns the
+dock's height transition off, so that correction applies in one frame
+instead of growing the dock in front of the reader. Later resizes animate as
+before. With the Chat workspace preview on (App marks the shell
+`data-chat-workspace`), the dock bar's title cluster also holds the 44px
+minimum of the Chat workspace header that arrives with the chunk, so the bar
+does not grow when Chat loads (#5771). Without the preview that header does
+not render and the title is not held.
+[ChatDockLoadingHeight.test.tsx](../../src-ui/src/app-shell/__tests__/ChatDockLoadingHeight.test.tsx)
+compares the collapsed dock's loading and settled heights under the preview.
+The phone reopen case in
+[boot-stability.spec.ts](../../tests/boot-stability.spec.ts) bounds the
+layout shift of the dock, its chat workspace, the transcript and the composer.
+
 The global `prefers-reduced-motion: reduce` rule makes state changes effectively
 instant, disables repeated animation, and preserves the final visible status.
 A component exception must explain why motion is essential and include a local
@@ -177,31 +203,15 @@ stagger in `SplitPaneLayout.css` does both). Timing set inline in a component's
 The app shell, page navigation, Schedule surfaces, transient notifications,
 chat, and (station#753) every remaining legacy surface now consume the shared
 grammar. A migrated file has no ceiling, so a new literal duration or easing
-fails the ratchet immediately. `scripts/motion-contract-baseline.json` carries
-exceptions in two files (three counted declarations), both coupled timing constants a token would decouple
-from what they represent rather than express:
+fails the ratchet immediately. `scripts/motion-contract-baseline.json` records
+two exceptions in `VoicePill.css`. The `.voice-pill--listening` and
+`.voice-pill__ring` transitions use `0.08s` because the microphone adapter
+publishes `--audio-scale` and `--audio-glow` on every frame. The shorter duration
+smooths the signal between frames. At 150ms, the `--motion-fast` value then (120ms now), the transition kept restarting
+before completing. `VoicePill.motion-exception.test.ts` pins both values.
 
-- `NotificationHistory.css`'s dismiss-collapse animation duration is `4s`
-  because it visually encodes `UNDO_WINDOW_MS` (the undo window's actual
-  dwell time, from `NotificationHistory.tsx`) rather than a motion-grammar
-  duration.
-  A row held behind the shared Mark done notice (its window is
-  `UNDO_WINDOW_MS` in `undoable-actions.tsx`, 12s) does not use this fade: it
-  stays fully readable until the write runs.
-- `VoicePill.css`'s two audio-reactive transitions (`.voice-pill--listening`,
-  `.voice-pill__ring`) are `0.08s` because `--audio-scale`/`--audio-glow` are
-  republished on every microphone frame (`NovaVoiceSessionAdapter.ts`
-  `handleMicrophoneFrame`) — Direct manipulation, not Feedback/state: the
-  duration is a signal-smoothing time constant tied to how fast the signal
-  itself updates, not a motion category. `--motion-fast` (150ms at the time;
-  120ms now) was tried and reverted: at that length the transition restarts
-  before completing on every new frame and never resolves.
-
-Each carries a local test pinning its literal
-(`NotificationHistory.motion-exception.test.ts`,
-`VoicePill.motion-exception.test.ts`) per the exception rule above. Lower
-both the global count and the affected per-file ceiling whenever a future
-addition needs a temporary exception.
+Inbox and bell completion share the Undo hold in `undoable-actions.tsx`.
+The hold lives in the completion controller.
 
 ## Route entrance
 

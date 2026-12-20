@@ -1,0 +1,7 @@
+{
+  "revision": "ce6fce865638765bc1a578f2e566de9e6bc99a42",
+
+  "notes": [
+    {"path":"docs/design/first-release.md","note":"Checked: it indexes first-release-chat.md, whose only change marks one feature call as built; no claim here changes.","inputs":["docs/design/first-release.md","docs/design/first-release-chat.md"]}
+  ]
+}

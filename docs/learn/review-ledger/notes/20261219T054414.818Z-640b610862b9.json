@@ -1,0 +1,7 @@
+{
+  "revision": "46056348268e14b7813cca9c3f91dba3078a8552",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Checked: MentionAutocomplete.tsx only gained its stylesheet import; the @ menu's behaviour described here is unchanged.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat/MentionAutocomplete.tsx"]}
+  ]
+}

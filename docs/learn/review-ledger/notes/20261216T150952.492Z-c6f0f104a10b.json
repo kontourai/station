@@ -1,0 +1,9 @@
+{
+  "revision": "2ed7dc32116e0ea33c057ca6db6586b744506c3a",
+
+  "notes": [
+    {"path":"docs/guides/agent-efficiency.md","note":"Reviewed the single preview table change from Notifications to Inbox against both layouts and the registry. The feature-previews anchor and Station-wide switch are unchanged, as are the agent-efficiency switches and their permissions.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Reviewed the single preview table change from Notifications to Inbox against both layouts and the registry. The feature-previews anchor and Station-wide switch are unchanged, as are the agent-efficiency switches and their permissions.","inputs":["docs/user/settings.md"]}
+  ]
+}

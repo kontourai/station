@@ -5,6 +5,7 @@ import { evaluateRepoStandards, loadRepoStandards } from '@kontourai/veritas';
 import { collectCiWorkflowGovernanceFindings } from './ci-workflow-governance.mjs';
 import { gitLsFiles } from './lib/ratchet-utils.mjs';
 import {
+  collectAwaitedLocalCalls,
   collectCalledModuleImports,
   collectPaneHostCompositionFindings,
   createRequiredSourceReader,
@@ -1451,6 +1452,18 @@ for (const helper of [
     );
 }
 
+const awaitedPushSyncCalls = collectAwaitedLocalCalls(
+  browserPushRegistration,
+  'syncBrowserPushSubscription',
+);
+for (const helper of [
+  'confirmBrowserPushRegistration',
+  'removeBrowserPushSubscription',
+]) {
+  if (!awaitedPushSyncCalls.has(helper))
+    errors.push(`syncBrowserPushSubscription must await its local ${helper}.`);
+}
+
 const voiceSession = readRequiredSource(
   '../src-ui/src/hooks/useVoiceSession.ts',
 );
@@ -1601,13 +1614,18 @@ if (!serverCapabilitiesHook.includes('useServerCapabilitiesQuery')) {
 }
 
 const gitStatusHook = readRequiredSource('../src-ui/src/hooks/useGitStatus.ts');
-if (gitStatusHook.includes('fetch(')) {
+if (hasRawFetchCall(gitStatusHook)) {
   errors.push('useGitStatus must not issue raw fetch() calls.');
 }
-for (const requiredHook of ['useGitStatusQuery', 'useGitLogQuery']) {
-  if (!gitStatusHook.includes(requiredHook)) {
-    errors.push(`useGitStatus must use ${requiredHook}.`);
-  }
+if (!gitStatusHook.includes('useGitStatusQuery')) {
+  errors.push('useGitStatus must use the shared SDK status query.');
+}
+
+const projectFrame = readRequiredSource(
+  '../src-ui/src/views/project-page/ProjectFrame.tsx',
+);
+if (hasRawFetchCall(projectFrame)) {
+  errors.push('ProjectFrame must not issue raw fetch() calls.');
 }
 
 const aiEnrichHook = readRequiredSource('../src-ui/src/hooks/useAIEnrich.ts');

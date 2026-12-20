@@ -1,0 +1,7 @@
+{
+  "revision": "f0b03ba1933859d9bd0994ae366da4951fe5fe3f",
+
+  "notes": [
+    {"path":"docs/reference/local-v1-gateway.md","note":"Reviewed runtime route changes for project membership, repository acquisition and agent availability. The gateway listener, loopback checks, inference grant and v1 endpoints are unchanged.","inputs":["docs/reference/local-v1-gateway.md","src-server/runtime/routes/runtime-routes.ts"]}
+  ]
+}

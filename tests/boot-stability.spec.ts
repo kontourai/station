@@ -252,6 +252,57 @@ test('reopening a Project on a phone keeps its sections in place when its lists 
   expect(report.layoutShift.total, shiftSummary(report)).toBeLessThan(0.05);
 });
 
+test('reopening a Project on desktop keeps its overview in place once the splash leaves', async ({
+  page,
+}, info) => {
+  const report = await reopen(page, info, 'project', 1440, 'light');
+  // The fixture Project predates portable identity, a verified state, not a
+  // failure: nothing retries it and nothing reports it as one.
+  const repositories = page.getByRole('region', {
+    name: 'Repository sources',
+  });
+  await expect(
+    repositories.getByText('Repositories not recorded yet'),
+  ).toBeVisible();
+  await expect(
+    repositories.getByText("Couldn't load repositories"),
+  ).toHaveCount(0);
+  // The room and repository placeholders held generic heights, and the
+  // unopened room (one line) and the unrecorded repositories replaced them a
+  // second apart, moving the overview 187px and then 63px (0.019 after the
+  // splash). Each now holds the height it last settled at.
+  expect(report.layoutShift.afterReveal, shiftSummary(report)).toBeLessThan(
+    0.005,
+  );
+});
+
+test('reopening an open chat on a phone shows the dock at its resting height', async ({
+  page,
+}, info) => {
+  const report = await reopen(page, info, 'conversation', 390, 'light');
+  // The dock mounted at the saved desktop height and its height transition
+  // played the correction to the phone's Half level (320px to 380px, 0.045),
+  // and the header's empty loading bar (5px) grew to the real 49px header,
+  // pushing the chat down 44px (0.022).
+  expect(shiftOf(report, '#chat-dock'), shiftSummary(report)).toBeLessThan(
+    0.005,
+  );
+  expect(
+    shiftOf(report, 'chat-dock__workspace'),
+    shiftSummary(report),
+  ).toBeLessThan(0.005);
+  // The transcript's status room came on only once the rows replaced the
+  // opening status, a frame after them: the composer's box reached up 62px
+  // and the transcript's end took the room, lifting every row (0.025 and
+  // 0.010). It is decided while the conversation is still opening now.
+  expect(shiftOf(report, 'chat-messages'), shiftSummary(report)).toBeLessThan(
+    0.005,
+  );
+  expect(shiftOf(report, 'div.chat-input'), shiftSummary(report)).toBeLessThan(
+    0.005,
+  );
+});
+
 test.describe('late side panels', () => {
   // Station's service worker would answer the delayed chunks itself.
   test.use({ serviceWorkers: 'block' });

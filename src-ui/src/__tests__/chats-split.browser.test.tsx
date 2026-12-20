@@ -84,7 +84,7 @@ const approvalAuthority: Plugin = {
   name: 'split-approval-authority',
   setup(build) {
     build.onLoad(
-      { filter: /\/contexts\/ApiBaseContext\.tsx$/ },
+      { filter: /[\\/]contexts[\\/]ApiBaseContext\.tsx$/ },
       async (args) => {
         const { readFile } = await import('node:fs/promises');
         const source = await readFile(args.path, 'utf8');
@@ -181,7 +181,10 @@ test('the 340px Chats column answers its own approval beside the current reader'
       bounds!.x + bounds!.width,
     );
     await allow.click();
-    await list.getByText(/Decision sent/).waitFor();
+    await list
+      .getByRole('status')
+      .filter({ hasText: 'Allowed once.' })
+      .waitFor();
     expect(writes).toEqual([
       expect.objectContaining({
         type: 'respondToRequest',

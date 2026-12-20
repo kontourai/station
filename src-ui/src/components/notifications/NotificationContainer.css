@@ -4,16 +4,18 @@
      above the chat dock while dialogs and system blockers still supersede
      both surfaces. */
   z-index: var(--layer-notification);
-  top: calc(var(--app-toolbar-height, 46px) + var(--safe-top, 0px) + 8px);
+  --notification-top: calc(
+    max(
+      calc(var(--app-toolbar-height, 46px) + var(--safe-top, 0px)),
+      var(--notification-project-bar-edge, 0px)
+    ) +
+    8px
+  );
+  top: var(--notification-top);
   right: var(--toast-right-offset, 20px);
   display: flex;
   width: min(400px, calc(100vw - 40px));
-  max-height: calc(
-    100dvh -
-    var(--app-toolbar-height, 46px) -
-    var(--safe-top, 0px) -
-    24px
-  );
+  max-height: calc(100dvh - var(--notification-top) - 16px);
   flex-direction: column;
   gap: 8px;
   pointer-events: none;
@@ -171,6 +173,10 @@
   overflow-wrap: anywhere;
   font-size: var(--st-body);
   line-height: var(--st-leading);
+}
+
+.toast-card .provider-ambiguity-link {
+  font-size: var(--k-text-sm);
 }
 
 .toast-card__detail {
@@ -551,11 +557,21 @@
     right: max(10px, var(--safe-right, 0px));
     left: max(10px, var(--safe-left, 0px));
     width: auto;
+    max-height: calc(100dvh - var(--notification-top) - 8px);
+  }
+
+  /* Keep the Inbox heading and settings reachable while an Undo is offered. */
+  :root:has(.inbox-frame)
+    .notification-container:has(> .toast-stack):not(
+      :has(> .notification-approval-queue)
+    ) {
+    top: auto;
+    bottom: calc(var(--dock-bottom-clearance) + var(--k-space-2));
     max-height: calc(
       100dvh -
-      var(--app-toolbar-height, 46px) -
-      var(--safe-top, 0px) -
-      16px
+      var(--app-toolbar-total-height) -
+      var(--dock-bottom-clearance) -
+      var(--k-space-4)
     );
   }
 
@@ -613,7 +629,7 @@
     display: none;
   }
 
-  .toast-card--turn .toast-card__message,
+  .toast-card--turn:not(.toast-card--provider-refusal) .toast-card__message,
   .toast-card--turn .toast-card__conversation span {
     overflow: hidden;
     text-overflow: ellipsis;

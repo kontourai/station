@@ -126,7 +126,9 @@
 
     "pnpm-lock.yaml#/packages/@kontourai~1ui@1.21.0",
 
-    "src-ui/src/__tests__/has-invalidation-scope.test.ts"
+    "src-ui/src/__tests__/has-invalidation-scope.test.ts",
+
+    "src-ui/src/lib/settled-height.ts"
   ],
 
   "checks": [

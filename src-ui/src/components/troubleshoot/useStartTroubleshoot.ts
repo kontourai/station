@@ -32,7 +32,7 @@ import { useApiBase } from '../../contexts/ApiBaseContext';
 import { useToast } from '../../contexts/ToastContext';
 import { useLaunchChat } from '../../hooks/useActiveChatSessions';
 import { copyToClipboard } from '../../lib/clipboard';
-import { requestReportProblem } from '../../lib/reportProblemEvents';
+import { requestReportProblem } from '../../lib/troubleshootEvents';
 import {
   canAgentStartChat,
   resolveAgentExecution,

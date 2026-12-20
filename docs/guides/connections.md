@@ -469,9 +469,13 @@ independently, so check the destination in that window before approving.
 The operator can still request
 access directly and is the only one who can replace or remove a saved connection.
 
-Each request has its own six-digit number. Give the receiver’s approver the
-number shown for the access they are reviewing. A different number turns that
-request down. Choose **Check approval** to save the task connection.
+Each request has its own six-digit number. Ask the receiving Station’s
+operator to approve task access and match its number. A device sign-in
+alone cannot approve delegation. If the browser can’t approve it, the
+operator can run `station environment access list` on the receiving computer,
+then `station environment access approve <request-id>` and enter the number
+at the prompt. A different number turns that request down. On the sender,
+choose **Check approval** to save the task connection.
 **Request access for this device** remains available independently.
 
 To end a task connection, check both Stations.
@@ -519,13 +523,19 @@ Station and shows its new number. If an exchange outcome is unknown, inspect or
 revoke the receiver's grant before starting again. Cancelling a local pending
 request does not revoke an already approved receiver grant. After confirmed
 cancellation, **Choose another Station** returns to destination selection.
-A saved peer
-credential establishes permission, not observed reachability or Project readiness.
-Reachability is observed separately: this Station keeps each paired
-Station's last public-handshake answer (probed with no credential, refreshed
-in the background while its list is being read, every few seconds while the
-**Runs on** list is open), so that list greys out one that is recovering, unreachable or answering as a
-different Station, and delegation to it fails at once with that reason.
+
+Open **Runs on** to check the route from the current Station. **Online**
+means the expected Station answered a recent public check. The check sends
+no credential. The receiving Station still verifies access and Project
+readiness when you send work. The list refreshes every five seconds while
+open. **Not checked** means there is no recent result. **Unreachable**
+means this route failed. If you see **Identity changed**, confirm the
+address with the owner before reconnecting.
+
+With **Station Fleet** enabled, choose **Manage fleet** from this list or
+the Station menu. [Add a Station](machine-relationships.md) for this device
+or for sending work, then choose **Return to New Chat** to resume a draft
+you brought from **Runs on**.
 
 Open the Station menu from the Station chip (a bordered button: its dot, the
 Station's name and a chevron on a desktop; the dot and chevron on a phone), or
@@ -2376,7 +2386,14 @@ Complete provider authorization, then retry the repository list.
 
 The Project overview and Sources open the repository tiles directly.
 Repository names link to their Git host. The overview marks which repository
-new chats start in with **Default**.
+new chats start in with **Default**. A Project created before portable
+identity has no repository record yet: its identity read answers 404 with code
+`project_identity_not_prepared`, a verified state rather than a failure. The
+overview and Sources show **Repositories not recorded yet** ("This Project
+works from its folder. Repositories are recorded once the Project is
+prepared.") instead of **Couldn't load repositories**, and the read is not
+retried. Any other identity failure still shows the error with **Retry
+repositories**.
 
 **Find existing checkouts** lists up to 20 retained acquisitions matching the
 entered repository identity, requested ref and subdirectory. These are historical
@@ -2386,32 +2403,31 @@ cloning, fetching a moved branch or overwriting edits. Drift is refused; acquire
 a fresh copy or deliberately choose an existing folder instead. The displayed
 commit is the version being reused, not a new remote-branch observation.
 
-The browser retains the operation ID in session storage, partitioned by Station
-and account. Reopening the form checks that operation; a lost response does not
-automatically clone again. **Check operation** reads the recorded result.
-**Retry acquisition** explicitly starts a new attempt in a different owned
-directory, preserving earlier attempts and their edits. An interrupted operation
-can remain acquiring until inspected, cancelled or explicitly retried.
-**Cancel acquisition** durably prevents that operation from producing a usable
-checkout; retries of its ID remain cancelled. Files are preserved. An in-flight
-Git command may finish within its existing deadline; cancellation does not claim
-that the remote command was terminated. A completed verified checkout cannot be
-cancelled. **Choose another source** clears the browser selection; it does not
-delete a working copy.
+In New Project, a clone shows **Check the repository**, **Clone** with the
+elapsed time, and **Create the project**. **Cancel clone** stops the running
+clone and clears its partial checkout. A verified checkout remains available.
+If the window closes before setup finishes, reopen **New project** to check the
+saved operation. If Station restarted during the clone, **Finish setup** starts
+another attempt of the same acquisition. While a clone from a previous window is
+still running, Station checks its progress and offers **Cancel clone**.
 
-For the Station operator, **Create** also saves the immutable Project draft and
-selected starter before sending. Reopening New Project, including after a page
-reload, checks the same server request. **Continue creation** resumes an
-unrecorded request; **Retry layout** retains the saved starter and checks for an
-already-applied layout before an explicit retry. **Check setup** only inspects.
-An unknown creation outcome stays held. An unavailable/deleted result is not
-silently replaced. **Set aside this setup** clears only the browser selection;
-it keeps Projects, checkouts and server receipts. The chosen start intent is
-retained with this browser setup, so a knowledge start still opens Sources after
-reload rather than switching to repository setup. Recovery is partitioned by
-Station/account and requires current request authority at every action.
-Other callers keep the existing creation path; this durable flow currently
-requires the operator. Unreadable browser storage prevents dispatch.
+In Project settings, **Check operation** reads the recorded result and
+**Retry acquisition** explicitly starts a new attempt of a failed operation in a
+different owned directory. **Cancel acquisition** stops the Station's tracked
+clone and removes its partial copy after the operation has settled. If a Project
+uses the folder or cleanup needs to wait, Station keeps the folder and checks
+again on startup. The acquisition remains cancelled. Startup also clears
+unclaimed checkouts from older Station versions that kept cancelled clones.
+Failed clones keep their checkout for diagnosis until the operator cancels. **Choose another source**
+clears the browser selection and keeps the working copy.
+
+For the Station operator, **Create project** saves the immutable Project draft
+before sending. **Finish setup** checks the same request if Station could not
+confirm the result. **Open project anyway** is available when the Project exists.
+**Set this aside** clears the browser selection and keeps confirmed Projects and
+checkouts. The saved start intent still determines where the Project opens.
+Recovery is partitioned by Station and account and uses current request
+authority for every action.
 
 Acquisition rechecks current operator and request authority after lock waits and
 asynchronous preparation, immediately before Git launch after credential configuration,

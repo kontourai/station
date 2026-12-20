@@ -1,0 +1,44 @@
+.workspace-search .station-dialog__body {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.workspace-search__field {
+  padding-block-end: var(--k-space-2);
+}
+
+.workspace-search__results {
+  grid-auto-rows: max-content;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.workspace-search__source {
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-2);
+  color: var(--st-text-muted);
+}
+
+.workspace-search__results,
+.workspace-search__result {
+  display: grid;
+  min-width: 0;
+}
+
+.workspace-search__result {
+  flex: 1;
+  gap: var(--k-space-1);
+  padding-block: var(--k-space-2);
+  overflow-wrap: anywhere;
+}
+
+.workspace-search__metadata {
+  color: var(--st-text-muted);
+  font-size: var(--st-meta);
+}
+
+.menu-row--active .workspace-search__metadata {
+  color: color-mix(in srgb, var(--st-text), var(--st-text-muted));
+}

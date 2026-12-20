@@ -27,6 +27,7 @@
 
 import type { AttentionProjection } from '@kontourai/station-contracts/attention';
 import type { Notification } from '@kontourai/station-contracts/notification';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
   fireEvent,
@@ -34,7 +35,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 let notifications: Notification[] = [];
@@ -62,7 +63,8 @@ vi.mock('../contexts/ProjectsContext', () => ({
   useProjects: () => ({ projects: [] }),
 }));
 
-vi.mock('@kontourai/station-sdk', () => ({
+vi.mock('@kontourai/station-sdk', async (original) => ({
+  ...(await original<typeof import('@kontourai/station-sdk')>()),
   LIVE_NOTIFICATION_STATUSES: ['pending', 'delivered'],
   useNotificationsQuery: () => ({ data: notifications, isLoading: false }),
   useAttentionQuery: () => ({ data: attention, isLoading: false }),
@@ -86,6 +88,11 @@ vi.mock('@kontourai/station-sdk', () => ({
 }));
 
 vi.mock('../contexts/ApiBaseContext', () => ({
+  useHostRequestAuthorityScope: () => ({
+    apiBase: 'http://station.test',
+    authorityKey: 'header-fixture',
+    isCurrent: () => true,
+  }),
   useApiBase: () => ({ apiBase: 'http://station.test' }),
 }));
 
@@ -133,13 +140,25 @@ function Header() {
   );
 }
 
+function renderHeader() {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  function Wrapper({ children }: { children: ReactNode }) {
+    return (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+  }
+  return render(<Header />, { wrapper: Wrapper });
+}
+
 const panel = () =>
   document.querySelector<HTMLElement>('.notification-history');
 
 /** The popover arrives across a dynamic import, so its first paint is async. */
 async function openWithPointer(bell: HTMLElement) {
   pointerClick(bell);
-  await screen.findByText('Notifications', {
+  await screen.findByText('Inbox', {
     selector: '.notification-history__title',
   });
 }
@@ -164,8 +183,8 @@ describe('#2081 — the notification bell closes its own popover', () => {
   });
 
   test('a pointer click on the bell closes the popover, it does not reopen it', async () => {
-    render(<Header />);
-    const bell = screen.getByRole('button', { name: /^Notifications/ });
+    renderHeader();
+    const bell = screen.getByRole('button', { name: /^Inbox/ });
 
     await openWithPointer(bell);
     // The press must have left focus INSIDE the popover, or the dismissal the
@@ -202,8 +221,8 @@ describe('#2081 — the notification bell closes its own popover', () => {
    * closing something that is already closed.
    */
   test('Enter on the bell opens the popover after an abandoned press', async () => {
-    render(<Header />);
-    const bell = screen.getByRole('button', { name: /^Notifications/ });
+    renderHeader();
+    const bell = screen.getByRole('button', { name: /^Inbox/ });
 
     // Press as soon as the lazy popover is in the DOM. The press can land
     // before passive effects move focus into the panel.
@@ -229,7 +248,7 @@ describe('#2081 — the notification bell closes its own popover', () => {
     // Enter on a focused button: a click with no press behind it, which jsdom
     // and the browser both report as `detail: 0`.
     fireEvent.click(bell, { detail: 0 });
-    await screen.findByText('Notifications', {
+    await screen.findByText('Inbox', {
       selector: '.notification-history__title',
     });
   });

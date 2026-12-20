@@ -1,0 +1,9 @@
+{
+  "revision": "2057b44f30b07e07481df3675ee6465920f95cb8",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"The reference-dispatch journey now cites via Cite, checks the citation chip and anchored draft across reload, and asserts the sent [quote 1] link and <station_citations> block; checked citing pages' coverage claims remain accurate.","inputs":["tests/mobile-chat-composer.spec.ts"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"The reference-dispatch journey now cites via Cite, checks the citation chip and anchored draft across reload, and asserts the sent [quote 1] link and <station_citations> block; checked citing pages' coverage claims remain accurate.","inputs":["tests/mobile-chat-composer.spec.ts"]}
+  ]
+}

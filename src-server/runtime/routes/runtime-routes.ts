@@ -17,6 +17,7 @@ import type {
   RecordedMcpAppPreview,
 } from '@kontourai/station-contracts/board';
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
+import { normalizeGitOrigin } from '@kontourai/station-contracts/git-remote-identity';
 import {
   HTML_REPLY_CHOICES_PREVIEW_ID,
   type HtmlReplyReference,
@@ -1124,6 +1125,7 @@ import type { ProjectService } from '../../services/projects/project-service.js'
 import { resolveProjectWorkspacePath } from '../../services/projects/project-workspace-path.js';
 import { createProjectWorktreeSizer } from '../../services/projects/project-worktree-sizes.js';
 import type { ProposedChangeService } from '../../services/projects/proposed-change-service.js';
+import type { RepositoryAcquisitionService } from '../../services/projects/repository-acquisition-service.js';
 import { orchestrationSessionWorkspaceDirectory } from '../../services/projects/session-workspace-directory.js';
 import { createSharedTaskPresence } from '../../services/projects/shared-task-presence.js';
 import { createTaskBasisAppReadModule } from '../../services/projects/task-basis-app-read-module.js';
@@ -1362,6 +1364,7 @@ import {
 } from '../mcp/station-control-caller.js';
 import { createStationControlDispatchScope } from '../mcp/station-control-dispatch-scope.js';
 import {
+  createStationEngineAvailabilityDiagnosisReader,
   createStationEngineAvailabilityReader,
   resolveBedrockConnectionAuth,
 } from '../plugins/runtime-provider-resolution.js';
@@ -1636,6 +1639,7 @@ export interface ConfigureRuntimeRoutesContext {
   providerService: ProviderService;
   proposedChangeService: ProposedChangeService;
   projectService: ProjectService;
+  repositoryAcquisitions?: RepositoryAcquisitionService;
   agentService: AgentService;
   connectionService: ConnectionService;
   sshEnvironmentService: SshEnvironmentService;
@@ -2162,15 +2166,6 @@ export function configureRuntimeRoutes(
     undefined,
     securityAuditLog,
   );
-  // #5064/#5072: the Project Overview's groups, its reopen, the merge-queue
-  // read behind "Landing" and per-Project notification settings. One
-  // binding; every consumer selects it at its own branch.
-  const projectOverviewPreview = context.featurePreviews.bind({
-    id: 'project-overview',
-    label: 'Project Overview',
-    description:
-      'Group a Project’s Tasks by what they need next, and choose per Project when Station notifies you. Checks each open pull request’s merge queue on GitHub.',
-  });
   const automationNewItemsPreview = bindGitHubNewItemsPreview(
     context.featurePreviews,
     isHostedTenantExecutionRequired(),
@@ -2773,7 +2768,7 @@ export function configureRuntimeRoutes(
       const device = credential
         ? context.environmentSecurityService.identifyDevice(credential)
         : undefined;
-      const binding = device && device.principalBinding;
+      const binding = device?.principalBinding;
       if (
         device?.credentialKind === 'personal-token' ||
         !binding ||
@@ -6406,9 +6401,12 @@ export function configureRuntimeRoutes(
       }),
     );
   }
+  context.app.use('/api/search', primeRoomRequestPrincipal);
+  context.app.use('/api/search/*', primeRoomRequestPrincipal);
   context.app.route(
     '/api/search',
     createSearchRoutes(context.runtimeSearch, {
+      listProjects: () => context.projectService.listProjects(),
       linkedPullRequests: () => {
         const feedback = pullRequestFeedback;
         const history = context.orchestrationEventStore;
@@ -6421,7 +6419,27 @@ export function configureRuntimeRoutes(
       },
       readAuthorityForRequest: conversationReadAuthorityForRequest,
       isRequestPrincipalCurrent,
-      projects: context.projectService,
+      usesOperatorProjectRules: async (request) =>
+        !(await memberCallerForRequest(request)),
+      async readableProjects(request) {
+        try {
+          const admissions = await readableProjectAdmissions(request);
+          const projects = context.projectService.listProjects();
+          if (!admissions) return projects;
+          const admittedSlugs = new Map(
+            admissions.map(({ scope }) => [
+              scope.localProjectId,
+              scope.localProjectSlug,
+            ]),
+          );
+          return projects.filter(
+            ({ id, slug }) => admittedSlugs.get(id) === slug,
+          );
+        } catch (error) {
+          if (error instanceof ProjectMembershipRefusal) return [];
+          throw error;
+        }
+      },
       ...(automationChatHold ? { automationChatHold } : {}),
     }),
   );
@@ -7033,13 +7051,21 @@ export function configureRuntimeRoutes(
     '/api/tasks',
     createTaskRoutes(context.taskGraphService, {
       automationChatHold,
-      // #5064: reopening on the Project Overview is part of its preview.
-      overviewPreview: projectOverviewPreview,
       // Read per request: pull request feedback is composed after these
       // routes are mounted.
       pullRequestWatch: () => pullRequestFeedback?.watch,
       pullRequestProviders: () =>
         listProviders('pullRequest').map((entry) => entry.provider),
+      mergeQueueRepository: (slug) => {
+        try {
+          const remote = normalizeGitOrigin(
+            context.projectService.getProject(slug).repositoryDisplay,
+          );
+          return remote.startsWith('github.com/') ? remote : undefined;
+        } catch {
+          return undefined;
+        }
+      },
       pullRequestFeedbackFor: (...a) => pullRequestFeedback?.factFor(...a),
       linkedPullRequestSnapshotsEnabled: () =>
         pullRequestFeedback?.linkedSnapshotsEnabled() ?? false,
@@ -10504,7 +10530,8 @@ export function configureRuntimeRoutes(
     getAgentConfigurationRevision: context.getAgentConfigurationRevision,
     logger: context.logger,
     // Home's recommendation and the Agents list read this reason.
-    resolveAvailability: createStationEngineAvailabilityReader(context),
+    resolveAvailability:
+      createStationEngineAvailabilityDiagnosisReader(context),
     // §3.3 orphan visibility (station#1004, unification slice 7): known
     // project slugs, used to mark a persisted agent's `project` as an
     // orphan finding when it names a project that no longer exists.
@@ -11845,6 +11872,12 @@ export function configureRuntimeRoutes(
       throw new ProjectMembershipRefusal('forbidden');
     return projectMembershipAuthority(request);
   };
+  const readableProjectAdmissions = async (request: Request) => {
+    const authority = await authenticatedProjectMember(request);
+    return authority
+      ? context.projectMembership!.readableProjectAdmissions(authority)
+      : undefined;
+  };
   // #5065: Project memory, the owner's until multiplayer Projects decide
   // its audience. Every leaf requires the Station operator.
   if (context.projectCoordination) {
@@ -12924,16 +12957,15 @@ export function configureRuntimeRoutes(
   // #3276: `GET /api/projects` and `/api/boot`'s `projects` section answer
   // from one catalogue decision (`createProjectCatalogueReader`).
   const projectCatalogueDeps = {
+    projectSharingEnabled: (slug) =>
+      context.projectMembership?.isSharedForCatalogue(slug) === true,
     memberProjectAdmissions: async (c) => {
       roomRequestPrincipals.set(
         c.req.raw,
         resolveOrchestrationRequestPrincipal(c),
       );
-      const authority = await authenticatedProjectMember(c.req.raw);
-      if (!authority) return undefined;
-      return (
-        await context.projectMembership!.readableProjectAdmissions(authority)
-      ).map(({ scope, member }) => ({
+      const admissions = await readableProjectAdmissions(c.req.raw);
+      return admissions?.map(({ scope, member }) => ({
         scope,
         actions: member.actions.filter((action) => action === 'view'),
       }));
@@ -13324,6 +13356,7 @@ export function configureRuntimeRoutes(
       context.storageAdapter,
       context.configLoader.getProjectHomeDir(),
       {
+        repositoryAcquisitions: context.repositoryAcquisitions,
         checkoutFreshness: {
           preview: checkoutFreshnessPreview,
           read: async (project) =>
@@ -13596,16 +13629,10 @@ export function configureRuntimeRoutes(
   // station#2037: persistent exact-tool grants share the runtime's STATION_HOME
   // with the resolver already wired by slice 3. The narrower route-family
   // scope below makes this an operator-management surface, never an agent tool.
-  // #5064: the Overview's "Landing" asks GitHub about the merge queue only
-  // while the `project-overview` Feature Preview is on.
   registerPullRequestProvider(
     new GitHubPullRequestProvider(undefined, undefined, {
       readMergeQueue: () =>
-        (pullRequestFeedback?.linkedSnapshotsEnabled() ?? false) ||
-        projectOverviewPreview.select({
-          enabled: () => true,
-          disabled: () => false,
-        }),
+        pullRequestFeedback?.linkedSnapshotsEnabled() ?? false,
     }),
   );
   registerPullRequestProvider(new GitLabPullRequestProvider());
@@ -14603,8 +14630,7 @@ export function configureRuntimeRoutes(
           ? context.projectService.getProject(projectRef.slug)
           : undefined;
         if (
-          !access ||
-          access.kind !== 'granted' ||
+          access?.kind !== 'granted' ||
           !task ||
           !project ||
           project.slug !== request.target.projectSlug ||
@@ -15446,8 +15472,7 @@ export function configureRuntimeRoutes(
       const authority = knowledgeReadAuthorities.get(request);
       const ownerId = root.readPolicy?.ownerId;
       if (
-        !authority ||
-        authority.mode !== 'personal' ||
+        authority?.mode !== 'personal' ||
         !ownerId ||
         !isRuntimeRequestPrincipalCurrent(
           request,
@@ -15526,8 +15551,7 @@ export function configureRuntimeRoutes(
       authority: (request, action) => {
         const scope = currentRequestReadAuthority();
         if (
-          !scope ||
-          scope.mode !== 'personal' ||
+          scope?.mode !== 'personal' ||
           !scope.userId ||
           !isRuntimeRequestPrincipalCurrent(
             request,
@@ -16625,7 +16649,6 @@ export function configureRuntimeRoutes(
     coordinatorWakes: () => coordinatorPlacement,
     focus: focusPresence,
     inAppLiveness: clientStreamPresence.inAppLiveness,
-    projectOverviewPreview,
     automationNewItemsPreview,
     ...(scheduledConversationRuns
       ? { conversationRuns: scheduledConversationRuns }

@@ -5,6 +5,10 @@ import {
   EXECUTION_ENGINE_CHANGED_CODE,
 } from '@kontourai/station-contracts/execution-target';
 import {
+  MODEL_PROVIDER_AMBIGUOUS_CODE,
+  MODEL_PROVIDER_AMBIGUOUS_SUMMARY,
+} from '@kontourai/station-contracts/model-provider-ambiguous';
+import {
   APPROVAL_FULL_ACCESS_NOT_GRANTED_CODE,
   CONVERSATION_PREDECESSOR_ENGINE_LIVE_CODE,
   SESSION_CONFIGURATION_REPLACED_CODE,
@@ -20,7 +24,6 @@ import {
   ENGINE_SESSION_BINDING_DEAD_CODE,
   ENGINE_SIGN_IN_REQUIRED_CODE,
   ENGINE_TURN_FAILED_CODE,
-  isEngineMemoryExhaustedFailure,
   MODEL_NOT_ADVERTISED_CODE,
   MUSE_TURN_IDLE_TIMEOUT_CODE,
   MUSE_TURN_TOTAL_TIMEOUT_CODE,
@@ -218,7 +221,7 @@ const NOT_LAUNCHABLE_PATTERN = /not (currently )?launchable/i;
  * `STATION_AGENT_CLASSIFIED_REASON`). The event IS marked `retriable: true`,
  * which is what lets the hint below promise a retry honestly.
  */
-const STATION_AGENT_TURN_FAILED_CODE = 'station_agent_turn_failed';
+export const STATION_AGENT_TURN_FAILED_CODE = 'station_agent_turn_failed';
 
 /**
  * The only non-generic messages the adapter publishes under that code: a
@@ -350,32 +353,6 @@ const CONTINUATION_WORKSPACE_CODES: ReadonlySet<string> = new Set(
  */
 /** `SessionStartIndeterminateError`'s code (src-server session-turn-boundary). */
 export { SESSION_START_INDETERMINATE_CODE };
-
-/** The budget sentence a Codex memory kill was stored with before #4257. */
-const LEGACY_MEMORY_BUDGET = / Its workload budget was (\d+) MiB\./;
-
-/**
- * A stored failure in today's vocabulary (#4266). A memory kill recorded
- * before #4257 carries the generic orphaned-turn code and a sentence
- * addressed to the agent; it reads as an `ENGINE_MEMORY_EXHAUSTED_CODE`
- * failure in Station's own words, so it gets the same card and Continue.
- * Every other failure is returned unchanged.
- */
-export function currentChatError(input: { code?: string; message: string }): {
-  code?: string;
-  message: string;
-} {
-  if (
-    input.code === ENGINE_MEMORY_EXHAUSTED_CODE ||
-    !isEngineMemoryExhaustedFailure(input)
-  )
-    return input;
-  const budget = LEGACY_MEMORY_BUDGET.exec(input.message)?.[1];
-  return {
-    code: ENGINE_MEMORY_EXHAUSTED_CODE,
-    message: `Codex ran out of memory and was stopped, along with the commands it was running.${budget ? ` Its workload budget was ${budget} MiB.` : ''}`,
-  };
-}
 
 const SESSION_START_INDETERMINATE_SUFFIX =
   /\s*Provider session creation may have completed\. Inspect the session before retrying\.\s*$/;
@@ -746,6 +723,15 @@ export function translateChatError(
       retryable: false,
     };
 
+  if (code === MODEL_PROVIDER_AMBIGUOUS_CODE) {
+    return {
+      title: 'Station can’t choose a provider',
+      body: MODEL_PROVIDER_AMBIGUOUS_SUMMARY,
+      retryable: false,
+      disclosureRaw: true,
+    };
+  }
+
   if (code === ENGINE_SIGN_IN_REQUIRED_CODE) {
     return {
       title: 'Sign in to this engine',
@@ -928,47 +914,6 @@ export function translateChatError(
 export function projectedRuntimeErrorRaw(text: string): string {
   const match = /^⚠️ ([\s\S]*?)( \(repeated \d+×\))?$/.exec(text);
   return match?.[1] ?? text;
-}
-
-/**
- * #765 A1: translation for a runtime-error part rehydrated from the durable
- * event projection. Returns the same translated markdown the live path shows,
- * or `null` when the code is not one this table maps.
- */
-export function translateProjectedRuntimeError(
-  text: string,
-  code: string,
-  callerAccess?: { continue?: boolean; startChat?: boolean },
-): string | null {
-  // #4266: a memory kill the dock no longer offers Continue for (a later
-  // turn moved on) reads in today's words, stored before #4257 or not, and
-  // without the hint that points at a Continue it does not show.
-  const current = currentChatError({
-    code,
-    message: projectedRuntimeErrorRaw(text),
-  });
-  if (current.code === ENGINE_MEMORY_EXHAUSTED_CODE) {
-    const card = { ...translateChatError(current), hint: undefined };
-    const repeat = /( \(repeated \d+×\))$/.exec(text)?.[1]?.trim();
-    const display = formatChatErrorDisplay(card);
-    return repeat ? `${display}\n${repeat}` : display;
-  }
-  if (
-    code !== ENGINE_SESSION_BINDING_DEAD_CODE &&
-    code !== ENGINE_TURN_FAILED_CODE &&
-    code !== ENGINE_SIGN_IN_REQUIRED_CODE &&
-    code !== MCP_SIGN_IN_REQUIRED_CODE &&
-    code !== STATION_AGENT_TURN_FAILED_CODE
-  )
-    return null;
-  const raw = projectedRuntimeErrorRaw(text);
-  const match = /^⚠️ ([\s\S]*?)( \(repeated \d+×\))?$/.exec(text);
-  const repeatSuffix = match?.[2] ?? '';
-  const display = formatChatErrorDisplay(
-    translateChatError({ message: raw, code }),
-    callerAccess,
-  );
-  return repeatSuffix ? `${display}\n${repeatSuffix.trim()}` : display;
 }
 
 /** The memory-kill card once Station has continued on its own. */

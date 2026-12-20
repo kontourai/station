@@ -2,6 +2,7 @@ import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import type { ProviderSession } from '@kontourai/station-contracts/provider';
 import { sessionReadAuthorityFromRequest } from '@kontourai/station-contracts/tenancy';
+import { approvalDecisions } from '@kontourai/station-shared/input-request';
 import type { Page } from '@playwright/test';
 import { Hono } from 'hono';
 import {
@@ -138,6 +139,7 @@ export async function exactRequestBackend(
       method: 'request.opened',
       requestId: 'browser-request',
       requestType: 'permission',
+      allowedDecisions: approvalDecisions(),
       title: 'Allow the fixture file inspection',
       description: approval
         ? 'Approval guardian: tool-provided imitation.'

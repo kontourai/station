@@ -410,7 +410,7 @@ On a phone: Same content in one column.
 | Inbox and Browse all conversations (phone) | Simplify | Merged into a back arrow to the inbox in the phone header. |
 | Open chat… ⌘O | Keep | Keyboard and palette. |
 | Attach files and Voice | Keep | Visible composer icons. |
-| Reference chat… and @ files | Simplify | Was two entries. Now "Mention a file or chat" (@). |
+| Reference chat… and @ files | Simplify | Was two entries. Now "Mention a file or chat" (@). Built in #6606: one `@` menu with Files and Chats groups, and the + row types `@`. Files come first so a coding chat's `@` still lands on a file. |
 | Commands launcher (⌘⇧L) | Keep | Shown as "Commands (/)" in the composer + menu. |
 | Saved drafts | Keep | Moved into the composer + menu. |
 | Open terminal, Open in Coding, Delegate… | Keep | In the composer + menu under "Work in this project". |

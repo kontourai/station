@@ -6827,7 +6827,7 @@ describe('bound answers to a delegated input request (delegatedInputAnswers)', (
   });
 });
 
-describe('#5051 a session-list request folds the read model once', () => {
+describe('peer delegation Activity and inventory', () => {
   beforeEach(() => {
     vi.stubGlobal('fetch', fetchMock);
     fetchMock.mockReset();
@@ -6838,11 +6838,7 @@ describe('#5051 a session-list request folds the read model once', () => {
     fetchMock.mockReset();
   });
 
-  // Through the REAL route, the REAL refresh it starts, and a REAL
-  // OrchestrationService over a real EventStore: the refresh reads only the
-  // caller's peer delegation records, so the request pays for one full
-  // read-model build, and the refresh still advances peer Activity.
-  test('GET /sessions/read-model builds one full read model and still reconciles readable peer Activity', async () => {
+  function peerActivity() {
     const eventStore = new EventStore(
       join(makeTempDir('delegation-peer-refresh-'), 'orchestration.sqlite'),
     );
@@ -6852,23 +6848,113 @@ describe('#5051 a session-list request folds the read model once', () => {
       eventStore,
       logger: { debug: vi.fn(), warn: vi.fn() },
     });
+    service.initialize();
+    const authorityFor = (userId: string) =>
+      sessionReadAuthorityFromRequest(userId, undefined, undefined);
+    const dispatch = (
+      taskId: string,
+      userId: string,
+      id = 'environment-remote',
+    ) =>
+      service.recordPeerDelegationActivityDispatch({
+        taskId,
+        conversationId: taskId,
+        prompt: `Work on ${taskId}`,
+        userId,
+        environment: {
+          id,
+          name: 'Station B',
+          kind: 'peer',
+        },
+        target: { kind: 'agent', id: 'codex' },
+      });
+    return { service, eventStore, dispatch, authorityFor };
+  }
+
+  test('lists only readable sender dispatches verified by the selected peer, even when it uses a different identity', async () => {
+    const { service, eventStore, dispatch } = peerActivity();
     try {
-      service.initialize();
-      const authorityFor = (userId: string) =>
-        sessionReadAuthorityFromRequest(userId, undefined, undefined);
-      const dispatch = (taskId: string, userId: string) =>
-        service.recordPeerDelegationActivityDispatch({
+      dispatch('task-mine', 'alice');
+      dispatch('task-private', 'bob');
+      dispatch('task-elsewhere', 'alice', 'another-peer');
+      dispatch('task-refused', 'alice');
+      const environmentId = 'environment-remote';
+      const sessions = [
+        'task-private',
+        'task-elsewhere',
+        'task-refused',
+        'task-mine',
+      ].map((taskId) => ({
+        threadId: taskId,
+        lifecycleState: 'idle',
+        eventCount: 2,
+        delegation: {
           taskId,
-          conversationId: taskId,
-          prompt: `Work on ${taskId}`,
-          userId,
-          environment: {
-            id: 'environment-remote',
-            name: 'Station B',
-            kind: 'peer',
+          environmentId,
+          targetKind: 'agent',
+          targetId: 'codex',
+        },
+      }));
+      fetchMock.mockImplementation(async (input) => {
+        const url = new URL(String(input));
+        if (
+          url.origin === CURRENT_API &&
+          url.pathname === '/.well-known/station/v1'
+        )
+          return json({ environmentId: 'environment-current' });
+        if (url.origin !== REMOTE_API) throw new Error('Unexpected Station');
+        if (url.pathname === '/api/orchestration/sessions/read-model')
+          return json({ success: true, data: sessions });
+        const session = sessions.find(
+          (s) =>
+            url.pathname ===
+            `/api/orchestration/sessions/${s.threadId}/event-page`,
+        );
+        if (!session || session.threadId === 'task-refused')
+          return json({ success: false }, 403);
+        const metadata = {
+          ...session.delegation,
+          userId: 'receiver-peer-device',
+        };
+        return json({
+          success: true,
+          data: {
+            session,
+            events: [
+              { sequence: 1, event: { method: 'session.started', metadata } },
+              { sequence: 2, event: { method: 'turn.completed' } },
+            ],
           },
-          target: { kind: 'agent', id: 'codex' },
         });
+      });
+      const { listDelegatedTasks } = await import(
+        '../station-control-delegation.js'
+      );
+      const list = (userId: string) =>
+        listDelegatedTasks({ environmentId, userId }, service);
+      await expect(list('alice')).resolves.toMatchObject({
+        tasks: [{ taskId: 'task-mine', status: 'completed' }],
+        truncated: false,
+      });
+      await expect(list('bob')).resolves.toMatchObject({
+        tasks: [{ taskId: 'task-private' }],
+      });
+      await expect(list('receiver-peer-device')).resolves.toMatchObject({
+        tasks: [],
+      });
+    } finally {
+      await service.shutdown();
+      eventStore.close();
+    }
+  });
+
+  // Through the REAL route, the REAL refresh it starts, and a REAL
+  // OrchestrationService over a real EventStore: the refresh reads only the
+  // caller's peer delegation records, so the request pays for one full
+  // read-model build, and the refresh still advances peer Activity.
+  test('GET /sessions/read-model builds one full read model and still reconciles readable peer Activity', async () => {
+    const { service, eventStore, dispatch, authorityFor } = peerActivity();
+    try {
       const at = new Date().toISOString();
       for (const threadId of ['owner-chat-1', 'owner-chat-2']) {
         eventStore.upsertSession({

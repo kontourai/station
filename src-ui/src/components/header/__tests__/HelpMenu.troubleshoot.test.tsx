@@ -4,14 +4,14 @@
 
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, test, vi } from 'vitest';
-import { OPEN_REPORT_PROBLEM_EVENT } from '../../../lib/reportProblemEvents';
-import { OPEN_TROUBLESHOOT_EVENT } from '../../../lib/troubleshootEvents';
+import {
+  OPEN_REPORT_PROBLEM_EVENT,
+  OPEN_TROUBLESHOOT_EVENT,
+} from '../../../lib/troubleshootEvents';
 import { HelpMenu } from '../HelpMenu';
 
 describe('HelpMenu — Something wrong? group (#4470)', () => {
   test('groups Troubleshoot with an agent beside Report a problem and dispatches the troubleshoot event', () => {
-    // HelpMenu inlines the event literal (entry-chunk reasoning at the call
-    // site); listening on the CONSTANT keeps the two from drifting.
     const troubleshoot = vi.fn();
     const report = vi.fn();
     window.addEventListener(OPEN_TROUBLESHOOT_EVENT, troubleshoot);

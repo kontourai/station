@@ -8,6 +8,8 @@ import {
   projectCreationRecoveryIdentity,
 } from './project-onboarding-recovery';
 
+export { projectCreationRecoveryIdentity };
+
 /**
  * #5071: Continue a chat in a Project. Everything here is a draft the person
  * reviews: a new Project opens the New project form prefilled, and an
@@ -228,19 +230,6 @@ export function readProjectContinuation(
     now,
     storage,
   );
-}
-
-export function clearProjectContinuation(
-  scope: ProjectRecoveryScope,
-  projectId: string,
-): void {
-  try {
-    globalThis.sessionStorage.removeItem(
-      continuationKey(scope, 'project', projectId),
-    );
-  } catch {
-    /* Nothing to clear. */
-  }
 }
 
 /** The parts of a dock chat this reads. */

@@ -74,3 +74,10 @@
   z-index: var(--layer-toolbar-menu);
   min-width: 14rem;
 }
+
+.region-chooser__state {
+  margin-inline-start: auto;
+  padding-inline-start: var(--k-space-2);
+  color: var(--st-text-muted);
+  white-space: nowrap;
+}

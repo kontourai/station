@@ -1,0 +1,7 @@
+{
+  "revision": "2057b44f30b07e07481df3675ee6465920f95cb8",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"Saved answer quotations: rewrote the composer paragraph for citations (read-back revision, 16 per draft, 4,096 chars, 32 context chars, [quote N] plus <station_citations>, no origin sent, legacy #station-quote inspection) against answer-quotes.ts, citations.ts, chat-drafts-store.ts, CitationSelectionToolbar and QuoteSourceLink; added the citation format source link. SDK reader and route claims unchanged.","inputs":["docs/reference/sdk.md"]}
+  ]
+}

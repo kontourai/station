@@ -43,8 +43,8 @@ import { hasChatMessageHash } from '../../lib/chat-message-link';
 import { deviceSettingsStore } from '../../lib/device-settings-store';
 import { scaledPx } from '../../lib/font-preferences';
 import type { ChatMessage, ChatSession } from '../../types';
-import type { SavedAnswerQuote } from '../../utils/answer-quotes';
 import { visibleChildWorkNoticeKey } from '../../utils/child-work-display';
+import type { CitationSource, SavedCitation } from '../../utils/citations';
 import { isTurnStreamLive } from '../../utils/execution';
 import { isShallowEqual } from '../../utils/isShallowEqual';
 import type { OwnerAttribution } from '../../utils/ownerAttribution';
@@ -81,6 +81,10 @@ import {
 } from './BrowserTurnActivity';
 import { ChatEmptyState } from './ChatEmptyState';
 import {
+  CitationSelectionToolbar,
+  type CiteVia,
+} from './CitationSelectionToolbar';
+import {
   CHAT_READER_RESTORE_EVENT,
   type ChatReaderRestoreRequest,
   type ChatScrollAnchor,
@@ -88,6 +92,7 @@ import {
   createResizeReanchorGate,
   restoreChatScrollAnchor,
 } from './chatScrollAnchor';
+import { useCitationReveal } from './citation-navigation';
 import {
   type ForkTurnSource,
   type MessageResendRequest,
@@ -102,7 +107,6 @@ import { IndexedTranscriptTurnRail } from './IndexedTranscriptTurnRail';
 import { MessageBubble, type MessageBubbleSession } from './MessageBubble';
 import { StandaloneTranscriptChild } from './message-bubble/MessageContent';
 import { PendingApprovalStrip } from './PendingApprovalStrip';
-import { QuoteSelectionToolbar } from './QuoteSelectionToolbar';
 import { ReasoningSection } from './ReasoningSection';
 import { ScrollToBottomButton } from './ScrollToBottomButton';
 import { SessionSummaryCard } from './SessionSummaryCard';
@@ -261,7 +265,13 @@ interface ChatMessageListProps {
   onNewChatFromMessage?: (text: string) => void;
   /** #4406: Regenerate an answer, or Edit and resend a message, in a fork. */
   onResendFromMessage?: (request: MessageResendRequest) => void;
-  onQuote?: (quote: SavedAnswerQuote) => void;
+  /** Cites selected transcript text into the reply. */
+  onCite?: (citation: SavedCitation, via: CiteVia) => void;
+  /** Which kinds of text can be cited (answers only without the Citations preview). */
+  citationSources?: readonly CitationSource[];
+  /** Offer Cite in the native selection menu and the phone pill (Citations preview). */
+  citationPhoneOffers?: boolean;
+
   /**
    * #2316: the transcript window's runtime events. Open approvals no rendered
    * row can answer are derived from them here and rendered as the
@@ -288,6 +298,7 @@ const FALLBACK_AGENT = { name: 'AI' };
 // Stable empty style object — StreamingMessage is memoized, so a fresh `{}`
 // literal here would defeat that memo on every ChatMessageList render.
 const EMPTY_STYLE: React.CSSProperties = {};
+const ANSWER_CITATIONS: readonly CitationSource[] = ['answer'];
 
 // A resize below this delta is treated as jitter (sub-pixel layout rounding,
 // font-metric noise) rather than a genuine composer-height change, so it
@@ -549,7 +560,9 @@ function ChatMessageListComponent({
   onForkFromTurn,
   onNewChatFromMessage,
   onResendFromMessage,
-  onQuote,
+  onCite,
+  citationSources = ANSWER_CITATIONS,
+  citationPhoneOffers = false,
   approvalEvents,
   approvalEventsSettled,
   approvalsHeld = false,
@@ -1060,6 +1073,12 @@ function ChatMessageListComponent({
   modelRef.current = model;
   const { landmarks: turnLandmarks, index: rowIndex } = model;
   const { byId: rowIndexById, firstAssistantRows } = rowIndex;
+  useCitationReveal({
+    container: messagesContainerRef,
+    hasMessage: (messageId) =>
+      rowIndexById.has(`${activeSession.id}:message:${messageId}`),
+    loadTurn: onLoadTurn ? loadTurnAndReveal : undefined,
+  });
   const turnForAnchor = useCallback((key: string) => {
     const { rows, index: rowIndex } = modelRef.current;
     const first = rowIndex.indexOf(key);
@@ -3326,11 +3345,12 @@ function ChatMessageListComponent({
               live={turnLive}
               includeStream={isStreaming}
             >
-              {onQuote && !activeSession.replay && (
-                <QuoteSelectionToolbar
+              {onCite && !activeSession.replay && (
+                <CitationSelectionToolbar
                   container={messagesContainerRef}
-                  messages={messages}
-                  onQuote={onQuote}
+                  sources={citationSources}
+                  phoneOffers={citationPhoneOffers}
+                  onCite={onCite}
                 />
               )}
               {/* Summaries are this Station's own derived records; a chat another

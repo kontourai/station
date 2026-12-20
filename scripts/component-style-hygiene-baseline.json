@@ -671,9 +671,6 @@
       "bespoke-action:\"queued-message__btn queued-message__btn--danger\"": 2,
       "literal-alert:p": 2
     },
-    "src-ui/src/components/chat/QuoteSelectionToolbar.tsx": {
-      "literal-alert:p": 1
-    },
     "src-ui/src/components/chat/ReplayCaptureControls.tsx": {
       "bespoke-action:\"button button--secondary\"": 4,
       "literal-alert:p": 1
@@ -692,9 +689,6 @@
       "bespoke-action:\"button button--primary\"": 1,
       "raw-select:select": 1,
       "literal-alert:p": 1
-    },
-    "src-ui/src/components/chat/SessionReferencePicker.tsx": {
-      "literal-alert:div": 1
     },
     "src-ui/src/components/chat/SessionSummaryCard.tsx": {
       "alert-with-action:div": 1,
@@ -1149,9 +1143,6 @@
     },
     "src-ui/src/components/flow/flow-events.css": {
       "legacy-token:--status-error": 2
-    },
-    "src-ui/src/components/header/LayoutSwitcher.css": {
-      "legacy-token:--space-2": 1
     },
     "src-ui/src/components/home/FoundEngines.tsx": {
       "retired-button:variant=\"link\"": 1

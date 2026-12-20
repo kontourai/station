@@ -1,0 +1,7 @@
+{
+  "revision": "5e80faa43a7ad9e4fb5be7c09f3ed3e8066c61c4",
+
+  "notes": [
+    {"path":"docs/design/notification-delivery.md","note":"The runner change only adds the media-intake SelectionCiteTest required cases. The documented behavior (temporary Gradle root, locked Tauri Android library, refusing missing classes or required cases, also running media-intake tests) is unchanged and still accurate.","inputs":["docs/design/notification-delivery.md","scripts/run-agent-activity-android-unit-tests.mjs"]}
+  ]
+}

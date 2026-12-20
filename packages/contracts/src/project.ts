@@ -131,6 +131,8 @@ export const PROJECT_BRIEF_RECORD_FIELDS = [
 ] as const;
 
 export interface ProjectConfig {
+  /** Project sharing status for a caller already authorized to read this Project. */
+  sharingEnabled?: boolean;
   personalLayouts?: 'off' | 'project-panes' | 'allowed-plugins';
   personalLayoutAllowedPlugins?: string[];
   id: string;
@@ -258,6 +260,8 @@ export interface ProjectCreationRequest {
 }
 
 export interface ProjectMetadata {
+  /** Project sharing status for a caller already authorized to read this Project. */
+  sharingEnabled?: boolean;
   /** Verified repository acquisition, when this Project has one. */
   repositorySource?: ProjectRepositorySource;
   id: string;
@@ -615,7 +619,7 @@ export interface RepositoryAcquisition {
   request: RepositoryAcquisitionRequest;
   phase: 'acquiring' | 'ready' | 'failed' | 'cancelled';
   attempt: number;
-  /** Owned directory, retained even after a failed or interrupted acquisition. */
+  /** Owned directory. Failures retain it for diagnosis until explicitly cancelled. Cancellation and interruption request cleanup. */
   checkoutPath: string;
   /** Verified starting directory within the owned checkout. */
   workingDirectory?: string;
@@ -623,6 +627,8 @@ export interface RepositoryAcquisition {
   canonicalRemote?: string;
   /** Fixed UI-safe summary; subprocess output is never returned here. */
   error?: string;
+  interrupted?: true;
+  cleanup?: 'pending';
   updatedAt: string;
 }
 

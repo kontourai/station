@@ -1,0 +1,9 @@
+{
+  "revision": "369d56cce2b9bd0440cc9524dd5b03dfd7b313cc",
+
+  "notes": [
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Reviewed the smoke assertion cited by the tool approval record. The test uses the repository's first-render budget while waiting for the saved link to select its chat. The exact conversation and pending approval assertions still exercise the same controls and canonical events.","inputs":["docs/conformance/tool-policy-delivery.md","tests/orchestration-chat-flow.spec.ts"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"Reviewed the lazy saved Coding link in the smoke specimen. The route assertions now wait within the suite's bounded first-render budget. Both branches still require the same Project, conversation and dock state before their approval checks.","inputs":["docs/testing/browser-smoke.md","tests/orchestration-chat-flow.spec.ts"]}
+  ]
+}

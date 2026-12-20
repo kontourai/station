@@ -73,6 +73,9 @@ port.on('message', async (wire: unknown) => {
               limit: request.limit,
               filters: {
                 ...(request.projectId ? { projectId: request.projectId } : {}),
+                ...(request.projectRefs
+                  ? { projectRefs: request.projectRefs }
+                  : {}),
                 ...(request.taskId ? { taskId: request.taskId } : {}),
               },
             },

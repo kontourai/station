@@ -1,0 +1,133 @@
+{
+  "revision": "629407b17b7811941a89c76d789fddda65d6787d",
+
+  "notes": [
+    {"path":"docs/glossary.md","note":"Reviewed the contract reference after documenting identity through sparse observations and receipt retirement on a completed covered Attention read.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Reviewed the contract reference after documenting identity through sparse observations and receipt retirement on a completed covered Attention read.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Reviewed the contract reference after documenting identity through sparse observations and receipt retirement on a completed covered Attention read.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed the shared peer transition for new openings, sparse reports, exact enrichment and adoption of older unminted keys. The current decision binding remains separate from retained identity.","inputs":["packages/contracts/src/attention-request-instance.ts"]},
+
+    {"path":"docs/adr/0012-decorate-session-summaries-with-read-time-answerability.md","note":"Reviewed the optional retained identity event in the delegation observation, including the distinction between an unbound opening and a record from an older Station.","inputs":["packages/contracts/src/orchestration.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the optional retained identity event in the delegation observation, including the distinction between an unbound opening and a record from an older Station.","inputs":["packages/contracts/src/orchestration.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Reviewed the optional retained identity event in the delegation observation, including the distinction between an unbound opening and a record from an older Station.","inputs":["packages/contracts/src/orchestration.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Reviewed the optional retained identity event in the delegation observation, including the distinction between an unbound opening and a record from an older Station.","inputs":["packages/contracts/src/orchestration.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed the optional retained identity event in the delegation observation, including the distinction between an unbound opening and a record from an older Station.","inputs":["packages/contracts/src/orchestration.ts"]},
+
+    {"path":"docs/adr/0012-decorate-session-summaries-with-read-time-answerability.md","note":"Reviewed the actual delegation recorder and session projection. Sparse reports preserve identity without making the missing remote binding available for an exact answer.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture.md","note":"Reviewed the actual delegation recorder and session projection. Sparse reports preserve identity without making the missing remote binding available for an exact answer.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Reviewed the actual delegation recorder and session projection. Sparse reports preserve identity without making the missing remote binding available for an exact answer.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the actual delegation recorder and session projection. Sparse reports preserve identity without making the missing remote binding available for an exact answer.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"Reviewed the actual delegation recorder and session projection. Sparse reports preserve identity without making the missing remote binding available for an exact answer.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/approval-posture-server-ordered.md","note":"Reviewed the actual delegation recorder and session projection. Sparse reports preserve identity without making the missing remote binding available for an exact answer.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Reviewed the actual delegation recorder and session projection. Sparse reports preserve identity without making the missing remote binding available for an exact answer.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Reviewed the actual delegation recorder and session projection. Sparse reports preserve identity without making the missing remote binding available for an exact answer.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Reviewed the actual delegation recorder and session projection. Sparse reports preserve identity without making the missing remote binding available for an exact answer.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/orchestration-decomposition-map.md","note":"Reviewed the actual delegation recorder and session projection. Sparse reports preserve identity without making the missing remote binding available for an exact answer.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/portable-project-identity.md","note":"Reviewed the actual delegation recorder and session projection. Sparse reports preserve identity without making the missing remote binding available for an exact answer.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Reviewed the actual delegation recorder and session projection. Sparse reports preserve identity without making the missing remote binding available for an exact answer.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed the actual delegation recorder and session projection. Sparse reports preserve identity without making the missing remote binding available for an exact answer.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Reviewed the actual delegation recorder and session projection. Sparse reports preserve identity without making the missing remote binding available for an exact answer.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Reviewed the actual delegation recorder and session projection. Sparse reports preserve identity without making the missing remote binding available for an exact answer.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Reviewed the actual delegation recorder and session projection. Sparse reports preserve identity without making the missing remote binding available for an exact answer.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Reviewed the actual delegation recorder and session projection. Sparse reports preserve identity without making the missing remote binding available for an exact answer.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Reviewed the actual delegation recorder and session projection. Sparse reports preserve identity without making the missing remote binding available for an exact answer.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the actual delegation recorder and session projection. Sparse reports preserve identity without making the missing remote binding available for an exact answer.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed the actual delegation recorder and session projection. Sparse reports preserve identity without making the missing remote binding available for an exact answer.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed the actual delegation recorder and session projection. Sparse reports preserve identity without making the missing remote binding available for an exact answer.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Reviewed the actual delegation recorder and session projection. Sparse reports preserve identity without making the missing remote binding available for an exact answer.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the actual delegation recorder and session projection. Sparse reports preserve identity without making the missing remote binding available for an exact answer.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Reviewed the actual delegation recorder and session projection. Sparse reports preserve identity without making the missing remote binding available for an exact answer.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Reviewed the actual delegation recorder and session projection. Sparse reports preserve identity without making the missing remote binding available for an exact answer.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Reviewed the actual delegation recorder and session projection. Sparse reports preserve identity without making the missing remote binding available for an exact answer.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the actual delegation recorder and session projection. Sparse reports preserve identity without making the missing remote binding available for an exact answer.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Reviewed the actual delegation recorder and session projection. Sparse reports preserve identity without making the missing remote binding available for an exact answer.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed persisted replay of the peer identity witness and existing answer-binding reads. Older stored observations still decode.","inputs":["src-server/services/orchestration/orchestration-session-state.ts"]},
+
+    {"path":"docs/guides/development.md","note":"Reviewed persisted replay of the peer identity witness and existing answer-binding reads. Older stored observations still decode.","inputs":["src-server/services/orchestration/orchestration-session-state.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Reviewed persisted replay of the peer identity witness and existing answer-binding reads. Older stored observations still decode.","inputs":["src-server/services/orchestration/orchestration-session-state.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed persisted replay of the peer identity witness and existing answer-binding reads. Older stored observations still decode.","inputs":["src-server/services/orchestration/orchestration-session-state.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed persisted replay of the peer identity witness and existing answer-binding reads. Older stored observations still decode.","inputs":["src-server/services/orchestration/orchestration-session-state.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed persisted replay of the peer identity witness and existing answer-binding reads. Older stored observations still decode.","inputs":["src-server/services/orchestration/orchestration-session-state.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Reviewed persisted replay of the peer identity witness and existing answer-binding reads. Older stored observations still decode.","inputs":["src-server/services/orchestration/orchestration-session-state.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Reviewed persisted replay of the peer identity witness and existing answer-binding reads. Older stored observations still decode.","inputs":["src-server/services/orchestration/orchestration-session-state.ts"]},
+
+    {"path":"docs/adr/0011-enforce-the-trusted-producer-pin-station-side.md","note":"Reviewed the Flow exception boundary and normal Flow routes. A repeat for an already resolved gate is refused before the existing native Flow exception mutation. The original acceptance and reevaluation path still pass at the route.","inputs":["src-server/services/flow/flow-run-service.ts"]},
+
+    {"path":"docs/architecture.md","note":"Reviewed the Flow exception boundary and normal Flow routes. A repeat for an already resolved gate is refused before the existing native Flow exception mutation. The original acceptance and reevaluation path still pass at the route.","inputs":["src-server/services/flow/flow-run-service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the Flow exception boundary and normal Flow routes. A repeat for an already resolved gate is refused before the existing native Flow exception mutation. The original acceptance and reevaluation path still pass at the route.","inputs":["src-server/services/flow/flow-run-service.ts"]},
+
+    {"path":"docs/contexts/evidence-governance/CONTEXT.md","note":"Reviewed the Flow exception boundary and normal Flow routes. A repeat for an already resolved gate is refused before the existing native Flow exception mutation. The original acceptance and reevaluation path still pass at the route.","inputs":["src-server/services/flow/flow-run-service.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Reviewed the Flow exception boundary and normal Flow routes. A repeat for an already resolved gate is refused before the existing native Flow exception mutation. The original acceptance and reevaluation path still pass at the route.","inputs":["src-server/services/flow/flow-run-service.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Reviewed the Flow exception boundary and normal Flow routes. A repeat for an already resolved gate is refused before the existing native Flow exception mutation. The original acceptance and reevaluation path still pass at the route.","inputs":["src-server/services/flow/flow-run-service.ts"]},
+
+    {"path":"docs/adr/0011-enforce-the-trusted-producer-pin-station-side.md","note":"Reviewed the real Flow route regression as evidence for settled refusals before and after gate reevaluation. The fixture exhausts its budget using new evidence on each visit.","inputs":["src-server/services/flow/__tests__/flow-run-service.test.ts"]},
+
+    {"path":"docs/contexts/evidence-governance/CONTEXT.md","note":"Reviewed the existing exception endpoint and its 409 for settled decisions. The Flow service owns the check and the route maps its result.","inputs":["src-server/routes/evidence/flow-runs.ts"]},
+
+    {"path":"docs/design/survey-flow-review.md","note":"Reviewed the existing exception endpoint and its 409 for settled decisions. The Flow service owns the check and the route maps its result.","inputs":["src-server/routes/evidence/flow-runs.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the existing exception endpoint and its 409 for settled decisions. The Flow service owns the check and the route maps its result.","inputs":["src-server/routes/evidence/flow-runs.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Reviewed the existing exception endpoint and its 409 for settled decisions. The Flow service owns the check and the route maps its result.","inputs":["src-server/routes/evidence/flow-runs.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed Attention-owned link selection, focus and the Snoozed receipt. An Updates failure can coexist with the focused request and Wake now.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Reviewed Attention-owned link selection, focus and the Snoozed receipt. An Updates failure can coexist with the focused request and Wake now.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Reviewed Attention-owned link selection, focus and the Snoozed receipt. An Updates failure can coexist with the focused request and Wake now.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Reviewed Attention-owned link selection, focus and the Snoozed receipt. An Updates failure can coexist with the focused request and Wake now.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed Attention-owned link selection, focus and the Snoozed receipt. An Updates failure can coexist with the focused request and Wake now.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Reviewed the shared decision-receipt treatment used by both request cards and Snoozed. It retains the request's existing navigation path.","inputs":["src-ui/src/components/attention/AttentionCard.tsx"]},
+
+    {"path":"docs/reference/session-api.md","note":"Reviewed the shared decision-receipt treatment used by both request cards and Snoozed. It retains the request's existing navigation path.","inputs":["src-ui/src/components/attention/AttentionCard.tsx"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Reviewed the bell's separate request and Updates loading states. The whole-inbox empty message appears only after both reads succeed; readable request cards remain above the Updates placeholders.","inputs":["src-ui/src/components/notifications/NotificationHistory.tsx"]}
+  ]
+}

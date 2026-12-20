@@ -1,0 +1,7 @@
+{
+  "revision": "2057b44f30b07e07481df3675ee6465920f95cb8",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"composer-mentions adds the @[q:label|id] citation anchor (❝ glyph, insert at caret, removal with its space); file, chat and pull request token claims in citing pages remain accurate.","inputs":["src-ui/src/components/chat/composer-mentions.ts"]}
+  ]
+}

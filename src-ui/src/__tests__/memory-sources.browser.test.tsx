@@ -44,7 +44,9 @@ test('source results and Standing Agent notes fit narrow panes with keyboard and
   `);
   try {
     await page.addStyleTag({
-      content: resolveCssImports(resolve('src-ui/src/index.css')),
+      content: ['../index.css', '../components/control-surfaces.css']
+        .map((path) => resolveCssImports(resolve(import.meta.dirname, path)))
+        .join('\n'),
     });
     const rootId = 'root:project-atlas';
     await page.route('**/api/knowledge/capabilities', (route) =>

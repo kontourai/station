@@ -734,7 +734,13 @@ function ToolCallDetails({
       {result !== undefined && (
         <div className="tool-call__section">
           <strong>Response:</strong>
-          <pre className="tool-call__code tool-call__code--scrollable">
+          <pre
+            className="tool-call__code tool-call__code--scrollable"
+            // Citable as the tool's output; the message it belongs to is
+            // the enclosing bubble's citation scope.
+            data-citation-source={id ? 'tool' : undefined}
+            data-citation-tool-call={id || undefined}
+          >
             {fullResult ?? boundedResult.head}
             {!showFullResult && boundedResult.truncated && (
               <>

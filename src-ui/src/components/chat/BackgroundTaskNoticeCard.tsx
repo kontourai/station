@@ -87,7 +87,10 @@ export function BackgroundTaskNoticeCard({
         >
           <span className="task-notice__glyph" aria-hidden="true">
             {status.glyph !== '?' ? (
-              <LiveStatusGlyph kind={status.glyph} animate={false} />
+              <LiveStatusGlyph
+                kind={status.glyph}
+                animate={status.glyph === 'working'}
+              />
             ) : (
               status.glyph
             )}

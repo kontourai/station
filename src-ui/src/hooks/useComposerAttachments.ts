@@ -265,11 +265,15 @@ export function useComposerAttachments(options: {
       void (async () => {
         try {
           // The SDK and queue are requested only by attachment interaction.
-          const [{ stageComposerAttachments }, { xhrAttachmentStageUpload }] =
-            await Promise.all([
-              import('../lib/attachment-staging-queue'),
-              import('@kontourai/station-sdk/client'),
-            ]);
+          const [
+            { stageComposerAttachments },
+            { xhrAttachmentStageUpload },
+            { pinnedOrWebviewUpload },
+          ] = await Promise.all([
+            import('../lib/attachment-staging-queue'),
+            import('@kontourai/station-sdk/client'),
+            import('../platform/native/pinnedUpload'),
+          ]);
           await stageComposerAttachments(
             options.apiBase,
             [task.file],
@@ -277,7 +281,9 @@ export function useComposerAttachments(options: {
             (value) => {
               if (task.requestScope?.isCurrent?.() !== false) update(value);
             },
-            xhrAttachmentStageUpload,
+            // A desktop Station on the pinned local listener uploads through
+            // the native shell; every other Station uploads here (#6019).
+            pinnedOrWebviewUpload(xhrAttachmentStageUpload),
             task.requestScope,
           );
         } catch (failure) {

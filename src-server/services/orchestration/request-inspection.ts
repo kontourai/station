@@ -1,15 +1,23 @@
 import {
+  ATTENTION_DECISION_BODY_MAX_CHARS,
   ATTENTION_REQUEST_ID_MAX_CHARS,
   type AttentionRequestInspection,
   type AttentionRequestReference,
 } from '@kontourai/station-contracts/attention';
 import { approvalChoicesOutsideOwnerChat } from '@kontourai/station-contracts/input-request';
-import { isRuntimeEventContentRef } from '@kontourai/station-contracts/runtime-event-content';
-import type { RequestOpenedEvent } from '@kontourai/station-contracts/runtime-events';
 import {
-  inputRequestFromRequestEvent,
+  hasRuntimeEventContentRefs,
+  isRuntimeEventContentRef,
+  requestBoundCallIds,
+} from '@kontourai/station-contracts/runtime-event-content';
+import type { RequestOpenedEvent } from '@kontourai/station-contracts/runtime-events';
+import { displayMultilineText } from '@kontourai/station-shared/display-text';
+import {
   inputRequestUrlFromRequestEvent,
+  isCardAnsweredRequestEvent,
 } from '@kontourai/station-shared/input-request';
+import { redactSecrets } from '@kontourai/station-shared/redaction';
+import { toolRequestFromPayload } from '@kontourai/station-shared/tool-request-preview';
 import { approvalContentBinding } from './event-content-spill.js';
 import type { EventStore } from './event-store.js';
 import { presentOpenRequest } from './request-presentation.js';
@@ -61,6 +69,74 @@ type InspectedRequestFact =
       'answerability' | 'canRespond'
     >
   | Exclude<AttentionRequestInspection, { state: 'open' }>;
+
+/** Only structured, complete call arguments can support a decision in a row. */
+function inlineDecisionBody(
+  event: RequestOpenedEvent,
+  store?: Pick<EventStore, 'boundToolStartedEvents'>,
+): string | undefined {
+  const payload = event.payload;
+  if (
+    !payload ||
+    event.spilledContent ||
+    hasRuntimeEventContentRefs(payload) ||
+    payload.inputRequest !== undefined ||
+    payload.mcpElicitation !== undefined ||
+    payload.questionnaire !== undefined ||
+    payload.networkApprovalContext != null ||
+    payload.grantRoot != null
+  )
+    return undefined;
+
+  const boundIds = requestBoundCallIds(event);
+  if (boundIds.length > 1) return undefined;
+  if (boundIds.length) {
+    try {
+      const bound = store?.boundToolStartedEvents(event.threadId, boundIds);
+      if (
+        !bound?.length ||
+        bound.some(
+          (tool) => tool.spilledContent || hasRuntimeEventContentRefs(tool),
+        )
+      )
+        return undefined;
+    } catch {
+      return undefined;
+    }
+  }
+  const { toolName, toolInput } = toolRequestFromPayload(payload);
+  let body: string | undefined;
+  if (
+    event.provider === 'codex' &&
+    typeof payload.command === 'string' &&
+    (payload.kind === undefined || payload.kind === 'command') &&
+    payload.command.trim()
+  ) {
+    body =
+      typeof payload.cwd === 'string' && payload.cwd.trim()
+        ? `${payload.command}
+
+Working directory: ${payload.cwd}`
+        : payload.command;
+  } else if (toolName && toolInput && typeof toolInput === 'object') {
+    body = `${toolName}
+${JSON.stringify(toolInput, null, 2)}`;
+  }
+  if (
+    !body?.trim() ||
+    body.length > ATTENTION_DECISION_BODY_MAX_CHARS ||
+    redactSecrets(body) !== body
+  )
+    return undefined;
+  // Check that safe display changes only ASCII padding. Preserve it in the
+  // approved text, where whitespace can matter to a command or argument.
+  const withoutPadding = body
+    .split('\n')
+    .map((line) => line.replace(/^ +| +$/g, '').replace(/ +/g, ' '))
+    .filter(Boolean)
+    .join('\n');
+  return displayMultilineText(body) === withoutPadding ? body : undefined;
+}
 
 export function inspectRequestEvent(
   store:
@@ -135,6 +211,12 @@ export function inspectRequestEvent(
         Array.isArray(event.payload)))
   )
     return unavailable();
+  const decisionBody = inlineDecisionBody(
+    event,
+    store?.boundToolStartedEvents
+      ? { boundToolStartedEvents: store.boundToolStartedEvents.bind(store) }
+      : undefined,
+  );
   const withoutOwnerOnlyChoices = approvalChoicesOutsideOwnerChat(
     event.allowedDecisions,
   );
@@ -165,6 +247,7 @@ export function inspectRequestEvent(
     provider: event.provider,
     requestType: event.requestType as 'approval' | 'permission',
     ...presentOpenRequest(event),
+    ...(decisionBody ? { decisionBody } : {}),
     ...(event.guardianReason ? { guardianReason: event.guardianReason } : {}),
     openedAt: event.createdAt,
     ...(allowedDecisions
@@ -185,7 +268,7 @@ export function inspectRequestEvent(
     !allowedDecisions.some((choice) => choice.decision === 'accept')
       ? { approvalOnceUnavailable: true as const }
       : {}),
-    ...(inputRequestFromRequestEvent(event) ? { requiresAnswers: true } : {}),
+    ...(isCardAnsweredRequestEvent(event) ? { requiresAnswers: true } : {}),
   };
 }
 

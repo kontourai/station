@@ -2,6 +2,10 @@ import { useConnections } from '@kontourai/station-connect';
 import type { ToolPolicyDelivery } from '@kontourai/station-contracts/engine-capability-matrix';
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import {
+  MODEL_PROVIDER_AMBIGUOUS_CLAUSE,
+  MODEL_PROVIDER_AMBIGUOUS_CODE,
+} from '@kontourai/station-contracts/model-provider-ambiguous';
+import {
   ENGINE_MEMORY_EXHAUSTED_CODE,
   ENGINE_SIGN_IN_REQUIRED_CODE,
   isAcpFamilyEngine,
@@ -40,7 +44,6 @@ import { useAgents } from '../../contexts/AgentsContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { isTurnInFlight } from '../../contexts/active-chats-state';
 import { activeChatsStore } from '../../contexts/active-chats-store';
-import { chatDraftsStore } from '../../contexts/chat-drafts-store';
 import { conversationOpenPhase } from '../../contexts/conversation-open-policy';
 import { useMessageContextContext } from '../../contexts/MessageContextContext';
 import { useNavigationActions } from '../../contexts/NavigationContext';
@@ -73,20 +76,20 @@ import { requestTroubleshoot } from '../../lib/troubleshootEvents';
 import { isWorkspaceRefusedTurn } from '../../lib/workspaceRefusal';
 import type { ChatMessage, ChatSession, FileAttachment } from '../../types';
 import { advertisedAcpSessionModesFromConnection } from '../../utils/acpSessionMode';
-import type { SavedAnswerQuote } from '../../utils/answer-quotes';
+import { isAttachedQuote } from '../../utils/answer-quotes';
 import {
   acpApprovalFor,
   sessionApprovalOverride,
 } from '../../utils/approvalMode';
 import { ambientContextForSend } from '../../utils/chatAmbientContext';
 import {
-  currentChatError,
   formatChatErrorDisplay,
   MEMORY_EXHAUSTION_CONTINUE_TEXT,
   MEMORY_EXHAUSTION_CONTINUING_DISPLAY,
   SESSION_START_INDETERMINATE_CODE,
   translateChatError,
 } from '../../utils/chatErrorTranslation';
+import type { CitationSource, SavedCitation } from '../../utils/citations';
 import {
   elidedHistoryNoticeText,
   summarizeElidedReasons,
@@ -102,6 +105,7 @@ import {
   sessionAdapterSupportsSteering,
   sessionSteeringPlacement,
 } from '../../utils/execution';
+import { currentChatError } from '../../utils/historyChatError';
 import type {
   ModelProviderOption,
   SelectableModel,
@@ -126,6 +130,12 @@ import {
   HtmlReplyChoiceDraftContext,
   useReplyDraftTarget,
 } from '../chat/ChatInteractionContexts';
+import { CitationPill } from '../chat/CitationPill';
+import type { CiteVia } from '../chat/CitationSelectionToolbar';
+import {
+  citationEditorStore,
+  useOpenCitationEditor,
+} from '../chat/citation-editor-store';
 import { durableMentionAuthority } from '../chat/composer-mention-authority';
 import { EphemeralMessage } from '../chat/EphemeralMessage';
 import type {
@@ -159,6 +169,7 @@ import ProgressSilenceObservation from '../home/ProgressSilenceObservation';
 import { AgentIcon, agentIconEngineId } from '../icons/AgentIcon';
 import { LazyBoundary } from '../LazyBoundary';
 import { resolveNewChatAgentEnable } from '../modals/new-chat-agent-enable';
+import { ProviderAmbiguityRecovery } from '../ProviderAmbiguityRecovery';
 import { StatusChip } from '../StatusChip';
 import { SessionFailureAlert } from '../session-failure/SessionFailureAlert';
 import { ErrorState, SkeletonList } from '../state';
@@ -270,6 +281,14 @@ const loadConversationTimeline = () =>
   import('../chat/ConversationTimeline').then(({ ConversationTimeline }) => ({
     default: ConversationTimeline,
   }));
+
+const CITATIONS_PREVIEW = 'citations';
+const ANSWER_CITATION_SOURCES: readonly CitationSource[] = ['answer'];
+const ALL_CITATION_SOURCES: readonly CitationSource[] = [
+  'answer',
+  'message',
+  'tool',
+];
 
 const loadSourceQuoteDrafts = () =>
   import('../chat/SourceQuoteDrafts').then((module) => ({
@@ -1627,11 +1646,41 @@ function LiveConversationBody({
     [activeSession.id, addEphemeralMessage],
   );
 
-  const quoteMessage = useCallback(
-    (quote: SavedAnswerQuote) => {
-      chatDraftsStore.addQuote(activeSession.id, quote);
+  const citationsPreview = visibilityFlags.has(CITATIONS_PREVIEW);
+  const citationSources = citationsPreview
+    ? ALL_CITATION_SOURCES
+    : ANSWER_CITATION_SOURCES;
+  const insertCitation = chatInput.insertCitation;
+  const openCitationId = useOpenCitationEditor(activeSession.id);
+  const updateCitation = chatInput.updateCitation;
+  const citationEditor = useMemo(
+    () => ({
+      openId: openCitationId,
+      comments: citationsPreview,
+      onOpen: (citationId: string) =>
+        citationEditorStore.open(activeSession.id, citationId),
+      onClose: () => citationEditorStore.close(),
+      onSave: updateCitation,
+    }),
+    [activeSession.id, citationsPreview, openCitationId, updateCitation],
+  );
+  const citeMessage = useCallback(
+    (citation: SavedCitation, via: CiteVia) => {
+      // A mouse cite keeps typing in the composer; on touch the keyboard
+      // stays down until the person taps the composer.
+      Promise.resolve(insertCitation(citation, { focus: via === 'pointer' }))
+        .then(() => {
+          if (citationsPreview && via === 'pointer')
+            citationEditorStore.open(activeSession.id, citation.id);
+        })
+        .catch(surfaceRecoveryFailure);
     },
-    [activeSession.id],
+    [
+      activeSession.id,
+      citationsPreview,
+      insertCitation,
+      surfaceRecoveryFailure,
+    ],
   );
   const newChatFromMessage = useCallback(
     (text: string) => {
@@ -2337,9 +2386,23 @@ function LiveConversationBody({
       {historyFailure &&
         displayedTranscriptMessages.length > 0 &&
         historyFailureNotice}
-      {sessionRecordPending && (
-        <SkeletonList count={1} label="Reading this chat's record" />
-      )}
+      {sessionRecordPending &&
+        (transcriptDisplayed || showLoadingSkeleton ? (
+          // With the conversation on screen, or the transcript already
+          // showing that it is loading, the read is said, not drawn: a
+          // placeholder row above them moved the whole transcript up when
+          // the record answered (a phone reopening a chat).
+          <div
+            className="sr-only"
+            role="status"
+            aria-busy="true"
+            aria-label="Reading this chat's record"
+          >
+            Reading this chat's record
+          </div>
+        ) : (
+          <SkeletonList count={1} label="Reading this chat's record" />
+        ))}
       {sessionRecordUnreadable && (
         <ErrorState
           variant="compact"
@@ -2486,7 +2549,9 @@ function LiveConversationBody({
                   observationUnavailable),
               accountableHuman,
               owner,
-              onQuote: quoteMessage,
+              onCite: citeMessage,
+              citationSources,
+              citationPhoneOffers: citationsPreview,
               onForkFromTurn: forkFromTurn,
               onNewChatFromMessage: onNewChat ? newChatFromMessage : undefined,
               onResendFromMessage: resendFromMessage,
@@ -2987,6 +3052,14 @@ function LiveConversationBody({
       */}
       <SessionFailureAlert
         failureText={recoveryOpen || resolvingOpen ? null : bannerFailureText}
+        failureCode={
+          recoveryOpen || resolvingOpen
+            ? undefined
+            : activeOrchestrationSession?.terminalAttribution?.code
+        }
+        target={
+          station ? { environmentId: station.environmentId } : 'active-station'
+        }
         className="chat-dock__session-failure"
         testId="chat-dock-session-failure"
         note={
@@ -3112,7 +3185,19 @@ function LiveConversationBody({
               thread would overclaim. `onNewChat()` with no arguments opens the
               new-chat picker, which is where the real Enable affordance lives.
             */}
-            {resolveNewChatAgentEnable(agent) ? (
+            {agent.unavailableFix?.code === MODEL_PROVIDER_AMBIGUOUS_CODE ? (
+              <>
+                <strong>This agent can’t start:</strong>{' '}
+                {MODEL_PROVIDER_AMBIGUOUS_CLAUSE}{' '}
+                <ProviderAmbiguityRecovery
+                  target={
+                    station
+                      ? { environmentId: station.environmentId }
+                      : 'active-station'
+                  }
+                />
+              </>
+            ) : resolveNewChatAgentEnable(agent) ? (
               <>
                 <strong>This agent isn't set up yet.</strong> No Agent has been
                 created for this engine, so this conversation can't continue —
@@ -3410,7 +3495,8 @@ function LiveConversationBody({
               unavailable={() => null}
             />
           ) : null}
-          {chatInput.quotes.length > 0 && (
+          {citationsPreview && <CitationPill />}
+          {chatInput.quotes.some(isAttachedQuote) && (
             <LazyBoundary
               load={loadSourceQuoteDrafts}
               componentProps={{
@@ -3481,6 +3567,7 @@ function LiveConversationBody({
             queueEditTargetRef={setQueueEditTarget}
             draftText={queueEdit?.text ?? chatInput.quotedDraftText}
             quoteContext={chatInput.quotes}
+            citationEditor={citationEditor}
             sessionId={activeSession.id}
             sendFailureNotice={sendFailureNotice}
             composerNotice={

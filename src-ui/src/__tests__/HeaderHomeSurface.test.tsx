@@ -58,9 +58,6 @@ vi.mock('../utils/execution', () => ({
 vi.mock('../components/header/HeaderActions', () => ({
   HeaderActions: () => null,
 }));
-vi.mock('../components/header/LayoutSwitcher', () => ({
-  LayoutSwitcher: () => null,
-}));
 vi.mock('../platform/PlatformProfileContext', () => ({
   usePlatformProfile: () => ({ productName: 'Station' }),
 }));

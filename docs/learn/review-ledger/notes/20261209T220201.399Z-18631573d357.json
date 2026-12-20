@@ -1,0 +1,141 @@
+{
+  "revision": "ad7f842c10105e83b1f37803ff6a8e450ff7d21b",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the shared selected menu row for checked, pressed, current-page and keyboard-active options. The inset edge adds selection paint inside the existing bounds. The row spacing, focus order, and interaction stay the same.","inputs":["docs/design/chat-composer.md","src-ui/src/index.css"]},
+
+    {"path":"docs/design/motion.md","note":"Reviewed the shared selected menu row for checked, pressed, current-page and keyboard-active options. The inset edge adds selection paint inside the existing bounds. The row spacing, focus order, and interaction stay the same.","inputs":["docs/design/motion.md","src-ui/src/index.css"]},
+
+    {"path":"docs/design/placement.md","note":"Reviewed the shared selected menu row for checked, pressed, current-page and keyboard-active options. The inset edge adds selection paint inside the existing bounds. The row spacing, focus order, and interaction stay the same.","inputs":["docs/design/placement.md","src-ui/src/index.css"]},
+
+    {"path":"docs/design/portable-project-identity.md","note":"Reviewed the saved create result and recovery actions. An unconfirmed request now shows a neutral step and places the connection warning with its detail. The same request and controls still continue or set aside the saved setup.","inputs":["docs/design/portable-project-identity.md","src-ui/src/components/modals/NewProjectModalContent.tsx"]},
+
+    {"path":"docs/design/session-tape-replay.md","note":"Reviewed the shared selected menu row for checked, pressed, current-page and keyboard-active options. The inset edge adds selection paint inside the existing bounds. The row spacing, focus order, and interaction stay the same.","inputs":["docs/design/session-tape-replay.md","src-ui/src/index.css"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Reviewed the shared selected menu row for checked, pressed, current-page and keyboard-active options. The inset edge adds selection paint inside the existing bounds. The row spacing, focus order, and interaction stay the same.","inputs":["docs/design/settings-architecture.md","src-ui/src/index.css"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked repository acquisition admission against the real runtime composition. Member requests receive 404; agent-originated operator requests receive the acquisition guard’s 403. The reference change applies only to this endpoint group.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed the shared selected menu row for checked, pressed, current-page and keyboard-active options. The inset edge adds selection paint inside the existing bounds. The row spacing, focus order, and interaction stay the same. Reviewed the saved create result and recovery actions. An unconfirmed request now shows a neutral step and places the connection warning with its detail. The same request and controls still continue or set aside the saved setup.","inputs":["docs/guides/connections.md","src-ui/src/components/modals/NewProjectModalContent.tsx","src-ui/src/index.css"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked repository acquisition admission against the real runtime composition. Member requests receive 404; agent-originated operator requests receive the acquisition guard’s 403. The reference change applies only to this endpoint group.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Checked the scoped search entry and widening after an unknown Project. The title and scope option now use sentence case. Search shortcut, scope selection and query retention still use the same paths.","inputs":["docs/guides/keyboard-shortcuts.md","src-ui/src/components/search/GlobalFind.tsx"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Reviewed the shared selected menu row for checked, pressed, current-page and keyboard-active options. The inset edge adds selection paint inside the existing bounds. The row spacing, focus order, and interaction stay the same.","inputs":["docs/guides/knowledge.md","src-ui/src/index.css"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Reviewed the paired-operator fixture. The new assertions confirm a refused agent never calls the acquisition or cancellation service. The change adds coverage only to the repository control test.","inputs":["docs/guides/monitoring.md","src-server/runtime/routes/__tests__/runtime-routes-device-session-chat-principal.test.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the shared selected menu row for checked, pressed, current-page and keyboard-active options. The inset edge adds selection paint inside the existing bounds. The row spacing, focus order, and interaction stay the same.","inputs":["docs/guides/responsive-ui.md","src-ui/src/index.css"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed the shared selected menu row for checked, pressed, current-page and keyboard-active options. The inset edge adds selection paint inside the existing bounds. The row spacing, focus order, and interaction stay the same. Reviewed the saved create result and recovery actions. An unconfirmed request now shows a neutral step and places the connection warning with its detail. The same request and controls still continue or set aside the saved setup.","inputs":["docs/guides/starter-work.md","src-ui/src/components/modals/NewProjectModalContent.tsx","src-ui/src/index.css"]},
+
+    {"path":"docs/guides/theming.md","note":"Reviewed the shared selected menu row for checked, pressed, current-page and keyboard-active options. The inset edge adds selection paint inside the existing bounds. The row spacing, focus order, and interaction stay the same.","inputs":["docs/guides/theming.md","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Reviewed the shared selected menu row for checked, pressed, current-page and keyboard-active options. The inset edge adds selection paint inside the existing bounds. The row spacing, focus order, and interaction stay the same.","inputs":["docs/learn/walkthroughs.md","src-ui/src/index.css"]},
+
+    {"path":"docs/patterns/backend.md","note":"Reviewed the shared selected menu row for checked, pressed, current-page and keyboard-active options. The inset edge adds selection paint inside the existing bounds. The row spacing, focus order, and interaction stay the same.","inputs":["docs/patterns/backend.md","src-ui/src/index.css"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Reviewed the shared selected menu row for checked, pressed, current-page and keyboard-active options. The inset edge adds selection paint inside the existing bounds. The row spacing, focus order, and interaction stay the same.","inputs":["docs/patterns/frontend.md","src-ui/src/index.css"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Reviewed the shared selected menu row for checked, pressed, current-page and keyboard-active options. The inset edge adds selection paint inside the existing bounds. The row spacing, focus order, and interaction stay the same.","inputs":["docs/reference/agent-smoke-confidence.md","src-ui/src/index.css"]},
+
+    {"path":"docs/reference/api.md","note":"Checked repository acquisition admission against the real runtime composition. Member requests receive 404; agent-originated operator requests receive the acquisition guard’s 403. The reference change applies only to this endpoint group.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Reviewed the shared selected menu row for checked, pressed, current-page and keyboard-active options. The inset edge adds selection paint inside the existing bounds. The row spacing, focus order, and interaction stay the same.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-ui/src/index.css"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the shared selected menu row for checked, pressed, current-page and keyboard-active options. The inset edge adds selection paint inside the existing bounds. The row spacing, focus order, and interaction stay the same. Reviewed the saved create result and recovery actions. An unconfirmed request now shows a neutral step and places the connection warning with its detail. The same request and controls still continue or set aside the saved setup.","inputs":["docs/user/getting-started.md","src-ui/src/components/modals/NewProjectModalContent.tsx","src-ui/src/index.css"]},
+
+    {"path":"examples/knowledge-library/README.md","note":"Reviewed the shared selected menu row for checked, pressed, current-page and keyboard-active options. The inset edge adds selection paint inside the existing bounds. The row spacing, focus order, and interaction stay the same.","inputs":["examples/knowledge-library/README.md","src-ui/src/index.css"]},
+
+    {"path":"src-desktop/icons/README.md","note":"Reviewed the shared selected menu row for checked, pressed, current-page and keyboard-active options. The inset edge adds selection paint inside the existing bounds. The row spacing, focus order, and interaction stay the same.","inputs":["src-desktop/icons/README.md","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/project-with-task.png","note":"Reviewed the project with task capture dependency against the shared CSS change. The new edge paints inside a selected menu row without changing its bounds or actions. This is a source review of the cited stylesheet.","inputs":["docs/learn/media/project-with-task.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Reviewed the shared task document capture dependency against the shared CSS change. The new edge paints inside a selected menu row without changing its bounds or actions. This is a source review of the cited stylesheet.","inputs":["docs/learn/media/shared-task-document.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"Reviewed the connections models capture dependency against the shared CSS change. The new edge paints inside a selected menu row without changing its bounds or actions. This is a source review of the cited stylesheet.","inputs":["docs/learn/media/connections-models.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Reviewed the inspect request capture dependency against the shared CSS change. The new edge paints inside a selected menu row without changing its bounds or actions. This is a source review of the cited stylesheet.","inputs":["docs/learn/media/inspect-request.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Reviewed the inspect request capture dependency against the shared CSS change. The new edge paints inside a selected menu row without changing its bounds or actions. This is a source review of the cited stylesheet.","inputs":["docs/learn/media/inspect-request.webm","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"Reviewed the connections tour capture dependency against the shared CSS change. The new edge paints inside a selected menu row without changing its bounds or actions. This is a source review of the cited stylesheet.","inputs":["docs/learn/media/connections-tour.webm","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge.png","note":"Reviewed the repository knowledge capture dependency against the shared CSS change. The new edge paints inside a selected menu row without changing its bounds or actions. This is a source review of the cited stylesheet.","inputs":["docs/learn/media/repository-knowledge.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge-narrow.png","note":"Reviewed the repository knowledge narrow capture dependency against the shared CSS change. The new edge paints inside a selected menu row without changing its bounds or actions. This is a source review of the cited stylesheet.","inputs":["docs/learn/media/repository-knowledge-narrow.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/oauth-mcp-sign-in-comparison.png","note":"Reviewed the oauth mcp sign in comparison capture dependency against the shared CSS change. The new edge paints inside a selected menu row without changing its bounds or actions. This is a source review of the cited stylesheet.","inputs":["docs/learn/media/oauth-mcp-sign-in-comparison.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/oauth-mcp-picker-comparison.png","note":"Reviewed the oauth mcp picker comparison capture dependency against the shared CSS change. The new edge paints inside a selected menu row without changing its bounds or actions. This is a source review of the cited stylesheet.","inputs":["docs/learn/media/oauth-mcp-picker-comparison.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-paired-before-sign-in.png","note":"Reviewed the operator s3 paired before sign in capture dependency against the shared CSS change. The new edge paints inside a selected menu row without changing its bounds or actions. This is a source review of the cited stylesheet.","inputs":["docs/learn/media/operator-s3-paired-before-sign-in.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-consent-sign-in.png","note":"Reviewed the operator s3 consent sign in capture dependency against the shared CSS change. The new edge paints inside a selected menu row without changing its bounds or actions. This is a source review of the cited stylesheet.","inputs":["docs/learn/media/operator-s3-consent-sign-in.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-paired-after-sign-in.png","note":"Reviewed the operator s3 paired after sign in capture dependency against the shared CSS change. The new edge paints inside a selected menu row without changing its bounds or actions. This is a source review of the cited stylesheet.","inputs":["docs/learn/media/operator-s3-paired-after-sign-in.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-other-browser-refused.png","note":"Reviewed the operator s3 other browser refused capture dependency against the shared CSS change. The new edge paints inside a selected menu row without changing its bounds or actions. This is a source review of the cited stylesheet.","inputs":["docs/learn/media/operator-s3-other-browser-refused.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Reviewed the operator s4 before sign in capture dependency against the shared CSS change. The new edge paints inside a selected menu row without changing its bounds or actions. This is a source review of the cited stylesheet.","inputs":["docs/learn/media/operator-s4-before-sign-in.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Reviewed the operator s4 after sign in capture dependency against the shared CSS change. The new edge paints inside a selected menu row without changing its bounds or actions. This is a source review of the cited stylesheet.","inputs":["docs/learn/media/operator-s4-after-sign-in.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Reviewed the operator s4 step up review capture dependency against the shared CSS change. The new edge paints inside a selected menu row without changing its bounds or actions. This is a source review of the cited stylesheet.","inputs":["docs/learn/media/operator-s4-step-up-review.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Reviewed the operator s4 after step up capture dependency against the shared CSS change. The new edge paints inside a selected menu row without changing its bounds or actions. This is a source review of the cited stylesheet.","inputs":["docs/learn/media/operator-s4-after-step-up.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-390-dark.png","note":"Reviewed the session goals before 390 dark capture dependency against the shared CSS change. The new edge paints inside a selected menu row without changing its bounds or actions. This is a source review of the cited stylesheet.","inputs":["docs/learn/media/session-goals-before-390-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-390-light.png","note":"Reviewed the session goals before 390 light capture dependency against the shared CSS change. The new edge paints inside a selected menu row without changing its bounds or actions. This is a source review of the cited stylesheet.","inputs":["docs/learn/media/session-goals-before-390-light.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-1440-dark.png","note":"Reviewed the session goals before 1440 dark capture dependency against the shared CSS change. The new edge paints inside a selected menu row without changing its bounds or actions. This is a source review of the cited stylesheet.","inputs":["docs/learn/media/session-goals-before-1440-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-1440-light.png","note":"Reviewed the session goals before 1440 light capture dependency against the shared CSS change. The new edge paints inside a selected menu row without changing its bounds or actions. This is a source review of the cited stylesheet.","inputs":["docs/learn/media/session-goals-before-1440-light.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-390-dark.png","note":"Reviewed the session goals after 390 dark capture dependency against the shared CSS change. The new edge paints inside a selected menu row without changing its bounds or actions. This is a source review of the cited stylesheet.","inputs":["docs/learn/media/session-goals-after-390-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-390-light.png","note":"Reviewed the session goals after 390 light capture dependency against the shared CSS change. The new edge paints inside a selected menu row without changing its bounds or actions. This is a source review of the cited stylesheet.","inputs":["docs/learn/media/session-goals-after-390-light.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-1440-dark.png","note":"Reviewed the session goals after 1440 dark capture dependency against the shared CSS change. The new edge paints inside a selected menu row without changing its bounds or actions. This is a source review of the cited stylesheet.","inputs":["docs/learn/media/session-goals-after-1440-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-1440-light.png","note":"Reviewed the session goals after 1440 light capture dependency against the shared CSS change. The new edge paints inside a selected menu row without changing its bounds or actions. This is a source review of the cited stylesheet.","inputs":["docs/learn/media/session-goals-after-1440-light.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-390-light.png","note":"Reviewed the agent efficiency learning 390 light capture dependency against the shared CSS change. The new edge paints inside a selected menu row without changing its bounds or actions. This is a source review of the cited stylesheet.","inputs":["docs/learn/media/agent-efficiency-learning-390-light.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-390-dark.png","note":"Reviewed the agent efficiency learning 390 dark capture dependency against the shared CSS change. The new edge paints inside a selected menu row without changing its bounds or actions. This is a source review of the cited stylesheet.","inputs":["docs/learn/media/agent-efficiency-learning-390-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-1440-light.png","note":"Reviewed the agent efficiency learning 1440 light capture dependency against the shared CSS change. The new edge paints inside a selected menu row without changing its bounds or actions. This is a source review of the cited stylesheet.","inputs":["docs/learn/media/agent-efficiency-learning-1440-light.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-1440-dark.png","note":"Reviewed the agent efficiency learning 1440 dark capture dependency against the shared CSS change. The new edge paints inside a selected menu row without changing its bounds or actions. This is a source review of the cited stylesheet.","inputs":["docs/learn/media/agent-efficiency-learning-1440-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-working-configuration.png","note":"Reviewed the agent efficiency working configuration capture dependency against the shared CSS change. The new edge paints inside a selected menu row without changing its bounds or actions. This is a source review of the cited stylesheet.","inputs":["docs/learn/media/agent-efficiency-working-configuration.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-compaction.png","note":"Reviewed the agent efficiency compaction capture dependency against the shared CSS change. The new edge paints inside a selected menu row without changing its bounds or actions. This is a source review of the cited stylesheet.","inputs":["docs/learn/media/agent-efficiency-compaction.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-supervision.png","note":"Reviewed the agent efficiency supervision capture dependency against the shared CSS change. The new edge paints inside a selected menu row without changing its bounds or actions. This is a source review of the cited stylesheet.","inputs":["docs/learn/media/agent-efficiency-supervision.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-usage.png","note":"Reviewed the agent efficiency usage capture dependency against the shared CSS change. The new edge paints inside a selected menu row without changing its bounds or actions. This is a source review of the cited stylesheet.","inputs":["docs/learn/media/agent-efficiency-usage.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-before-390-dark.png","note":"Reviewed the updates before 390 dark capture dependency against the shared CSS change. The new edge paints inside a selected menu row without changing its bounds or actions. This is a source review of the cited stylesheet.","inputs":["docs/learn/media/updates-before-390-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-after-390-dark.png","note":"Reviewed the updates after 390 dark capture dependency against the shared CSS change. The new edge paints inside a selected menu row without changing its bounds or actions. This is a source review of the cited stylesheet.","inputs":["docs/learn/media/updates-after-390-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-before-1440-light.png","note":"Reviewed the updates before 1440 light capture dependency against the shared CSS change. The new edge paints inside a selected menu row without changing its bounds or actions. This is a source review of the cited stylesheet.","inputs":["docs/learn/media/updates-before-1440-light.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-after-1440-light.png","note":"Reviewed the updates after 1440 light capture dependency against the shared CSS change. The new edge paints inside a selected menu row without changing its bounds or actions. This is a source review of the cited stylesheet.","inputs":["docs/learn/media/updates-after-1440-light.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-history-after-390-dark.png","note":"Reviewed the updates history after 390 dark capture dependency against the shared CSS change. The new edge paints inside a selected menu row without changing its bounds or actions. This is a source review of the cited stylesheet.","inputs":["docs/learn/media/updates-history-after-390-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-notes-after-390-light.png","note":"Reviewed the updates notes after 390 light capture dependency against the shared CSS change. The new edge paints inside a selected menu row without changing its bounds or actions. This is a source review of the cited stylesheet.","inputs":["docs/learn/media/updates-notes-after-390-light.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-before-390-dark.png","note":"Reviewed the child tool text before 390 dark capture dependency against the shared CSS change. The new edge paints inside a selected menu row without changing its bounds or actions. This is a source review of the cited stylesheet.","inputs":["docs/learn/media/child-tool-text-before-390-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-after-390-dark.png","note":"Reviewed the child tool text after 390 dark capture dependency against the shared CSS change. The new edge paints inside a selected menu row without changing its bounds or actions. This is a source review of the cited stylesheet.","inputs":["docs/learn/media/child-tool-text-after-390-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-before-1440-light.png","note":"Reviewed the child tool text before 1440 light capture dependency against the shared CSS change. The new edge paints inside a selected menu row without changing its bounds or actions. This is a source review of the cited stylesheet.","inputs":["docs/learn/media/child-tool-text-before-1440-light.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-after-1440-light.png","note":"Reviewed the child tool text after 1440 light capture dependency against the shared CSS change. The new edge paints inside a selected menu row without changing its bounds or actions. This is a source review of the cited stylesheet.","inputs":["docs/learn/media/child-tool-text-after-1440-light.png","src-ui/src/index.css"]}
+  ]
+}
