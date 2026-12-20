@@ -96,7 +96,16 @@ async function enableDeveloperTools(page: Page) {
 }
 
 async function enableDevicePreviews(page: Page, previewCount: number) {
-  await page.goto('/settings?view=feature-previews');
+  const [catalog] = await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        response.request().method() === 'GET' &&
+        new URL(response.url()).pathname === '/api/feature-previews',
+    ),
+    page.goto('/settings?view=feature-previews'),
+  ]);
+  expect(catalog.ok()).toBe(true);
+  expect(await catalog.finished()).toBeNull();
   await expect(
     page.locator('#section-feature-previews [role=switch][aria-checked=true]'),
   ).toHaveCount(previewCount);
