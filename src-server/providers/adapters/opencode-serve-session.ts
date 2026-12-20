@@ -194,6 +194,32 @@ export function openCodeAskFitsTool(toolName: string, action: string): boolean {
 }
 
 /**
+ * The field approval surfaces preview for an ask's resources
+ * (`toolRequestPreview` reads a shell tool's `command` and a file tool's
+ * `filepath`, or `changes[].path` for several files), kept beside the
+ * native `action` and `resources`. Only where OpenCode's resources are
+ * known to be that thing (2.3.0): a `shell` ask names its commands, and an
+ * `edit` ask the files it changes, relative to the session's directory
+ * (`openCodeNativeAskNeedsPerson`). Anything else has none, and its
+ * description names the resources instead.
+ */
+function openCodeAskPreviewInput(
+  action: string,
+  resources: readonly string[],
+):
+  | { command: string }
+  | { filepath: string }
+  | { changes: Array<{ path: string }> }
+  | undefined {
+  if (resources.length === 0) return undefined;
+  if (action === 'shell') return { command: resources.join('\n') };
+  if (action !== 'edit') return undefined;
+  return resources.length === 1
+    ? { filepath: resources[0] as string }
+    : { changes: resources.map((path) => ({ path })) };
+}
+
+/**
  * An answer to a request OpenCode no longer holds: its execution ended (an
  * interrupt or failure drops a pending ask without `permission.replied`),
  * or the session stopped. Nothing is sent to the engine.
@@ -3132,10 +3158,21 @@ export class OpenCodeNativeSession {
     };
     this.requests.set(nativeId, pending);
     const toolCallId = ask.toolCallId;
+    const shown = openCodeAskPreviewInput(action, resources);
+    const asker = own
+      ? this.deps.engineName
+      : `${/^[aeiou]/i.test(this.deps.engineName) ? 'An' : 'A'} ${this.deps.engineName} subagent`;
+    // Where the input carries the resources in a field approval surfaces
+    // preview (a command, a file), the description does not repeat them:
+    // only a subagent's ask says whose it is.
     const asked =
-      resources.length > 0
-        ? `${own ? this.deps.engineName : `A ${this.deps.engineName} subagent`} asks to ${action}: ${resources.join(', ').slice(0, 500)}`
-        : undefined;
+      resources.length === 0
+        ? undefined
+        : shown
+          ? own
+            ? undefined
+            : `${asker} asks to ${action}.`
+          : `${asker} asks to ${action}: ${resources.join(', ').slice(0, 500)}`;
     const description = [asked, note.autoAnswerFailed]
       .filter((part): part is string => part !== undefined)
       .join(' ');
@@ -3152,7 +3189,7 @@ export class OpenCodeNativeSession {
         payload: {
           toolName: action,
           ...(toolCallId ? { toolCallId } : {}),
-          rawInput: { action, resources },
+          rawInput: { action, resources, ...shown },
           ...(action === 'edit' ? { toolKind: 'edit' } : {}),
           // This session honours `sessionGrantScope: 'all'`.
           ...(needsPerson

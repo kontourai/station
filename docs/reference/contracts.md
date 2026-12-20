@@ -2635,10 +2635,22 @@ the one rule every title derivation shares (#4266): a prompt whose words are
 all conversational filler ("Continue", "ok, go ahead", "yes please"), that has
 no letters or digits, or that is Station's memory-recovery continuation never
 names a conversation while a later prompt does, and never replaces a title that
-names something. It is not a length rule: "Deploy staging" is a title. See the
+names something. It is not a length rule: "Deploy staging" is a title. The
+module's `automationRunPromptName` reads Station's Automation run preamble
+(`[Station] This is a run of the automation "<name>"`, or the older
+`[Station] The automation "<name>" …`) and returns the automation's name. A
+title derived from such a prompt, on the server or the client, is that name,
+and the client reads a legacy chat's stored preamble title the same way. See the
 [helper](../../packages/contracts/src/conversation-title.ts). A runtime
 `ConversationListItem` now carries `titleSource` (`prompt`, `provider` or
 `generated`); rows recorded before #4266 carry none.
+
+A runtime `ConversationListItem` that an Automation's dedicated target runs in
+carries `automation: { name, label }`: the job's slug and display name. A
+conversation an automation only targets carries none. Only jobs the caller may
+read count; a hosted Station, a row from another environment and a scheduler
+that cannot be read leave the field off. See the
+[owner projection](../../src-server/services/scheduling/scheduled-conversation-runs.ts).
 
 ### Conversation measurements
 

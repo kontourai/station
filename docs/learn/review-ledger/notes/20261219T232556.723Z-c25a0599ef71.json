@@ -1,0 +1,11 @@
+{
+  "revision": "736a301d0974bfc3105f59bbc183fa816ab5d3b7",
+
+  "notes": [
+    {"path":"docs/design/shared-task-channels.md","note":"The API reference change is one clause in Personal conversation resolution (the work-state PUT also rechecks the preview). These pages cite other API sections (shared Task agent requests, terminal socket transport, S3 sources, general reference); their claims are unaffected.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/design/terminal.md","note":"The API reference change is one clause in Personal conversation resolution (the work-state PUT also rechecks the preview). These pages cite other API sections (shared Task agent requests, terminal socket transport, S3 sources, general reference); their claims are unaffected.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The API reference change is one clause in Personal conversation resolution (the work-state PUT also rechecks the preview). These pages cite other API sections (shared Task agent requests, terminal socket transport, S3 sources, general reference); their claims are unaffected.","inputs":["docs/reference/api.md"]}
+  ]
+}

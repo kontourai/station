@@ -1,3 +1,4 @@
+import type { ConversationOwningAutomation } from '@kontourai/station-contracts/orchestration';
 import {
   type ReactNode,
   type RefObject,
@@ -37,6 +38,7 @@ import {
   TerminalGlyph,
   TimeGlyph,
 } from '../icons/Glyph';
+import { AutomationOwnerTag } from './AutomationOwnerTag';
 import { AutomationChatChip } from './ChatDockActiveIdentity';
 import { useChildChatTrail } from './ChildChatNavigationContext';
 import type { ChatWorkspaceAction } from './chatHeaderActions';
@@ -52,6 +54,8 @@ interface ChatWorkspaceHeaderProps {
   parentChat?: SideChatParentLink;
   /** #5869: an automation chat; shows the "Automation chat" chip. */
   automationHeld?: boolean;
+  /** The Automation that owns this chat; tagged beside its title. */
+  automation?: ConversationOwningAutomation;
   isMobile: boolean;
   fullscreen: boolean;
   paletteAnchor: RefObject<HTMLDivElement | null>;
@@ -316,6 +320,9 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
               (isMobile || props.showMeta) &&
               props.meta && <small>{props.meta}</small>}
           </div>
+        )}
+        {props.automation && !childTrail && !compactInboxOpen && (
+          <AutomationOwnerTag automation={props.automation} link />
         )}
         {props.automationHeld && <AutomationChatChip />}
       </div>

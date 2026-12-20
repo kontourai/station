@@ -15,6 +15,7 @@ import { isPlainLeftClick } from '../../utils/attentionOpen';
 import { AnchoredMenu } from '../AnchoredMenu';
 import { AttentionCard } from '../attention/AttentionCard';
 import { UnavailableAttentionSources } from '../attention/AttentionSection';
+import { exactDecisionReceipt } from '../attention/RequestInspectionDialog';
 
 import {
   ResponsiveDialogCloseButton,
@@ -209,9 +210,7 @@ function NotificationHistoryPanel({
                     slot.receipt =
                       decision === 'answered'
                         ? 'Answer sent.'
-                        : decision === 'accept'
-                          ? 'Allowed once.'
-                          : 'Denied.';
+                        : exactDecisionReceipt(decision);
                   if (hadFocus) holdFocus();
                 }}
                 menuItems={

@@ -1,0 +1,17 @@
+{
+  "revision": "1843c432c7eaca4d84b21e8155f900af37cc9a86",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Added a preview-generation fence on publication grants and tick revocation of stale grants. Other citing claims (execution, review, publication, recovery, audit) are unchanged.","inputs":["src-server/services/automation/repair-controller.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Added a preview-generation fence on publication grants and tick revocation of stale grants. Other citing claims (execution, review, publication, recovery, audit) are unchanged.","inputs":["src-server/services/automation/repair-controller.ts"]},
+
+    {"path":"docs/design/automations.md","note":"Added a preview-generation fence on publication grants and tick revocation of stale grants. Other citing claims (execution, review, publication, recovery, audit) are unchanged.","inputs":["src-server/services/automation/repair-controller.ts"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Added a preview-generation fence on publication grants and tick revocation of stale grants. Other citing claims (execution, review, publication, recovery, audit) are unchanged.","inputs":["src-server/services/automation/repair-controller.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Added a preview-generation fence on publication grants and tick revocation of stale grants. Other citing claims (execution, review, publication, recovery, audit) are unchanged.","inputs":["src-server/services/automation/repair-controller.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Added a preview-generation fence on publication grants and tick revocation of stale grants. Other citing claims (execution, review, publication, recovery, audit) are unchanged.","inputs":["src-server/services/automation/repair-controller.ts"]}
+  ]
+}
