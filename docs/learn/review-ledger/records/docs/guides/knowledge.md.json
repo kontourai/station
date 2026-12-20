@@ -252,7 +252,11 @@
 
     "examples/meeting-notes/src/__tests__/AskPane.test.tsx",
 
-    "src-server/routes/knowledge/__tests__/knowledge-document-import.routes.test.ts"
+    "src-server/routes/knowledge/__tests__/knowledge-document-import.routes.test.ts",
+
+    "src-ui/src/views/project-settings/__tests__/ProjectDocumentImport.test.tsx",
+
+    "examples/meeting-notes/src/meeting-notes.css"
   ],
 
   "checks": [

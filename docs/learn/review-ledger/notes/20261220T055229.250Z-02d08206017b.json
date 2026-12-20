@@ -1,0 +1,27 @@
+{
+  "revision": "895b89c0b02e575b264830214c3c967c43f8e7fe",
+
+  "notes": [
+    {"path":"docs/adr/0009-treat-knowledge-stores-as-canonical-and-index-as-derived.md","note":"Rechecked the guide’s correction and recovery steps. A local preview writes no record, and a retained browser pointer cannot rebuild or replace canonical store data.","inputs":["docs/adr/0009-treat-knowledge-stores-as-canonical-and-index-as-derived.md","docs/guides/knowledge.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Traced ProjectKnowledgeSources through the import form and SDK. Permission, source availability and the saved registration gate receipt reads. The existing Project and Knowledge owners remain accurate.","inputs":["docs/architecture/module-map.md","src-ui/src/views/project-settings/ProjectDocumentImport.tsx"]},
+
+    {"path":"docs/architecture/modules/knowledge.md","note":"Checked the Learning Source browser journey against Developer Memory. The test waits for the target library or its record before opening the inspection dialog, including after replacement. Local and paired authority expectations stay separate.","inputs":["docs/architecture/modules/knowledge.md","tests/learning-source.spec.ts"]},
+
+    {"path":"docs/design/knowledge-foundation.md","note":"Checked the example Ask tab and provider setup route against the K5 design. Search still presents excerpts and the canonical source read. The setup action now targets Customize directly.","inputs":["docs/design/knowledge-foundation.md","examples/meeting-notes/src/AskPane.tsx"]},
+
+    {"path":"docs/design/knowledge-recall-ui.md","note":"Read the example’s graph and Ask tests. The narrow search case uses an intercepted record with a long hash and checks rendered widths. SDK selection and the product-owned graph boundary are unchanged.","inputs":["docs/design/knowledge-recall-ui.md","tests/meeting-notes.spec.ts"]},
+
+    {"path":"docs/design/walkthroughs.md","note":"Reviewed the synthetic audio input against the importer’s scene and transcript timing stages. The media integration test supplies its own tones and timestamp fixture. It still exercises real frame extraction.","inputs":["docs/design/walkthroughs.md","src-server/services/walkthroughs/__tests__/walkthrough-video.integration.test.ts"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Checked local validation messages, preview hashes, same-ID reconnect and request-bound retry confirmation. Traced the example’s missing-model action to Customize and checked the imported hash in both excerpt and source detail.","inputs":["docs/guides/knowledge.md","examples/meeting-notes/src/AskPane.tsx","examples/meeting-notes/src/__tests__/AskPane.test.tsx","src-ui/src/views/project-settings/ProjectDocumentImport.tsx","src-ui/src/views/project-settings/__tests__/ProjectDocumentImport.test.tsx","examples/meeting-notes/src/meeting-notes.css"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"Checked the Walkthrough verification link and import prerequisites. The test now always generates its own audio. Operator permissions, tool requirements and clip limits stay the same.","inputs":["docs/guides/walkthroughs.md","src-server/services/walkthroughs/__tests__/walkthrough-video.integration.test.ts"]},
+
+    {"path":"docs/plans/memory-and-sources.md","note":"Checked the linked import guide against the proposed source lifecycle. Correcting a selection or setting a receipt aside does not synchronize, delete or publish source files.","inputs":["docs/plans/memory-and-sources.md","docs/guides/knowledge.md"]},
+
+    {"path":"docs/reference/browser-and-devices.md","note":"Rechecked the stated FFmpeg and timestamp fixture limits. The generated tone removes dependence on an unrelated host recording. No speech recognition, device or live Browser capture qualification follows.","inputs":["docs/reference/browser-and-devices.md","src-server/services/walkthroughs/__tests__/walkthrough-video.integration.test.ts"]},
+
+    {"path":"examples/meeting-notes/README.md","note":"Checked the example’s provider recovery action, selection changes and canonical detail read. The narrower controls and wrapped hashes preserve the excerpt and score contract. Scoped recall remains optional.","inputs":["examples/meeting-notes/README.md","examples/meeting-notes/src/AskPane.tsx","examples/meeting-notes/src/__tests__/AskPane.test.tsx"]}
+  ]
+}
