@@ -172,6 +172,30 @@ async function openConnectionsFromLostAccessBanner(page: Page) {
   return dialog;
 }
 
+/** Record response codes and read families only. Never retain credentials. */
+function observeLoss(page: Page) {
+  const refusals: number[] = [];
+  const automaticReads: string[] = [];
+  page.on('response', (response) => {
+    if ([401, 429].includes(response.status()))
+      refusals.push(response.status());
+  });
+  page.on('request', (request) => {
+    const path = new URL(request.url()).pathname;
+    if (
+      refusals.includes(401) &&
+      [
+        '/api/boot',
+        '/api/settings/managed-policy',
+        '/api/system/status',
+      ].includes(path)
+    ) {
+      automaticReads.push(path);
+    }
+  });
+  return { refusals, automaticReads };
+}
+
 test.describe('a paired connection that lost access (station#3850)', () => {
   for (const [label, viewport, mobile] of [
     ['desktop', { width: 1440, height: 900 }, false],
@@ -245,25 +269,7 @@ test.describe('a paired connection that lost access (station#3850)', () => {
         // lost access (only a 401 reaches `reportUnauthorized`). Measured: a
         // 30s poll here turned every later refusal into 429 and the banner
         // never appeared.
-        const refusals: number[] = [];
-        const automaticReads: string[] = [];
-        page.on('response', (response) => {
-          if ([401, 429].includes(response.status()))
-            refusals.push(response.status());
-        });
-        page.on('request', (request) => {
-          const path = new URL(request.url()).pathname;
-          if (
-            refusals.includes(401) &&
-            [
-              '/api/boot',
-              '/api/settings/managed-policy',
-              '/api/system/status',
-            ].includes(path)
-          ) {
-            automaticReads.push(path);
-          }
-        });
+        const { refusals, automaticReads } = observeLoss(page);
         const revoked = await authenticatedRequest.delete(
           `/api/pairing/devices/${deviceId}`,
         );
@@ -456,6 +462,73 @@ test.describe('a paired connection that lost access (station#3850)', () => {
       }
     });
   }
+
+  // The two mounted journeys use four of the five public requests per
+  // minute. This last lease covers revocation during startup, before Home
+  // is ready. Requests already in flight can exhaust the same host budget.
+  test('loses access during initial load without restarting protected reads', async ({
+    browser,
+    baseURL,
+    authenticatedRequest,
+  }) => {
+    if (!baseURL) throw new Error('Playwright baseURL is required');
+    const context = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      isMobile: true,
+      hasTouch: true,
+      storageState: { cookies: [], origins: [] },
+    });
+    try {
+      await seedConnection(context, baseURL);
+      const { deviceId } = await pairContext(
+        context,
+        baseURL,
+        authenticatedRequest,
+        'Starting browser',
+      );
+      const page = await context.newPage();
+      const observed = page.waitForResponse(
+        (response) =>
+          new URL(response.url()).pathname === '/api/auth/authority' &&
+          response.status() === 200,
+      );
+      await page.goto(baseURL, { waitUntil: 'commit' });
+      await observed;
+      const composer = page.getByRole('form', {
+        name: 'Start work',
+        includeHidden: true,
+      });
+      expect(
+        await composer.count(),
+        'revoke during startup, before the composer mounts',
+      ).toBe(0);
+      const { refusals, automaticReads } = observeLoss(page);
+      const revoked = await authenticatedRequest.delete(
+        `/api/pairing/devices/${deviceId}`,
+      );
+      expect(revoked.status()).toBe(200);
+      await expect(
+        page.getByRole('heading', { name: 'Station access required' }),
+      ).toBeVisible({ timeout: 30_000 });
+      expect(refusals).toContain(401);
+      await expect(composer).toHaveCount(0);
+      await expect(page.getByTestId('app-toolbar-connection')).toHaveCount(0);
+      const dialog = await openConnectionsFromLostAccessBanner(page);
+      await expect(
+        dialog.getByRole('button', { name: REQUEST_ACCESS_ROW }),
+      ).toBeVisible();
+      // Recovery must stay usable without another speculative boot. A 429
+      // from a concurrent startup read is never proof of revocation.
+      expect(automaticReads).toEqual([]);
+      console.log('Initial-load responses', {
+        refused: refusals.filter((status) => status === 401).length,
+        throttled: refusals.filter((status) => status === 429).length,
+        automaticReads: automaticReads.length,
+      });
+    } finally {
+      await context.close();
+    }
+  });
 });
 
 /**
