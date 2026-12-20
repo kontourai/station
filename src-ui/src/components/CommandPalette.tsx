@@ -327,6 +327,9 @@ export default function CommandPalette({
           experimentalTrustEnabled: developerFeatures.trust,
           experimentalStationRoutesEnabled: stationRoutesEnabled,
           chatWorkspaceEnabled: chatWorkspace,
+          projectSharingSettingEnabled: surfaceVisibilityFlags.has(
+            'project-sharing-setting',
+          ),
         },
         locale,
         navigate,
@@ -343,6 +346,7 @@ export default function CommandPalette({
       developerFeatures.trust,
       stationRoutesEnabled,
       chatWorkspace,
+      surfaceVisibilityFlags,
     ],
   );
   useEffect(() => {

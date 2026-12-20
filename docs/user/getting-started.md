@@ -1749,6 +1749,16 @@ messages mention what you typed. Choose a result with the arrow keys and
 Return, or tap it. A message can contain up to 64 file or folder mentions. A
 chat you cannot add, such as one already mentioned, stays in the list with the
 reason under its title.
+### Reference project files and earlier conversations
+
+To browse the Project's folder, open its **Files** tab and choose **Browse
+files**. Station opens the Files pane in **Chats** for that Project. On personal
+Stations, **Add files** or **Add a folder** puts files in the Project's
+[Library](concepts.md#library), alongside files kept by its Tasks. To index
+searchable material, use **Knowledge** on the Files tab.
+
+In a project chat, type `@` followed by part of a file or folder path, then
+choose a result. A message can contain up to 64 file or folder mentions.
 Station keeps a compact chip in the draft. When you send the message, it
 expands a file selection to a quoted full path within the selected workspace. Saved drafts retain the chip. If the
 workspace changes, or you reconnect or re-pair with different access, Station

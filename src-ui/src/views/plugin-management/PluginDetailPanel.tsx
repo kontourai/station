@@ -8,6 +8,7 @@ import type {
   PluginSettingField,
 } from '@kontourai/station-sdk';
 import { useFeaturePreviewsQuery } from '@kontourai/station-sdk';
+import type { MouseEvent } from 'react';
 import { lazy, Suspense, useState } from 'react';
 import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
@@ -168,7 +169,7 @@ export function PluginDetailPanel({
    * or null when the picker has to ask (no projects, or several).
    */
   layoutTargetProjectName: string | null;
-  onAddLayout: () => void;
+  onAddLayout: (event: MouseEvent<HTMLButtonElement>) => void;
   addLayoutPending: boolean;
 }) {
   const [managed, setManaged] = useState<string | null>(null);

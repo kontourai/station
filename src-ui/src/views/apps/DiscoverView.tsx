@@ -113,11 +113,15 @@ export function DiscoverView() {
   const { navigate } = useNavigation();
   const invalidateQuery = useInvalidateQuery();
   const extensionAccess = useStationExtensionsAccess();
-  const [filter, setFilter] = useState<DiscoverFilter>({
+  const [filter, setFilter] = useState<DiscoverFilter>(() => ({
     worksWith: null,
-    opensAs: null,
+    opensAs:
+      new URLSearchParams(window.location.search).get('opens') ===
+      'project-view'
+        ? 'project-view'
+        : null,
     query: '',
-  });
+  }));
   const [showExamples, setShowExamples] = useState(false);
   const [source, setSource] = useState('all');
   // On a phone the other filters fold under one control so the apps stay

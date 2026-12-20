@@ -9,7 +9,10 @@ import { Button } from '../../components/Button';
 import { PageRow } from '../../components/PageRow';
 import { PageSection } from '../../components/PageSection';
 import { userFacingErrorMessage } from '../../utils/errorText';
-import { ProjectDeleteConfirm } from './ProjectDeleteConfirm';
+import {
+  ProjectDeleteConfirm,
+  ProjectDeletionPreviewDetails,
+} from './ProjectDeleteConfirm';
 import './ProjectLifecycleSection.css';
 
 export { deletionPreviewLines } from './ProjectDeleteConfirm';
@@ -81,11 +84,7 @@ export function ProjectLifecycleSection({
       <PageSection
         id="section-danger"
         className="project-settings__section"
-        title={
-          pauseArchiveEnabled || state === 'paused'
-            ? 'Pause, archive, delete'
-            : 'Archive and delete'
-        }
+        title="Archive or delete"
         tone="danger"
       >
         {(pauseArchiveEnabled || state === 'paused') && (
@@ -143,12 +142,13 @@ export function ProjectLifecycleSection({
             {lifecycleErrorText(lifecycleMutation.error)}
           </p>
         )}
+        <ProjectDeletionPreviewDetails slug={slug} />
         <PageRow
           label="Delete"
           description="Removes the Project. This cannot be undone."
           control={
             <Button variant="danger" onClick={() => setDeleteOpen(true)}>
-              Delete Project
+              Delete…
             </Button>
           }
         />
