@@ -5259,6 +5259,11 @@ control tool) apply the same rule. A POST whose `id`
 names an existing provider returns 409 and changes nothing; replacing
 it, including its stored API key, is a PUT.
 
+When Station reads back a model connection saved through `/api/connections`,
+a concurrent configuration change can invalidate the readiness check. Station
+checks the provider once more if the stored row is unchanged. It does not
+repeat the write.
+
 A save that fails says whether it wrote anything. Every refusal made before the
 write begins (schema validation, an unreadable or oversized body, an address
 that needs the key entered again, a duplicate `id`, a namespace or managed-policy
