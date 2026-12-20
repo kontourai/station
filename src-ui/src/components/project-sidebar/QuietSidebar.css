@@ -61,12 +61,6 @@
 
 .sidebar__quiet-hint {
   margin-left: auto;
-  padding: 0 var(--k-space-1);
-  border: 1px solid var(--k-line);
-  border-radius: var(--k-radius-control);
-  color: var(--k-text-muted);
-  font-family: inherit;
-  font-size: var(--k-text-sm);
 }
 
 /* On the rail a rule parts the place rows from the projects, as the Apps

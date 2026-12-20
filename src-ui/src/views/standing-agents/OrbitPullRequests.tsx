@@ -4,6 +4,8 @@ import {
   linkedPullRequestChecks,
   linkedPullRequestMatches,
   linkedPullRequestVisualState,
+  pullRequestListWording,
+  pullRequestWording,
 } from '@kontourai/station-contracts/conversation-pull-request-links';
 import {
   type PullRequestFeedbackByPullRequest,
@@ -163,7 +165,8 @@ function subject(row: Row, head: string | undefined) {
   const repository = oneLine(
     `${link.repository.owner}/${link.repository.name}`,
   );
-  return `pull request ${repository} #${oneLine(link.ref)} (${oneLine(link.host)})${at ? `, ${at}` : ''}`;
+  const wording = pullRequestWording({ ...link, ref: oneLine(link.ref) });
+  return `${wording.noun} ${repository} ${wording.reference} (${oneLine(link.host)})${at ? `, ${at}` : ''}`;
 }
 
 function failureDraft(row: Row, names: string[], head: string | undefined) {
@@ -198,7 +201,7 @@ function Entry({
 }) {
   const { link, status, facts } = row;
   const repository = `${link.repository.owner}/${link.repository.name}`;
-  const reference = `${repository} #${link.ref}`;
+  const reference = `${repository} ${pullRequestWording(link).reference}`;
   const names = failingCheckNames(row, sent);
   // Only a head the named checks were read for stands in for a missing one.
   const head = status?.head ?? (names.length ? sent?.headSha : undefined);
@@ -305,6 +308,7 @@ export function OrbitPullRequests({
   const rows = useMemo(() => rowsOf(observed ?? [], now), [observed, now]);
   const folded = rows.slice(VISIBLE);
   const foldedFailing = folded.filter((row) => row.failing).length;
+  const list = pullRequestListWording(observed ?? []);
 
   let body: ReactNode;
   if (links.data) {
@@ -332,7 +336,7 @@ export function OrbitPullRequests({
               onToggle={() => setAll((value) => !value)}
               controls={listId}
             >
-              More pull requests · {folded.length}
+              More {list.plural} · {folded.length}
               {foldedFailing > 0 && `, ${foldedFailing} failing`}
             </DisclosureToggle>
           )}
@@ -343,7 +347,7 @@ export function OrbitPullRequests({
       <ReadFailure thing="pull requests" failure={failure} onRetry={refresh} />
     );
   } else if (links.fetchStatus === 'fetching') {
-    body = <SkeletonList count={1} label="Reading pull requests" />;
+    body = <SkeletonList count={1} label={`Reading ${list.plural}`} />;
   } else {
     // No read is running and none can start: the connection is not current.
     body = (
@@ -354,7 +358,7 @@ export function OrbitPullRequests({
   return (
     <div className="content-stack">
       <div className="orbit-panel-line">
-        <h3>Pull requests</h3>
+        <h3>{list.heading}</h3>
         {links.data && !failure && (
           <Button
             variant="ghost"

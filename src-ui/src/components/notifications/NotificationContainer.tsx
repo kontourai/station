@@ -50,6 +50,7 @@ import { planToasts, type ToastPreferences, toastTarget } from './toast-plan';
 import './NotificationContainer.css';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
 import './ToastStack.css';
+import { Keycap } from '../Keycap';
 
 type Notification = ReturnType<typeof useNotificationHistory>[number];
 
@@ -497,7 +498,7 @@ function ToastCard({
             <div className="toast-card__conversation">
               <span>{notification.conversationTitle}</span>
               {shortcut && (
-                <kbd className="toast-card__shortcut">{shortcut}</kbd>
+                <Keycap className="toast-card__shortcut">{shortcut}</Keycap>
               )}
             </div>
           )}

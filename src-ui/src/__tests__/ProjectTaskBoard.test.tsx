@@ -265,6 +265,56 @@ describe('ProjectTaskBoard', () => {
     expect(line('Running')).toBe('Working · fixing checks on #42');
   });
 
+  // #4834: a GitLab merge request is `!n` on the card, stated once.
+  test('a GitLab merge request reads !n on its card, named once', () => {
+    const tasks = [task('ready', { sessionId: 'run-ready' })];
+    given({
+      tasks,
+      sessions: [session('run-ready', { lifecycleState: 'completed' })],
+      pullRequests: {
+        ready: [
+          {
+            ...pr('42', { readiness: 'clean' }),
+            provider: 'gitlab',
+            host: 'gitlab.com',
+          },
+        ],
+      },
+    });
+    render(<Harness tasks={tasks} />);
+    const card = within(lane('Ready to merge')).getByRole('article');
+    expect(card.querySelector('.task-card__status-line')?.textContent).toBe(
+      'Ready to merge · !42',
+    );
+    // The status line already names it, so no second `!42` evidence chip.
+    expect(card.querySelector('.task-card__evidence')).toBeNull();
+    expect(card.textContent).not.toContain('#42');
+  });
+
+  test('an open GitLab merge request card says MR open and offers Open MR', () => {
+    const tasks = [task('review', { sessionId: 'run-review' })];
+    given({
+      tasks,
+      sessions: [session('run-review', { lifecycleState: 'completed' })],
+      pullRequests: {
+        review: [
+          {
+            ...pr('42', { readiness: 'unknown' }),
+            provider: 'gitlab',
+            host: 'gitlab.com',
+          },
+        ],
+      },
+    });
+    render(<Harness tasks={tasks} />);
+    const card = within(lane('In review')).getByRole('article');
+    expect(card.querySelector('.task-card__status-line')?.textContent).toBe(
+      'MR open · !42',
+    );
+    expect(within(card).getByRole('button', { name: /Open MR/ })).toBeTruthy();
+    expect(card.textContent).not.toMatch(/\bPR\b/);
+  });
+
   test('an empty lane says so, and still counts', () => {
     const tasks = [task('fresh', { status: 'ready' })];
     given({ tasks });

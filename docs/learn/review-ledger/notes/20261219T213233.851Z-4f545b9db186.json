@@ -1,0 +1,7 @@
+{
+  "revision": "354ff3d895b73b6b49a89d0fadcb18d2944635f0",
+
+  "notes": [
+    {"path":"docs/guides/integrating-station.md","note":"The SDK reference gained one paragraph on the optional unified search result provider; this guide's integration routes and SDK entry points are unchanged.","inputs":["docs/guides/integrating-station.md","docs/reference/sdk.md"]}
+  ]
+}

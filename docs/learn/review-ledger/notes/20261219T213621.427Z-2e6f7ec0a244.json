@@ -1,0 +1,11 @@
+{
+  "revision": "354ff3d895b73b6b49a89d0fadcb18d2944635f0",
+
+  "notes": [
+    {"path":"docs/design/shared-task-channels.md","note":"Settings changed only by one sentence naming the Linked pull requests preview's Search labels (pull, merge, or both); no claim these pages take from settings.md depends on that wording.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Settings changed only by one sentence naming the Linked pull requests preview's Search labels (pull, merge, or both); no claim these pages take from settings.md depends on that wording.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Settings changed only by one sentence naming the Linked pull requests preview's Search labels (pull, merge, or both); no claim these pages take from settings.md depends on that wording.","inputs":["docs/user/settings.md"]}
+  ]
+}

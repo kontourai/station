@@ -13,6 +13,7 @@ import { Button } from '../components/Button';
 import { IconButton } from '../components/IconButton';
 import { ArrowLeftGlyph } from '../components/icons/Glyph';
 import './PaneOverflowMenu.css';
+import { Keycap } from '../components/Keycap';
 
 /**
  * The `⋯` menu the Browser and Device panes keep their secondary actions in.
@@ -90,10 +91,13 @@ function Row({
   glyph,
   label,
   hint,
+  hintIsShortcut = false,
 }: {
   glyph?: ReactNode;
   label: string;
   hint?: string;
+  /** The hint is a keyboard shortcut, drawn as the shared keycap (#5899). */
+  hintIsShortcut?: boolean;
 }) {
   return (
     <>
@@ -103,7 +107,7 @@ function Row({
       <span className="pane-menu__label">{label}</span>
       {hint ? (
         <span className="pane-menu__hint" aria-hidden="true">
-          {hint}
+          {hintIsShortcut ? <Keycap>{hint}</Keycap> : hint}
         </span>
       ) : null}
     </>
@@ -376,6 +380,9 @@ export function PaneOverflowMenu({
                       glyph={item.glyph}
                       label={item.label}
                       hint={item.kind === 'action' ? item.hint : undefined}
+                      hintIsShortcut={
+                        item.kind === 'action' && Boolean(item.hintKeys)
+                      }
                     />
                   </button>
                 ),

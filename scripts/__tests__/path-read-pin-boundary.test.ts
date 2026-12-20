@@ -269,6 +269,11 @@ const UNREPORTED_PATH_READING_SUITES: readonly string[] = Object.freeze([
   'src-ui/src/__tests__/package-css-fork.test.ts',
   'src-ui/src/__tests__/sessionStatusWordCallers.test.ts',
   'src-ui/src/__tests__/shell-chrome-notice-primitive.test.ts',
+  // #4834: a whole-tree scan of src-ui and contracts sources for pull request
+  // references formatted outside pullRequestWording; it reads every file it
+  // walks, so no single pin could stand for it. test-impact-manifest.mjs
+  // routes it as a repo scan.
+  'src-ui/src/__tests__/pull-request-reference-wording.test.ts',
   // A whole-tree copy scan of src-ui sources: it reads every file it walks,
   // so no single pin could stand for it. test-impact-manifest.mjs routes it
   // for any src-ui source change.

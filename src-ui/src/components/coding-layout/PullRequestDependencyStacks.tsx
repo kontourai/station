@@ -1,3 +1,4 @@
+import { pullRequestWording } from '@kontourai/station-contracts/conversation-pull-request-links';
 import type { PullRequest } from '@kontourai/station-contracts/pull-request-provider';
 import { linkKey } from '../pull-requests/useConversationPullRequestLinks';
 import {
@@ -48,7 +49,8 @@ export function PullRequestDependencyStacks({
                   onClick={() => onOpen(pullRequest)}
                 >
                   <span className="pull-request-stacks__title">
-                    #{pullRequest.ref} {pullRequest.title}
+                    {pullRequestWording(pullRequest).reference}{' '}
+                    {pullRequest.title}
                     {pullRequest.snapshot?.checks === 'failing'
                       ? ' · Checks failed'
                       : pullRequest.snapshot?.checks === 'pending'

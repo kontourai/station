@@ -11,10 +11,19 @@ import {
   AMBIGUOUS_AGENT_MODEL_CONNECTION_MESSAGE,
   AMBIGUOUS_DEFAULT_MODEL_CONNECTION_MESSAGE,
 } from '@kontourai/station-contracts/managed-model-binding';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { describe, expect, test } from 'vitest';
 import { SessionDetailErrors } from '../../session-detail/SessionDetailErrors';
 import { SessionFailureAlert } from '../SessionFailureAlert';
+
+/** The banner's shared ErrorState parts (#6208): its title and its cause. */
+function parts(banner: HTMLElement) {
+  return {
+    alert: within(banner).getByRole('alert'),
+    title: banner.querySelector('.empty__label')?.textContent,
+    cause: banner.querySelector('.session-failure__cause')?.textContent,
+  };
+}
 
 describe('SessionFailureAlert', () => {
   test('renders nothing when nothing failed', () => {
@@ -29,8 +38,12 @@ describe('SessionFailureAlert', () => {
     render(<SessionFailureAlert failureText="ECONNREFUSED host:8443" />);
 
     const banner = screen.getByTestId('session-failure');
-    expect(banner.getAttribute('role')).toBe('alert');
-    expect(banner.textContent).toBe('Failed: ECONNREFUSED host:8443');
+    const { alert, title, cause } = parts(banner);
+    // #6208: rendered through the shared ErrorState, which owns the role.
+    expect(alert.classList.contains('error-state')).toBe(true);
+    expect(title).toBe('Failed');
+    expect(cause).toBe('ECONNREFUSED host:8443');
+    expect(banner.querySelectorAll('[role="alert"]')).toHaveLength(1);
   });
 
   test('station#3299: a browser-internal stream exception never reaches the banner verbatim', () => {
@@ -44,7 +57,8 @@ describe('SessionFailureAlert', () => {
     const banner = screen.getByTestId('session-failure');
     expect(banner.textContent).not.toContain('ReadableStreamDefaultController');
     expect(banner.textContent).not.toContain("Failed to execute 'close'");
-    expect(banner.textContent).toMatch(/^Failed: /);
+    expect(parts(banner).title).toBe('Failed');
+    expect(parts(banner).cause).not.toBe('');
   });
 
   test('an unrecognized cause still renders verbatim — nothing is ever swallowed', () => {
@@ -52,8 +66,8 @@ describe('SessionFailureAlert', () => {
       <SessionFailureAlert failureText="Session process exited with code 137" />,
     );
 
-    expect(screen.getByTestId('session-failure').textContent).toBe(
-      'Failed: Session process exited with code 137',
+    expect(parts(screen.getByTestId('session-failure')).cause).toBe(
+      'Session process exited with code 137',
     );
   });
 
@@ -93,7 +107,8 @@ describe('the session detail renders that same component', () => {
 
     const banner = await screen.findByTestId('session-failure');
     expect(banner.classList.contains('session-failure')).toBe(true);
-    expect(banner.textContent).toBe('Failed: ECONNREFUSED api.example.com:443');
+    expect(parts(banner).title).toBe('Failed');
+    expect(parts(banner).cause).toBe('ECONNREFUSED api.example.com:443');
     // The detail hides its composer for a terminal session, so it must not
     // carry the dock's "you can continue" note.
     expect(banner.querySelector('.session-failure__note')).toBeNull();
@@ -108,7 +123,11 @@ describe('the session detail renders that same component', () => {
     );
 
     expect(screen.getByTestId('session-failure')).toBeTruthy();
-    expect(screen.getByText('Try again in a moment.')).toBeTruthy();
+    // #6208: the acknowledgement failure is the shared ErrorState too.
+    const failure = screen.getByText('Try again in a moment.');
+    expect(
+      failure.closest('[role="alert"]')?.classList.contains('error-state'),
+    ).toBe(true);
     expect(screen.queryByText('internal_machine_code')).toBeNull();
   });
 });
@@ -130,9 +149,7 @@ describe.each(AMBIGUITY_CASES)(
       render(<SessionFailureAlert failureText={raw} />);
 
       const banner = screen.getByTestId('session-failure');
-      expect(
-        banner.querySelector('.session-failure__cause')?.textContent,
-      ).toContain(
+      expect(parts(banner).title).toContain(
         'Couldn’t start: more than one provider is turned on and Station can’t tell which one to use.',
       );
       const details = banner.querySelector('details');
@@ -155,7 +172,7 @@ describe.each(AMBIGUITY_CASES)(
   },
 );
 
-test('provider owner guidance is inline within the session cause while Details is closed', async () => {
+test('provider owner guidance sits on its own line under the sentence while Details is closed', async () => {
   render(
     <SessionFailureAlert
       failureText="A recorded detail"
@@ -165,7 +182,14 @@ test('provider owner guidance is inline within the session cause while Details i
   const guidance = await screen.findByText(
     'Ask the Station owner to turn one off.',
   );
-  expect(guidance.closest('p')?.textContent).toContain(
+  const banner = screen.getByTestId('session-failure');
+  expect(banner.contains(guidance)).toBe(true);
+  expect(guidance.closest('details')).toBeNull();
+  // #6208: the sentence is the ErrorState title; the guidance is the line
+  // under it, not part of the sentence.
+  expect(guidance.closest('.empty__description')).not.toBeNull();
+  expect(guidance.closest('.empty__label')).toBeNull();
+  expect(parts(banner).title).toContain(
     'Couldn’t start: more than one provider',
   );
   expect(

@@ -20,7 +20,7 @@ const LONG =
 const fixture = `
   import React from 'react';
   import {createRoot} from 'react-dom/client';
-  import {RowMenu} from './src-ui/src/components/notifications/RowMenu';
+  import {AnchoredMenuActions} from './src-ui/src/components/AnchoredMenuActions';
   const items = [
     {id:'open', label:${JSON.stringify(LONG)}, onSelect:()=>{}},
     {id:'dismiss', label:'Dismiss', onSelect:()=>{}},
@@ -29,13 +29,13 @@ const fixture = `
     <div style={{height: 600}}>
       <div id="row" style={{position:'absolute', top:40, left:8, right:8, display:'flex', justifyContent:'space-between', alignItems:'center'}}>
         <span>A pull request row</span>
-        <span id="tail"><RowMenu items={items} label="Pull request actions" /></span>
+        <span id="tail"><AnchoredMenuActions items={items} label="Pull request actions" /></span>
       </div>
       <div id="side" style={{position:'absolute', top:200, left:0, width:240, height:40}}>
-        <RowMenu items={items} label="Beside actions" placeBeside={() => document.getElementById('side')} />
+        <AnchoredMenuActions items={items} label="Beside actions" placeBeside={() => document.getElementById('side')} />
       </div>
       <div style={{position:'absolute', top:320, left:8}}>
-        <RowMenu items={[{id:'a', label:'Unpin from sidebar', onSelect:()=>{}}, {id:'b', label:'Move up', onSelect:()=>{}}]} label="Short actions" />
+        <AnchoredMenuActions items={[{id:'a', label:'Unpin from sidebar', onSelect:()=>{}}, {id:'b', label:'Move up', onSelect:()=>{}}]} label="Short actions" />
       </div>
     </div>);
 `;

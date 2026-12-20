@@ -235,6 +235,35 @@ test('results presents kept answers, file outputs and pull requests in a single 
   expect(within(list).getByText('Kept investigation')).toBeTruthy();
   expect(within(list).getByText('Design.md')).toBeTruthy();
   expect(within(list).getByText('team/app #41')).toBeTruthy();
+  expect(within(list).getByText('Pull request')).toBeTruthy();
+});
+
+// #4834: a kept GitLab merge request is named as one, `!n`.
+test('results name a kept GitLab merge request !n', async () => {
+  mocks.answers = [];
+  mocks.outputs = [];
+  mocks.get.mockResolvedValue(
+    new Response(
+      JSON.stringify({
+        success: true,
+        data: [
+          {
+            provider: 'gitlab',
+            host: 'gitlab.com',
+            nativeId: '41',
+            repository: { owner: 'team', name: 'app' },
+            ref: '41',
+            provenance: { sessionId: 'session' },
+          },
+        ],
+      }),
+    ),
+  );
+  mount(<TaskRoomResults task={task} />);
+  const list = screen.getByRole('list', { name: 'Kept results' });
+  expect(await within(list).findByText('team/app !41')).toBeTruthy();
+  expect(within(list).getByText('Merge request')).toBeTruthy();
+  expect(list.textContent).not.toMatch(/Pull request|#41/);
 });
 
 test.each([

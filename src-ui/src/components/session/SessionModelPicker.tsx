@@ -206,19 +206,22 @@ const ModelRow = memo(function ModelRow({
 });
 
 /**
- * The retained catalog's notice. Hidden, it stays hidden for this catalog
- * until the models it holds change; a confirmed refresh forgets the choice.
+ * The retained catalog's notice, in this picker and the shared Agent & model
+ * picker. Hidden, it stays hidden for this catalog until the models it holds
+ * change; a confirmed refresh forgets the choice.
  */
-function StaleModelCatalogNote({
+export function StaleModelCatalogNote({
   stale,
   catalog,
   catalogName,
   modelKeys,
+  className,
 }: {
   stale: boolean;
   catalog: string;
   catalogName?: string;
   modelKeys: readonly string[];
+  className?: string;
 }) {
   const { hidden, onHide } = useWarningVisibility(
     `model-catalog:${catalog}`,
@@ -234,7 +237,7 @@ function StaleModelCatalogNote({
   if (!stale || hidden) return null;
   return (
     <Empty
-      className="session-model-picker__state"
+      className={className}
       variant="compact"
       label="Model data could not be refreshed"
       description="Existing models, if shown, may be out of date."
@@ -685,6 +688,7 @@ export function SessionModelPicker({
         <>
           {scopedModels.length > 0 && (
             <StaleModelCatalogNote
+              className="session-model-picker__state"
               stale={stale}
               catalog={
                 currentProviderId ?? currentExecutionAgentId ?? 'station'

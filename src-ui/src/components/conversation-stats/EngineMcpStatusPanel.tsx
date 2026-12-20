@@ -5,7 +5,7 @@ import './EngineMcpStatusPanel.css';
 import { StatusChip } from '../StatusChip';
 
 /** Ask the engine to restart one of its MCP servers; `startOAuth` begins a sign-in. */
-export type EngineMcpReconnect = (
+type EngineMcpReconnect = (
   serverName: string,
   options: { startOAuth: boolean },
 ) => void;

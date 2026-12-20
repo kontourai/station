@@ -1,0 +1,7 @@
+{
+  "revision": "02df5b1aa8228a0ba510951222c947680295389b",
+
+  "notes": [
+    {"path":"docs/guides/starter-work.md","note":"Next-action list now names Open MR for a GitLab merge request, matching deriveTaskLane's openAction.","inputs":["docs/guides/starter-work.md"]}
+  ]
+}

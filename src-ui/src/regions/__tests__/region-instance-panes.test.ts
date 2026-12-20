@@ -391,6 +391,20 @@ describe('instance-keyed dock panes (#2049)', () => {
     expect(regionSurfacePane(ported as string)?.title).toBe('#7');
   });
 
+  // #4834: a GitLab merge request's tab is titled as GitLab numbers it; its
+  // id (layouts persist it) keeps the one `#` shape for every forge.
+  test('a GitLab merge request’s tab is titled !n, its id unchanged', () => {
+    const id = workspacePullRequestPaneId({
+      host: 'gitlab.com',
+      owner: 'kontourai',
+      repository: 'station',
+      ref: '42',
+    });
+    expect(id).toBe('pr:gitlab.com/kontourai/station#42');
+    expect(regionSurfacePane(id as string)?.title).toBe('!42');
+    expect(regionSurfacePane(PR_ID)?.title).toBe('#2049');
+  });
+
   test("a pull-request pane binds the dock's project and folds back to its own id", () => {
     const pane = regionSurfacePane(PR_ID);
     expect(pane?.title).toBe('#2049');

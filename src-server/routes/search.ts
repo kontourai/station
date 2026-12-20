@@ -1,5 +1,8 @@
 import type { SessionReadAuthority } from '@kontourai/station-contracts/tenancy';
-import type { UnifiedSearchOpenResolution } from '@kontourai/station-contracts/unified-search';
+import type {
+  UnifiedSearchOpenResolution,
+  UnifiedSearchResult,
+} from '@kontourai/station-contracts/unified-search';
 import { UNIFIED_SEARCH_V1 } from '@kontourai/station-contracts/unified-search';
 import type { Context } from 'hono';
 import { Hono } from 'hono';
@@ -115,6 +118,13 @@ function unknownProject(c: Context) {
 
 function searchUnavailable(c: Context) {
   return c.json({ success: false, error: 'Search unavailable' }, 503);
+}
+
+/** A result as Stations sent it before the opt-in `provider` field. */
+function withoutProvider(hit: UnifiedSearchResult): UnifiedSearchResult {
+  if (hit.provider === undefined) return hit;
+  const { provider: _provider, ...rest } = hit;
+  return rest;
 }
 
 /** Read-only transport. Neither owner identity nor authority is accepted from JSON. */
@@ -268,17 +278,29 @@ export function createSearchRoutes(
             { success: false, error: 'Invalid search request' },
             400,
           );
+        // A client asks for a result's linked pull request forge with
+        // `?include=provider`. Older SDKs reject a row field they do not
+        // know, so without the opt-in the rows stay exactly as they were.
+        const withProvider = c.req.query('include') === 'provider';
+        const rows = (hits: UnifiedSearchResult[]) =>
+          withProvider ? hits : hits.map(withoutProvider);
         if (options.automationChatHold && 'results' in result)
           return c.json({
             success: true,
             data: {
               ...result,
-              results: result.results.filter(
-                (hit) => !heldFrom(raw, hitSession(hit)),
+              results: rows(
+                result.results.filter((hit) => !heldFrom(raw, hitSession(hit))),
               ),
             },
           });
-        return c.json({ success: true, data: result });
+        return c.json({
+          success: true,
+          data:
+            'results' in result
+              ? { ...result, results: rows(result.results) }
+              : result,
+        });
       } catch {
         return searchUnavailable(c);
       }

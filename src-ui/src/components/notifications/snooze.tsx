@@ -12,8 +12,8 @@ import { useApiBase } from '../../contexts/ApiBaseContext';
 import { toastStore } from '../../contexts/ToastContext';
 import { errorText } from '../../utils/errorText';
 import { wakeTime } from '../../utils/relativeTime';
+import type { AnchoredMenuAction } from '../AnchoredMenuActions';
 import { snoozeChoices } from '../inbox-row/snooze-presets';
-import type { RowMenuItem } from './RowMenu';
 
 /** The server Feature Preview every snooze control is gated on. */
 export const ATTENTION_SNOOZE_PREVIEW = 'attention-snooze';
@@ -134,7 +134,7 @@ export function useInboxSnooze() {
 export function snoozeMenuItems(
   onSnooze: (until: Date) => void,
   disabled = false,
-): RowMenuItem[] {
+): AnchoredMenuAction[] {
   return snoozeChoices(Date.now()).map((choice) => ({
     id: `snooze-${choice.label}`,
     group: 'Snooze until',

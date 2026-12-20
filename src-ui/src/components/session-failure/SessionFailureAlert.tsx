@@ -5,6 +5,7 @@ import {
   ProviderAmbiguityRecovery,
   type ProviderRecoveryTarget,
 } from '../ProviderAmbiguityRecovery';
+import { ErrorState } from '../state';
 import './SessionFailureAlert.css';
 
 /**
@@ -74,35 +75,45 @@ export function SessionFailureAlert({
     ? (describeInternalStreamFailure(failureText) ?? failureText)
     : undefined;
   // A provider-configuration refusal is said in plain words (the summary
-  // already opens with "Couldn’t start", so no "Failed:" lead) and the
-  // recorded text stays behind Details.
+  // already opens with "Couldn’t start", so no "Failed" lead) and the
+  // recorded text stays behind Details. Both shapes render through the
+  // shared ErrorState (#6208), which owns the alert role and the danger mark;
+  // this wrapper keeps the host's placement class and the per-surface test id.
   return (
     <div
       className={className ? `session-failure ${className}` : 'session-failure'}
-      role="alert"
       data-testid={testId}
     >
       {providerDefault ? (
-        <>
-          <p className="session-failure__cause">
-            {providerDefault.body}{' '}
-            <ProviderAmbiguityRecovery target={target ?? {}} />
-          </p>
-          {failureText && (
-            <details className="session-failure__raw">
-              <summary>Details</summary>
-              <p>{failureText}</p>
-            </details>
-          )}
-        </>
+        <ErrorState
+          variant="compact"
+          className="session-failure__state session-failure__state--details"
+          title={providerDefault.body}
+          description={<ProviderAmbiguityRecovery target={target ?? {}} />}
+          action={
+            failureText ? (
+              <details className="session-failure__raw">
+                <summary>Details</summary>
+                <p>{failureText}</p>
+              </details>
+            ) : undefined
+          }
+        />
       ) : (
-        <p className="session-failure__cause">
-          <strong>Failed:</strong> {displayText}
-        </p>
+        <ErrorState
+          variant="compact"
+          className="session-failure__state"
+          title="Failed"
+          description={
+            <>
+              <span className="session-failure__cause">{displayText}</span>
+              {note ? (
+                <span className="session-failure__note">{note}</span>
+              ) : null}
+            </>
+          }
+        />
       )}
-      {note && !providerDefault ? (
-        <p className="session-failure__note">{note}</p>
-      ) : null}
     </div>
   );
 }

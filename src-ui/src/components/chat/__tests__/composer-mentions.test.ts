@@ -543,6 +543,24 @@ describe('composer pull request references', () => {
     expect(mentionQueryAt(next, '@a.ts see #12'.length)).toBeNull();
   });
 
+  test('a GitLab merge request reads !number in the draft, as its chip does (#4834)', () => {
+    const mergeRequest = {
+      ...reference,
+      provider: 'gitlab',
+      host: 'gitlab.com',
+      repository: { owner: 'group', name: 'station' },
+      url: 'https://gitlab.com/group/station/-/merge_requests/12',
+    };
+    const draft = `see ${pullRequestReferenceToken(mergeRequest)} ok`;
+    expect(composerDisplayValue(draft)).toBe('see !12 ok');
+    expect(parseComposerPullRequestReferences(draft)).toMatchObject([
+      { displayStart: 'see '.length, displayEnd: 'see !12'.length },
+    ]);
+    const kept = reconcileComposerDisplay(draft, 'Hi see !12 ok!');
+    expect(parseComposerPullRequestReferences(kept)).toHaveLength(1);
+    expect(composerDisplayValue(kept)).toBe('Hi see !12 ok!');
+  });
+
   test('survives display edits around it and goes when its text is deleted', () => {
     const draft = `${pullRequestReferenceToken(reference)} ok`;
     const kept = reconcileComposerDisplay(draft, 'Hi #12 ok!');

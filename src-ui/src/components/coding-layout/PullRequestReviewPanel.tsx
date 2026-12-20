@@ -1,3 +1,4 @@
+import { pullRequestWording } from '@kontourai/station-contracts/conversation-pull-request-links';
 import type {
   PullRequest,
   PullRequestCheck,
@@ -416,8 +417,8 @@ function ReviewHeader({
       <div className="pull-request-review__meta pull-request-review__meta--secondary">
         {showRepository && (
           <span title={pullRequest.host}>
-            {pullRequest.repository.owner}/{pullRequest.repository.name} #
-            {pullRequest.ref}
+            {pullRequest.repository.owner}/{pullRequest.repository.name}{' '}
+            {pullRequestWording(pullRequest).reference}
           </span>
         )}
         <code title={`Head ${headSha}`}>{headSha.slice(0, 7)}</code>
@@ -510,6 +511,9 @@ function ReviewOwner({
 }) {
   const activeChat = useNavigation((state) => state.activeChat);
   const { getDraft, setDraft, updateChat } = useActiveChatActions();
+  // A GitLab target is merge request `!42`; every label names it that way.
+  const wording = pullRequestWording(target);
+  const reference = `${target.owner}/${target.repository} ${wording.reference}`;
   const [body, setBody] = useState('');
   const outcomeRef = useRef<HTMLParagraphElement>(null);
   const [intent, setIntent] = useState<Intent | null>(null);
@@ -809,12 +813,12 @@ function ReviewOwner({
   const addReviewContextToChat = () =>
     data &&
     addToChat(
-      `Review ${target.owner}/${target.repository} #${target.ref} at ${data.headSha}: ${data.pullRequest.url}`,
+      `Review ${reference} at ${data.headSha}: ${data.pullRequest.url}`,
       'review',
     );
   const addCheckToChat = (check: PullRequestCheck) =>
     addToChat(
-      `Check "${check.name}" ${checkLabel(check).toLowerCase()} on ${target.owner}/${target.repository} #${target.ref}${check.url ? `: ${check.url}` : ''}`,
+      `Check "${check.name}" ${checkLabel(check).toLowerCase()} on ${reference}${check.url ? `: ${check.url}` : ''}`,
       checkKey(check),
     );
   // Focus the title once the review is on screen, when asked (see the prop).
@@ -936,7 +940,7 @@ function ReviewOwner({
     <section
       ref={panel}
       className={`pull-request-review${redesigned ? ' pull-request-review--preview' : ''}`}
-      aria-label="Pull request review"
+      aria-label={`${wording.headingNoun} review`}
     >
       <div className="pull-request-review__bar">
         {onBack && (
@@ -951,7 +955,7 @@ function ReviewOwner({
         )}
         {redesigned ? (
           <span className="pull-request-review__crumb" title={target.host}>
-            {target.owner}/{target.repository} #{target.ref}
+            {reference}
           </span>
         ) : (
           <h2
@@ -959,7 +963,7 @@ function ReviewOwner({
             tabIndex={-1}
             className="pull-request-review__title"
           >
-            {data?.pullRequest.title ?? `#${target.ref}`}
+            {data?.pullRequest.title ?? wording.reference}
           </h2>
         )}
         {/* One row at every width: the title wraps its words; the icons
@@ -1008,17 +1012,17 @@ function ReviewOwner({
       </div>
       {redesigned && (
         <h2 ref={titleRef} tabIndex={-1} className="pull-request-review__title">
-          {data?.pullRequest.title ?? `#${target.ref}`}
+          {data?.pullRequest.title ?? wording.reference}
         </h2>
       )}
       {!scope?.isCurrent() ? (
         <ErrorState
           variant="compact"
           title="Station access changed"
-          description="Reconnect to inspect this pull request."
+          description={`Reconnect to inspect this ${wording.noun}.`}
         />
       ) : review.isPending ? (
-        <SkeletonBlock label="Reading pull request review" />
+        <SkeletonBlock label={`Reading ${wording.noun} review`} />
       ) : review.error && (!redesigned || !data) ? (
         <ErrorState
           variant="compact"
@@ -1058,10 +1062,7 @@ function ReviewOwner({
               )}
             </div>
           )}
-          <PullRequestFeedbackStrip
-            strip={feedback}
-            reference={`${target.owner}/${target.repository} #${target.ref}`}
-          />
+          <PullRequestFeedbackStrip strip={feedback} reference={reference} />
           {redesigned && linkedGroups && linkedGroups.length > 0 && (
             <div className="pull-request-review__meta">
               {linkedGroups.map((group) => (
@@ -1085,7 +1086,7 @@ function ReviewOwner({
           </p>
           <Tabs
             id="pull-request-review-views"
-            aria-label="Pull request views"
+            aria-label={`${wording.headingNoun} views`}
             items={tabs}
             activeKey={reviewTab}
             activation="automatic"
@@ -1108,7 +1109,11 @@ function ReviewOwner({
               <div className="content-stack">
                 <ErrorState
                   variant="compact"
-                  title={extra ? 'Pull request changed' : 'Section unavailable'}
+                  title={
+                    extra
+                      ? `${wording.headingNoun} changed`
+                      : 'Section unavailable'
+                  }
                   description={
                     extra
                       ? 'Refresh to review the new revision.'
@@ -1332,9 +1337,9 @@ function ReviewOwner({
           intent?.action === 'merge'
             ? intent.autoMerge
               ? 'Enable auto-merge'
-              : 'Merge pull request'
+              : `Merge ${wording.noun}`
             : intent?.action === 'approve'
-              ? 'Approve pull request'
+              ? `Approve ${wording.noun}`
               : 'Post review comment'
         }
         message={`${
@@ -1345,7 +1350,7 @@ function ReviewOwner({
             : intent?.action === 'approve'
               ? 'Approve'
               : 'Comment on'
-        } ${target.owner}/${target.repository} #${target.ref} at ${intent?.expectedHeadSha ?? ''}${intent?.action === 'merge' ? ` with ${(MERGE_METHOD_LABEL[intent.method] ?? humanise(intent.method)).toLowerCase()}` : ''}, as the account signed in to ${siteName}?`}
+        } ${reference} at ${intent?.expectedHeadSha ?? ''}${intent?.action === 'merge' ? ` with ${(MERGE_METHOD_LABEL[intent.method] ?? humanise(intent.method)).toLowerCase()}` : ''}, as the account signed in to ${siteName}?`}
         confirmLabel={
           intent?.action === 'merge'
             ? intent.autoMerge

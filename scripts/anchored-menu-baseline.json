@@ -99,10 +99,6 @@
     "portals": 1,
     "escape": 0
   },
-  "components/conversation-stats/ConversationStats.tsx": {
-    "portals": 0,
-    "escape": 1
-  },
   "components/DetailHeader.tsx": {
     "portals": 1,
     "escape": 0
@@ -130,10 +126,6 @@
   "components/notifications/NotificationContainer.tsx": {
     "portals": 0,
     "escape": 1
-  },
-  "components/notifications/NotificationHistory.tsx": {
-    "portals": 1,
-    "escape": 0
   },
   "components/page-frame/PageFrame.tsx": {
     "portals": 1,

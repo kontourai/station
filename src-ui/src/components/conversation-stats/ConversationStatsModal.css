@@ -1,8 +1,0 @@
-/* The context window's fill: scaled from its start rather than resized, so
-   a new reading eases on the compositor and on the motion tokens. */
-.conversation-stats__context-fill {
-  width: 100%;
-  height: 100%;
-  transform-origin: left center;
-  transition: transform var(--motion-base) var(--ease-out);
-}

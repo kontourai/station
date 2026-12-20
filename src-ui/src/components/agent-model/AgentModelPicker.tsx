@@ -49,7 +49,10 @@ import './AgentModelPicker.css';
 import { ModelRuntimeOptionFields } from '../ModelRuntimeOptionFields';
 import { ResponsiveDialogSurface } from '../ResponsiveDialogSurface';
 import { ModelCatalogUnavailableState } from '../session/ModelCatalogUnavailableState';
-import { formatContextWindow } from '../session/SessionModelPicker';
+import {
+  formatContextWindow,
+  StaleModelCatalogNote,
+} from '../session/SessionModelPicker';
 import { Empty, SkeletonList } from '../state';
 import {
   agentModelSections,
@@ -571,11 +574,17 @@ export function AgentModelPicker({
               onChange={(event) => setQuery(event.target.value)}
             />
           </div>
-          {stale && candidates.length > 0 && (
-            <Empty
-              variant="compact"
-              label="Model data could not be refreshed"
-              description="Existing models, if shown, may be out of date."
+          {candidates.length > 0 && (
+            // #6247: the retained catalog's notice hides until the models
+            // it holds change, as in the session picker.
+            <StaleModelCatalogNote
+              stale={stale === true}
+              catalog="agent-models"
+              modelKeys={entries.flatMap((entry) =>
+                entry.models.map(
+                  (model) => `${entry.slug}:${modelChoiceKey(model)}`,
+                ),
+              )}
             />
           )}
           {viewed?.available === false && (

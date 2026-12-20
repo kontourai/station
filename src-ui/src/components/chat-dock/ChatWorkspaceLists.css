@@ -99,10 +99,8 @@
   white-space: nowrap;
 }
 
-.chat-sidebar-toolbar__search kbd {
+.chat-sidebar-toolbar__search-key {
   margin-inline-start: auto;
-  color: var(--k-text-muted);
-  white-space: nowrap;
 }
 
 .chat-sidebar-toolbar__controls {

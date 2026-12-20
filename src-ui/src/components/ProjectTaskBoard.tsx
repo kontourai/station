@@ -1,3 +1,4 @@
+import { pullRequestWording } from '@kontourai/station-contracts/conversation-pull-request-links';
 import {
   TASK_SHELF_LABELS,
   TASK_SHELVES,
@@ -357,7 +358,7 @@ function TaskCard({
   const detailNamesPullRequest =
     shownPullRequest !== undefined &&
     pullRequests.length === 1 &&
-    detail === `#${shownPullRequest.ref}`;
+    detail === pullRequestWording(shownPullRequest).reference;
   const action = derivation.nextAction;
 
   return (
@@ -423,7 +424,7 @@ function TaskCard({
               {repositories.size > 1
                 ? `${shownPullRequest.repository.owner}/${shownPullRequest.repository.name}`
                 : null}
-              #{shownPullRequest.ref}
+              {pullRequestWording(shownPullRequest).reference}
               {pullRequests.length > 1 ? ` +${pullRequests.length - 1}` : null}
             </span>
           ) : null}

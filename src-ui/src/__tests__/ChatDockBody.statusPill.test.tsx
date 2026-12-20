@@ -271,7 +271,6 @@ function renderDock(session: ChatSession, transcriptFixture?: ReactNode) {
         activeSession={current}
         chatFontSize={14}
         dockHeight={400}
-        showStatsPanel={false}
         modelSupportsAttachments={false}
         fileAttachmentsSupported={false}
         availableModels={[]}
@@ -659,7 +658,6 @@ describe('ChatDockBody composer status pill', () => {
           } as Partial<ChatSession>)}
           chatFontSize={14}
           dockHeight={400}
-          showStatsPanel={false}
           modelSupportsAttachments={false}
           fileAttachmentsSupported={false}
           availableModels={[]}

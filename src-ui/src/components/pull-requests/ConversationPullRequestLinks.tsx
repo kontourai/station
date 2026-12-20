@@ -1,6 +1,7 @@
 import {
   type ConversationPullRequestLinkObservation,
   type PullRequestLinkIdentity,
+  pullRequestListWording,
   pullRequestWording,
 } from '@kontourai/station-contracts/conversation-pull-request-links';
 import {
@@ -108,13 +109,11 @@ export function ConversationPullRequestLinks({
       : `Station stops showing ${reference} here. It won't come back for this Task.`;
   };
 
+  const heading = `Linked ${pullRequestListWording(visibleLinks).plural}`;
   return (
-    <section
-      className="conversation-pr-links"
-      aria-label="Linked pull requests"
-    >
+    <section className="conversation-pr-links" aria-label={heading}>
       <header className="conversation-pr-links__bar">
-        <h3>Linked pull requests</h3>
+        <h3>{heading}</h3>
         <div className="conversation-pr-links__tools">
           <IconButton
             className="conversation-pr-links__icon"

@@ -291,6 +291,75 @@ describe('runtime search HTTP composition', () => {
     );
   });
 
+  test('a linked PR result names its forge, so a client can call it a merge request (#4834)', async () => {
+    const link = (provider: string, host: string) => ({
+      ref: '5593',
+      host,
+      repository: { owner: 'org', name: 'repo' },
+      provider,
+      source: 'task-declared' as const,
+      observedAt: '2026-09-03T00:00:00Z',
+      status: {
+        state: 'current' as const,
+        title: 'Pin Actions dependencies',
+        pullRequestState: 'OPEN',
+      },
+    });
+    const f = await fixture(false, {
+      snapshots: (ids) =>
+        new Map(
+          ids.map((id) => [
+            id,
+            [
+              id === 'gitlab-chat'
+                ? link('gitlab', 'gitlab.com')
+                : link('github', 'github.com'),
+            ],
+          ]),
+        ),
+    });
+    for (const threadId of ['github-chat', 'gitlab-chat']) {
+      f.store.upsertSession({
+        provider: 'claude',
+        threadId,
+        status: 'ready',
+        createdAt: '2026-09-03T00:00:00Z',
+        updatedAt: '2026-09-03T00:00:01Z',
+      });
+      f.message(threadId, 'alpha');
+    }
+    const body = {
+      ...query,
+      query: 'actions dependencies',
+      filters: { kinds: ['session'], projectId: 'project-alpha' },
+    };
+    const optedIn = await f.request(body, '?include=provider');
+    expect(optedIn.status).toBe(200);
+    const { data } = await readJson<{ data: UnifiedSearchResponse }>(optedIn);
+    expect(
+      Object.fromEntries(data.results.map((row) => [row.id, row.provider])),
+    ).toEqual({ 'github-chat': 'github', 'gitlab-chat': 'gitlab' });
+    expect(
+      data.results.find((row) => row.id === 'gitlab-chat')?.snippet,
+    ).toContain('!5593');
+
+    // An older SDK rejects a row field it does not know, so a request that
+    // does not opt in gets rows exactly as before the field existed: the
+    // opted-in answer with `provider` taken out, and nothing else changed.
+    const oldStyle = await f.request(body);
+    expect(oldStyle.status).toBe(200);
+    const oldText = await oldStyle.text();
+    expect(oldText).not.toContain('"provider"');
+    const withoutField = {
+      success: true,
+      data: {
+        ...data,
+        results: data.results.map(({ provider: _provider, ...row }) => row),
+      },
+    };
+    expect(oldText).toBe(JSON.stringify(withoutField));
+  });
+
   test('hosted search does not read the personal linked PR source', async () => {
     const snapshots = vi.fn(() => new Map());
     const f = await fixture(true, { snapshots });
