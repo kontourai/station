@@ -556,9 +556,19 @@ describe('the tab strip writes the model', () => {
 
     fireEvent.keyDown(chat, { key: 'ArrowRight', altKey: true });
     expect(handlers.onReorderTab).toHaveBeenCalledWith('chat', 1);
-    // Off either end: nothing.
-    fireEvent.keyDown(chat, { key: 'ArrowLeft', altKey: true });
-    expect(handlers.onReorderTab).toHaveBeenCalledTimes(1);
+  });
+
+  test.each([
+    ['Chat', 'ArrowLeft'],
+    ['Agents', 'ArrowRight'],
+  ])('reordering past %s consumes Alt+%s without navigating', (name, key) => {
+    renderBar();
+    const tab = screen.getByRole('tab', { name });
+    const event = createEvent.keyDown(tab, { key, altKey: true });
+    fireEvent(tab, event);
+    expect(event.defaultPrevented).toBe(true);
+    expect(handlers.onReorderTab).not.toHaveBeenCalled();
+    expect(handlers.onSelectTab).not.toHaveBeenCalled();
   });
 
   /**

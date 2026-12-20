@@ -687,9 +687,11 @@ writes the model: a tab click is `selectPane`; close is `removePane`, which
 UNPLACES the surface (it is in no region afterwards, the state `main`'s
 displacement already produces, so its chord, its toolbar row and
 `showSurface` all place it afresh; hiding — the visibility control — hides
-every pane of the region, which is a different thing); a reorder (Alt+Left
-/ Alt+Right on a tab, or a pointer drag over a neighbour) writes `panes`;
-the placement grab moves the whole region (`moveRegionPanes`: every pane,
+every pane of the region, which is a different thing). Alt+Left or Alt+Right
+on a tab moves it one place, and dragging it over a neighbour also updates
+`panes`. At either end, a key that would move the tab past the edge leaves
+it in place and prevents Back or Forward navigation.
+The placement grab moves the whole region (`moveRegionPanes`: every pane,
 in order, with the selection). Close renders only with two or more tabs;
 the strip renders only with two or more panes (a one-pane region's bar is
 the pane's toolbar, which #1064 decided is worth more than the pane's own

@@ -489,9 +489,10 @@ function RegionTabStrip({
       event.altKey &&
       (event.key === 'ArrowLeft' || event.key === 'ArrowRight')
     ) {
+      // Keep Back and Forward from taking over at either end of the strip.
+      event.preventDefault();
       const toIndex = index + (event.key === 'ArrowRight' ? 1 : -1);
       if (toIndex < 0 || toIndex >= tabs.length) return;
-      event.preventDefault();
       onReorder(surfaceId, toIndex);
       return;
     }
