@@ -46,6 +46,11 @@
   border-block-end: var(--k-border-thin) solid var(--k-line);
 }
 
+.permissions-settings__safety .info-tip {
+  min-block-size: var(--touch-target-min, 0px);
+  align-items: center;
+}
+
 .permissions-settings__safety dd {
   margin: 0;
   font-weight: 600;

@@ -433,6 +433,36 @@ test.describe('Settings', () => {
     await expect(page.locator('#section-knowledge')).toBeInViewport();
   });
 
+  test('Permissions summary keeps the lower edge of each phone action usable', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/settings?view=permissions');
+    const facts = page.getByLabel('At a glance', { exact: true });
+    const safety = page.getByLabel('Safety status', { exact: true });
+    await expect(safety).toBeVisible();
+    await expect(page.locator('.station-startup-frame')).toHaveCount(0);
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    await safety.scrollIntoViewIfNeeded();
+
+    for (const control of [
+      facts.getByRole('link', { name: 'Devices with access' }),
+      facts.getByRole('button', { name: 'Managed limit' }),
+      safety.getByRole('button', { name: 'More about Autopilot' }),
+    ]) {
+      await expect(control).toBeInViewport();
+      // Include the tip's expanded touch area outside its visible icon.
+      const reachable = await control.evaluate((element, floor) => {
+        const { left, width, top, height } = element.getBoundingClientRect();
+        const bottom = top + (height + Math.max(height, floor)) / 2 - 2;
+        return [6, width / 2, width - 6].every((offset) =>
+          element.contains(document.elementFromPoint(left + offset, bottom)),
+        );
+      }, MIN_TOUCH_TARGET_PX);
+      expect(reachable, String(control)).toBe(true);
+    }
+  });
+
   test('Approval guardian has a click-safe explanation', async ({ page }) => {
     await page
       .getByRole('link', { name: 'Permissions and safety', exact: true })
