@@ -172,7 +172,7 @@ describe.each(AMBIGUITY_CASES)(
   },
 );
 
-test('provider owner guidance is inline within the session cause while Details is closed', async () => {
+test('provider owner guidance sits on its own line under the sentence while Details is closed', async () => {
   render(
     <SessionFailureAlert
       failureText="A recorded detail"
@@ -185,6 +185,10 @@ test('provider owner guidance is inline within the session cause while Details i
   const banner = screen.getByTestId('session-failure');
   expect(banner.contains(guidance)).toBe(true);
   expect(guidance.closest('details')).toBeNull();
+  // #6208: the sentence is the ErrorState title; the guidance is the line
+  // under it, not part of the sentence.
+  expect(guidance.closest('.empty__description')).not.toBeNull();
+  expect(guidance.closest('.empty__label')).toBeNull();
   expect(parts(banner).title).toContain(
     'Couldn’t start: more than one provider',
   );

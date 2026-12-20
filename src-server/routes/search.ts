@@ -120,7 +120,6 @@ function searchUnavailable(c: Context) {
   return c.json({ success: false, error: 'Search unavailable' }, 503);
 }
 
-/** Read-only transport. Neither owner identity nor authority is accepted from JSON. */
 /** A result as Stations sent it before the opt-in `provider` field. */
 function withoutProvider(hit: UnifiedSearchResult): UnifiedSearchResult {
   if (hit.provider === undefined) return hit;
@@ -128,6 +127,7 @@ function withoutProvider(hit: UnifiedSearchResult): UnifiedSearchResult {
   return rest;
 }
 
+/** Read-only transport. Neither owner identity nor authority is accepted from JSON. */
 export function createSearchRoutes(
   search: RuntimeSearch | undefined,
   options: {
