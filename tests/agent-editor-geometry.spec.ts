@@ -47,7 +47,7 @@ function PopoverHarness() {
   const [showOverflow, setShowOverflow] = useState(false);
   const overflowTriggerRef = useRef(null);
   return (
-    <div id="page" style={{ height: '2400px' }}>
+    <div id="page" style={{ minHeight: '2400px' }}>
       <div
         className="detail-header"
         style={{ position: 'sticky', top: 0, background: '#fff' }}
