@@ -132,7 +132,9 @@ describe('Chat Details tool servers after reopen', () => {
     expect(region.innerHTML).not.toContain(
       'https://tools.example.test/private',
     );
-    expect(within(region).getByText('Sign in')).toBeTruthy();
+    expect(
+      within(region).getByText('Sign in', { selector: '.status-pill' }),
+    ).toBeTruthy();
     expect(within(region).getByText('tracker')).toBeTruthy();
     expect(
       within(region).getByRole('button', { name: 'Sign in: docs' }),

@@ -193,16 +193,35 @@ function producedKey(item: SessionInventoryViewItem) {
   return item.key;
 }
 
+function formatAssessmentTime(value: string) {
+  const time = new Date(value);
+  if (!Number.isFinite(time.getTime())) return value;
+  return new Intl.DateTimeFormat(undefined, {
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(time);
+}
+
 function AnswerAssessment({ basis }: { basis?: StationBasisProjection }) {
   const model = basis ? buildBasisPanelViewModel(basis) : undefined;
   const assessment = model?.assessment;
-  if (!model || !assessment?.found)
+  if (!model || !assessment?.found) {
+    const observedAt = basis?.assessment.observedAt;
     return (
-      <p>
-        Not assessed. This shows what the agent did, not whether the answer is
-        right.
-      </p>
+      <section aria-label="Assessment">
+        <StatusChip tone="neutral">Not assessed</StatusChip>
+        {observedAt && (
+          <p>
+            Current as of{' '}
+            <time dateTime={observedAt}>
+              {formatAssessmentTime(observedAt)}
+            </time>
+          </p>
+        )}
+        <p>This shows what the agent did, not whether the answer is right.</p>
+      </section>
     );
+  }
   const claim =
     basis?.assessment.state === 'available'
       ? basis.assessment.value.claim
@@ -227,7 +246,8 @@ function AnswerAssessment({ basis }: { basis?: StationBasisProjection }) {
       ) : (
         asOf && (
           <p>
-            Current as of <time dateTime={asOf}>{formatDateTime(asOf)}</time>
+            Current as of{' '}
+            <time dateTime={asOf}>{formatAssessmentTime(asOf)}</time>
           </p>
         )
       )}

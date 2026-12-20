@@ -5,7 +5,6 @@ import { useId, useState } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { copyToClipboard } from '../../lib/clipboard';
 import type { ChatSession } from '../../types';
-import { userFacingErrorMessage } from '../../utils/errorText';
 import { settingsPageForSection } from '../../views/settings/settings-pages';
 import { Button } from '../Button';
 import { SessionGoalControl } from '../chat/SessionGoalControl';
@@ -277,13 +276,9 @@ export function ChatDetailsToolServers({
           notice: engineMcpReconnectNotice(name, options.startOAuth, outcome),
         });
       },
-      (error: unknown) => {
-        if (authority.isCurrent()) {
-          setReconnect({
-            notice:
-              userFacingErrorMessage(error) || `Couldn’t reconnect ${name}.`,
-          });
-        }
+      () => {
+        if (authority.isCurrent())
+          setReconnect({ notice: `Couldn’t reconnect ${name}.` });
       },
     );
   };
