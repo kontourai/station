@@ -28,7 +28,12 @@ test.for([
         engine === 'chromium' ? process.env.STATION_UI_EVIDENCE_DIR : undefined;
       await page.waitForFunction('!!window.stage');
       await page.evaluate("window.stage('reading',161)");
-      await page.locator('[data-transcript-row="work:message:80-0"]').waitFor();
+      // The same last row is also mounted before the reader records visits.
+      await page
+        .locator(
+          '[data-mode="reading"] [data-transcript-row="work:message:80-0"]',
+        )
+        .waitFor();
       await page.evaluate("window.stage('left',166)");
       await page
         .locator('.chat-message-anchor')
