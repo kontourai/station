@@ -1,0 +1,7 @@
+{
+  "revision": "1843c432c7eaca4d84b21e8155f900af37cc9a86",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Isolated repairs API: a grant given before the preview was last turned off is refused and the next scheduler tick revokes it; checked against repairs.ts routes, the controller and the poller wiring in runtime-route-support.ts.","inputs":["docs/reference/api.md","src-server/services/automation/repair-controller.ts"]}
+  ]
+}

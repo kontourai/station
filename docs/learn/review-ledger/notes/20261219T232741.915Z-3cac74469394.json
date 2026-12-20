@@ -1,0 +1,7 @@
+{
+  "revision": "a7ebea752deb0998ea0d5d7bce1bee398c83dccd",
+
+  "notes": [
+    {"path":"docs/reference/station-docs.md","note":"Regenerated with docs:mcp:generate after the Isolated GitHub repairs sentence in settings.md changed; only that shipped topic's text and the bundle digest changed.","inputs":["src-server/tools/station-docs-content.ts"]}
+  ]
+}

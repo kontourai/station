@@ -344,6 +344,63 @@ describe('conversation database retention', () => {
     }
   });
 
+  test('turning the preview off stops new moves and keeps archived conversations readable; turning it on again resumes', async () => {
+    const { path, store, db } = fixture();
+    const home = tempDir('station-retention-off-');
+    const logger = createLogger({ name: 'retention-off-test' });
+    const registry = new FeaturePreviewRegistry(home, logger);
+    const preview = registry.bind({
+      id: 'conversation-retention',
+      label: 'Conversation database retention',
+      description: 'Archive settled conversations.',
+    });
+    seed(store, 'first');
+    // Held hot by a pin until the preview is off, then eligible.
+    seed(store, 'second');
+    let secondPinned = true;
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+    vi.setSystemTime(future());
+    const stop = startConversationRetention({
+      store,
+      path,
+      enabled: () =>
+        preview.select({ enabled: () => true, disabled: () => false }),
+      runtimeBlocker: () => (id) => secondPinned && id === 'second',
+      idle: () => false,
+      logger,
+    });
+    try {
+      await registry.setEnabled('conversation-retention', true);
+      vi.advanceTimersByTime(60_000);
+      expect(hotCount(db, 'first')).toBe(0);
+      const archived = store.listEvents('first').map((event) => event.method);
+      expect(archived).toEqual([
+        'session.started',
+        'turn.started',
+        'turn.completed',
+      ]);
+      expect(hotCount(db, 'second')).toBe(3);
+      await registry.setEnabled('conversation-retention', false);
+      secondPinned = false;
+      vi.advanceTimersByTime(60_000);
+      expect(hotCount(db, 'second')).toBe(3);
+      expect(store.listEvents('first').map((event) => event.method)).toEqual(
+        archived,
+      );
+      await registry.setEnabled('conversation-retention', true);
+      vi.advanceTimersByTime(60_000);
+      expect(hotCount(db, 'second')).toBe(0);
+      expect(store.listEvents('first').map((event) => event.method)).toEqual(
+        archived,
+      );
+    } finally {
+      stop();
+      vi.useRealTimers();
+      db.close();
+      store.close();
+    }
+  });
+
   test('opens an archived conversation and sends a new message through orchestration', async () => {
     const { store, db } = fixture();
     const adapter = new TerminalHandoffAdapter('acp');

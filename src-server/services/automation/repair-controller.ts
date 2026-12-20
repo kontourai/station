@@ -82,6 +82,13 @@ function repairIntent(intent: AutomationActionIntent): intent is RepairIntent {
 interface RepairControllerOptions {
   home: string;
   enabled(): boolean;
+  /**
+   * The preview's in-process choice generation (`FeaturePreviewRegistry`).
+   * A publication grant is usable only under the generation it was given
+   * in, so turning the preview off and on again ends every unconsumed grant
+   * even when no tick ran in between.
+   */
+  generation?(): number;
   policy: Pick<
     AutomationStore,
     'read' | 'createSource' | 'createRule' | 'listSources' | 'setEnabled'
@@ -122,8 +129,59 @@ export class IsolatedRepairController {
   >();
   private busy = false;
   private closed = false;
+  /**
+   * The generation each grant given by this process was given in. A grant
+   * retained from before this process started counts as given at 0, the
+   * generation every process starts with, before any choice change.
+   */
+  private readonly grantGenerations = new Map<string, number>();
   constructor(private readonly options: RepairControllerOptions) {
     this.store = new RepairStore(options.home);
+  }
+  private generation(): number {
+    return this.options.generation?.() ?? 0;
+  }
+  /**
+   * Whether a grant was given while the preview is on in its current
+   * choice: turning the preview off ends every unconsumed grant, and turning
+   * it back on never revives one.
+   */
+  private grantCurrent(grantId: string): boolean {
+    return (
+      this.options.enabled() &&
+      (this.grantGenerations.get(grantId) ?? 0) === this.generation()
+    );
+  }
+  /**
+   * Revokes, durably, each unconsumed grant the preview's current choice
+   * no longer covers, so the run returns to review and shows no grant to
+   * publish with. Runs on every tick, with the preview on or off.
+   */
+  private async revokeStaleGrants(): Promise<void> {
+    for (const run of this.store.list()) {
+      const grant = run.grant;
+      if (
+        run.phase !== 'granted' ||
+        !grant ||
+        grant.consumedAt ||
+        grant.revokedAt ||
+        this.grantCurrent(grant.id)
+      )
+        continue;
+      try {
+        // The store refuses the change if the run moved on since listing.
+        await this.store.change(run.runId, run.revision, (r) => ({
+          ...r,
+          phase: 'reviewed',
+          grant: { ...grant, revokedAt: Date.now() },
+        }));
+        this.grantGenerations.delete(grant.id);
+      } catch {
+        this.options.logger.warn(
+          'An isolated repair publication grant could not be revoked',
+        );
+      }
+    }
   }
 
   automationConfiguration() {
@@ -322,6 +380,7 @@ export class IsolatedRepairController {
         )
           await this.recover(run);
       }
+      await this.revokeStaleGrants();
       if (!this.options.enabled()) return;
       const ledger = this.options.ledger();
       for (const intent of ledger.listActionIntents({
@@ -816,6 +875,9 @@ export class IsolatedRepairController {
     operator: RepairOperator,
   ) {
     const run = this.get(runId);
+    // Read before any check, so a choice change during the grant leaves it
+    // unusable rather than recorded under the newer choice.
+    const generation = this.generation();
     await operator.assertCurrent();
     const execution = this.publicationAuthority(run);
     const publisher = this.store.publisher(input.publisherId);
@@ -857,6 +919,7 @@ export class IsolatedRepairController {
         };
       },
     );
+    this.grantGenerations.set(next.grant!.id, generation);
     return next.grant!;
   }
   async revoke(runId: string, operator: RepairOperator) {
@@ -887,6 +950,7 @@ export class IsolatedRepairController {
       grant.consumedAt ||
       grant.revokedAt ||
       grant.expiresAt <= Date.now() ||
+      !this.grantCurrent(grant.id) ||
       !publisher?.enabled ||
       repairDigest(publisher) !== grant.publisherDigest
     )
@@ -914,6 +978,7 @@ export class IsolatedRepairController {
         current.grant?.id !== grantId ||
         current.grant.revokedAt ||
         current.grant.expiresAt <= Date.now() ||
+        !this.grantCurrent(grantId) ||
         current.review?.id !== grant.reviewId ||
         current.bindingDigest !== grant.bindingDigest ||
         current.result?.digest !== grant.resultDigest ||
