@@ -1458,6 +1458,19 @@ answered request leaves the inbox when the decision is recorded; an
 unacknowledged decision surfaces as a `runtime.warning` on its session, not
 as a reopened request.
 
+A different case is a terminal event that Station saw but could not store.
+When Station can still write a separate receipt for that accepted turn,
+the authorized Session and event-page summaries carry `turnObservationLost`
+and a `blockedReason`. The lifecycle reads `blocked`, `hasActiveTurn` is
+false and the conversation no longer reports that turn as open. Its run
+reads `outcome_unknown` without a completion time or permission to retry.
+Check the engine's result and any effects before sending more work.
+
+The history keeps partial output and the `session.state-changed` receipt.
+A later matching terminal takes precedence. An adapter warning alone
+establishes neither the outcome nor a lost observation. The receipt does
+not resolve an approval, stop the engine or start another turn.
+
 A request also closes, with no decision, when the turn it belonged to is
 aborted. Two aborts count, and they settle different sets
 ([`requestIdsSettledByTurnAbort`](../../packages/shared/src/request-settlement.ts)):
