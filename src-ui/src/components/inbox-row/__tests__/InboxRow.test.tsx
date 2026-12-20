@@ -625,6 +625,37 @@ describe('paired Station runs', () => {
     });
   }
 
+  it.each([{ compact: true }, { size: 'slim' as const, chatList: {} }, {}])(
+    'distinguishes a read-only task from a live peer tab in %j',
+    (options) => {
+      const row = pairedRun('completed');
+      renderRow(row, options);
+      expect(
+        screen.getByRole('button', { name: /Read-only task/i }),
+      ).toBeTruthy();
+      cleanup();
+      renderRow(
+        { ...row, item: { ...row.item, chatSessionId: 'live-tab' } },
+        options,
+      );
+      expect(
+        screen.queryByRole('button', { name: /Read-only task/i }),
+      ).toBeNull();
+      expect(
+        screen.getByRole('button', { name: /Station: Studio/ }),
+      ).toBeTruthy();
+    },
+  );
+
+  it('names the task destination in the row menu', () => {
+    const row = pairedRun('completed');
+    const onActivate = vi.fn();
+    renderRow(row, { onActivate, onSnoozeWake: vi.fn() });
+    fireEvent.click(screen.getByRole('button', { name: /Actions for/ }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Open task' }));
+    expect(onActivate).toHaveBeenCalledWith(row.item);
+  });
+
   it('marks a completed remote task Done and uses the empty project slot for its Station', () => {
     renderRow(pairedRun('completed'), { compact: true });
     expect(statusText()).toBe('Done');
@@ -649,6 +680,15 @@ describe('paired Station runs', () => {
     expect(
       document.querySelector('.inbox-row__slim-remote bdi')?.textContent,
     ).toBe('Studio');
+  });
+
+  it('identifies a task before the Inbox has its Station details', () => {
+    renderRow({ ...pairedRun('running'), facts: undefined }, { compact: true });
+    expect(
+      screen.getByRole('button', {
+        name: /Read-only task.*Station: Paired Station/,
+      }),
+    ).toBeTruthy();
   });
 
   it('keeps an unnamed destination distinct from local work without exposing its ID', () => {
