@@ -103,6 +103,7 @@ import { assertDispatchCwdUnmoved } from './dispatch-cwd-admission.js';
 import type { EventStore } from './event-store.js';
 import { isStationChatFolder } from './no-project-chat-folder.js';
 import {
+  collectOpenRequests,
   projectRequestAnswerability,
   type SessionAnswerabilityObservation,
 } from './open-requests.js';
@@ -1499,23 +1500,15 @@ export function buildAgentRunSummary(options: {
   const configured = [...events]
     .reverse()
     .find((event) => event.method === 'session.configured');
-  const lastResolvedRequestIds = new Set(
-    events
-      .filter((event) => event.method === 'request.resolved')
-      .map((event) => event.requestId),
-  );
-  const hasOpenRequest = events.some(
-    (event) =>
-      event.method === 'request.opened' &&
-      event.blocking !== false &&
-      event.requestId &&
-      !lastResolvedRequestIds.has(event.requestId),
-  );
-
+  const answerability = projectRequestAnswerability({
+    ...options.answerability,
+    lifecycleState: projectSessionLifecycle({ session: base, events })
+      .lifecycleState,
+  });
   const status = deriveAgentRunStatus({
     sessionStatus: base.status,
     events,
-    hasOpenRequest,
+    answerable: answerability.answerable,
   });
   const failureKind =
     status === 'failed' && lastError
@@ -1529,19 +1522,7 @@ export function buildAgentRunSummary(options: {
     providerId: base.provider,
     source: 'orchestration',
     engineExecution: options.engineExecution ?? 'unknown',
-    // The SAME derivation the session summary carries, over the SAME fold:
-    // `projectSessionLifecycle` is re-run here rather than a lifecycle state
-    // being passed in, so this shape cannot be decorated against a state
-    // that disagrees with the one `buildOrchestrationSessionSummary` folded
-    // from the identical inputs.
-    answerability: projectRequestAnswerability({
-      threadAttachment: options.answerability.threadAttachment,
-      lifecycleState: projectSessionLifecycle({ session: base, events })
-        .lifecycleState,
-      providerRegistered: options.answerability.providerRegistered,
-      observedBy: options.answerability.observedBy,
-      observedAt: options.answerability.observedAt,
-    }),
+    answerability,
     status,
     ...(configured?.method === 'session.configured' && configured.cwd
       ? { cwd: configured.cwd }
@@ -2184,7 +2165,7 @@ function mapOrchestrationSessionState(
 function deriveAgentRunStatus(options: {
   sessionStatus: ProviderSession['status'];
   events: CanonicalRuntimeEvent[];
-  hasOpenRequest: boolean;
+  answerable: boolean;
 }): AgentRunStatus {
   let status: AgentRunStatus | null = null;
   // The run and session summaries must agree on which turn a terminal settles.
@@ -2370,9 +2351,17 @@ function deriveAgentRunStatus(options: {
     turnIdentityAnchor = nextTurnIdentityAnchor(turnIdentityAnchor, event);
   }
 
+  // A restart banner also folds to waiting_for_approval. Qualify only an
+  // outstanding blocking request, leaving that banner and recorded outcomes alone.
+  if (
+    status === 'waiting_for_approval' &&
+    !options.answerable &&
+    [...collectOpenRequests(options.events).values()].some(
+      (request) => request.blocking !== false,
+    )
+  )
+    return 'request_unavailable';
   if (status) return status;
-
-  if (options.hasOpenRequest) return 'waiting_for_approval';
 
   if (options.sessionStatus === 'closed') return 'cancelled';
   if (options.sessionStatus === 'error') return 'failed';

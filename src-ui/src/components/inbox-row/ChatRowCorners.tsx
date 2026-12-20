@@ -6,7 +6,7 @@ import { clockTime, relativeTime } from '../../utils/relativeTime';
 import type { HomeWorkItem } from '../../views/home/home-view-model';
 import type { WorkFacts } from '../../views/home/work-facts';
 import { type WorkStatus, workStatusText } from '../../views/home/work-status';
-import { InboxLinkedPullRequest } from '../chat-dock/InboxLinkedPullRequest';
+import { LazyInboxLinkedPullRequest } from '../chat-dock/LazyInboxLinkedPullRequest';
 import { BranchGlyph, PeopleGlyph } from '../icons/Glyph';
 import { LazyBoundary } from '../LazyBoundary';
 import { LinkedPullRequestMark } from '../pull-requests/LinkedPullRequestMark';
@@ -32,6 +32,7 @@ export function ChatRowCorners({
   project,
   title,
   station,
+  readOnlyTask,
   facts,
   chips,
   durationId,
@@ -44,6 +45,7 @@ export function ChatRowCorners({
   project: ReactNode;
   title: ReactNode;
   station?: string;
+  readOnlyTask: boolean;
   facts?: WorkFacts;
   chips: readonly InboxRowChip[];
   durationId: string;
@@ -76,7 +78,11 @@ export function ChatRowCorners({
             data-testid="inbox-row-status"
             title={workStatusText(status)}
           >
-            <InboxRowStatusGlyph status={status} compact />
+            <InboxRowStatusGlyph
+              status={status}
+              compact
+              animate={status.tone === 'active'}
+            />
             <span className="sr-only">{status.word}</span>
           </span>
           {status.turnStartedAt !== undefined || quietSince !== undefined ? (
@@ -118,7 +124,11 @@ export function ChatRowCorners({
       {(station || branch || failure || contextualChips.length > 0) && (
         <span className="chat-row__differences">
           {station && (
-            <StationRunLabel className="chat-row__fact" label={station} />
+            <StationRunLabel
+              readOnlyTask={readOnlyTask}
+              className="chat-row__fact"
+              label={station}
+            />
           )}
           {branch && (
             <span className="chat-row__fact" title={branch}>
@@ -191,7 +201,7 @@ export function ChatRowFacts({
       {primary &&
         links &&
         (canOpenPullRequest ? (
-          <InboxLinkedPullRequest
+          <LazyInboxLinkedPullRequest
             links={links}
             projectSlug={item.projectSlug}
             forceVisual

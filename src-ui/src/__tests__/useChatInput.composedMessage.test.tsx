@@ -139,6 +139,46 @@ describe('sendComposedMessage', () => {
     expect(chatDraftsStore.getQuotes(CHAT)).toHaveLength(1);
   });
 
+  test('words spoken in a call go out beside a draft and leave it as it is', async () => {
+    const { result, rerender } = renderChatInput();
+    act(() => result.current.handleInputChange('half a thought'));
+    rerender();
+    const onAccepted = vi.fn();
+    await act(async () => {
+      await result.current.sendSpokenMessage('Summarize the work', {
+        ambientContext: 'Europe/Paris',
+        onAccepted,
+      });
+    });
+    // The spoken words alone: not the draft, and not the saved quote.
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send.mock.calls[0]).toEqual([
+      CHAT,
+      'codex',
+      CHAT,
+      'Summarize the work',
+      [],
+      'Europe/Paris',
+      undefined,
+      { preserveComposer: true, onAccepted },
+    ]);
+    expect(activeChatsStore.getSnapshot()[CHAT]?.input).toBe('half a thought');
+    expect(chatDraftsStore.getQuotes(CHAT)).toHaveLength(1);
+  });
+
+  test('a spoken send that was called off, or has no words, sends nothing', async () => {
+    const { result } = renderChatInput();
+    const called = new AbortController();
+    called.abort();
+    await act(async () => {
+      await result.current.sendSpokenMessage('too late', {
+        startSignal: called.signal,
+      });
+      await result.current.sendSpokenMessage('   ');
+    });
+    expect(send).not.toHaveBeenCalled();
+  });
+
   test('an ordinary send leaves the key to the send', async () => {
     const { result } = renderChatInput();
     await act(async () => {

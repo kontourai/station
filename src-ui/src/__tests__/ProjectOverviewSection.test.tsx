@@ -1,12 +1,16 @@
 /** @vitest-environment jsdom */
 import type { OrchestrationSessionSummary } from '@kontourai/station-contracts/orchestration';
 import type { TaskRecord } from '@kontourai/station-contracts/task-graph';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { expect, test, vi } from 'vitest';
 import type { HomeStartComposer } from '../components/home/HomeStartComposer';
 import { NavigationProvider } from '../contexts/NavigationContext';
 import { navigationStore } from '../contexts/navigation-store';
+import {
+  rememberSettledHeight,
+  resetSettledHeightsForTest,
+} from '../lib/settled-height';
 import { ProjectOverviewSection } from '../views/project-page/ProjectOverviewSection';
 
 const fixture = vi.hoisted(() => {
@@ -15,6 +19,8 @@ const fixture = vi.hoisted(() => {
   return {
     tasks,
     sessions,
+    /** The Tasks read is still out. */
+    tasksPending: false,
     shape: vi.fn(),
     readPullRequestFacts: vi.fn(() => ({ data: { tasks: {} } })),
   };
@@ -22,7 +28,10 @@ const fixture = vi.hoisted(() => {
 vi.mock('@kontourai/station-sdk', async (load) => ({
   ...(await load<typeof import('@kontourai/station-sdk')>()),
   useFeaturePreviewsQuery: () => ({ data: [] }),
-  useTasksQuery: () => ({ data: fixture.tasks, isSuccess: true }),
+  useTasksQuery: () =>
+    fixture.tasksPending
+      ? { data: undefined, isSuccess: false, isPending: true }
+      : { data: fixture.tasks, isSuccess: true },
   useOrchestrationSessionsQuery: () => ({
     data: fixture.sessions,
     isSuccess: true,
@@ -174,3 +183,46 @@ test.each([
     });
   },
 );
+
+test('while Tasks are read the lists hold the height they last settled at, not a two-row placeholder', () => {
+  resetSettledHeightsForTest();
+  fixture.tasks.length = 0;
+  fixture.sessions.splice(0, fixture.sessions.length, chat('recent'));
+  fixture.tasksPending = true;
+  try {
+    // A first launch has no memory: the plain placeholder, then the lists.
+    const first = render(tree());
+    expect(screen.getByRole('status', { name: 'Loading Tasks' })).toBeTruthy();
+    expect(
+      (first.container.querySelector('.project-overview__lists') as HTMLElement)
+        .style.height,
+    ).toBe('');
+    first.unmount();
+
+    rememberSettledHeight('project-overview-lists:docs:wide', 240);
+    const view = render(tree());
+    const lists = view.container.querySelector(
+      '.project-overview__lists',
+    ) as HTMLElement;
+    expect(lists.style.height).toBe('240px');
+    expect(lists.style.overflow).toBe('hidden');
+    expect(
+      within(lists).getByRole('status', { name: 'Loading Tasks' }),
+    ).toBeTruthy();
+    // Recent chats waits for Tasks, so nothing lands above it later.
+    expect(screen.queryByRole('heading', { name: 'Recent chats' })).toBeNull();
+
+    fixture.tasksPending = false;
+    view.rerender(tree());
+    const settled = view.container.querySelector(
+      '.project-overview__lists',
+    ) as HTMLElement;
+    expect(settled.style.height).toBe('');
+    expect(screen.getByRole('heading', { name: 'Recent chats' })).toBeTruthy();
+    expect(screen.queryByRole('status', { name: 'Loading Tasks' })).toBeNull();
+  } finally {
+    fixture.tasksPending = false;
+    fixture.sessions.length = 0;
+    resetSettledHeightsForTest();
+  }
+});

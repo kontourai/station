@@ -1,0 +1,7 @@
+{
+  "revision": "750ef280965afba1e12485355a2cfec9bd28d93a",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Citations row now lists visual replies, matching the html source behind the preview in ConversationBody.","inputs":["docs/user/settings.md","docs/user/html-replies.md"]}
+  ]
+}

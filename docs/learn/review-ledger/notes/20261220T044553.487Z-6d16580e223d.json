@@ -1,0 +1,7 @@
+{
+  "revision": "c50dfa9daa7123383166ba615b356b1086c73bd2",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Added that a task delegated to a paired Station labels its origin 'Task on <Station>' instead of 'Started in <app>', matching ChatDock importedOrigin.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-dock/ChatDock.tsx"]}
+  ]
+}

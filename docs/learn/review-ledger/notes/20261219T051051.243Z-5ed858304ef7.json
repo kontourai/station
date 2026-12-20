@@ -1,0 +1,7 @@
+{
+  "revision": "49e3eb2f7165d0b971af862e5f9c292a1a3770b3",
+
+  "notes": [
+    {"path":"docs/plans/agent-identity-supported-surface-inventory.md","note":"Checked the agent-configuration.md edit at 6abadee898: it only names the Station tools row's status words (Off, Needs update, No tools, Unavailable, Already included). This completed removal record's claims about clean persisted Agent identity, registry defaults and the inventory gate do not depend on that paragraph, so no claim changed.","inputs":["docs/plans/agent-identity-supported-surface-inventory.md","docs/guides/agent-configuration.md"]}
+  ]
+}

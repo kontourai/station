@@ -419,6 +419,56 @@ export function formatWakeTime(wakeAt: number, now: number): string {
   return `in ${days}d`;
 }
 
+/** One line of a lane: a row, or the Tasks that read the same on a row. */
+export interface LaneRowFold<T> {
+  /** Stable across membership changes: the fold's key, else the row's id. */
+  key: string;
+  items: T[];
+}
+
+/**
+ * Folds the Tasks in one lane that a row cannot tell apart: the same title,
+ * Project, agent and status word. A rule that starts a Task per event names
+ * every one of them alike, so eight of them were eight identical rows. They
+ * are still separate Tasks: the fold only groups them, at the first one's
+ * place, and the host lists them with a fact that differs (when each was
+ * created).
+ *
+ * `keepOwnRow` holds a Task out of every fold. Home passes the Tasks whose
+ * folded work chats need the person, so a fold never hides an open request.
+ */
+export function foldRepeatedTasks<T extends HomeWorkItem>(
+  items: readonly T[],
+  keepOwnRow: (item: T) => boolean = () => false,
+): LaneRowFold<T>[] {
+  const folds: LaneRowFold<T>[] = [];
+  const byKey = new Map<string, LaneRowFold<T>>();
+  for (const item of items) {
+    if (item.kind !== 'task' || keepOwnRow(item)) {
+      folds.push({ key: item.id, items: [item] });
+      continue;
+    }
+    const key = `repeated:${JSON.stringify([
+      item.title,
+      item.projectSlug ?? item.projectLabel,
+      item.agentLabel,
+      item.kindLabel,
+    ])}`;
+    const fold = byKey.get(key);
+    if (fold) fold.items.push(item);
+    else {
+      const created = { key, items: [item] };
+      byKey.set(key, created);
+      folds.push(created);
+    }
+  }
+  // A Task alone is a row like any other, under its own id.
+  for (const fold of folds) {
+    if (fold.items.length === 1) fold.key = fold.items[0].id;
+  }
+  return folds;
+}
+
 /** Count actionable members, not only folded roots. */
 export function workAttentionCount(
   items: readonly HomeWorkItem[],

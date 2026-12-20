@@ -2,7 +2,10 @@ import { randomUUID } from 'node:crypto';
 import { hostname } from 'node:os';
 import type { AgentSpec } from '@kontourai/station-contracts/agent';
 import { engineConnectionId } from '@kontourai/station-contracts/agent-identity';
-import { resolveEngineCapabilityMatrix } from '@kontourai/station-contracts/engine-capability-matrix';
+import {
+  deliversAuthoredToolServers,
+  resolveEngineCapabilityMatrix,
+} from '@kontourai/station-contracts/engine-capability-matrix';
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import type { OwnAccessView } from '@kontourai/station-contracts/tool-library';
 import { mcpToolDisabled } from '@kontourai/station-shared/mcp-tool-selection';
@@ -198,7 +201,7 @@ export function runtimeToolLibraryDependencies(
     const engineName = engine?.name ?? engineDisplayLabel(engineId) ?? 'Engine';
     if (
       (connectionId && connectionId !== 'station' && !engine) ||
-      matrix.toolServers.state === 'unsupported' ||
+      !deliversAuthoredToolServers(matrix) ||
       engine?.enabled === false ||
       definition.kind !== 'mcp' ||
       definition.enabled === false ||

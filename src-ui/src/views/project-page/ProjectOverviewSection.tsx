@@ -16,7 +16,9 @@ import { useAgents } from '../../contexts/AgentsContext';
 import { useNavigationActions } from '../../contexts/NavigationContext';
 import { useShowSurface } from '../../contexts/useShowSurface';
 import type { useGitStatus } from '../../hooks/useGitStatus';
+import { useIsMobile } from '../../hooks/useIsMobile';
 import { projectViewPreferences } from '../../lib/project-views';
+import { settledHeight, useSettledHeightRef } from '../../lib/settled-height';
 import { openSessionFromSummary } from '../../utils/openSession';
 import { sessionRecency, sessionTitle } from '../../utils/sessionDisplay';
 import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
@@ -33,10 +35,12 @@ import './ProjectOverviewSection.css';
 export function ProjectOverviewSection({
   project,
   gitStatus,
+  gitStatusPending = false,
   layouts,
 }: {
   project: ProjectConfig;
   gitStatus?: ReturnType<typeof useGitStatus>['data'];
+  gitStatusPending?: boolean;
   layouts: readonly LayoutMetadataReadView[];
 }) {
   const { slug } = project;
@@ -85,6 +89,22 @@ export function ProjectOverviewSection({
     sessionsRead.isSuccess &&
     tasks.length === 0 &&
     sessions.length === 0;
+  // The lists' settled height on this device (lib/settled-height.ts). Which
+  // sections show depends on both reads, so while either is out the lists
+  // hold the height they last settled at, under one placeholder, instead of
+  // a two-row placeholder that the sections then replace or push down.
+  const narrow = useIsMobile();
+  const heightId = `project-overview-lists:${slug}:${narrow ? 'narrow' : 'wide'}`;
+  const listsLoading =
+    board.status === 'loading' && !tasksRead.isError && !ready;
+  const reservedHeight = listsLoading ? settledHeight(heightId) : undefined;
+  const recordHeight = useSettledHeightRef(listsLoading ? undefined : heightId);
+  // New chats start on answers once the composer has resolved its defaults,
+  // and arrived above Views, pushing it down; until then its slot holds the
+  // card's last height.
+  const defaultsHeightId = `project-overview-defaults:${slug}:${narrow ? 'narrow' : 'wide'}`;
+  const defaultsReserve = settledHeight(defaultsHeightId);
+  const recordDefaultsHeight = useSettledHeightRef(defaultsHeightId);
   const settings = `/projects/${encodeURIComponent(slug)}/settings`;
   const preferences = projectViewPreferences(project);
   const openChat = (chat: OrchestrationSessionSummary) =>
@@ -121,89 +141,128 @@ export function ProjectOverviewSection({
         <div className="page-columns project-overview">
           <div className="page-columns__main">
             {composer}
-            {tasksRead.isError && (
-              <ErrorState
-                variant="compact"
-                title="Couldn't load Tasks"
-                onRetry={() => void tasksRead.refetch()}
-              />
-            )}
-            {sessionsRead.isError && (
-              <ErrorState
-                variant="compact"
-                title="Couldn't load chats"
-                onRetry={() => void sessionsRead.refetch()}
-              />
-            )}
-            {board.status === 'loading' && !tasksRead.isError && !ready && (
-              <SkeletonList count={2} label="Loading Tasks" />
-            )}
-            {waiting.length > 0 && (
-              <PageSection
-                title="Waiting on you"
-                actions={<Count value={waiting.length} />}
+            {reservedHeight !== undefined ? (
+              <div
+                className="project-overview__lists"
+                style={{ height: reservedHeight, overflow: 'hidden' }}
               >
-                <ul className="project-overview__rows">
-                  {waiting.map((id) => taskRow(id, true))}
-                </ul>
-              </PageSection>
-            )}
-            {(progressing.length > 0 || runningChats.length > 0) && (
-              <PageSection title="In progress">
-                <ul className="project-overview__rows">
-                  {progressing.map((id) => taskRow(id))}
-                  {runningChats.map((chat) => (
-                    <li key={chat.threadId} className="project-overview__row">
-                      <button
-                        type="button"
-                        className="project-overview__open"
-                        onClick={() => openChat(chat)}
-                      >
-                        {sessionTitle(chat)}
-                      </button>
-                      <StatusChip tone="active">
-                        {chatStatuses.get(chat.threadId)?.word ??
-                          WORK_STATUS_WORDS.working}
-                      </StatusChip>
-                    </li>
-                  ))}
-                </ul>
-              </PageSection>
-            )}
-            {sessions.length > 0 && (
-              <PageSection title="Recent chats">
-                <ul className="project-overview__rows">
-                  {sessions.slice(0, 5).map((chat) => (
-                    <li key={chat.threadId} className="project-overview__row">
-                      <button
-                        type="button"
-                        className="project-overview__open"
-                        onClick={() => openChat(chat)}
-                      >
-                        {sessionTitle(chat)}
-                      </button>
-                      {chatStatuses.get(chat.threadId)?.rung === 'failed' && (
-                        <Button variant="ghost" onClick={() => openChat(chat)}>
-                          Why it failed
-                        </Button>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              </PageSection>
+                <SkeletonList count={2} label="Loading Tasks" />
+              </div>
+            ) : (
+              <div ref={recordHeight} className="project-overview__lists">
+                {tasksRead.isError && (
+                  <ErrorState
+                    variant="compact"
+                    title="Couldn't load Tasks"
+                    onRetry={() => void tasksRead.refetch()}
+                  />
+                )}
+                {sessionsRead.isError && (
+                  <ErrorState
+                    variant="compact"
+                    title="Couldn't load chats"
+                    onRetry={() => void sessionsRead.refetch()}
+                  />
+                )}
+                {board.status === 'loading' && !tasksRead.isError && !ready && (
+                  <SkeletonList count={2} label="Loading Tasks" />
+                )}
+                {waiting.length > 0 && (
+                  <PageSection
+                    title="Waiting on you"
+                    actions={<Count value={waiting.length} />}
+                  >
+                    <ul className="project-overview__rows">
+                      {waiting.map((id) => taskRow(id, true))}
+                    </ul>
+                  </PageSection>
+                )}
+                {(progressing.length > 0 || runningChats.length > 0) && (
+                  <PageSection title="In progress">
+                    <ul className="project-overview__rows">
+                      {progressing.map((id) => taskRow(id))}
+                      {runningChats.map((chat) => (
+                        <li
+                          key={chat.threadId}
+                          className="project-overview__row"
+                        >
+                          <button
+                            type="button"
+                            className="project-overview__open"
+                            onClick={() => openChat(chat)}
+                          >
+                            {sessionTitle(chat)}
+                          </button>
+                          <StatusChip tone="active">
+                            {chatStatuses.get(chat.threadId)?.word ??
+                              WORK_STATUS_WORDS.working}
+                          </StatusChip>
+                        </li>
+                      ))}
+                    </ul>
+                  </PageSection>
+                )}
+                {sessions.length > 0 && (
+                  <PageSection title="Recent chats">
+                    <ul className="project-overview__rows">
+                      {sessions.slice(0, 5).map((chat) => (
+                        <li
+                          key={chat.threadId}
+                          className="project-overview__row"
+                        >
+                          <button
+                            type="button"
+                            className="project-overview__open"
+                            onClick={() => openChat(chat)}
+                          >
+                            {sessionTitle(chat)}
+                          </button>
+                          {chatStatuses.get(chat.threadId)?.rung ===
+                            'failed' && (
+                            <Button
+                              variant="ghost"
+                              onClick={() => openChat(chat)}
+                            >
+                              Why it failed
+                            </Button>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  </PageSection>
+                )}
+              </div>
             )}
           </div>
           <aside className="page-columns__aside">
             <ProjectFolderCard
               project={project}
               status={gitStatus}
+              statusPending={gitStatusPending}
               onChange={() => navigate(settings, { section: 'workspace' })}
             />
-            {defaults && (
-              <ProjectDefaultsCard
-                defaults={defaults}
-                onChange={() => navigate(settings, { section: 'new-chat' })}
-              />
+            {defaults ? (
+              <div ref={recordDefaultsHeight}>
+                <ProjectDefaultsCard
+                  defaults={defaults}
+                  onChange={() => navigate(settings, { section: 'new-chat' })}
+                />
+              </div>
+            ) : (
+              defaultsReserve !== undefined && (
+                <div style={{ height: defaultsReserve, overflow: 'hidden' }}>
+                  <PageSection
+                    title="New chats start on"
+                    actions={
+                      <Button variant="ghost" disabled>
+                        Change
+                      </Button>
+                    }
+                  >
+                    <SkeletonList count={2} label="Loading chat defaults" />
+                  </PageSection>
+                </div>
+              )
             )}
             <ProjectViewsCard
               slug={slug}

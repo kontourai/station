@@ -815,6 +815,33 @@ describe('hit-target and overflow identities', { timeout: 60_000 }, () => {
     ).toEqual(alone);
   });
 
+  it('does not report decorative overflow clipped by a full-width sky', async () => {
+    expect(
+      await keys(
+        `<div aria-hidden="true" style="position:relative;width:390px;height:80px;overflow:hidden;pointer-events:none"><svg class="station-landscape" aria-hidden="true" style="position:absolute;left:-80px;width:550px;height:80px"></svg></div>`,
+        'overflow:element:',
+      ),
+    ).toEqual([]);
+  });
+
+  it('still reports decorative overflow that no clip contains', async () => {
+    expect(
+      await keys(
+        `<svg class="station-landscape" aria-hidden="true" style="display:block;margin-left:-80px;width:550px;height:80px;pointer-events:none"></svg>`,
+        'overflow:element:',
+      ),
+    ).toEqual(['overflow:element:svg.station-landscape']);
+  });
+
+  it('still reports a control cut off at the viewport edge of a full-width clip', async () => {
+    expect(
+      await keys(
+        `<div style="width:390px;overflow:hidden"><button class="cut-off" aria-label="Cut off" style="display:block;margin-left:-20px;width:60px;height:60px">C</button></div>`,
+        'overflow:element:',
+      ),
+    ).toEqual(['overflow:element:button.cut-off[Cut off]']);
+  });
+
   const overlaps = (body: string) => keys(body, 'hit-target:overlap:');
   const bar =
     '<div style="position:fixed;top:0;left:0;right:0;height:50px;background:#fff;z-index:2"><button class="bar-action" aria-label="Menu" style="width:44px;height:44px">M</button></div>';
