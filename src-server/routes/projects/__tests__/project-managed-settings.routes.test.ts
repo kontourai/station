@@ -99,11 +99,13 @@ describe('project writes under a managed lock', () => {
     installManagedAppSettings(policy(LOCKS));
     const response = await send('PUT', '/demo', { defaultApprovalMode: 'ask' });
     expect(response.status).toBe(403);
+    // The settings form shows "Not saved" only on a `persisted: false` refusal.
     expect(await json(response)).toEqual({
       success: false,
       code: 'managed_setting_locked',
       key: 'defaultApprovalMode',
       error: DENIAL,
+      persisted: false,
     });
     expect(stored().defaultApprovalMode).toBe('auto');
   });
@@ -192,7 +194,7 @@ describe('project writes under a managed lock', () => {
       defaultApprovalMode: 'never',
     });
     expect(updated.status).toBe(403);
-    expect(await json(updated)).toEqual(locked);
+    expect(await json(updated)).toEqual({ ...locked, persisted: false });
     expect(stored().defaultApprovalMode).toBe('auto');
   });
 });
