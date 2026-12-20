@@ -4044,6 +4044,13 @@ function taskCapabilityScreens(): Screen[] {
           await subtaskTitle.click();
           await expect(subtaskTitle).toBeFocused();
           await expect(subtaskTitle).toBeInViewport();
+          if (viewport.width === MOBILE.width) {
+            const findApps = detailsPanel.getByRole('link', {
+              name: 'Find apps',
+            });
+            const bounds = await findApps.boundingBox();
+            expect(bounds?.height).toBeGreaterThanOrEqual(44);
+          }
           const heading = panel.getByRole('heading', {
             name: 'Capabilities and evidence',
           });
