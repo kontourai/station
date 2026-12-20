@@ -48,7 +48,7 @@ export function useAccountIdentity() {
     save,
   };
 }
-export function AccountAvatar() {
+export default function AccountAvatar() {
   const { avatar } = useAccountIdentity();
   return <span className="app-toolbar__overflow-initials">{avatar}</span>;
 }

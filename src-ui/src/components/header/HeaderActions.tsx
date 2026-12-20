@@ -74,10 +74,7 @@ const loadNotificationHistory = () =>
     default: m.NotificationHistory,
   }));
 
-const loadAccountAvatar = () =>
-  import('./AccountIdentity').then(({ AccountAvatar }) => ({
-    default: AccountAvatar,
-  }));
+const loadAccountAvatar = () => import('./AccountIdentity');
 const loadOverflowMenu = () =>
   import('./OverflowMenu').then((m) => ({ default: m.OverflowMenu }));
 
@@ -641,16 +638,19 @@ export function HeaderActions({
           type="button"
           className="app-toolbar__icon-btn app-toolbar__overflow-btn"
           onClick={onToggleOverflow}
-          aria-label={preview ? 'Account and settings' : 'More actions'}
+          aria-label={preview ? undefined : 'More actions'}
           aria-expanded={showOverflow}
         >
           {preview ? (
-            <LazyBoundary
-              load={loadAccountAvatar}
-              pending="⋯"
-              unavailable={() => '⋯'}
-              componentProps={{}}
-            />
+            <>
+              <span className="sr-only">Account and settings</span>
+              <LazyBoundary
+                load={loadAccountAvatar}
+                pending="⋯"
+                unavailable={() => '⋯'}
+                componentProps={{}}
+              />
+            </>
           ) : (
             '⋯'
           )}
