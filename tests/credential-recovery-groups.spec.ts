@@ -3,11 +3,13 @@ import {
   type AuthorityObservation,
 } from '@kontourai/station-contracts/authority-observation';
 import { expect, type Page } from '@playwright/test';
+import { agentConnectionFixture } from './helpers/connection-fixtures';
 import { E2E_STATION_COMPATIBILITY } from './helpers/current-station-contract';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
 import { fulfillStationShellRead } from './helpers/station-shell-fixtures';
 
 const ENVIRONMENT_ID = '11111111-1111-4111-8111-111111111111';
+const OPERATOR_ID = 'human:local:operator';
 const CANARY_SECRET = 'credential-canary-never-render';
 
 function json(body: unknown, status = 200) {
@@ -50,16 +52,9 @@ async function seedCredentialRecoveryRoutes(
     },
   };
   let applyCount = 0;
-  const runtime = {
+  const runtime = agentConnectionFixture({
     id: 'claude',
-    kind: 'agent',
-    type: 'claude',
     name: 'Claude Code',
-    enabled: true,
-    status: 'ready',
-    description: 'Mocked Claude Code engine.',
-    capabilities: ['agent-runtime'],
-    prerequisites: [],
     config: {
       executionClass: 'connected',
       providerLabel: 'Claude Code',
@@ -68,7 +63,7 @@ async function seedCredentialRecoveryRoutes(
       useAppHome: false,
     },
     setup: { state: 'ready', detected: true, configured: false },
-  };
+  });
 
   await page.route('**/.well-known/station/v1', (route) =>
     route.fulfill(
@@ -131,8 +126,39 @@ async function seedCredentialRecoveryRoutes(
       await route.fulfill(json({ success: true, data: {} }));
       return;
     }
-    if (path === '/api/connections/agents') {
+    if (
+      method === 'GET' &&
+      (path === '/api/connections/agents' ||
+        path === '/api/connections/agents/catalog')
+    ) {
       await route.fulfill(json({ success: true, data: [runtime] }));
+      return;
+    }
+    if (method === 'GET' && path === '/api/plugins/visibility') {
+      await route.fulfill(
+        json({
+          success: true,
+          data: {
+            principals: [
+              {
+                id: OPERATOR_ID,
+                display: 'Operator',
+                operator: true,
+                revoked: false,
+                plugins: [],
+              },
+            ],
+          },
+        }),
+      );
+      return;
+    }
+    if (
+      method === 'GET' &&
+      path === '/api/connections/agent/claude/account-login' &&
+      !url.searchParams.has('attemptId')
+    ) {
+      await route.fulfill(json({ success: true, data: { login: null } }));
       return;
     }
     if (path === '/api/connections/claude') {
@@ -260,7 +286,7 @@ async function seedCredentialRecoveryRoutes(
         json({
           schemaVersion: AUTHORITY_OBSERVATION_SCHEMA_VERSION,
           environmentId: ENVIRONMENT_ID,
-          principal: { kind: 'human', id: 'human:local:operator' },
+          principal: { kind: 'human', id: OPERATOR_ID },
           grant: { kind: 'operator' },
         } satisfies AuthorityObservation),
       );
