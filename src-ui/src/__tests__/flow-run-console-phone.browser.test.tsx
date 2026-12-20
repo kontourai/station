@@ -63,7 +63,7 @@ async function consoleAt(width: number) {
     content: resolveCssImports(resolve('src-ui/src/index.css')),
   });
   await base.evaluate((style) => document.head.prepend(style));
-  await fixture_.page.getByText('Select a run to inspect.').waitFor();
+  await fixture_.page.getByText('No Flow runs yet.').waitFor();
   return fixture_;
 }
 
@@ -88,7 +88,7 @@ const boxes = (page: Awaited<ReturnType<typeof consoleAt>>['page']) =>
     };
   });
 
-test('on a phone the Flow console stacks its run list over the run detail, which keeps its words whole', async () => {
+test('on a phone the Flow console stacks the empty run list above detail without a keyboard trap', async () => {
   const { browser, page, errors } = await consoleAt(390);
   try {
     for (const theme of ['light', 'dark']) {
@@ -100,6 +100,7 @@ test('on a phone the Flow console stacks its run list over the run detail, which
       expect(list.width).toBeGreaterThan(300);
       expect(detail.width).toBeGreaterThan(300);
       expect(detail.top).toBeGreaterThanOrEqual(list.bottom - 1);
+      expect(list.overflowX).toBeLessThanOrEqual(0);
       expect(detail.overflowX).toBeLessThanOrEqual(0);
       // The Gallery's axe run: no scroll region a keyboard cannot reach.
       const violations = await getBlockingAccessibilityViolations(
