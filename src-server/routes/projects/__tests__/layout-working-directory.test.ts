@@ -502,9 +502,11 @@ describe('the layout list neither exposes nor needs a working directory', () => 
     const res = await app.request('/demo/layouts');
     expect(res.status).toBe(200);
     const entries = (await json(res)).data as Array<Record<string, unknown>>;
-    expect(entries).toHaveLength(1);
-    expect(Object.hasOwn(entries[0], 'config')).toBe(false);
-    expect(JSON.stringify(entries[0])).not.toContain('/repos/stale');
+    expect(entries.map(({ slug }) => slug)).toEqual(['tasks', 'coding']);
+    for (const entry of entries) {
+      expect(Object.hasOwn(entry, 'config')).toBe(false);
+      expect(JSON.stringify(entry)).not.toContain('/repos/stale');
+    }
   });
 
   test('updating a legacy config-less record repairs it instead of re-persisting the shape', async () => {
@@ -548,7 +550,8 @@ describe('the layout list neither exposes nor needs a working directory', () => 
 
     const res = await app.request('/demo/layouts');
     expect(res.status).toBe(200);
-    expect((await json(res)).data).toHaveLength(1);
+    const entries = (await json(res)).data as Array<{ slug: string }>;
+    expect(entries.map(({ slug }) => slug)).toEqual(['tasks', 'coding']);
   });
 });
 
