@@ -29,7 +29,7 @@ import { StatusChip } from '../StatusChip';
 import { Empty, ErrorState, SkeletonBlock } from '../state';
 import { Tag } from '../Tag';
 import type { ChatDetailsIntent } from './chatDetailsIntent';
-import { ToolCallOutcomeStrip } from './ToolCallOutcomeStrip';
+import { AtLeastCount, ToolCallOutcomeStrip } from './ToolCallOutcomeStrip';
 
 const fileLetters = {
   added: 'A',
@@ -66,11 +66,11 @@ function ChangedFiles({
     <section>
       <h4>
         Changed files{' '}
-        <Count
-          value={exact ? files.length : `≥ ${files.length}`}
-          aria-hidden={!exact}
-        />
-        {!exact && <span className="sr-only">at least {files.length}</span>}
+        {exact ? (
+          <Count value={files.length} />
+        ) : (
+          <AtLeastCount value={files.length} />
+        )}
       </h4>
       {unavailable > 0 && (
         <p>
@@ -579,7 +579,7 @@ export function ChatDetailsWork({
                 {group('live-now')?.items.map((item) => (
                   <li key={item.key}>
                     <StatusChip tone="active" running>
-                      Running
+                      Working
                     </StatusChip>{' '}
                     <bdi>{item.label}</bdi>
                   </li>

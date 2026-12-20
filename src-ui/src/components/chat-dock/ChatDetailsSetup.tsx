@@ -145,7 +145,7 @@ export function ChatDetailsSetup({
                 to="/customize/providers"
                 onNavigate={onSettingsNavigate}
               >
-                Open Providers
+                Go to providers
               </InlineLink>
             )}
           </div>
@@ -226,7 +226,7 @@ export function ChatDetailsSetup({
           to={`/settings?view=${page.id}`}
           onNavigate={onSettingsNavigate}
         >
-          More in Settings › {page.title}
+          More chat options in Settings › {page.title}
         </InlineLink>
       )}
     </div>

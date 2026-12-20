@@ -12,6 +12,7 @@ import {
 import { useToast } from '../../contexts/ToastContext';
 import { userFacingErrorMessage } from '../../utils/errorText';
 import { formatDateTime } from '../../utils/relativeTime';
+import { Button } from '../Button';
 import { useOptionalConversationConnection } from '../conversation/ConversationConnectionContext';
 import { Dialog } from '../Dialog';
 import { Tag } from '../Tag';
@@ -181,10 +182,10 @@ export function CheckpointRestoreButton({
   };
   return (
     <>
-      <button
+      <Button
         type="button"
         role={menuItem ? 'menuitem' : undefined}
-        className={menuItem ? undefined : 'button button--secondary'}
+        variant={menuItem ? 'ghost' : 'secondary'}
         disabled={busy || !authority || !allowed}
         onClick={() => void load()}
       >
@@ -197,7 +198,7 @@ export function CheckpointRestoreButton({
             : redesigned
               ? 'Restore files to here…'
               : 'Restore workspace to here…'}
-      </button>
+      </Button>
       {error && !preview && <span role="alert">{error}</span>}
       {captured && preview && (
         <Dialog

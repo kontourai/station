@@ -334,7 +334,9 @@ for (const [label, viewport] of [
       await expect(setup).toHaveAttribute('aria-expanded', 'false');
       await setup.click();
       await expect(
-        dialog.getByRole('link', { name: 'More in Settings › Chat and voice' }),
+        dialog.getByRole('link', {
+          name: 'More chat options in Settings › Chat and voice',
+        }),
       ).toHaveAttribute('href', '/settings?view=chat');
       await hittable();
       await evidence(page, `chat-details-${label}-top.png`, testInfo);

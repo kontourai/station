@@ -102,7 +102,7 @@ export function EngineMcpStatusPanel({
               ) : null}
               {inDetails && !onReconnect && server.state === 'needs-auth' && (
                 <p className="engine-mcp-status__meta">
-                  Sign in to {server.name} in Customize › Tools
+                  Sign in to {server.name} from the tools page.
                 </p>
               )}
               {server.error ? (

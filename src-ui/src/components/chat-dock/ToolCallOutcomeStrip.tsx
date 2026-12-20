@@ -10,15 +10,25 @@ const outcomes = [
   { id: 'unresolved', label: 'No result', tone: 'neutral' },
 ] as const;
 
-function OutcomeCount({ value, partial }: { value: number; partial: boolean }) {
-  return partial ? (
+export function AtLeastCount({ value }: { value: number }) {
+  return (
     <>
-      <Count value={`≥ ${value}`} aria-hidden={true} />
+      <svg aria-hidden="true" width="0.8em" height="0.8em" viewBox="0 0 12 12">
+        <path
+          d="M3 1.5 9 5 3 8.5M3 10.5h6"
+          stroke="currentColor"
+          strokeWidth="1.25"
+          fill="none"
+        />
+      </svg>{' '}
+      <Count value={value} aria-hidden />
       <span className="sr-only">at least {value}</span>
     </>
-  ) : (
-    <Count value={value} />
   );
+}
+
+function OutcomeCount({ value, partial }: { value: number; partial: boolean }) {
+  return partial ? <AtLeastCount value={value} /> : <Count value={value} />;
 }
 
 export function ToolCallOutcomeStrip({
