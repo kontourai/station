@@ -41,14 +41,6 @@
   background: var(--k-line-strong);
 }
 
-.chat-dock-inbox[data-compact] .chat-dock-inbox__toolbar {
-  flex-wrap: wrap;
-}
-
-.chat-dock-inbox[data-compact] .chat-dock-inbox__toolbar > .control {
-  flex-basis: 100%;
-}
-
 @keyframes chat-dock-inbox-enter {
   from {
     opacity: 0;
@@ -314,12 +306,20 @@
 }
 
 .chat-dock-inbox__toolbar {
+  container: chat-tools / inline-size;
+  flex-wrap: wrap;
   padding: var(--k-space-3);
   border-bottom: 1px solid var(--k-line);
 }
-.chat-dock-inbox__toolbar:has(> .chat-dock-inbox__pr-filter) {
-  flex-wrap: wrap;
+
+/* The dock can be resized and the Chats page sizes its column in CSS.
+   Give search its own line when the tools would crowd out its text. */
+@container chat-tools (inline-size < 28em) {
+  .filter-toolbar.chat-dock-inbox__toolbar > .control {
+    flex-basis: 100%;
+  }
 }
+
 .chat-dock-inbox__toolbar > .chat-dock-inbox__pr-filter {
   flex: 1 0 100%;
   min-block-size: var(--touch-target-min, 0px);

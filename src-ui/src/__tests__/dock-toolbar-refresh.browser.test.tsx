@@ -47,7 +47,7 @@ const fixture = `
     const refresh = useControlledRefresh();
     window.startRefresh = () => refresh.run();
     return (
-      <div style={{width: 340}}>
+      <div style={{width: props.maxWidth ?? 340}}>
         <ChatDockInboxPanel {...props} items={items} onOpenHistory={() => {}}
           sync={{failed: false, pending: false, updating: false, refresh}} />
       </div>
@@ -78,7 +78,7 @@ const fixture = `
       </>
     );
   }
-  window.mount = (mobile) => {
+  window.mount = ({mobile, maxWidth}) => {
     localStorage.clear();
     deviceSettingsStore.reloadFromStorage();
     const props = {
@@ -88,7 +88,7 @@ const fixture = `
     };
     createRoot(document.getElementById('root')).render(
       <QueryClientProvider client={new QueryClient()}><NavigationProvider><ToastProvider>
-        {mobile ? <Phone {...props} /> : <Desktop {...props} />}
+        {mobile ? <Phone {...props} /> : <Desktop {...props} maxWidth={maxWidth} onNewChat={() => {}} />}
       </ToastProvider></NavigationProvider></QueryClientProvider>,
     );
   };
@@ -115,7 +115,12 @@ const scopeStub: Plugin = {
   },
 };
 
-async function open(width: number, height: number, mobile: boolean) {
+async function open(
+  width: number,
+  height: number,
+  mobile: boolean,
+  maxWidth?: number,
+) {
   const fixtureResult = await scrollBrowserFixture(
     fixture,
     [scopeStub],
@@ -135,9 +140,16 @@ async function open(width: number, height: number, mobile: boolean) {
       .join('\n'),
   });
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.evaluate((isMobile) => {
-    (window as unknown as { mount: (m: boolean) => void }).mount(isMobile);
-  }, mobile);
+  await page.evaluate(
+    (options) => {
+      (
+        window as unknown as {
+          mount: (options: { mobile: boolean; maxWidth?: number }) => void;
+        }
+      ).mount(options);
+    },
+    { mobile, maxWidth },
+  );
   await page.getByRole('button', { name: /^Review the inbox\b/ }).waitFor();
   return fixtureResult;
 }
@@ -193,6 +205,35 @@ test('1440: the dock search field is the same width while the list refreshes, an
     );
     await expectBrowser(pill).toHaveAttribute('title', 'Updated');
     expect((await search.boundingBox())?.width).toBe(idle);
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+}, 90_000);
+
+test('keyboard resizing gives search a separate line only in a narrow dock', async () => {
+  const { page, browser, errors } = await open(1440, 900, false, 560);
+  try {
+    const edge = page.getByRole('separator', { name: 'Resize chats column' });
+    const search = page.getByRole('searchbox', { name: 'Search chats' });
+    const scope = page.getByRole('combobox', { name: 'Scope for Chats' });
+    await edge.press('Home');
+    await expectBrowser(edge).toHaveAttribute('aria-valuenow', '240');
+    const narrow = await search.boundingBox();
+    expect(narrow!.width).toBeGreaterThan(180);
+    expect(narrow!.y + narrow!.height).toBeLessThanOrEqual(
+      (await scope.boundingBox())!.y,
+    );
+    await edge.press('End');
+    await expectBrowser(edge).toHaveAttribute('aria-valuenow', '560');
+    const wide = await search.boundingBox();
+    const beside = await scope.boundingBox();
+    expect(wide!.x + wide!.width).toBeLessThanOrEqual(beside!.x);
+    expect(wide!.y + wide!.height / 2).toBeCloseTo(
+      beside!.y + beside!.height / 2,
+      0,
+    );
+    await expectBrowser(edge).toBeFocused();
     expect(errors).toEqual([]);
   } finally {
     await browser.close();

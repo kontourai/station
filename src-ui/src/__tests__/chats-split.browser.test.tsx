@@ -119,6 +119,9 @@ test('Chats leaves room for Search chats beside the reader at 125% text size', a
     });
     expect(space.available).toBeGreaterThanOrEqual(space.required);
     await search.fill('no-such-chat');
+    await expectBrowser(
+      list.getByText('No chats match “no-such-chat”'),
+    ).toBeVisible();
     await list.getByRole('button', { name: 'Clear search' }).click();
     await expectBrowser(search).toHaveValue('');
     await search.fill('Review the change');
@@ -226,7 +229,12 @@ test('the 340px Chats column answers its own approval beside the current reader'
     });
     const list = page.getByRole('complementary', { name: 'Chats' });
     const allow = list.getByRole('button', { name: 'Allow once', exact: true });
-    await allow.waitFor();
+    const review = list.getByRole('button', { name: 'Review', exact: true });
+    await expectBrowser(review).toHaveAttribute('aria-expanded', 'false');
+    await expectBrowser(allow).toHaveCount(0);
+    await review.click();
+    await expectBrowser(allow).toBeEnabled();
+    expect(writes).toEqual([]);
     const bounds = await list.boundingBox();
     const button = await allow.boundingBox();
     expect(bounds!.width).toBeCloseTo(339, 0);
