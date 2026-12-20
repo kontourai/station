@@ -1,25 +1,8 @@
-import { expect, type Page, test } from '@playwright/test';
-import { selectCodingPane } from './helpers/coding-stack';
+import { expect } from '@playwright/test';
 import { seedDeveloperPreview } from './helpers/developer-previews';
+import { test } from './helpers/fixture-audit';
 import { seedOrchestrationRoutes } from './helpers/orchestration';
-
-// Seed Flow as not-configured, then open the code layout's Trust pane tab.
-async function seedFlowNotConfigured(page: Page) {
-  await page.route('**/api/projects/*/flow/definitions**', (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({
-        success: true,
-        data: { initialized: false, definitions: [] },
-      }),
-    }),
-  );
-}
-
-async function openTrustTab(page: Page) {
-  await selectCodingPane(page, 'Trust');
-}
+import { openProjectPane } from './helpers/project-pane';
 
 const BUNDLES = [
   {
@@ -96,26 +79,10 @@ const REPORT_RESULT = {
   },
 };
 
-const NOT_CONFIGURED_READINESS = {
-  configured: false,
-  reason: 'no-veritas-dir',
-};
-
-test.describe('Surface trust panel in the coding layout', () => {
+test.describe('Surface trust panel in Project Files', () => {
   test.beforeEach(async ({ page }) => {
     await seedOrchestrationRoutes(page);
     await seedDeveloperPreview(page, 'experimentalTrustEnabled');
-    await seedFlowNotConfigured(page);
-    await page.route('**/api/projects/dev/readiness*', (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          success: true,
-          data: NOT_CONFIGURED_READINESS,
-        }),
-      }),
-    );
   });
 
   test('renders the trust report with claim summary, evidence drill-down, and gaps', async ({
@@ -136,8 +103,7 @@ test.describe('Surface trust panel in the coding layout', () => {
       }),
     );
 
-    await page.goto('/projects/dev/layouts/code');
-    await openTrustTab(page);
+    await openProjectPane(page, 'dev', 'Trust');
 
     const panel = page.getByRole('region', { name: 'Trust bundles' });
     await expect(panel).toBeVisible();
@@ -184,8 +150,7 @@ test.describe('Surface trust panel in the coding layout', () => {
       }),
     );
 
-    await page.goto('/projects/dev/layouts/code');
-    await openTrustTab(page);
+    await openProjectPane(page, 'dev', 'Trust');
 
     const panel = page.getByRole('region', { name: 'Trust bundles' });
     await panel.getByRole('button', { name: 'Show' }).click();
@@ -221,8 +186,7 @@ test.describe('Surface trust panel in the coding layout', () => {
       }),
     );
 
-    await page.goto('/projects/dev/layouts/code');
-    await openTrustTab(page);
+    await openProjectPane(page, 'dev', 'Trust');
 
     const panel = page.getByRole('region', { name: 'Trust bundles' });
     await panel.getByRole('button', { name: 'Show' }).click();
