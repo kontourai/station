@@ -1,0 +1,7 @@
+{
+  "revision": "f6289441dda3ba6ac6502f5ca996f17074365766",
+
+  "notes": [
+    {"path":"docs/user/appearance.md","note":"The landscape browser test still proves a phone draws the scene larger and crops it, and now expects the layout audit to ignore that clipped decorative overflow. Appearance.md's claim that a phone scene is drawn taller and cropped around its subject remains accurate.","inputs":["src-ui/src/components/__tests__/StationLandscape.browser.test.tsx"]}
+  ]
+}

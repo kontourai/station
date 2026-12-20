@@ -9,12 +9,13 @@ import {
   observeDelegatedTaskEvents,
 } from '@kontourai/station-sdk/client';
 import { useQuery } from '@tanstack/react-query';
-import { type ReactNode, useContext, useId } from 'react';
+import { type ReactNode, useContext } from 'react';
+import { useCopyToClipboardToast } from '../../hooks/useCopyToClipboardToast';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { Button } from '../Button';
-import { pairedStationName, StationRunLabel } from '../StationRunLabel';
-import { StatusSummary } from '../StatusSummary';
+import { CopyGlyph } from '../icons/Glyph';
 import { Empty, ErrorState, SkeletonBlock } from '../state';
+import { PeerTaskHeader } from './PeerTaskHeader';
 
 const badges = {
   queued: { label: SESSION_STATUS_WORDS.queued, tone: 'active' },
@@ -104,22 +105,20 @@ function appendPage(
 export function PeerTaskFrame({
   session,
   status,
+  view = 'conversation',
   children,
 }: {
   session: OrchestrationSessionSummary;
   status?: Result['status'];
+  view?: 'pending' | 'output' | 'conversation';
   children: ReactNode;
 }) {
-  const heading = useId();
   return (
-    <section className="sessions-detail" aria-labelledby={heading}>
-      <StatusSummary
-        title={
-          <StationRunLabel
-            label={pairedStationName(session.delegation?.environmentName)}
-          />
-        }
-        headingId={heading}
+    <section className="sessions-detail">
+      <PeerTaskHeader
+        session={session}
+        view={view}
+        title={session.displayTitle}
         badge={status && badges[status]}
       />
       <div className="sessions-detail__scroll">{children}</div>
@@ -130,11 +129,14 @@ export function PeerTaskFrame({
 /** A sender's task grant can read projected output without opening a peer chat. */
 export function PeerTaskResult({
   apiBase,
+  chatFontSize = 14,
   session,
 }: {
   apiBase: string;
+  chatFontSize?: number;
   session: OrchestrationSessionSummary;
 }) {
+  const copy = useCopyToClipboardToast();
   const scope = useContext(OrchestrationSessionsContext)?.scope;
   const { environmentId, taskId } = session.delegation ?? {};
   const current = () =>
@@ -212,14 +214,16 @@ export function PeerTaskResult({
   });
   if (!available)
     return (
-      <ErrorState
-        title="Task unavailable"
-        description="Reconnect to the Station that sent this task."
-      />
+      <PeerTaskFrame view="output" session={session}>
+        <ErrorState
+          title="Task unavailable"
+          description="Reconnect to the Station that sent this task."
+        />
+      </PeerTaskFrame>
     );
   if (!result.isSuccess)
     return (
-      <PeerTaskFrame session={session}>
+      <PeerTaskFrame view="output" session={session}>
         {result.isError ? (
           <ErrorState
             title="Couldn't load task output"
@@ -234,14 +238,35 @@ export function PeerTaskResult({
     );
   const { status, replies, failure, omitted, hasMore } = result.data;
   return (
-    <PeerTaskFrame session={session} status={status}>
+    <PeerTaskFrame view="output" session={session} status={status}>
       {omitted && <small>Showing the latest {MAX_REPLIES} replies.</small>}
-      {replies.map(({ turn, text, truncated }) => (
-        <div className="content-stack" key={turn}>
-          <div className="sessions-detail__event-body">{text}</div>
-          {truncated && <small>Showing part of this reply.</small>}
+      {replies.length > 0 && (
+        <div role="log" aria-label="Task replies" className="content-stack">
+          {replies.map(({ turn, text, truncated }) => (
+            <div className="peer-task-reply" key={turn}>
+              <div>
+                <div
+                  className="message assistant"
+                  style={{ fontSize: chatFontSize }}
+                  dir="auto"
+                >
+                  {text}
+                </div>
+                {truncated && <small>Showing part of this reply.</small>}
+              </div>
+              <button
+                type="button"
+                className="message-details__copy"
+                title="Copy answer"
+                aria-label="Copy answer"
+                onClick={() => void copy(text)}
+              >
+                <CopyGlyph />
+              </button>
+            </div>
+          ))}
         </div>
-      ))}
+      )}
       {status === 'failed' && failure ? (
         <p className="sessions-detail__error">{failure}</p>
       ) : !replies.length && !hasMore ? (

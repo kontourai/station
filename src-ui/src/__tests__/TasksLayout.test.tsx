@@ -110,7 +110,7 @@ test('creates a Starter Task from the board with the Project workspace and git b
     dispatch: { state: 'dispatched' },
   });
   render(<TasksLayout projectSlug="demo" layoutSlug="tasks" config={{}} />);
-  fireEvent.change(screen.getByRole('textbox', { name: 'Task title' }), {
+  fireEvent.change(await screen.findByRole('textbox', { name: 'Task title' }), {
     target: { value: 'Board Task' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Add task' }));

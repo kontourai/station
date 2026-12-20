@@ -82,7 +82,7 @@
 .page__title {
   font-family: var(--font-sans);
   font-size: var(--st-hero);
-  font-weight: 700;
+  font-weight: var(--st-w-strong);
   color: var(--text-primary);
   margin: 0;
 }

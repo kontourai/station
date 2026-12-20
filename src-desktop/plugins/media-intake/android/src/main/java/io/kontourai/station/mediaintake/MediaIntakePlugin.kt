@@ -27,10 +27,14 @@ import org.json.JSONObject
 
 internal const val SHARED_IMAGES_EVENT = "sharedImages"
 
-/** A missing `available` reads as false: Cite stays hidden. */
+/**
+ * A missing `available` reads as false: Cite stays hidden. A missing or
+ * unusable `label` shows the fallback title (see [SelectionCite.label]).
+ */
 @InvokeArg
 class CiteAvailabilityArgs {
   var available: Boolean = false
+  var label: String? = null
 }
 private const val TAKEN_PREFERENCES = "station_media_intake"
 private const val TAKEN_KEYS = "taken_shares"
@@ -181,14 +185,14 @@ class MediaIntakePlugin(private var activity: Activity) : Plugin(activity) {
   @Command
   fun setCiteAvailable(invoke: Invoke) {
     // Malformed arguments hide Cite and still fail the call.
-    val available = try {
-      invoke.parseArgs(CiteAvailabilityArgs::class.java).available
+    val args = try {
+      invoke.parseArgs(CiteAvailabilityArgs::class.java)
     } catch (_: Exception) {
       null
     }
     activity.runOnUiThread {
-      intakeView?.let { SelectionCite.setAvailable(it, available == true) }
-      if (available == null) invoke.reject("Cite availability must be a boolean.") else invoke.resolve()
+      intakeView?.let { SelectionCite.setAvailable(it, args?.available == true, args?.label) }
+      if (args == null) invoke.reject("Cite availability must be a boolean.") else invoke.resolve()
     }
   }
 

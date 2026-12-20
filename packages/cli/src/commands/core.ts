@@ -23,6 +23,10 @@ import { validateTaskReferenceInput } from '@kontourai/station-contracts';
 import { agentId } from '@kontourai/station-contracts/agent-identity';
 import { STATION_TASK_BASIS_COLLECTION_VERSION } from '@kontourai/station-contracts/task-basis';
 import {
+  isTaskStatus,
+  TASK_STATUSES,
+} from '@kontourai/station-contracts/task-graph';
+import {
   attachAnswerSupport,
   attachTaskToolResultReference,
   attachTaskUserInputReference,
@@ -142,6 +146,9 @@ const resourceSpecs: Record<string, ResourceSpec> = {
     createPath: '/api/tasks',
     getPath: (id) => `/api/tasks/${encodeURIComponent(id)}`,
     customActions: {
+      'set-status': async (apiBase, parsed) => {
+        await runTaskSetStatus(apiBase, parsed);
+      },
       'attach-turn': async (apiBase, parsed) => {
         await runTaskAttachTurn(apiBase, parsed);
       },
@@ -440,6 +447,34 @@ function printTaskBasisSummary(basis: unknown): void {
     typeof value.standing === 'string' ? value.standing : 'unresolved';
   console.log(
     `scope=answer standing=${standingClass} inputs=${basisItemCount(value, 'inputs')} execution=${basisItemCount(value, 'execution')} outcomes=${basisItemCount(value, 'outcomes')} support=${basisItemCount(value, 'support')}`,
+  );
+}
+
+/**
+ * #6677: `station tasks set-status <taskId> <status>` is the Tasks board's
+ * status button for a person at a terminal, over the route that button uses
+ * (`PATCH /api/tasks/:taskId/status`). Station decides whether the move is
+ * allowed (a Task that is done or canceled never moves) and its refusal is
+ * printed as it answers. A word outside the vocabulary is refused here, with
+ * the vocabulary, before any request.
+ */
+async function runTaskSetStatus(
+  apiBase: string,
+  parsed: ParsedCoreArgs,
+): Promise<void> {
+  const taskId = requirePositional(parsed, 1, 'task id');
+  const status = requirePositional(parsed, 2, 'status');
+  if (!isTaskStatus(status)) {
+    throw new Error(
+      `Unknown Task status "${status}". Use one of: ${TASK_STATUSES.join(', ')}.`,
+    );
+  }
+  printFetched(
+    await requestJson(
+      apiBase,
+      `/api/tasks/${encodeURIComponent(taskId)}/status`,
+      { method: 'PATCH', body: JSON.stringify({ status }) },
+    ),
   );
 }
 

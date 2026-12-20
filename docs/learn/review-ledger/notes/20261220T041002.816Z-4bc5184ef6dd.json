@@ -1,0 +1,7 @@
+{
+  "revision": "aaee786743ee00e6491ed1c8276e1fd783440dc1",
+
+  "notes": [
+    {"path":"CONTEXT-MAP.md","note":"Checked the 15 domain routes against all ten module guides, the five contexts, source entry points, UX-01 through UX-14 and representative specs in the E2E manifest. These are starting points, with no change to architecture or claim of executed journeys.","inputs":["CONTEXT-MAP.md"]}
+  ]
+}

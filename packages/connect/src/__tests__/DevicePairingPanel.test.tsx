@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+
 import { setImmediate as nextTask } from 'node:timers/promises';
 import { pairingScopePresetString } from '@kontourai/station-contracts';
 import {
@@ -16,6 +17,7 @@ import {
 } from '@testing-library/react';
 import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { publishCurrentDevicePlatform } from '../core/currentDevice';
 import {
   encodeDevicePairingPayload,
   loadPendingExchange,
@@ -294,6 +296,12 @@ afterEach(() => {
   // this, a pending exchange saved by one test restores itself at the start
   // of the next test that happens to reuse the same origin.
   localStorage.clear();
+  // A case that publishes a native shell must not name the next one's device.
+  publishCurrentDevicePlatform({
+    isTauri: false,
+    isMobile: false,
+    isDesktop: false,
+  });
 });
 
 describe('device pairing panels', () => {
@@ -1293,43 +1301,60 @@ describe('device pairing panels', () => {
     expect(execCommand).not.toHaveBeenCalled();
   });
 
-  test('the native waiting screen asks to connect this device, not a browser', async () => {
-    mockRequesterFetch()
-      .mockResolvedValueOnce(
-        response(
-          {
-            environmentId: 'environment-native-wait',
-            offerId: 'offer-native-wait',
-            proof: 'proof-native-wait',
-            requestId: 'request-native-wait',
-            expiresAt: Date.now() + 60_000,
-          },
-          202,
-        ),
-      )
-      // The approval never arrives in this test: it stays on the waiting screen.
-      .mockImplementation(() => new Promise<Response>(() => {}));
-    render(
-      <JoinDevicePairingPanel
-        initialMode="direct"
-        originIsStation={false}
-        hostAppName="Station"
-        onPaired={vi.fn()}
-        onCancel={vi.fn()}
-      />,
-    );
-    fireEvent.change(screen.getByLabelText('Station server address'), {
-      target: { value: 'https://remote.example.test' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Request access' }));
-    await waitFor(() =>
-      expect(document.querySelector('.pairing-wait__instruction')).toBeTruthy(),
-    );
-    const instruction =
-      document.querySelector('.pairing-wait__instruction')?.textContent ?? '';
-    expect(instruction).toMatch(/to connect this device\.$/);
-    expect(instruction).not.toMatch(/browser/);
-  });
+  test.each([
+    [
+      'phone app',
+      { isTauri: true, isMobile: true, isDesktop: false },
+      'this device',
+    ],
+    [
+      'desktop app',
+      { isTauri: true, isMobile: false, isDesktop: true },
+      'this computer',
+    ],
+  ])(
+    'the %s waiting screen asks to connect its own device, not a browser',
+    async (_shell, platform, noun) => {
+      publishCurrentDevicePlatform(platform);
+      mockRequesterFetch()
+        .mockResolvedValueOnce(
+          response(
+            {
+              environmentId: 'environment-native-wait',
+              offerId: 'offer-native-wait',
+              proof: 'proof-native-wait',
+              requestId: 'request-native-wait',
+              expiresAt: Date.now() + 60_000,
+            },
+            202,
+          ),
+        )
+        // The approval never arrives in this test: it stays on the waiting screen.
+        .mockImplementation(() => new Promise<Response>(() => {}));
+      render(
+        <JoinDevicePairingPanel
+          initialMode="direct"
+          originIsStation={false}
+          hostAppName="Station"
+          onPaired={vi.fn()}
+          onCancel={vi.fn()}
+        />,
+      );
+      fireEvent.change(screen.getByLabelText('Station server address'), {
+        target: { value: 'https://remote.example.test' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Request access' }));
+      await waitFor(() =>
+        expect(
+          document.querySelector('.pairing-wait__instruction'),
+        ).toBeTruthy(),
+      );
+      const instruction =
+        document.querySelector('.pairing-wait__instruction')?.textContent ?? '';
+      expect(instruction).toMatch(new RegExp(`to connect ${noun}\\.$`));
+      expect(instruction).not.toMatch(/browser/);
+    },
+  );
 
   test('native request-access collects a host address first and targets the entered host', async () => {
     const fetchSpy = mockRequesterFetch()

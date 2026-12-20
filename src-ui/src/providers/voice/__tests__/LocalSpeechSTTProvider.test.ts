@@ -320,9 +320,9 @@ test('the mounted VoiceOrb cancels pending transcription through useSTT and disc
     });
   });
   render(createElement(Orb));
-  fireEvent.click(screen.getByRole('button', { name: 'Speak message' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Dictate message' }));
   await vi.waitFor(() => expect(Recorder.instances).toHaveLength(1));
-  fireEvent.click(screen.getByRole('button', { name: 'Speak message' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Dictate message' }));
   await vi.waitFor(() => expect(provider.state).toBe('transcribing'));
   fireEvent.click(screen.getByRole('button', { name: 'Cancel transcription' }));
   expect(signal.aborted).toBe(true);

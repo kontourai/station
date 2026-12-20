@@ -1,3 +1,4 @@
+import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import type {
   AccountSharingChoice,
   AccountSharingOriginOption,
@@ -23,6 +24,7 @@ import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { isLoopbackOrigin } from '../../lib/accountSharingOrigin';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
 import { userFacingErrorMessage } from '../../utils/errorText';
+import { settingsRow } from './settings-catalog';
 
 /** How often to look again while the Station restarts into a change. */
 const RESTART_POLL_MS = 1_500;
@@ -34,7 +36,9 @@ const SOURCE_LABEL: Record<
   'tailscale-serve': 'Tailscale Serve',
   'allowed-origin': 'Allowed origin',
   'bound-host': 'Station address',
-  'station-loopback': 'This computer',
+  get 'station-loopback'() {
+    return currentDeviceNoun().stationComputerStart;
+  },
 };
 const UNAVAILABLE_LABEL: Record<
   NonNullable<AccountSharingOriginOption['unavailable']>,
@@ -59,10 +63,12 @@ export function AccountSharingSection() {
     (preview) => preview.id === ACCOUNT_SHARING_PREVIEW_ID && preview.enabled,
   );
   return authority && offered ? (
-    <SharingControls
-      key={`${authority.apiBase}:${authority.authorityKey}`}
-      authority={authority}
-    />
+    <div {...settingsRow('project-sharing')} tabIndex={-1}>
+      <SharingControls
+        key={`${authority.apiBase}:${authority.authorityKey}`}
+        authority={authority}
+      />
+    </div>
   ) : null;
 }
 
@@ -356,7 +362,7 @@ function SharingControls({
                     </span>
                     <span className="settings__field-hint">
                       {isLoopbackOrigin(option.origin)
-                        ? 'Only people on this computer can use this address.'
+                        ? `Only people ${currentDeviceNoun().onStationComputer} can use this address.`
                         : option.sources
                             .map((source) => SOURCE_LABEL[source])
                             .join(' · ')}

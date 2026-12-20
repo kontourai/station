@@ -339,9 +339,13 @@ test('Activity rechecks continuation when the viewed running execution becomes i
   ).toBeNull();
 });
 
-test.each([true, false])(
-  'paired Task transcript uses authorized receiver reads: %s',
-  async (authorized) => {
+test.each([
+  { authorized: true, canContinue: true },
+  { authorized: true, canContinue: false },
+  { authorized: false, canContinue: false },
+])(
+  'paired Task reader respects receiver access $authorized even with continuation $canContinue',
+  async ({ authorized, canContinue }) => {
     const station = conversationConnection('relay');
     const release = vi.fn();
     registry.resolve.mockResolvedValue({ connection: station, release });
@@ -379,12 +383,12 @@ test.each([true, false])(
               createdAt: sourceRecord.createdAt,
               updatedAt: sourceRecord.updatedAt,
               messageCount: 2,
-              mutable: false,
+              mutable: canContinue,
               answerability: { answerable: true },
             },
             transcript: { available: true, owner: 'runtime', messageCount: 2 },
-            canContinue: false,
-            callerAccess: { continue: false, startChat: false },
+            canContinue,
+            callerAccess: { continue: canContinue, startChat: false },
             answerability: { answerable: true },
             recoveryActions: [],
           };
@@ -465,7 +469,6 @@ test.each([true, false])(
       expect(
         urls.some((url) => url.includes('/peer-record-on-source/event-window')),
       ).toBe(false);
-      expect(screen.queryByRole('textbox')).toBeNull();
       expect(screen.queryByTestId('session-peer-transcript-note')).toBeNull();
     } else {
       await screen.findByText('Station unavailable');
@@ -474,9 +477,46 @@ test.each([true, false])(
       expect(urls.some((url) => url.includes('/event-window'))).toBe(false);
       expect(screen.queryByText('insufficient_scope')).toBeNull();
     }
+    expect(screen.getByText('Task conversation')).toBeTruthy();
+    expect(screen.getByText('Read only')).toBeTruthy();
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(
+      screen.queryByRole('button', {
+        name: /Open in chat|Stop the current turn|Approve|Send message/,
+      }),
+    ).toBeNull();
     view.unmount();
     expect(release).toHaveBeenCalledOnce();
     expect(urls.some((url) => url.includes('/delegations/'))).toBe(false);
+  },
+);
+
+test.each([
+  { conversationId: undefined },
+  { controlMode: 'read-only-attached' as const },
+  { delegation: { ...sourceRecord.delegation!, environmentId: ' ' } },
+])(
+  'unaddressable peer records offer no write or retry path (%j)',
+  (overrides) => {
+    registry.resolve.mockClear();
+    const client = new QueryClient();
+    clients.push(client);
+    render(
+      <QueryClientProvider client={client}>
+        <SessionDetail
+          apiBase="http://source.test"
+          session={{ ...sourceRecord, ...overrides }}
+          onTaskChanged={() => {}}
+          onAdopted={() => {}}
+          getSelectionIntent={() => 0}
+        />
+      </QueryClientProvider>,
+    );
+    expect(screen.getByText('Conversation unavailable')).toBeTruthy();
+    expect(screen.getByText('Read only')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(registry.resolve).not.toHaveBeenCalled();
   },
 );
 
@@ -550,6 +590,24 @@ const completedReply = {
   method: 'turn.completed',
   text: 'Report ready',
 } as const;
+
+test('the task grant presents inert replies without opening a chat or its controls', async () => {
+  const text =
+    '![tracking](https://invalid.test/image) <button>Approve</button>';
+  const request = showTask(async () => taskPage([{ ...completedReply, text }]));
+  expect(screen.getByText('Task output')).toBeTruthy();
+  expect(screen.getByText('Read only')).toBeTruthy();
+  const reply = await screen.findByText(text);
+  expect(reply.closest('[role="log"]')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Copy answer' })).toBeTruthy();
+  expect(screen.queryByRole('img')).toBeNull();
+  expect(screen.queryByRole('textbox')).toBeNull();
+  expect(
+    screen.queryByRole('button', { name: /Approve|Stop|Send/ }),
+  ).toBeNull();
+  expect(request).toHaveBeenCalledOnce();
+  expect(registry.resolve).not.toHaveBeenCalled();
+});
 
 test('a browser sign-in can read a completed peer task with its scoped cookie', async () => {
   const request = showTask(async () => taskPage([]), undefined, 'browser');
