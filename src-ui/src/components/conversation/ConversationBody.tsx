@@ -169,6 +169,7 @@ import { UsageLimitBanner } from '../chat-dock/UsageLimitBanner';
 import { useChatStatusPill } from '../chat-dock/useChatStatusPill';
 import { useSessionWorktreeFacts } from '../chat-dock/useSessionWorktree';
 import { ContextPercentage } from '../conversation-stats/ContextPercentage';
+import { canShowContextCache } from '../conversation-stats/chatUsageSource';
 import ProgressSilenceObservation from '../home/ProgressSilenceObservation';
 import { AgentIcon, agentIconEngineId } from '../icons/AgentIcon';
 import { LazyBoundary } from '../LazyBoundary';
@@ -707,11 +708,12 @@ function LiveConversationBody({
     record: connectionRecord,
   } = connection;
   const visibilityFlags = useSurfaceVisibilityFlags();
-  const showContextCache =
-    visibilityFlags.has('context-cache-inspector') &&
-    activeSession.providerId === 'station-agent' &&
-    !activeSession.replay &&
-    (!station || station.routeKind === 'host');
+  const showContextCache = canShowContextCache(
+    visibilityFlags.has('context-cache-inspector'),
+    activeSession,
+    activeOrchestrationSession,
+    station,
+  );
   const { transport, transcript, streamStatus, turnInFlight } =
     useConversationController(activeSession, readerPositionProject);
   const currentTranscriptMessages = transcript.enabled

@@ -7,6 +7,22 @@ import { displayProvider } from '../../utils/sessionDisplay';
 import { subscriptionName } from '../../views/providers/provider-rows';
 import type { ChatUsageAccountBinding } from './ChatUsageAccount';
 
+// providerId identifies a model connection. Only the execution provider
+// tells us whether Station assembled this conversation's prompt.
+export function canShowContextCache(
+  enabled: boolean,
+  chat: Pick<ChatSession, 'orchestrationProvider' | 'replay'>,
+  session?: Pick<OrchestrationSessionSummary, 'provider'> | null,
+  station?: Pick<StationConnection, 'routeKind'> | null,
+) {
+  return (
+    enabled &&
+    (session?.provider ?? chat.orchestrationProvider) === 'station-agent' &&
+    !chat.replay &&
+    (!station || station.routeKind === 'host')
+  );
+}
+
 export function chatUsageSource({
   chat,
   session,
@@ -69,10 +85,6 @@ export function chatUsageSource({
       engine?.name ?? (session ? displayProvider(session) : undefined),
     modelLabel,
     poll,
-    showContextCache:
-      cachePreview &&
-      chat.providerId === 'station-agent' &&
-      !chat.replay &&
-      (!station || station.routeKind === 'host'),
+    showContextCache: canShowContextCache(cachePreview, chat, session, station),
   };
 }
