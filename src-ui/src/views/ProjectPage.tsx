@@ -19,6 +19,7 @@ import { useForegroundProject } from '../hooks/projectForeground';
 import { useGitStatus } from '../hooks/useGitStatus';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { useSurfaceVisibilityFlags } from '../hooks/useSurfaceVisibilityFlags';
+import { settledHeight, useSettledHeightRef } from '../lib/settled-height';
 import { errorText } from '../utils/errorText';
 import { describeStationFailure } from '../utils/stationFailure';
 import { ProjectWorkspacePaneModal } from '../workspace-panes/ProjectWorkspacePaneCatalog';
@@ -138,6 +139,18 @@ function ProjectOperatorPage({
       : undefined;
   const git = useGitStatus(slug, project.workingDirectory);
   const gitStatus = git.isError ? undefined : git.data;
+  const branch = gitStatus?.isRepo ? gitStatus.branch : undefined;
+  // The header's branch tag arrives with the git read and pushed the views
+  // right. While that read is out its slot holds the width the tag last
+  // settled at on this device (lib/settled-height.ts). The memory lives here,
+  // not in ProjectFrame, so the shared frame's chunk does not import it.
+  const branchWidthId = `project-branch-width:${slug}`;
+  const branchReserve =
+    !branch && git.isLoading ? settledHeight(branchWidthId) : undefined;
+  const recordBranchWidth = useSettledHeightRef(
+    branch ? branchWidthId : undefined,
+    'inline',
+  );
   const {
     data: docs = [],
     isPending: docsPending,
@@ -227,7 +240,9 @@ function ProjectOperatorPage({
             ? '@files'
             : '@overview'
       }
-      branch={gitStatus?.isRepo ? gitStatus.branch : undefined}
+      branch={branch}
+      branchReserve={branchReserve}
+      branchRef={recordBranchWidth}
     >
       <div
         className={`project-page project-page--space${roomScreen ? ' project-page--room-screen' : ''}`}
@@ -242,6 +257,7 @@ function ProjectOperatorPage({
               <ProjectOverviewSection
                 project={project}
                 gitStatus={gitStatus}
+                gitStatusPending={git.isLoading}
                 layouts={layouts}
               />
             )}
