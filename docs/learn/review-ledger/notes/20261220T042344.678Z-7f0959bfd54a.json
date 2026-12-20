@@ -1,0 +1,49 @@
+{
+  "revision": "e2466e439fe827d60e644c36176d1232470f4101",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Traced lifecycle and Delete through the member guard, Project routes and revision removal. The service and filesystem route suites cover hold admission, pending interrupts, refusal before schedule removal, retry and replacement at one slug. The 403 guard was source reviewed. This does not establish live provider behavior.","inputs":["docs/reference/api.md","src-server/routes/projects/projects.ts","src-server/services/projects/project-lifecycle-service.ts","src-server/services/projects/__tests__/project-lifecycle-service.test.ts","src-server/routes/projects/__tests__/project-lifecycle.routes.test.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Verified the mounted Delete mutation propagates the 409 error and invalidates Project and scheduler reads while keeping cached details. Checked successful removal and the unchanged lifecycle mutation in workspaceProjectMutations.","inputs":["docs/reference/sdk.md","packages/sdk/src/__tests__/taskGraph-invalidation.test.tsx","packages/sdk/src/query-domains/workspaceProjectMutations.ts","src-server/services/projects/project-service.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked Pause preview availability, Archive, Resume, Delete refusal and retry against the settings controls, lifecycle route and service. Focused tests use controlled interrupts and temporary Project storage.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"Reviewed the admission and stop sweep against the lifecycle service, scheduler claim predicate and Delete route. Confirmed pending interrupts do not block a second sweep and a running chat prevents schedule cleanup in the route test.","inputs":["docs/architecture/modules/background-services.md","src-server/services/projects/project-lifecycle-service.ts","src-server/routes/projects/__tests__/project-lifecycle.routes.test.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the changed Delete path. It checks member admission, waits for stopped turns and uses a held revision across schedule cleanup. Layout selection, Project bindings, plugin namespaces, transfer and historical retirement claims do not change.","inputs":["src-server/routes/projects/projects.ts"]},
+
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"Reviewed the changed Delete path. It checks member admission, waits for stopped turns and uses a held revision across schedule cleanup. Layout selection, Project bindings, plugin namespaces, transfer and historical retirement claims do not change.","inputs":["src-server/routes/projects/projects.ts"]},
+
+    {"path":"docs/guides/distribution-profiles.md","note":"Reviewed the changed Delete path. It checks member admission, waits for stopped turns and uses a held revision across schedule cleanup. Layout selection, Project bindings, plugin namespaces, transfer and historical retirement claims do not change.","inputs":["src-server/routes/projects/projects.ts"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"Reviewed the changed Delete path. It checks member admission, waits for stopped turns and uses a held revision across schedule cleanup. Layout selection, Project bindings, plugin namespaces, transfer and historical retirement claims do not change.","inputs":["src-server/routes/projects/projects.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the changed Delete path. It checks member admission, waits for stopped turns and uses a held revision across schedule cleanup. Layout selection, Project bindings, plugin namespaces, transfer and historical retirement claims do not change.","inputs":["src-server/routes/projects/projects.ts"]},
+
+    {"path":"docs/strategy/station-delivery-retirement.md","note":"Reviewed the changed Delete path. It checks member admission, waits for stopped turns and uses a held revision across schedule cleanup. Layout selection, Project bindings, plugin namespaces, transfer and historical retirement claims do not change.","inputs":["src-server/routes/projects/projects.ts"]},
+
+    {"path":"examples/enterprise-layout/README.md","note":"Reviewed the changed Delete path. It checks member admission, waits for stopped turns and uses a held revision across schedule cleanup. Layout selection, Project bindings, plugin namespaces, transfer and historical retirement claims do not change.","inputs":["src-server/routes/projects/projects.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked ProjectService removal by captured revision or slug. The change preserves ordinary creation and initial setup behavior and the SDK surface.","inputs":["src-server/services/projects/project-service.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked ProjectService removal by captured revision or slug. The change preserves ordinary creation and initial setup behavior and the SDK surface.","inputs":["src-server/services/projects/project-service.ts"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Checked the Delete conflict and lifecycle preview correction against terminal cleanup, shared Task permissions and the integration guide. Terminal cleanup still follows successful removal. Shared Tasks grant no Project deletion rights.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked the Delete conflict and lifecycle preview correction against terminal cleanup, shared Task permissions and the integration guide. Terminal cleanup still follows successful removal. Shared Tasks grant no Project deletion rights.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the Delete conflict and lifecycle preview correction against terminal cleanup, shared Task permissions and the integration guide. Terminal cleanup still follows successful removal. Shared Tasks grant no Project deletion rights.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Reviewed the changed Delete cache behavior against the SDK authoring and integration guidance. Mutation signatures and exports are unchanged.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Reviewed the changed Delete cache behavior against the SDK authoring and integration guidance. Mutation signatures and exports are unchanged.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Reviewed the stop deadline and retry guidance. The Pause switch, shared channel access, working configuration and learning controls retain their previous availability.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Reviewed the stop deadline and retry guidance. The Pause switch, shared channel access, working configuration and learning controls retain their previous availability.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Reviewed the stop deadline and retry guidance. The Pause switch, shared channel access, working configuration and learning controls retain their previous availability.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Regenerated the shipped bundle. Only the background services topic changed. Checked its Project hold, stop deadline and preview wording against the architecture source.","inputs":["src-server/tools/station-docs-content.ts"]}
+  ]
+}

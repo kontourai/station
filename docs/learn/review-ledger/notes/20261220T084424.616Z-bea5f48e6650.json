@@ -1,0 +1,13 @@
+{
+  "revision": "d6e83b68349147cd1d5a48a315d60b50e54dfc44",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Traced the empty-directory restore assertion through homeFixture and root to mkdtempSync. Inferring the helper return type makes the temporary directory visible to the scan. The fixture still creates the same home, exercises the same backup and restore checks, and makes no change to runtime behavior, archive contents, or CLI output.","inputs":["packages/shared/src/__tests__/station-home-archive.test.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Traced the empty-directory restore assertion through homeFixture and root to mkdtempSync. Inferring the helper return type makes the temporary directory visible to the scan. The fixture still creates the same home, exercises the same backup and restore checks, and makes no change to runtime behavior, archive contents, or CLI output.","inputs":["packages/shared/src/__tests__/station-home-archive.test.ts"]},
+
+    {"path":"docs/guides/acp.md","note":"Traced the empty-directory restore assertion through homeFixture and root to mkdtempSync. Inferring the helper return type makes the temporary directory visible to the scan. The fixture still creates the same home, exercises the same backup and restore checks, and makes no change to runtime behavior, archive contents, or CLI output.","inputs":["packages/shared/src/__tests__/station-home-archive.test.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Traced the empty-directory restore assertion through homeFixture and root to mkdtempSync. Inferring the helper return type makes the temporary directory visible to the scan. The fixture still creates the same home, exercises the same backup and restore checks, and makes no change to runtime behavior, archive contents, or CLI output.","inputs":["packages/shared/src/__tests__/station-home-archive.test.ts"]}
+  ]
+}

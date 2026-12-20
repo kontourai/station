@@ -258,12 +258,16 @@ export function useDeleteProjectMutation(
       return deleteProjectRaw(apiBase, slug);
     },
     onSuccess: (data, slug) => {
-      queryClient.invalidateQueries({ queryKey: ['projects'] });
       queryClient.removeQueries({ queryKey: ['projects', slug] });
       options?.onSuccess?.(data, slug);
     },
     onError: (error, slug) => {
       options?.onError?.(error as Error, slug);
+    },
+    onSettled: () => {
+      // Delete can hold the Project even when a running chat prevents removal.
+      queryClient.invalidateQueries({ queryKey: ['projects'] });
+      queryClient.invalidateQueries({ queryKey: ['scheduler'] });
     },
   });
 }

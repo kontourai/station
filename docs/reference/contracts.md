@@ -1167,6 +1167,14 @@ requests.
 This display hint never changes request types, lifecycle folding, or exact request
 routing. Unknown request kinds retain conservative approval display.
 
+`OrchestrationSessionSummary.turnObservationLost` identifies an accepted
+turn whose terminal could not be stored. Its `boundaryId`, `providerTurnId`
+and, for a sent turn, `invocationId` match the durable
+`session.state-changed` event. An engine-opened turn has no invocation.
+The field describes only the current turn and clears on a matching terminal
+or a new turn. The historical event remains. `RunStatus` includes the
+nonterminal `outcome_unknown` for this case. No retry is implied.
+
 `OrchestrationSessionSummary.currentSessionId` names the current durable
 execution child for the row's conversation, including when no turn is open.
 It is omitted when the current child is outside the caller's readable scope.
@@ -2107,22 +2115,26 @@ The source route is the [window resolver](../../packages/contracts/src/turn-stal
 [watchdog](../../src-server/services/orchestration/turn-stall-watchdog.ts), and
 [progress projection](../../src-server/services/orchestration/turn-progress-tracker.ts).
 
-An interrupted adapter event consumer is also observation loss, not a turn
-terminal. The shared consumer publishes `runtime.warning` with code
-`adapter-event-stream-interrupted` and resumes consumption without changing
-the affected turns' lifecycle or dispatching replacements. Only subsequent
-engine evidence establishes completion or failure. This applies across engines.
-Before that, a publish that fails on event-store contention (the SQLITE_BUSY
-family; SQLITE_LOCKED is not retried) is retried for the same event, with the
-same `eventId`, at most twice before the next event is consumed. When the
+When an adapter event consumer stops unexpectedly, the shared consumer
+attempts to publish `runtime.warning` with code `adapter-event-stream-interrupted`
+for the affected Sessions and resumes consumption. The warning alone changes
+no turn's lifecycle and authorizes no replacement send. A separate committed
+`turnObservationLost` receipt identifies the specific accepted turn whose
+terminal write failed. Only that turn stops reporting progress. A later
+matching engine terminal can still establish the outcome.
+
+Before reporting interruption, Station retries event-store contention
+(`SQLITE_BUSY`) with the same `eventId` within a five-second budget before
+consuming another event. When the
 failure was the delta coalescer's flush of text buffered before that event,
 the text is kept, with no window timer, and the retry delivers it first. Once
 no retry is in flight its window timer is re-armed, so text left after
 exhausted retries is flushed by that timer; a timer flush that still fails is
 dropped with a warning, as before. An event that already committed is never
 replayed, and no flushed text contains the delta being offered, so a retried
-delta is never stored twice. Any other failure, and exhausted retries, are the
-observation loss described above.
+delta is never stored twice. Exhausted contention retries keep the stream
+warning path. They do not produce a per-turn receipt.
+
 A failed append changes no shown or durable state that the event justifies.
 The session row and a provider-started turn's boundary row are written inside
 the event's own append transaction. The read model, the turn-progress and
