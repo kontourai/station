@@ -102,6 +102,8 @@ const PUBLIC_QUERY_DOMAINS = [
  * inline reason.
  */
 const INTERNAL_QUERY_DOMAINS: Record<string, string> = {
+  'coding-write-response':
+    'Shared response reader for file and Git mutations in chatRuntimeCoding and projectData. Plugins use the public mutations.',
   taskResponse:
     'Shared Task envelope reader for taskList and taskGraph. Plugins use the public queries and fetchers.',
   projectTaskConnections:
