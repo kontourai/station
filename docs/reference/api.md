@@ -3234,9 +3234,14 @@ persisted definitions, registry defaults, and runtime observations. Rows can
 include execution binding, availability/validation findings, and activation
 failures; inclusion in the list is not proof that a chat can launch. A bound
 row's `engineId` and `engineConnectionType` come from the connection record and
-its Adapter, so they survive a failed or timed-out runtime inspection;
-`engineDisplayName` and availability still need that live read. The example
-below is a field excerpt, not a fixed response for every Agent.
+its Adapter, so they survive a failed or timed-out runtime inspection.
+`engineDisplayName` and availability still need that live read.
+
+During a configuration change the envelope can include
+`catalogState: "reconciling"`. The list may contain an earlier snapshot with
+its capture time in `catalogAsOf`, while `GET /api/agents/:slug` returns the
+current saved definition. Wait for the matching row in a settled catalog
+before offering Chat. The example below shows a subset of the fields.
 
 
 **Response**:

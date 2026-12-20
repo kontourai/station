@@ -155,10 +155,7 @@ function baseProps(overrides: Record<string, unknown> = {}) {
     onUnlockPlugin: vi.fn(),
     form: { ...createEmptyAgentForm(''), slug: 'station', name: 'Station' },
     setForm: vi.fn(),
-    selectedRunnability: {
-      runnable: false,
-      reason: 'No enabled LLM provider connection is configured.',
-    },
+    readinessAgent: agent,
     selectedIsUnmaterializedEngine: false,
     onEnable: vi.fn(),
     enableInFlight: false,
@@ -194,7 +191,7 @@ describe('AgentsViewEditorPane — readiness notice (station#4521 items 1/2)', (
       <AgentsViewEditorPane
         {...(baseProps({
           selectedAgent: agent,
-          selectedRunnability: { runnable: true },
+          readinessAgent: agent,
         }) as any)}
       />,
     );
@@ -253,10 +250,7 @@ describe('AgentsViewEditorPane — readiness notice (station#4521 items 1/2)', (
           selectedAgent: agent,
           onConfigureConnection,
           onFixAgent,
-          selectedRunnability: {
-            runnable: false,
-            reason: 'The engine this agent runs on is no longer connected.',
-          },
+          readinessAgent: agent,
           // A CLI-bound agent, truthfully — matches `execution` above and
           // (archive#4521) keeps §3.3's Model section off the page,
           // which otherwise shares this same wording for its own unrelated

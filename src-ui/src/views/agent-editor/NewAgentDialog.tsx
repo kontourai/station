@@ -102,6 +102,7 @@ export function NewAgentDialog({
           <Input
             id={nameId}
             name="name"
+            disabled={saving}
             value={form.name}
             required
             maxLength={100}
@@ -156,6 +157,7 @@ export function NewAgentDialog({
           <textarea
             id={`${formId}-prompt`}
             name="prompt"
+            disabled={saving}
             className="editor-textarea"
             rows={4}
             value={form.prompt}
@@ -193,6 +195,7 @@ export function NewAgentDialog({
             <button
               type="button"
               className="segmented__option"
+              disabled={saving}
               aria-pressed={!copying}
               onClick={() => {
                 setCopying(false);
@@ -204,6 +207,7 @@ export function NewAgentDialog({
             <button
               type="button"
               className="segmented__option"
+              disabled={saving}
               aria-pressed={copying}
               onClick={() => setCopying(true)}
             >
@@ -213,6 +217,7 @@ export function NewAgentDialog({
           {copying && (
             <Select
               aria-label="Agent to copy"
+              disabled={saving}
               value={copySource?.slug ?? ''}
               onChange={(event) => {
                 const source = agents.find(

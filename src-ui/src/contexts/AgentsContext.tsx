@@ -21,19 +21,6 @@ export function useAgents(): AgentData[] {
 }
 
 /**
- * Whether `/api/agents` is currently serving the LAST STABLE catalog rather
- * than a read of the runtime as it is now (archive#1574's `catalogState`,
- * surfaced by archive#3751).
- *
- * A consumer that renders a state WORD off these rows — "Ready", "Needs: …" —
- * is reading a verdict computed for a configuration that may already be gone.
- * The rows themselves are fine; it is the readiness that is stale.
- */
-export function useAgentCatalogReconciling(): boolean {
-  return useAgentsQuery().catalogState === 'reconciling';
-}
-
-/**
  * True once the agent-catalog query has resolved SUCCESSFULLY at least once
  * — deliberately not "settled" (success or error). `useAgents` alone
  * cannot distinguish "not loaded yet" from "loaded, zero agents" — both read

@@ -37,6 +37,10 @@ connection. **Create** and Enter check the selection before saving. If it
 cannot run, **Runs on** opens with the available fixes. Choose a ready
 connection and submit the same draft again.
 
+A saved Agent can still be starting. The editor keeps your instructions
+editable while Station checks readiness. When the Agent is ready, choose
+**Chat** to start a conversation. If the check fails, select **Retry**.
+
 On a saved Agent, **Discard** restores the saved engine and its controls.
 If you change the draft while **Draft it for me** is running, Station keeps
 your edits. Select **Draft it for me** again to request new instructions.

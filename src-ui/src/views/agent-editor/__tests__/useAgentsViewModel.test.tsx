@@ -91,6 +91,12 @@ vi.mock('@kontourai/station-sdk', async (original) => ({
     .StationHttpError,
   useEngineConnectionsQuery: () => ({ data: CONNECTIONS }),
   useModelConnectionsQuery: () => ({ data: MODEL_CONNECTIONS }),
+  useAgentsQuery: () => ({
+    data: state.agents,
+    catalogState: state.catalogReconciling ? 'reconciling' : undefined,
+    isSuccess: true,
+    refetch: vi.fn(),
+  }),
   useAgentQuery: () => ({
     data: state.detail,
     dataUpdatedAt: state.detailDataUpdatedAt,
@@ -125,8 +131,6 @@ vi.mock('@kontourai/station-sdk', async (original) => ({
   }),
 }));
 vi.mock('../../../contexts/AgentsContext', () => ({
-  useAgentCatalogReconciling: () => state.catalogReconciling,
-  useAgents: () => state.agents,
   useAgentActions: () => ({
     createAgent,
     updateAgent,
@@ -535,9 +539,9 @@ describe('AC7 — engineDefault is not a lock', () => {
     const { result } = render();
     expect(result.current.selectedIsUnmaterializedEngine).toBe(true);
     expect(result.current.notFound).toBe(false);
-    expect(result.current.selectedRunnability).toMatchObject({
-      runnable: false,
-      reason: "Agent 'claude' has no authored Agent definition.",
+    expect(result.current.readinessAgent).toMatchObject({
+      available: false,
+      unavailableReason: "Agent 'claude' has no authored Agent definition.",
       enable: { engineConnectionId: 'claude' },
     });
   });

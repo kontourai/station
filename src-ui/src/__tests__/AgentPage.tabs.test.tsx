@@ -27,6 +27,14 @@ const fixture = vi.hoisted(() => ({
     available: true,
   },
   update: vi.fn(),
+  catalog: 'ready' as
+    | 'ready'
+    | 'missing'
+    | 'reconciling'
+    | 'unavailable'
+    | 'failed'
+    | 'refreshing',
+  retry: vi.fn(),
   enrich: vi.fn(),
   authority: undefined as
     | undefined
@@ -41,7 +49,26 @@ vi.mock('@kontourai/station-sdk', () => ({
     refetch: vi.fn(),
   }),
   useAgentToolsQuery: () => ({ data: [] }),
-  useAgentsQuery: () => ({ data: [fixture.agent], isSuccess: true }),
+  useAgentsQuery: () => ({
+    data:
+      fixture.catalog === 'missing'
+        ? []
+        : [
+            {
+              ...fixture.agent,
+              available: fixture.catalog !== 'unavailable',
+              unavailableReason:
+                fixture.catalog === 'unavailable'
+                  ? 'Provider disconnected.'
+                  : undefined,
+            },
+          ],
+    catalogState: fixture.catalog === 'reconciling' ? 'reconciling' : undefined,
+    isSuccess: fixture.catalog !== 'failed',
+    isError: fixture.catalog === 'failed',
+    isFetching: fixture.catalog === 'refreshing',
+    refetch: fixture.retry,
+  }),
   useEngineConnectionsQuery: () => ({
     data: [
       {
@@ -112,11 +139,59 @@ function renderEditor() {
 
 beforeEach(() => {
   fixture.authority = undefined;
+  fixture.catalog = 'ready';
+  fixture.retry.mockClear();
+  fixture.agent.available = true;
   fixture.enrich.mockReset();
   fixture.update.mockReset().mockResolvedValue({});
   navigationStore.navigate('/agents/writer');
 });
 afterEach(cleanup);
+
+test('the stable catalog restores Chat after activation without replacing unsaved instructions', async () => {
+  fixture.agent.available = false;
+  fixture.catalog = 'reconciling';
+  const view = renderEditor();
+  fireEvent.click(await screen.findByRole('tab', { name: 'Instructions' }));
+  fireEvent.change(screen.getByDisplayValue('Initial instructions'), {
+    target: { value: 'New instructions' },
+  });
+  expect(screen.queryByRole('button', { name: 'Chat' })).toBeNull();
+  fixture.catalog = 'ready';
+  view.rerender(
+    <NavigationProvider>
+      <RoutedEditor />
+    </NavigationProvider>,
+  );
+  expect(screen.getByRole('button', { name: 'Chat' })).toBeTruthy();
+  expect(screen.getByRole('heading', { level: 1 }).textContent).toContain(
+    'Ready',
+  );
+  expect(screen.getByDisplayValue('New instructions')).toBeTruthy();
+});
+
+test.each([
+  'missing',
+  'reconciling',
+  'refreshing',
+  'failed',
+  'unavailable',
+] as const)(
+  'a ready detail cannot offer Chat when the current catalog row is %s',
+  async (state) => {
+    fixture.catalog = state;
+    renderEditor();
+    const heading = await screen.findByRole('heading', { level: 1 });
+    expect(screen.queryByRole('button', { name: 'Chat' })).toBeNull();
+    expect(heading.textContent).not.toContain('Ready');
+    if (state === 'unavailable')
+      expect(screen.getByText(/Provider disconnected/)).toBeTruthy();
+    if (state === 'failed') {
+      fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+      expect(fixture.retry).toHaveBeenCalledTimes(1);
+    }
+  },
+);
 
 test('the agent page has Overview, Instructions, Skills, Tools, Runs on, Permissions and Advanced as tabs that navigate', async () => {
   renderEditor();

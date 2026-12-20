@@ -245,6 +245,41 @@ test('switching to a copy drops an outstanding draft for the blank agent', async
   expect(instructions).toHaveProperty('value', 'Review my work');
 });
 
+test('a late default does not replace an engine chosen before typing the name', () => {
+  mount();
+  fireEvent.click(screen.getByRole('button', { name: 'Change' }));
+  const engine = screen.getByLabelText('Engine');
+  fireEvent.change(engine, { target: { value: '' } });
+  state.defaultAgent = 'writer';
+  fireEvent.change(screen.getByLabelText('Model'), {
+    target: { value: 'local' },
+  });
+  expect(engine).toHaveProperty('value', '');
+  expect(screen.getByLabelText('Model')).toHaveProperty('value', 'local');
+});
+
+test('a pending Create locks the submitted draft until a refusal releases it', async () => {
+  let refuse!: (reason: Error) => void;
+  const pending = new Promise<never>((_, reject) => {
+    refuse = reject;
+  });
+  state.create.mockReturnValueOnce(pending);
+  mount();
+  const name = screen.getByLabelText('Name');
+  fireEvent.change(name, { target: { value: 'Notes' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+  expect(state.create).toHaveBeenCalledTimes(1);
+  for (const control of [
+    name,
+    screen.getByLabelText('What should it do?'),
+    screen.getByRole('button', { name: 'Copy an agent' }),
+  ])
+    expect(control).toHaveProperty('disabled', true);
+  await act(async () => refuse(new Error('Name is in use')));
+  expect(name).toHaveProperty('disabled', false);
+  expect(name).toHaveProperty('value', 'Notes');
+});
+
 test('Start from Blank or Copy an agent', () => {
   mount();
   const dialog = screen.getByRole('dialog', { name: 'New agent' });

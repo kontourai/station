@@ -6,10 +6,11 @@ import {
   type AgentFixRoute,
   agentFixRoute,
 } from '../../components/AgentReadinessCell';
-import type { AgentRunnability } from '../../components/agent-runnability';
+import { agentRunnability } from '../../components/agent-runnability';
 import { Button } from '../../components/Button';
 import { InfoGlyph, LockGlyph } from '../../components/icons/Glyph';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
+import { ErrorState } from '../../components/state/ErrorState';
 import { WriteOutcome } from '../../components/WriteOutcome';
 import type { AgentData } from '../../contexts/AgentsContext';
 import type { WriteState } from '../../hooks/useConfirmedWrite';
@@ -66,7 +67,8 @@ interface AgentsViewEditorPaneProps {
   form: AgentFormData;
   setForm: Dispatch<SetStateAction<AgentFormData>>;
   /** Shared with the New Chat picker and Home's card — see `agent-runnability`. */
-  selectedRunnability?: AgentRunnability;
+  readinessAgent?: AgentData;
+  retryReadiness?: () => void;
   /** A registry engine identity with no Agent file behind it yet. */
   selectedIsUnmaterializedEngine: boolean;
   onEnable: () => void;
@@ -120,7 +122,8 @@ export function AgentsViewEditorPane({
   onUnlockPlugin,
   form,
   setForm,
-  selectedRunnability,
+  readinessAgent,
+  retryReadiness,
   selectedIsUnmaterializedEngine,
   onEnable,
   enableInFlight,
@@ -143,6 +146,9 @@ export function AgentsViewEditorPane({
   const isMobile = useIsMobile();
 
   const validationMessages = Object.values(validationErrors);
+  const selectedRunnability = readinessAgent
+    ? agentRunnability(readinessAgent)
+    : undefined;
   const notRunnable =
     selectedRunnability && !selectedRunnability.runnable
       ? selectedRunnability
@@ -159,7 +165,7 @@ export function AgentsViewEditorPane({
   // this route was consulted at all. A materialization (`notRunnable.enable`)
   // or a specific bound connection already has its own precise remedy below
   // (`onEnable`/`onConfigureConnection`).
-  const fixRoute = selectedAgent ? agentFixRoute(selectedAgent) : undefined;
+  const fixRoute = readinessAgent ? agentFixRoute(readinessAgent) : undefined;
 
   return (
     <>
@@ -201,6 +207,13 @@ export function AgentsViewEditorPane({
             </div>
           )}
 
+          {retryReadiness && (
+            <ErrorState
+              variant="compact"
+              title="Couldn't check if this agent can start"
+              action={<Button onClick={retryReadiness}>Retry</Button>}
+            />
+          )}
           {createdNotice && (
             <div className="editor__lock-banner editor__lock-banner--info">
               <span>
@@ -364,6 +377,7 @@ export function AgentsViewEditorPane({
             {selectedAgent ? (
               <AgentPage
                 agent={selectedAgent}
+                readinessAgent={readinessAgent}
                 form={form}
                 setForm={setForm}
                 tab={tab}

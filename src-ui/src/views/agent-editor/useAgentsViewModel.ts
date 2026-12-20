@@ -5,6 +5,7 @@ import {
   isAgentToolsActivatingError,
   StationHttpError,
   useAgentQuery,
+  useAgentsQuery,
   useAgentToolsQuery,
   useEngineConnectionsQuery,
   useIntegrationsQuery,
@@ -14,16 +15,8 @@ import {
 } from '@kontourai/station-sdk';
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import type { AgentFixRoute } from '../../components/AgentReadinessCell';
-import {
-  type AgentRunnability,
-  agentRunnability,
-} from '../../components/agent-runnability';
-import {
-  type AgentData,
-  useAgentActions,
-  useAgentCatalogReconciling,
-  useAgents,
-} from '../../contexts/AgentsContext';
+import { agentRunnability } from '../../components/agent-runnability';
+import { type AgentData, useAgentActions } from '../../contexts/AgentsContext';
 import { useConfig } from '../../contexts/ConfigContext';
 import { navigationStore } from '../../contexts/navigation-store';
 import { useAIEnrich } from '../../hooks/useAIEnrich';
@@ -119,8 +112,8 @@ export function useAgentsViewModel({
   route,
   authority,
 }: UseAgentsViewModelArgs) {
-  const liveAgents = useAgents();
-  const readinessKnown = !useAgentCatalogReconciling();
+  const catalog = useAgentsQuery();
+  const liveAgents = catalog.data ?? [];
   const appConfig = useConfig();
   const { createAgent, updateAgent, deleteAgent } = useAgentActions();
   const { enrich, isEnriching } = useAIEnrich();
@@ -298,9 +291,15 @@ export function useAgentsViewModel({
     !!selectedAgentSlug &&
     !authoritativeLoadedAgent &&
     !authoritativeLoadError;
-  const selectedCatalogAgent = agents.find(
-    (agent) => agent.slug === selectedAgentSlug,
-  );
+  // The detail read owns the saved fields. It can arrive mid-activation,
+  // before the runtime publishes the current readiness for this exact slug.
+  const readinessAgent =
+    !isCreating &&
+    catalog.isSuccess &&
+    !catalog.isFetching &&
+    catalog.catalogState !== 'reconciling'
+      ? liveAgents.find((agent) => agent.slug === selectedAgentSlug)
+      : undefined;
   // A durable Agent write deliberately returns before the runtime has rebuilt
   // its live Agent map.  The editor used to interpret a missing catalog row as
   // "probably Station-owned" and immediately ask the runtime-only tools
@@ -312,8 +311,7 @@ export function useAgentsViewModel({
   // snapshot.  Do not infer either from a missing row.  Once both are known,
   // only a Station-engine row owns a Station tools catalog; external engines
   // own their own tools.
-  const exposesStationTools =
-    readinessKnown && selectedCatalogAgent?.engineId === 'station';
+  const exposesStationTools = readinessAgent?.engineId === 'station';
   // a create now returns as soon as its write is durable, so the first
   // tools read after one legitimately lands while the Agent is still
   // activating. The SDK retries that case (and only that case) inside a
@@ -432,13 +430,9 @@ export function useAgentsViewModel({
   }, [authoritativeLoadedAgent, isCreating]);
 
   useEffect(() => {
-    if (!isCreating || copySource) return;
-    setForm((current) =>
-      current.name || current.prompt ? current : blankDraft,
-    );
-    setSavedForm((current) =>
-      current.name || current.prompt ? current : blankDraft,
-    );
+    if (!isCreating || copySource || draftDirty.current) return;
+    setForm(blankDraft);
+    setSavedForm(blankDraft);
   }, [blankDraft, copySource, isCreating]);
 
   const formErrors = useMemo(
@@ -794,19 +788,10 @@ export function useAgentsViewModel({
   const detailReadStalled = detailReadState === 'degraded';
   const editorId = isCreating ? '__new__' : (selectedSlug ?? null);
 
-  // one predicate, shared with the New Chat picker and Home's
-  // recommendation card. A row this pane calls Not set up is by construction
-  // the same row the picker calls Not set up.
-  // The runtime tried to activate this Agent and gave up, and said why. A
-  // different state from "still activating" and from a plain unavailable row:
-  // it has a cause and a retry, and the pane owes the user both.
-  const activationFailure = !isCreating
-    ? (selectedCatalogAgent?.activationFailure ??
-      selectedAgent?.activationFailure)
-    : undefined;
-
-  const selectedRunnability: AgentRunnability | undefined =
-    !isCreating && selectedAgent ? agentRunnability(selectedAgent) : undefined;
+  const readinessState = useDegradedQueryState({
+    isPending: !!authoritativeLoadedAgent && !readinessAgent,
+    resetKey: `${loadRetrySeq}:${detailRoute.generation}`,
+  });
   // An engine identity with no file behind it has nothing to edit — the
   // detail read 404s. Render its state and its ONE action instead of an
   // "Agent not found" dead end.
@@ -815,9 +800,7 @@ export function useAgentsViewModel({
   const materializeEngineAgent = useMaterializeEngineAgentMutation();
   async function handleEnableSelected() {
     const enable =
-      selectedRunnability && !selectedRunnability.runnable
-        ? selectedRunnability.enable
-        : undefined;
+      readinessAgent?.available === false ? readinessAgent.enable : undefined;
     if (!enable) return;
     setEnableError(null);
     try {
@@ -940,14 +923,22 @@ export function useAgentsViewModel({
     enableInFlight: materializeEngineAgent.isPending,
     handleEnableSelected: () => void handleEnableSelected(),
     handleConfigureConnection,
-    selectedRunnability,
+    readinessAgent,
+    retryReadiness:
+      (catalog.isError && !catalog.isFetching) || readinessState === 'degraded'
+        ? () => {
+            bumpLoadRetry();
+            void catalog.refetch();
+          }
+        : undefined,
     selectedIsUnmaterializedEngine,
     toolsActivating,
     toolsActivationTimedOut,
-    activationFailure,
+    activationFailure: readinessAgent?.activationFailure,
     onRetryActivation: () => {
       bumpLoadRetry();
       void refetchAgent();
+      void catalog.refetch();
       void refetchAgentTools?.();
     },
     onNavigate,

@@ -77,7 +77,8 @@ function AgentsViewForStation({
     notFound,
     selectedAgent,
     selectedIsUnmaterializedEngine,
-    selectedRunnability,
+    readinessAgent,
+    retryReadiness,
     toolsActivating,
     toolsActivationTimedOut,
     activationFailure,
@@ -148,7 +149,8 @@ function AgentsViewForStation({
           onUnlockPlugin={() => setIsLocked(false)}
           form={form}
           setForm={setForm}
-          selectedRunnability={selectedRunnability}
+          readinessAgent={readinessAgent}
+          retryReadiness={retryReadiness}
           selectedIsUnmaterializedEngine={selectedIsUnmaterializedEngine}
           onEnable={handleEnableSelected}
           enableInFlight={enableInFlight}

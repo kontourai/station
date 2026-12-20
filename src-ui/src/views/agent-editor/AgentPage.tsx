@@ -48,6 +48,7 @@ const TAB_GROUP = 'agent-sections';
 
 export function AgentPage({
   agent,
+  readinessAgent,
   form,
   setForm,
   tab,
@@ -63,6 +64,7 @@ export function AgentPage({
   children,
 }: {
   agent: AgentData;
+  readinessAgent?: AgentData;
   form: AgentFormData;
   setForm: Dispatch<SetStateAction<AgentFormData>>;
   tab?: AgentPageTab;
@@ -103,7 +105,9 @@ export function AgentPage({
   });
   const activeTab = tabs.find(({ key }) => key === tab)?.key ?? 'overview';
   const phoneIndex = mobile && !tab;
-  const readiness = agentReadinessState(agent, 'list');
+  const readiness = readinessAgent
+    ? agentReadinessState(readinessAgent, 'list')
+    : undefined;
   const name = form.name || agent.name;
   const title = useMemo(
     () => (
@@ -146,7 +150,9 @@ export function AgentPage({
           </span>
         }
         status={
-          <StatusChip tone={readiness.tone}>{readiness.label}</StatusChip>
+          <StatusChip tone={readiness?.tone ?? 'neutral'}>
+            {readiness?.label ?? 'Readiness unknown'}
+          </StatusChip>
         }
         tag={
           (agent.slug === 'station' || isEngineProvenanceAgent(agent)) && (
@@ -161,8 +167,8 @@ export function AgentPage({
       form.name,
       locked,
       name,
-      readiness.label,
-      readiness.tone,
+      readiness?.label,
+      readiness?.tone,
       renaming,
       setForm,
     ],
