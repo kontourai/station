@@ -1,0 +1,7 @@
+{
+  "revision": "88523a4915beb1f3dbc673e5966c0d960e4cd1e2",
+
+  "notes": [
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"The 412px Home smoke wait does not change daily-driver qualification claims.","inputs":["docs/strategy/daily-driver-qualification.md","tests/cross-runtime-chat-switching.spec.ts"]}
+  ]
+}

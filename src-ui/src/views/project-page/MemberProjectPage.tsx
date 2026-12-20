@@ -50,14 +50,8 @@ export function MemberProjectPage({
   accessWriteDisabledReason?: string;
   supportsPublishedLessons?: boolean;
 }) {
-  const {
-    destination,
-    selectDestination,
-    room,
-    openRoom,
-    openThread,
-    leaveRoom,
-  } = useProjectDestination(project.slug);
+  const { destination, room, openRoom, openThread, leaveRoom } =
+    useProjectDestination(project.slug);
   // #4795: a channel is its own full screen on a phone.
   const phone = useIsMobile();
   const roomScreen = phone && destination === 'room';
@@ -136,23 +130,9 @@ export function MemberProjectPage({
                     project,
                     requestScope,
                     member: {
-                      tasks: sharedWork,
                       isCurrent: requestScope.isCurrent,
                     },
                     onOpenChannel: (id) => openFromList(() => openRoom(id)),
-                    onOpenTask: (id) => {
-                      if (!requestScope.isCurrent() || sharedWork.isError)
-                        return;
-                      const publication = sharedWork.data?.find(
-                        (item) => item.task.id === id,
-                      );
-                      if (!publication) return;
-                      openFromList(() => {
-                        setSelectedShareId(publication.shareId);
-                        selectDestination('tasks');
-                      });
-                    },
-                    onMoreTasks: () => selectDestination('tasks'),
                   }}
                 />
               )}

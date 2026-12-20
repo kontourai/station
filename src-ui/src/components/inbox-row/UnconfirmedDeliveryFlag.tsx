@@ -40,7 +40,9 @@ export default function UnconfirmedDeliveryFlag({
   title,
   id,
   checkTurn,
+  checkTabIndex,
 }: {
+  checkTabIndex?: number;
   turns: NonNullable<WorkFacts['unconfirmedDelivery']>;
   checkable: boolean;
   checkTurn?: (
@@ -147,6 +149,7 @@ export default function UnconfirmedDeliveryFlag({
         // focus to the page, and the next Tab would start from the top.
         <Button
           ref={checkRef}
+          tabIndex={checkTabIndex}
           variant="ghost"
           tone="link"
           className="inbox-row__flag-action"

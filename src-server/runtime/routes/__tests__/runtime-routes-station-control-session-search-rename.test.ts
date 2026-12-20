@@ -21,8 +21,10 @@
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { serve } from '@hono/node-server';
+import { sessionReadAuthorityFromRequest } from '@kontourai/station-contracts/tenancy';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { GateTestAdapter } from '../../../__test-utils__/orchestration-gate-test-harness.js';
 import { awaitSessionAttachmentSettled } from '../../../__test-utils__/session-runtime-barriers.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { FileMemoryAdapter } from '../../../adapters/file/memory-adapter.js';
@@ -87,6 +89,8 @@ const A = LOCAL_OPERATOR_PRINCIPAL_ID;
 const C = 'human:tailscale-serve:carol';
 const D = 'human:tailscale-serve:dave';
 const NOW = new Date().toISOString();
+/** The one engine this Station has an adapter for; `claude` has none here. */
+const ANSWERING_ENGINE = 'answering-engine';
 const makeTempDir = trackTempDirs();
 
 type Caller = { session: string; channel: StationControlMcpTokenChannel };
@@ -194,11 +198,63 @@ describe('station-control session search and rename (#176)', () => {
         prompt: marker,
       });
     }
+    // #6677: two of Carol's conversations the settle cases read. One recorded
+    // no Agent, so the inbox lists it and it does not open. The other holds
+    // an open approval on the engine that can still answer it.
+    for (const [threadId, provider, agentSlug, status] of [
+      ['carol-orphan', 'removed-engine', undefined, 'closed'],
+      ['carol-waiting', ANSWERING_ENGINE, 'claude', 'ready'],
+    ] as const) {
+      store.upsertSession({
+        threadId,
+        provider,
+        status,
+        createdAt: NOW,
+        updatedAt: NOW,
+      });
+      store.appendEvent({
+        eventId: `${threadId}:start`,
+        threadId,
+        sessionId: threadId,
+        provider,
+        method: 'session.started',
+        createdAt: NOW,
+        metadata: { userId: C, ...(agentSlug ? { agentSlug } : {}) },
+      });
+    }
+    store.appendEvent({
+      eventId: 'carol-waiting:turn',
+      threadId: 'carol-waiting',
+      turnId: 'carol-waiting:turn',
+      provider: ANSWERING_ENGINE,
+      method: 'turn.started',
+      createdAt: NOW,
+      prompt: 'Deploy it',
+    });
+    store.appendEvent({
+      eventId: 'carol-waiting:request',
+      threadId: 'carol-waiting',
+      turnId: 'carol-waiting:turn',
+      provider: ANSWERING_ENGINE,
+      method: 'request.opened',
+      createdAt: NOW,
+      requestId: 'carol-waiting:approval',
+      requestType: 'approval',
+      title: 'Run deploy',
+    });
+    // Registered by name only: nothing here starts or streams this engine,
+    // and `list` stays empty so no recovery runs over it.
+    const answeringEngine = new GateTestAdapter();
     const orchestration = new OrchestrationService({
       eventStore: store,
       adoptionLedger: store.createAdoptionLedger(),
       eventBus: new EventBus(),
-      adapterRegistry: { register() {}, get: () => undefined, list: () => [] },
+      adapterRegistry: {
+        register() {},
+        get: (provider) =>
+          provider === ANSWERING_ENGINE ? answeringEngine : undefined,
+        list: () => [],
+      },
       logger: { debug() {}, warn() {} },
     });
     orchestration.initialize();
@@ -459,6 +515,8 @@ describe('station-control session search and rename (#176)', () => {
     return {
       base,
       home,
+      store,
+      orchestration,
       memory,
       tool,
       asTool,
@@ -996,6 +1054,64 @@ describe('station-control session search and rename (#176)', () => {
       });
       expect(settled(home, D)).toEqual({});
       expect(settled(home, C)).toEqual({});
+    });
+
+    test('a conversation the inbox lists but cannot open is settled for its owner and stays absent for anyone else (#6677)', async () => {
+      const { home, tool, orchestration } = await setup([
+        'conversation-resolution',
+      ]);
+      // The control: this conversation does not open, for its owner either.
+      expect(
+        await orchestration.resolveConversationOpen(
+          'carol-orphan',
+          sessionReadAuthorityFromRequest(C, undefined, undefined),
+        ),
+      ).toBeNull();
+
+      const refused = await tool(bound('dave-agent'), 'settle_conversation', {
+        conversationId: 'carol-orphan',
+        settled: true,
+      });
+      expect(refused.body).toMatchObject({
+        success: false,
+        error: 'Conversation not found',
+      });
+      expect(settled(home, D)).toEqual({});
+
+      const settle = await tool(bound('carol-global'), 'settle_conversation', {
+        conversationId: 'carol-orphan',
+        settled: true,
+      });
+      expect([settle.isError, settle.body]).toEqual([false, { success: true }]);
+      expect(Object.keys(settled(home, C))).toEqual(['carol-orphan']);
+    });
+
+    test('a conversation waiting on its owner is refused, records nothing and answers nothing (#6677)', async () => {
+      const { home, tool, store } = await setup(['conversation-resolution']);
+      const refused = await tool(bound('carol-global'), 'settle_conversation', {
+        conversationId: 'carol-waiting',
+        settled: true,
+      });
+      expect(refused.body).toEqual({
+        success: false,
+        code: 'conversation_needs_you',
+        error:
+          'This conversation is waiting on you. Answer or decline its open request, or stop it, then mark it done.',
+      });
+      expect(settled(home, C)).toEqual({});
+      // Nothing decided the approval on the person's behalf.
+      expect(
+        store
+          .listEvents('carol-waiting')
+          .filter((event) => event.method === 'request.resolved'),
+      ).toEqual([]);
+
+      // Reopening is never refused.
+      const reopen = await tool(bound('carol-global'), 'settle_conversation', {
+        conversationId: 'carol-waiting',
+        settled: false,
+      });
+      expect(reopen.body).toEqual({ success: true });
     });
 
     test('with the preview off it is refused and records nothing', async () => {

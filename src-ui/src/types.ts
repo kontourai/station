@@ -216,6 +216,11 @@ export interface ChatMessage {
    */
   stationRestartContinuation?: boolean;
   /**
+   * The turn Continue started after an interruption, whoever pressed it. Its
+   * text is Station's fixed prompt, so the row is a note, not a bubble.
+   */
+  turnInterruptedContinuation?: boolean;
+  /**
    * A delegated Task's brief or an Automation's run: a Station flow sent it,
    * the person did not type it. The row says which (`stationTurnOrigin`).
    */

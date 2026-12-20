@@ -293,6 +293,12 @@ derivation, following the Surface spec's declared-vs-observed distinction
 - **Capability as a derivation.** `engineControlPlaneCapability(matrix,
   observation?)` returns `'full' | 'chat-only' | 'observation-required'`. The
   third state lives in the codomain, never in the matrix.
+- **A delivery can be scoped (#6067).** Muse and the Copilot SDK carry a
+  delivery with `scope: 'default-tools'`: the adapter delivers a chat's
+  default orchestration tools and nothing else. Such a cell is `chat-only`
+  whatever is observed, and `deliversAuthoredToolServers(matrix)` is `false`
+  for it, so the editor, the tool library, an execution override and a
+  coordinator read it as an engine that takes no tool servers.
 
 **Doc-contract change.** The resolver's secret-boundary exemption
 (`session-agent-resolution.ts`) and this predicate were previously documented

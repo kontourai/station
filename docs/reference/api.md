@@ -358,9 +358,19 @@ transport admission and require a current person/owner-device identity.
 The GET returns `{success:true,data:{settled:{[conversationId]:timestamp}}}`
 with private, no-store caching. The PUT accepts `{settled:boolean}`,
 rechecks conversation read admission, current authority and the preview before
-persisting, and returns `{success:true}`. Invalid input returns 400; missing person or stale
-authority returns 403; an unreadable conversation returns 404. A disabled
-preview returns 404 with `code:feature_preview_disabled` and a Settings link.
+persisting, and returns `{success:true}`. Read admission is the conversation read rule
+(every Session of the conversation is readable by the caller), or a
+conversation that resolves to open; a conversation the inventory lists but
+that no longer opens is therefore still settled. Invalid input returns 400;
+missing person or stale authority returns 403; an unreadable conversation
+returns 404. A disabled preview returns 404 with
+`code:feature_preview_disabled` and a Settings link. Settling
+(`{settled:true}`) a conversation whose current Session waits on the person
+(the status ladder's **Needs you**: an open approval or question this Station
+can still answer, or a block) returns 409 with `code:conversation_needs_you`
+and records nothing. The route never answers, resolves or cancels a request.
+A request nothing on this Station can answer does not refuse the settle, and
+`{settled:false}` is never refused on this account.
 
 The GET also includes `snoozeSnapshot` and `snoozes:{[conversationId]:{until,revision}}`.
 Each entry records a wake time in epoch milliseconds, or `null` after a wake.
@@ -656,19 +666,29 @@ first, so the Project's chats admit no new turn (a refused turn says
 "This Project is paused. Resume it to continue."), then interrupt every
 running turn in the Project through the orchestration's own interrupt,
 looking again until none runs or `PROJECT_LIFECYCLE_STOP_WAIT_MS` (10 s)
-passes. The answer counts `interrupted`, `stillRunning` and `failed`. The
-scheduler claims none of a held Project's jobs. Resume lifts a pause but not
-an archive; Unarchive lifts either. Pause and Archive are behind the
-`project-pause-archive` Feature Preview (404 `feature_preview_disabled` while
-it is off); Resume and Unarchive always answer, so a hold can be lifted. A
-shared member gets 404. `PUT /api/projects/:slug` and `POST /api/projects`
+passes. `interrupted` counts stop requests, `stillRunning` counts turns
+still active, and `failed` counts interrupt failures observed by then.
+The scheduler skips held Projects. Only Unarchive can lift an archive.
+Pause requires the `project-pause-archive` Feature Preview (404
+`feature_preview_disabled` while it is off). Archive, Resume and Unarchive
+remain available with the preview off. Shared members cannot change a
+Project's lifecycle. `PUT /api/projects/:slug` and `POST /api/projects`
 refuse a body naming `lifecycle` (400).
 
 `GET /api/projects/:slug/deletion-preview` counts what
 `DELETE /api/projects/:slug` removes (Layouts, knowledge documents, the
 Project's schedules), the running chats it stops, and what it keeps (Tasks,
-chats). `DELETE` holds the Project and stops its running turns as Pause does,
-deletes its schedules, then removes the Project.
+chats). `DELETE` holds the Project and stops its running turns as Pause does.
+If a chat is still running at the deadline, Delete returns 409 and leaves the
+Project and schedules on hold. Retry once the chat stops. Station reads the
+Project's jobs before removing the exact revision it put on hold. A Resume,
+edit or replacement while chats stop or jobs are read returns 409 without
+deleting jobs. After removal, Station cleans up each listed job by its recorded ID.
+Deletion still succeeds if cleanup fails. Station logs the failure and
+holds any remaining jobs because their Project is missing.
+Shared members cannot preview or delete a Project. The request guard
+rejects unauthorized mutations with 403 and hides inaccessible Projects
+with 404.
 
 ## Project checkout freshness
 
@@ -1145,6 +1165,12 @@ can read or update `/api/knowledge/memory/chats/:conversationId` with
 `GET` or `PUT`. Send `{mode}` and read `data.mode`. The values are
 `normal`, `read-only` and `temporary`. A missing route or disabled preview
 returns 404. Access to another person's chat is refused.
+
+A chat a person starts gets [Station's default tools](../guides/self-configuring-agent.md#station-tools-in-your-own-chats).
+To start one without them, add `"stationTools": "none"` to the foreground
+message that starts the conversation. The field can only remove the tools,
+is ignored on a send into a conversation that already started, and an older
+Station ignores it.
 
 To start a restricted chat, post the foreground message with
 `initialChatMemoryMode` set to `read-only` or `temporary` to
@@ -2688,6 +2714,15 @@ with 400, and no Station Control tool reaches it. A paired device needs
 An older host without the route answers 404, which the SDK reports as
 `TaskOverviewReopenUnsupportedError`.
 
+`PATCH /api/tasks/:taskId/status` accepts a stored Task status. A transition the
+Task cannot make returns 409 with `task_status_transition_refused` and
+`persisted: false`. The `details.from` and `details.to` fields contain the stored
+and requested status codes. The error sentence uses their labels. While
+dispatch is establishing its execution, the Task graph projects `statusLocked: true`
+and the write returns 409 with `task_status_locked` and `persisted: false`. Both refusals leave the Task unchanged.
+An unknown Task returns 404. An unexpected status write failure returns 500.
+Both responses use fixed text.
+
 `PUT /api/tasks/:taskId/close-on-merge` accepts `{enabled}` and sets or clears the
 Task's `closeOnMerge` flag. It is a person's opt-in: no Station Control tool
 reaches it, and the authority guard refuses an agent's request to it. A Task with
@@ -2740,7 +2775,14 @@ end times), `task_resume_expired`, `task_resume_conflict`,
 `task_resume_dispatch_reserved`, `task_resume_turn_running` or
 `task_resume_limit` (20 per Task incarnation); `503` `task_resume_unavailable`
 when the Task store cannot be read. `PATCH /api/tasks/:taskId/status` still
-refuses every move out of `done` and `canceled`.
+refuses every move out of `done` and `canceled`. A Task's status is a person's
+to change, so that route also answers `403` `task_status_person_only` to a
+request Station can attribute to an agent: Station's internal principal, its
+agent-tool origin marker or caller credential under a person's credential, or
+another Station's delegation device
+([`agentAttributableRequest`](../../src-server/security/person-authorship.ts)).
+An agent that runs the `station` CLI from an unconfined shell under the
+operator's own credential carries no marker and is not refused.
 
 New snapshots store their Task creation identity and, for admitted Session
 declarations, the declaration's Session/event/turn/tool identities privately.
@@ -3812,6 +3854,13 @@ Station Control is reserved and returns 403. Source-wide approval requires
 confirmation of the installed instance through the Agent editor save route.
 Detaching removes the source's saved approval rules and instance binding.
 
+The reserved id `station-orchestration` is the Agent's Station tools server.
+Adding it stores `tools.stationDefaults: true` and removing it stores `false`;
+neither writes `tools.mcpServers` or reviews an installed source, and the
+answer to an add lists the id beside the Agent's servers. The same id in the
+`tools.mcpServers` of `POST /agents` or `PUT /agents/:slug` means "add" and is
+not stored there; a body that omits it leaves the stored choice.
+
 **Request Body**:
 ```json
 {
@@ -3822,9 +3871,8 @@ Detaching removes the source's saved approval rules and instance binding.
 
 `mcpLoading` is optional (`"on-demand"` or `"always"`). It sets the Agent's
 `tools.mcpLoading` only when the Agent has none yet; a preference the Agent
-already chose is kept, and any other value is a 400. The chat's **Add Station
-tools** action sends `station-control` with `"on-demand"`. A host older than
-this field ignores it and only attaches the server.
+already chose is kept, and any other value is a 400. A host older than this
+field ignores it and only attaches the server.
 
 **Response**:
 ```json
@@ -3875,6 +3923,72 @@ PUT /agents/:slug/tools/allowed
   }
 }
 ```
+
+An entry `station-orchestration_<tool>` selects one of the Station tools
+server's tools. A name outside its set is a 409, here and on an Agent save,
+with `Station tools has no tool named <tool>.`
+
+---
+
+### Get Agent Station Tools
+```http
+GET /agents/:slug/station-tools
+```
+
+What a new chat a person starts on this Agent gets from its Station tools
+server, as the [session resolver](../../src-server/services/orchestration/session-agent-resolution.ts)
+decides it. The [read](../../src-server/routes/agents/agent-station-tools.ts)
+asks that resolver, so the tool list and the guidance are the ones a start
+would be handed.
+
+**Response** (`AgentStationToolsView`, `@kontourai/station-contracts/agent`):
+```json
+{
+  "success": true,
+  "data": {
+    "serverId": "station-orchestration",
+    "label": "Station tools",
+    "attachment": "default",
+    "applies": true,
+    "status": { "label": "On · 2 tools", "tone": "positive" },
+    "tools": ["delegate_task", "get_task"],
+    "everyTool": false,
+    "catalog": [
+      {
+        "name": "delegate_task",
+        "description": "Start a tracked task on another Agent.",
+        "access": "write",
+        "selected": true,
+        "asksFirst": "outside-project",
+        "approval": "Asks first outside this chat’s Project."
+      }
+    ],
+    "delivery": "Station runs these tools itself for Claude Code, so only the chosen ones exist in a chat.",
+    "guidance": {
+      "text": "<station_instructions>…</station_instructions>",
+      "bytes": 1098,
+      "delivery": "Sent with the first message of each chat."
+    }
+  }
+}
+```
+
+`attachment` is `default` (Station added it), `attached` (a person added it
+back) or `removed`. `catalog` always lists the whole set. When `applies` is
+false, `unavailable` gives the one `reason` (`station-agent`, `removed`,
+`hosted`, `switch-off`, `engine-unsupported`, `engine-outdated`, `no-tools` or
+`unavailable`), a `message`, and an `action` when there is a next step;
+`delivery` and `guidance` are then absent. `guidanceOff` says why a chat that
+gets the tools gets no guidance.
+
+An optional `draft` query parameter is a JSON object with an editor's unsaved
+choices (`AgentStationToolsDraft`: `connection`, `stationDefaults`,
+`available`, `mcpServers`, `mcpLoading`, `stationInstructions`, `browser`,
+`prompt`). A present field replaces the stored one and `null` clears it. A
+draft is held to the limits of a save: a tool outside the set, or a draft that
+cannot be read, is a 409. An unknown Agent is a 404, as is a Station that
+predates this read; the SDK's `useAgentStationTools` reads both as "cannot
+answer".
 
 
 ---
@@ -8653,7 +8767,9 @@ With a designation, GET and PUT also answer `delivery` (`CoordinatorDelivery`):
 turn boundary is still held, so the inbox would hold a wake indefinitely
 (#4051),
 `toolsPending` while the live Session started without the Station tools,
-`toolsUnavailable` when its engine declares tool servers unsupported,
+`toolsUnavailable` when its engine cannot carry a coordinator's tool server
+(it declares tool servers unsupported, or takes only a chat's default Station
+tools),
 `toolsRestarted` when the current Session was started to acquire them, and
 `engine` names its provider. A designation whose conversation the person can
 no longer read reads as none, and PUT replaces it without `replace`. Replacing

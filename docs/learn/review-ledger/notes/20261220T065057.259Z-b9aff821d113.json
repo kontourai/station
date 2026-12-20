@@ -1,0 +1,7 @@
+{
+  "revision": "b45f5beed0a776497a4b6e7b9e46a77057270948",
+
+  "notes": [
+    {"path":"docs/reference/station-docs.md","note":"Compared the regenerated SessionTurnBoundaryAuthority topic with the new loss receipt and boot behavior. The same 141 topics, identifiers and retrieval tools remain available.","inputs":["src-server/tools/station-docs-content.ts"]}
+  ]
+}

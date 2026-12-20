@@ -1,0 +1,51 @@
+{
+  "revision": "c670faf68a6ffca2e3ac1dbae2de2e3f64c94b84",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the Task status route and graph lock, the shared terminal confirmation across Chat and page, and Overview following the current execution of its own Task session. The module still separates Task state from the conversation transcript and approval mutation.","inputs":["docs/architecture/module-map.md","src-server/routes/orchestration/tasks.ts","src-server/services/projects/task-graph-service.ts","src-ui/src/views/TaskWorkspaceView.css","src-ui/src/views/TaskWorkspaceView.tsx","src-ui/src/views/task-workspace/TaskRoomPage.tsx","src-ui/src/workspace-panes/TaskRoomComposer.tsx"]},
+
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Checked Task Overview ownership, the successor execution regression and the preserved Overview, Chat, Plan and Details routes. Approvals still answer through the existing chat command.","inputs":["docs/contexts/workspace-surfaces/CONTEXT.md","src-ui/src/__tests__/TaskWorkspaceView.test.tsx","src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the Inbox delivery flag export and the Task status route. Delivery recovery still asks about the recorded key and prints the quiet label. The status route change leaves the chat delivery contract intact.","inputs":["docs/design/chat-composer.md","src-server/routes/orchestration/tasks.ts","src-ui/src/components/chat-dock/ChatDockInboxRows.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Checked the relocated open-chat status snapshot and its caller. Open-chat navigation and pane relationship ownership are unchanged.","inputs":["docs/design/pane-relationships.md","src-ui/src/contexts/open-chats-store.ts"]},
+
+    {"path":"docs/design/station-connection.md","note":"Checked Task workspace styles for Share, status and the phone checklist. The sharing link opens System Settings and uses that destination’s existing authority checks.","inputs":["docs/design/station-connection.md","src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Checked the Task Chat composer’s terminal confirmations and captured authority scope, the successor approval test and checklist ownership. Agent requests remain distinct from user status writes.","inputs":["docs/design/task-room-agent-requests.md","src-ui/src/__tests__/TaskRoomComposer.test.tsx","src-ui/src/__tests__/TaskRoomPage.test.tsx","src-ui/src/__tests__/TaskWorkspaceView.test.tsx","src-ui/src/workspace-panes/TaskRoomComposer.tsx"]},
+
+    {"path":"docs/design/terminal.md","note":"Read the Task PATCH status change in the API reference. Terminal session and run endpoints, scope and error contracts are unaffected.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/glossary.md","note":"Checked Project Tasks, Task Overview, Chat and Plan terms against the updated workspace. These view labels and Task execution vocabulary retain their existing meaning.","inputs":["docs/glossary.md","src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the API reference change for Task status. Existing integration identity and authorization remain in place, and the fixed 404 and 500 distinguish missing Tasks from unexpected failures.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the Inbox delivery component re-export and the Task board phone geometry. The shared flag remains in flow and the phone List retains the 44 px action floor.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/chat-dock/ChatDockInboxRows.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked the existing Starter launch and Task detail navigation through the Board and List. Presentation and terminal confirmations change after opening the Task. Starter claim and dispatch setup are unchanged.","inputs":["docs/guides/starter-work.md","src-server/services/projects/task-graph-service.ts","src-ui/src/__tests__/ProjectTasksSection.test.tsx","src-ui/src/components/ProjectTaskBoard.tsx","src-ui/src/views/TaskWorkspaceView.css","src-ui/src/views/TaskWorkspaceView.tsx","src-ui/src/views/project-page/ProjectTasksSection.tsx","src-ui/src/views/task-workspace/TaskRoomPage.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Checked Task Overview’s PageSection layout and the current Task navigation. The walkthrough links to a dated shared Task screenshot and retains the historical capture with its original context.","inputs":["docs/learn/walkthroughs.md","src-ui/src/views/TaskWorkspaceView.css","src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Compared PATCH Task status outcomes with the real route and graph transaction. Existing typed 409 refusals leave storage unchanged. Missing tasks produce fixed 404 text and unexpected errors produce fixed 500 text.","inputs":["docs/reference/api.md","src-server/routes/orchestration/tasks.ts","src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the Task graph’s missing-status error and existing status transition contract. The stored Task shape, status vocabulary and dispatch lock projection remain compatible.","inputs":["docs/reference/contracts.md","src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Checked the Task workspace, successor approval and relationship layouts against authority-scoped Task Chat. The existing peer presence, document and guest publication journeys remain separate from operator approval actions.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-server/services/projects/task-graph-service.ts","src-ui/src/views/TaskWorkspaceView.css","src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Compared the typed Task status route to the installed SDK mutation and read-back path. The fixed 404 and 500 envelopes use the existing SDK error handling. No new SDK call or route is required for approval handling.","inputs":["docs/reference/sdk.md","src-server/routes/orchestration/tasks.ts","src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Checked the Task graph status outcome and ongoing Task/Session distinction. The documented Task brief, reusable session and agent authority statements remain applicable.","inputs":["docs/reference/station-docs.md","src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/reference/task-basis-mcp-app.md","note":"Checked the Task status PATCH changes against the Task Basis route family and authority. No Station Control tool or Basis write acquires status authority.","inputs":["docs/reference/task-basis-mcp-app.md","src-server/routes/orchestration/tasks.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked Task status, the current execution’s pending approval, linked chats and phone layout against Task Overview. The user-facing Task and conversation concepts retain their documented ownership.","inputs":["docs/user/concepts.md","src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the Task Chat and Overview journey after terminal confirmations and Share changes. The settings link remains scoped to System and Task Chat still preserves the room message and agent request paths.","inputs":["docs/user/getting-started.md","src-server/routes/orchestration/tasks.ts","src-ui/src/components/chat-dock/ChatDockInboxRows.tsx","src-ui/src/workspace-panes/TaskRoomComposer.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the Task Details capability destination and the new Sharing settings link. The System page remains the owner of sharing enablement and its authorization.","inputs":["docs/user/settings.md","src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"packages/sdk/README.md","note":"Checked the Task status route response and existing SDK mutation. Fixed missing and unexpected-failure responses use the existing bounded envelope reader and preserve the SDK surface.","inputs":["packages/sdk/README.md","src-server/routes/orchestration/tasks.ts"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Reviewed this historical shared Task capture against the current Task Overview and mobile layout. The frame records the earlier two-tab arrangement, so its bytes and captured revision remain historical.","inputs":["docs/learn/media/shared-task-document.png","src-ui/src/views/TaskWorkspaceView.css","src-ui/src/views/TaskWorkspaceView.tsx"]}
+  ]
+}
