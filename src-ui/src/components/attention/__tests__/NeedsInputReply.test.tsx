@@ -102,9 +102,11 @@ test('an inline reply composer can grow inside an attention card', () => {
 });
 
 test('real shared composer locks an uncertain draft and retries the identical bound answer', async () => {
-  api.send
-    .mockRejectedValueOnce(new TypeError('private_machine_connection_reset'))
-    .mockResolvedValueOnce({});
+  let rejectSend!: (error: Error) => void;
+  const first = new Promise<void>((_, reject) => {
+    rejectSend = reject;
+  });
+  api.send.mockReturnValueOnce(first).mockResolvedValueOnce({});
   mount();
   const draft = screen.getByRole('textbox');
   await waitFor(() => expect(draft.hasAttribute('disabled')).toBe(false));
@@ -112,6 +114,13 @@ test('real shared composer locks an uncertain draft and retries the identical bo
   // Custom CSS is held off while this decision is on screen.
   expect(mountedDecisionSurfaces()).toContain('needs-input-reply');
   fireEvent.click(screen.getByRole('button', { name: 'Send answer' }));
+  const sending = await screen.findByRole('button', { name: 'Sending…' });
+  expect(sending.hasAttribute('disabled')).toBe(true);
+  expect(
+    screen.queryByRole('button', { name: 'Retry same answer' }),
+  ).toBeNull();
+  expect(api.send).toHaveBeenCalledTimes(1);
+  rejectSend(new TypeError('private_machine_connection_reset'));
   const retry = await screen.findByRole('button', {
     name: 'Retry same answer',
   });

@@ -316,7 +316,7 @@ export function NeedsInputReply({
           updateFromInput={setText}
           closeAll={() => {}}
           submitAction={{
-            label: 'Send answer',
+            label: mutation.isPending ? 'Sending…' : 'Send answer',
             placeholder: 'Answer this request',
           }}
         />
@@ -329,11 +329,8 @@ export function NeedsInputReply({
             : 'Review this answer, then send again.'}
         </p>
       )}
-      {attempt && !sent && (
-        <Button
-          onClick={submit}
-          disabled={!context || changed || mutation.isPending}
-        >
+      {attempt && mutation.isError && (
+        <Button onClick={submit} disabled={!context || changed}>
           Retry same answer
         </Button>
       )}

@@ -12,6 +12,10 @@
   min-width: 0;
   margin: 0;
 }
+.notification-inbox__tools .page__tab {
+  min-width: var(--touch-target-min, 0px);
+  justify-content: center;
+}
 .notification-inbox__actions [aria-pressed="true"],
 .notification-inbox__actions [aria-expanded="true"] {
   background: var(--st-accent);

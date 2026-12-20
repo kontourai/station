@@ -266,6 +266,15 @@ test.describe('Inbox with persisted Station updates', () => {
           );
           await expect(needs).toHaveAttribute('aria-selected', 'true');
           await expect(row).toBeVisible();
+          if (width === 390) {
+            const tabs = views.getByRole('tab');
+            await expect(tabs).toHaveCount(4);
+            for (const tab of await tabs.all()) {
+              const box = await tab.boundingBox();
+              expect(box?.width).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+              expect(box?.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+            }
+          }
           const filters = page.getByRole('button', {
             name: 'Filters',
             exact: true,
@@ -615,8 +624,23 @@ for (const [width, theme, escalated] of [
       await expect(
         page.locator('q').filter({ hasText: 'Fake guardian field' }),
       ).toHaveCount(0);
+      // The local receipt hides Allow before the server projects the decision.
+      // Keep the SQLite reader alive until the Inbox has read that result.
+      const refresh = page.waitForResponse(
+        (response) =>
+          backend.effects.length > 0 &&
+          response.request().method() === 'GET' &&
+          new URL(response.url()).pathname === '/api/attention',
+      );
       await approval.click();
-      await expect.poll(() => backend.effects.length).toBe(1);
+      const result = await refresh;
+      expect(result.ok()).toBe(true);
+      expect((await result.json()).data.items).not.toContainEqual(
+        expect.objectContaining({ kind: 'approval' }),
+      );
+      expect(backend.effects).toEqual([
+        { requestId: 'browser-request', decision: 'accept' },
+      ]);
       await expect(approval).toHaveCount(0);
     } finally {
       await backend.close();
@@ -672,17 +696,24 @@ for (const width of [390, 1440]) {
       const rail = mobile
         ? drawer
         : page.getByRole('navigation', { name: 'Primary navigation' });
-      const project = rail.getByRole('button', { name: /^Approval project/ });
-      const other = rail.getByRole('button', { name: /^Unaffected project/ });
-      await expect(project).toHaveAccessibleName(/Needs you: 1/);
-      await expect(other).not.toHaveAccessibleName(/Needs you/);
+      const project = rail
+        .getByRole('button')
+        .and(rail.getByTitle('Open Approval project'));
+      const other = rail
+        .getByRole('button')
+        .and(rail.getByTitle('Open Unaffected project'));
+      await expect(project).toHaveAccessibleName(
+        'Approval project Needs you: 1',
+      );
+      await expect(other).toHaveAccessibleName('Unaffected project');
       if (mobile)
         await drawer.getByRole('button', { name: 'Close navigation' }).click();
       const allow = await allowAfterReading(attentionRegion(page));
       await allow.click();
       await expect.poll(() => backend.effects.length).toBe(1);
       if (mobile) await toggle.click();
-      await expect(project).not.toHaveAccessibleName(/Needs you/);
+      await expect(project).toHaveAccessibleName('Approval project');
+      await expect(other).toHaveAccessibleName('Unaffected project');
     } finally {
       await backend.close();
       for (const projectSlug of [slug, otherSlug]) {
