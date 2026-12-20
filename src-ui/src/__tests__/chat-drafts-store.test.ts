@@ -98,17 +98,11 @@ describe('chatDraftsStore', () => {
     const first = await openTab();
     const other = await openTab();
     vi.spyOn(Date, 'now').mockReturnValue(100);
-    const ready = Promise.withResolvers<FileAttachment>();
-    const pending = first.stash(
-      'old',
-      'discarded',
-      [image('old.png')],
-      () => ready.promise,
-    );
-    other.clearPortable();
-    await other.stash('new', 'keep', [image('new.png')]);
-    ready.resolve(image('old.png'));
-    await pending;
+    await first.stash('old', 'discarded', [image('old.png')], async (file) => {
+      other.clearPortable();
+      await other.stash('new', 'keep', [image('new.png')]);
+      return file;
+    });
     const cold = await openTab();
     expect(cold.getPortableSnapshot()).toMatchObject([
       { name: 'new', attachments: [{ name: 'new.png' }] },
