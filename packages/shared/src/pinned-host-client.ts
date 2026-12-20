@@ -210,9 +210,14 @@ function pinnedConnection(host: PinnedHost): RequestOptions {
   };
 }
 
-/** What a failed connection means to the person. */
+/**
+ * What a failed connection means to the person, built only from the error's
+ * code. The network error's own text is dropped on purpose: a peer controls
+ * parts of it (the names in a certificate that failed to verify), and these
+ * messages reach the person's terminal. The state says which of the two it
+ * was. It never hands back the error it was given.
+ */
 function connectionFailure(error: NodeJS.ErrnoException): PinnedHostError {
-  if (error instanceof PinnedHostError) return error;
   const unreachable = UNREACHABLE_CODES.has(error.code ?? '');
   return new PinnedHostError(
     unreachable
@@ -223,7 +228,6 @@ function connectionFailure(error: NodeJS.ErrnoException): PinnedHostError {
     unreachable
       ? 'Station is not responding.'
       : 'Something other than this Station is answering on its port.',
-    { cause: error },
   );
 }
 
@@ -247,6 +251,10 @@ export function pinnedHostRequest(
   const maxResponseBytes =
     request.maxResponseBytes ?? DEFAULT_MAX_RESPONSE_BYTES;
   return new Promise((resolve, reject) => {
+    // The error this request ended itself with. `destroy(error)` reports it
+    // again as the socket's own error, so the handlers settle with this one
+    // and never re-read what the socket said.
+    let endedWith: PinnedHostError | undefined;
     const outgoing = httpsRequest(
       {
         ...pinnedConnection(host),
@@ -261,9 +269,11 @@ export function pinnedHostRequest(
         response.on('data', (chunk: Buffer) => {
           received += chunk.byteLength;
           if (received > maxResponseBytes) {
-            outgoing.destroy(
-              new PinnedHostError('unreachable', 'The response was too large.'),
+            endedWith = new PinnedHostError(
+              'unreachable',
+              'The response was too large.',
             );
+            outgoing.destroy(endedWith);
             return;
           }
           chunks.push(chunk);
@@ -275,16 +285,20 @@ export function pinnedHostRequest(
             body: Buffer.concat(chunks),
           }),
         );
-        response.on('error', reject);
+        response.on('error', (error: NodeJS.ErrnoException) =>
+          reject(endedWith ?? connectionFailure(error)),
+        );
       },
     );
-    outgoing.on('timeout', () =>
-      outgoing.destroy(
-        new PinnedHostError('unreachable', 'Station did not respond in time.'),
-      ),
-    );
+    outgoing.on('timeout', () => {
+      endedWith = new PinnedHostError(
+        'unreachable',
+        'Station did not respond in time.',
+      );
+      outgoing.destroy(endedWith);
+    });
     outgoing.on('error', (error: NodeJS.ErrnoException) =>
-      reject(connectionFailure(error)),
+      reject(endedWith ?? connectionFailure(error)),
     );
     outgoing.end(request.body);
   });
