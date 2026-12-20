@@ -198,9 +198,14 @@ export default function ImportedConversationPane({
     attempted.current = continuedThreadId;
     void openContinued();
   }, [continued.data, continuedThreadId, openContinued]);
+  const peerTask = sourceSession?.delegation?.environmentKind === 'peer';
   return (
-    <section className="imported-conversation-pane" aria-label="Conversation">
-      {(showOrigin || reportedStart) && (
+    <section
+      className="imported-conversation-pane"
+      aria-label="Conversation"
+      data-peer-task={peerTask || undefined}
+    >
+      {(reportedStart || (showOrigin && (!peerTask || onDetails))) && (
         <div className="imported-conversation-pane__origin">
           <span className="imported-conversation-pane__origin-label">
             {showOrigin && source.data && (

@@ -1,0 +1,259 @@
+{
+  "revision": "9855b69138820ffc51c97096c1062f12b7f6b1b4",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Compared the dock and workspace chat headers with direct and relayed conversation tests. The execution name stays with the chat while the draft keeps its own destination.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-dock/ChatDockInboxRows.tsx","src-ui/src/components/chat-dock/ChatDockMobileHeader.tsx","src-ui/src/components/inbox-row/InboxRowStatus.tsx","src-ui/src/views/home/work-facts.ts","src-ui/src/views/home/work-status.ts","tests/helpers/peer-chat-stations.ts"]},
+
+    {"path":"docs/design/station-connection.md","note":"Verified that the header names the Station across direct pairing, relay and handoff without exposing transport or changing authority.","inputs":["docs/design/station-connection.md","src-ui/src/components/chat-dock/__tests__/ChatWorkspacePaneComposerDraft.test.tsx","tests/conversation-surfaces.spec.ts","tests/station-connection-chat.spec.ts","tests/station-conversation-handoff.spec.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked the monitor and name against the chat connection. Device pairing, sender permissions, receiver acceptance and route affinity remain separate.","inputs":["docs/guides/machine-relationships.md","src-ui/src/__tests__/SessionDetail.connection.test.tsx","src-ui/src/components/session-detail/PeerTaskResult.tsx"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Checked Station Fleet preview visibility, destination and time filters, once-per-task counts and the separate treatment of token and cost receipts.","inputs":["docs/guides/monitoring.md","src-ui/src/components/usage-stats/UsageViews.tsx","src-ui/src/pages/ProfilePage.tsx","src-ui/src/views/MonitoringView.tsx"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the optional Station display name against authorized thread usage reads. Missing peer measurements remain excluded from totals.","inputs":["docs/reference/contracts.md","packages/contracts/src/attention.ts","packages/contracts/src/session-attention.ts","src-server/services/orchestration/orchestration-service.ts","src-ui/src/components/inbox-row/InboxRowStatus.tsx","src-ui/src/views/home/work-facts.ts","src-ui/src/views/home/work-status.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked Chats, task output, the Updates link and Delegated runs against the two-Station browser journey. Later replies belong to the conversation.","inputs":["docs/user/getting-started.md","src-server/services/orchestration/orchestration-service.ts","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-dock/ChatDockInboxRows.tsx","src-ui/src/components/chat-dock/ChatDockMobileHeader.tsx","src-ui/src/components/inbox-row/InboxRowStatus.tsx","src-ui/src/views/home/work-facts.ts","src-ui/src/views/home/work-status.ts","tests/station-conversation-handoff.spec.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked Station Fleet and Paired Station chats separately. Fleet surfaces task outcomes and usage grouping without granting remote chat access.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed the paired failure destination and optional Station fields. The link opens the readable sender task and keeps local replies and peer approvals under their existing authority.","inputs":["packages/contracts/src/attention.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Verified that a paired task reported running by its receiver needs no local open turn. Local readiness and the priority of blocked, failed and closed states are unchanged.","inputs":["packages/contracts/src/session-attention.ts"]},
+
+    {"path":"docs/glossary.md","note":"Verified that a paired task reported running by its receiver needs no local open turn. Local readiness and the priority of blocked, failed and closed states are unchanged.","inputs":["packages/contracts/src/session-attention.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Verified that a paired task reported running by its receiver needs no local open turn. Local readiness and the priority of blocked, failed and closed states are unchanged.","inputs":["packages/contracts/src/session-attention.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Verified that a paired task reported running by its receiver needs no local open turn. Local readiness and the priority of blocked, failed and closed states are unchanged.","inputs":["packages/contracts/src/session-attention.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the Fleet notification listener against the delivery and runtime contracts. Only new standalone peer outcomes target readers of the sender session. Transport, subscriptions and device enrollment stay unchanged.","inputs":["src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/contexts/evidence-governance/CONTEXT.md","note":"Checked the Fleet notification listener against the delivery and runtime contracts. Only new standalone peer outcomes target readers of the sender session. Transport, subscriptions and device enrollment stay unchanged.","inputs":["src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Checked the Fleet notification listener against the delivery and runtime contracts. Only new standalone peer outcomes target readers of the sender session. Transport, subscriptions and device enrollment stay unchanged.","inputs":["src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/design/automations.md","note":"Checked the Fleet notification listener against the delivery and runtime contracts. Only new standalone peer outcomes target readers of the sender session. Transport, subscriptions and device enrollment stay unchanged.","inputs":["src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/design/task-dispatcher.md","note":"Checked the Fleet notification listener against the delivery and runtime contracts. Only new standalone peer outcomes target readers of the sender session. Transport, subscriptions and device enrollment stay unchanged.","inputs":["src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/design/tracker-backed-tasks.md","note":"Checked the Fleet notification listener against the delivery and runtime contracts. Only new standalone peer outcomes target readers of the sender session. Transport, subscriptions and device enrollment stay unchanged.","inputs":["src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Checked the Fleet notification listener against the delivery and runtime contracts. Only new standalone peer outcomes target readers of the sender session. Transport, subscriptions and device enrollment stay unchanged.","inputs":["src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the Fleet notification listener against the delivery and runtime contracts. Only new standalone peer outcomes target readers of the sender session. Transport, subscriptions and device enrollment stay unchanged.","inputs":["src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/adr/0012-decorate-session-summaries-with-read-time-answerability.md","note":"Checked the authorized delegate summary against session and usage contracts. Only the paired node gains its recorded name. No new read, persisted state, token estimate or permission is introduced.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture.md","note":"Checked the authorized delegate summary against session and usage contracts. Only the paired node gains its recorded name. No new read, persisted state, token estimate or permission is introduced.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Checked the authorized delegate summary against session and usage contracts. Only the paired node gains its recorded name. No new read, persisted state, token estimate or permission is introduced.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the authorized delegate summary against session and usage contracts. Only the paired node gains its recorded name. No new read, persisted state, token estimate or permission is introduced.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Checked the authorized delegate summary against session and usage contracts. Only the paired node gains its recorded name. No new read, persisted state, token estimate or permission is introduced.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"Checked the authorized delegate summary against session and usage contracts. Only the paired node gains its recorded name. No new read, persisted state, token estimate or permission is introduced.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/decisions/engine-workload-memory-on-macos.md","note":"Checked the authorized delegate summary against session and usage contracts. Only the paired node gains its recorded name. No new read, persisted state, token estimate or permission is introduced.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/approval-posture-server-ordered.md","note":"Checked the authorized delegate summary against session and usage contracts. Only the paired node gains its recorded name. No new read, persisted state, token estimate or permission is introduced.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Checked the authorized delegate summary against session and usage contracts. Only the paired node gains its recorded name. No new read, persisted state, token estimate or permission is introduced.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Checked the authorized delegate summary against session and usage contracts. Only the paired node gains its recorded name. No new read, persisted state, token estimate or permission is introduced.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Checked the authorized delegate summary against session and usage contracts. Only the paired node gains its recorded name. No new read, persisted state, token estimate or permission is introduced.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/harness-conduit-alignment.md","note":"Checked the authorized delegate summary against session and usage contracts. Only the paired node gains its recorded name. No new read, persisted state, token estimate or permission is introduced.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Checked the authorized delegate summary against session and usage contracts. Only the paired node gains its recorded name. No new read, persisted state, token estimate or permission is introduced.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/orchestration-decomposition-map.md","note":"Checked the authorized delegate summary against session and usage contracts. Only the paired node gains its recorded name. No new read, persisted state, token estimate or permission is introduced.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/portable-project-identity.md","note":"Checked the authorized delegate summary against session and usage contracts. Only the paired node gains its recorded name. No new read, persisted state, token estimate or permission is introduced.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked the authorized delegate summary against session and usage contracts. Only the paired node gains its recorded name. No new read, persisted state, token estimate or permission is introduced.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the authorized delegate summary against session and usage contracts. Only the paired node gains its recorded name. No new read, persisted state, token estimate or permission is introduced.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked the authorized delegate summary against session and usage contracts. Only the paired node gains its recorded name. No new read, persisted state, token estimate or permission is introduced.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Checked the authorized delegate summary against session and usage contracts. Only the paired node gains its recorded name. No new read, persisted state, token estimate or permission is introduced.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Checked the authorized delegate summary against session and usage contracts. Only the paired node gains its recorded name. No new read, persisted state, token estimate or permission is introduced.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Checked the authorized delegate summary against session and usage contracts. Only the paired node gains its recorded name. No new read, persisted state, token estimate or permission is introduced.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Checked the authorized delegate summary against session and usage contracts. Only the paired node gains its recorded name. No new read, persisted state, token estimate or permission is introduced.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the authorized delegate summary against session and usage contracts. Only the paired node gains its recorded name. No new read, persisted state, token estimate or permission is introduced.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the authorized delegate summary against session and usage contracts. Only the paired node gains its recorded name. No new read, persisted state, token estimate or permission is introduced.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the authorized delegate summary against session and usage contracts. Only the paired node gains its recorded name. No new read, persisted state, token estimate or permission is introduced.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Checked the authorized delegate summary against session and usage contracts. Only the paired node gains its recorded name. No new read, persisted state, token estimate or permission is introduced.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the authorized delegate summary against session and usage contracts. Only the paired node gains its recorded name. No new read, persisted state, token estimate or permission is introduced.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked the authorized delegate summary against session and usage contracts. Only the paired node gains its recorded name. No new read, persisted state, token estimate or permission is introduced.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Checked the authorized delegate summary against session and usage contracts. Only the paired node gains its recorded name. No new read, persisted state, token estimate or permission is introduced.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked the authorized delegate summary against session and usage contracts. Only the paired node gains its recorded name. No new read, persisted state, token estimate or permission is introduced.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the authorized delegate summary against session and usage contracts. Only the paired node gains its recorded name. No new read, persisted state, token estimate or permission is introduced.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Checked the authorized delegate summary against session and usage contracts. Only the paired node gains its recorded name. No new read, persisted state, token estimate or permission is introduced.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Checked the Fleet notification listener against the delivery and runtime contracts. Only new standalone peer outcomes target readers of the sender session. Transport, subscriptions and device enrollment stay unchanged.","inputs":["src-server/services/orchestration/turn-completion-notifications.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Reviewed the paired failure destination and optional Station fields. The link opens the readable sender task and keeps local replies and peer approvals under their existing authority.","inputs":["src-server/services/projects/attention-projection.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Reviewed the paired failure destination and optional Station fields. The link opens the readable sender task and keeps local replies and peer approvals under their existing authority.","inputs":["src-server/services/projects/attention-projection.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Reviewed the paired failure destination and optional Station fields. The link opens the readable sender task and keeps local replies and peer approvals under their existing authority.","inputs":["src-server/services/projects/attention-projection.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked the peer result in the chat dock with and without Paired Station chats. The reader retains Station identity while loading and keeps the existing authorization and continuation boundaries.","inputs":["src-ui/src/__tests__/SessionDetail.connection.test.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the responsive chat header against direct, relay, handoff and draft cases. The label follows the existing binding and leaves session routing, composer state and access controls intact.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Checked the responsive chat header against direct, relay, handoff and draft cases. The label follows the existing binding and leaves session routing, composer state and access controls intact.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Checked the responsive chat header against direct, relay, handoff and draft cases. The label follows the existing binding and leaves session routing, composer state and access controls intact.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Checked the responsive chat header against direct, relay, handoff and draft cases. The label follows the existing binding and leaves session routing, composer state and access controls intact.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Checked the responsive chat header against direct, relay, handoff and draft cases. The label follows the existing binding and leaves session routing, composer state and access controls intact.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked the responsive chat header against direct, relay, handoff and draft cases. The label follows the existing binding and leaves session routing, composer state and access controls intact.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the responsive chat header against direct, relay, handoff and draft cases. The label follows the existing binding and leaves session routing, composer state and access controls intact.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the responsive chat header against direct, relay, handoff and draft cases. The label follows the existing binding and leaves session routing, composer state and access controls intact.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the responsive chat header against direct, relay, handoff and draft cases. The label follows the existing binding and leaves session routing, composer state and access controls intact.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked the responsive chat header against direct, relay, handoff and draft cases. The label follows the existing binding and leaves session routing, composer state and access controls intact.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the responsive chat header against direct, relay, handoff and draft cases. The label follows the existing binding and leaves session routing, composer state and access controls intact.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Checked the responsive chat header against direct, relay, handoff and draft cases. The label follows the existing binding and leaves session routing, composer state and access controls intact.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the shared Inbox status and location against active and completed paired tasks. Local status, row actions, conversation membership and reading a result still follow the existing work model.","inputs":["src-ui/src/components/chat-dock/ChatDockInboxRows.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the shared Inbox status and location against active and completed paired tasks. Local status, row actions, conversation membership and reading a result still follow the existing work model.","inputs":["src-ui/src/components/chat-dock/ChatDockInboxRows.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the shared Inbox status and location against active and completed paired tasks. Local status, row actions, conversation membership and reading a result still follow the existing work model.","inputs":["src-ui/src/components/chat-dock/ChatDockInboxRows.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the responsive chat header against direct, relay, handoff and draft cases. The label follows the existing binding and leaves session routing, composer state and access controls intact.","inputs":["src-ui/src/components/chat-dock/ChatDockMobileHeader.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the responsive chat header against direct, relay, handoff and draft cases. The label follows the existing binding and leaves session routing, composer state and access controls intact.","inputs":["src-ui/src/components/chat-dock/ChatDockMobileHeader.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the responsive chat header against direct, relay, handoff and draft cases. The label follows the existing binding and leaves session routing, composer state and access controls intact.","inputs":["src-ui/src/components/chat-dock/ChatDockMobileHeader.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the shared Inbox status and location against active and completed paired tasks. Local status, row actions, conversation membership and reading a result still follow the existing work model.","inputs":["src-ui/src/components/chat-dock/ChatInboxHoverCard.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Checked the peer result in the chat dock with and without Paired Station chats. The reader retains Station identity while loading and keeps the existing authorization and continuation boundaries.","inputs":["src-ui/src/components/chat-dock/ImportedConversationPane.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the responsive chat header against direct, relay, handoff and draft cases. The label follows the existing binding and leaves session routing, composer state and access controls intact.","inputs":["src-ui/src/components/chat-dock/__tests__/ChatWorkspacePaneComposerDraft.test.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Checked the responsive chat header against direct, relay, handoff and draft cases. The label follows the existing binding and leaves session routing, composer state and access controls intact.","inputs":["src-ui/src/components/chat-dock/__tests__/ChatWorkspacePaneComposerDraft.test.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Reviewed the paired child label. The card names where work runs without changing parent reporting, execution, tool ownership or controls.","inputs":["src-ui/src/components/chat-dock/backgroundTaskRows.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Reviewed the paired child label. The card names where work runs without changing parent reporting, execution, tool ownership or controls.","inputs":["src-ui/src/components/chat/BackgroundTaskNoticeCard.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the shared Inbox status and location against active and completed paired tasks. Local status, row actions, conversation membership and reading a result still follow the existing work model.","inputs":["src-ui/src/components/inbox-row/ChatRowCorners.tsx"]},
+
+    {"path":"docs/design/motion.md","note":"Checked the shared Inbox status and location against active and completed paired tasks. Local status, row actions, conversation membership and reading a result still follow the existing work model.","inputs":["src-ui/src/components/inbox-row/InboxRow.css"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the shared Inbox status and location against active and completed paired tasks. Local status, row actions, conversation membership and reading a result still follow the existing work model.","inputs":["src-ui/src/components/inbox-row/InboxRowStatus.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the shared Inbox status and location against active and completed paired tasks. Local status, row actions, conversation membership and reading a result still follow the existing work model.","inputs":["src-ui/src/components/inbox-row/InboxRowStatus.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the shared Inbox status and location against active and completed paired tasks. Local status, row actions, conversation membership and reading a result still follow the existing work model.","inputs":["src-ui/src/components/inbox-row/InboxRowStatus.tsx"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked the shared Inbox status and location against active and completed paired tasks. Local status, row actions, conversation membership and reading a result still follow the existing work model.","inputs":["src-ui/src/components/inbox-row/InboxRowStatus.tsx"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the shared Inbox status and location against active and completed paired tasks. Local status, row actions, conversation membership and reading a result still follow the existing work model.","inputs":["src-ui/src/components/inbox-row/InboxRowStatus.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the shared Inbox status and location against active and completed paired tasks. Local status, row actions, conversation membership and reading a result still follow the existing work model.","inputs":["src-ui/src/components/inbox-row/InboxRowStatus.tsx"]},
+
+    {"path":"docs/design/motion.md","note":"Verified the compact Inbox context keeps the machine visible when the neighboring project or agent is long. Delivery, snooze and action authority do not change.","inputs":["src-ui/src/components/notifications/NotificationHistory.css"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Verified the compact Inbox context keeps the machine visible when the neighboring project or agent is long. Delivery, snooze and action authority do not change.","inputs":["src-ui/src/components/notifications/inboxContext.tsx"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked the peer result in the chat dock with and without Paired Station chats. The reader retains Station identity while loading and keeps the existing authorization and continuation boundaries.","inputs":["src-ui/src/components/session-detail/PeerTaskResult.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Checked the peer result in the chat dock with and without Paired Station chats. The reader retains Station identity while loading and keeps the existing authorization and continuation boundaries.","inputs":["src-ui/src/components/session-detail/SessionDetail.tsx"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Reviewed the Fleet-gated Delegated runs panel in Usage and Profile. It groups existing authorized task records and leaves engine usage, estimates, telemetry and saved views separate.","inputs":["src-ui/src/components/usage-stats/UsageViews.tsx"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Reviewed the Fleet-gated Delegated runs panel in Usage and Profile. It groups existing authorized task records and leaves engine usage, estimates, telemetry and saved views separate.","inputs":["src-ui/src/pages/ProfilePage.tsx"]},
+
+    {"path":"examples/shared-providers/README.md","note":"Reviewed the Fleet-gated Delegated runs panel in Usage and Profile. It groups existing authorized task records and leaves engine usage, estimates, telemetry and saved views separate.","inputs":["src-ui/src/pages/ProfilePage.tsx"]},
+
+    {"path":"docs/design/developer-surface.md","note":"Reviewed the Fleet-gated Delegated runs panel in Usage and Profile. It groups existing authorized task records and leaves engine usage, estimates, telemetry and saved views separate.","inputs":["src-ui/src/views/MonitoringView.tsx"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Reviewed the Fleet-gated Delegated runs panel in Usage and Profile. It groups existing authorized task records and leaves engine usage, estimates, telemetry and saved views separate.","inputs":["src-ui/src/views/MonitoringView.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the shared Inbox status and location against active and completed paired tasks. Local status, row actions, conversation membership and reading a result still follow the existing work model.","inputs":["src-ui/src/views/home/work-facts.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the shared Inbox status and location against active and completed paired tasks. Local status, row actions, conversation membership and reading a result still follow the existing work model.","inputs":["src-ui/src/views/home/work-facts.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the shared Inbox status and location against active and completed paired tasks. Local status, row actions, conversation membership and reading a result still follow the existing work model.","inputs":["src-ui/src/views/home/work-facts.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked the shared Inbox status and location against active and completed paired tasks. Local status, row actions, conversation membership and reading a result still follow the existing work model.","inputs":["src-ui/src/views/home/work-facts.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the shared Inbox status and location against active and completed paired tasks. Local status, row actions, conversation membership and reading a result still follow the existing work model.","inputs":["src-ui/src/views/home/work-facts.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the shared Inbox status and location against active and completed paired tasks. Local status, row actions, conversation membership and reading a result still follow the existing work model.","inputs":["src-ui/src/views/home/work-facts.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the shared Inbox status and location against active and completed paired tasks. Local status, row actions, conversation membership and reading a result still follow the existing work model.","inputs":["src-ui/src/views/home/work-status.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the shared Inbox status and location against active and completed paired tasks. Local status, row actions, conversation membership and reading a result still follow the existing work model.","inputs":["src-ui/src/views/home/work-status.ts"]},
+
+    {"path":"docs/glossary.md","note":"Checked the shared Inbox status and location against active and completed paired tasks. Local status, row actions, conversation membership and reading a result still follow the existing work model.","inputs":["src-ui/src/views/home/work-status.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the shared Inbox status and location against active and completed paired tasks. Local status, row actions, conversation membership and reading a result still follow the existing work model.","inputs":["src-ui/src/views/home/work-status.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked the shared Inbox status and location against active and completed paired tasks. Local status, row actions, conversation membership and reading a result still follow the existing work model.","inputs":["src-ui/src/views/home/work-status.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the shared Inbox status and location against active and completed paired tasks. Local status, row actions, conversation membership and reading a result still follow the existing work model.","inputs":["src-ui/src/views/home/work-status.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked the shared Inbox status and location against active and completed paired tasks. Local status, row actions, conversation membership and reading a result still follow the existing work model.","inputs":["src-ui/src/views/home/work-status.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the shared Inbox status and location against active and completed paired tasks. Local status, row actions, conversation membership and reading a result still follow the existing work model.","inputs":["src-ui/src/views/home/work-status.ts"]},
+
+    {"path":"docs/design/station-connection.md","note":"Checked paired chat, direct route and handoff assertions against the monitor and name in the current header. The deterministic stream opens before its controlled answer. Authentication and receiver behavior still run through both Stations.","inputs":["tests/conversation-surfaces.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked paired chat, direct route and handoff assertions against the monitor and name in the current header. The deterministic stream opens before its controlled answer. Authentication and receiver behavior still run through both Stations.","inputs":["tests/conversation-surfaces.spec.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked paired chat, direct route and handoff assertions against the monitor and name in the current header. The deterministic stream opens before its controlled answer. Authentication and receiver behavior still run through both Stations.","inputs":["tests/helpers/peer-chat-stations.ts"]},
+
+    {"path":"docs/design/station-connection.md","note":"Checked paired chat, direct route and handoff assertions against the monitor and name in the current header. The deterministic stream opens before its controlled answer. Authentication and receiver behavior still run through both Stations.","inputs":["tests/station-connection-chat.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked paired chat, direct route and handoff assertions against the monitor and name in the current header. The deterministic stream opens before its controlled answer. Authentication and receiver behavior still run through both Stations.","inputs":["tests/station-connection-chat.spec.ts"]},
+
+    {"path":"docs/design/station-connection.md","note":"Checked paired chat, direct route and handoff assertions against the monitor and name in the current header. The deterministic stream opens before its controlled answer. Authentication and receiver behavior still run through both Stations.","inputs":["tests/station-conversation-handoff.spec.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked paired chat, direct route and handoff assertions against the monitor and name in the current header. The deterministic stream opens before its controlled answer. Authentication and receiver behavior still run through both Stations.","inputs":["tests/station-conversation-handoff.spec.ts"]},
+
+    {"path":"docs/README.md","note":"Verified that the header names the Station across direct pairing, relay and handoff without exposing transport or changing authority.","inputs":["docs/design/station-connection.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Checked Station Fleet preview visibility, destination and time filters, once-per-task counts and the separate treatment of token and cost receipts.","inputs":["docs/guides/monitoring.md"]},
+
+    {"path":"docs/glossary.md","note":"Checked the optional Station display name against authorized thread usage reads. Missing peer measurements remain excluded from totals.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the optional Station display name against authorized thread usage reads. Missing peer measurements remain excluded from totals.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Checked the optional Station display name against authorized thread usage reads. Missing peer measurements remain excluded from totals.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Checked Station Fleet and Paired Station chats separately. Fleet surfaces task outcomes and usage grouping without granting remote chat access.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked Station Fleet and Paired Station chats separately. Fleet surfaces task outcomes and usage grouping without granting remote chat access.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked Station Fleet and Paired Station chats separately. Fleet surfaces task outcomes and usage grouping without granting remote chat access.","inputs":["docs/user/settings.md"]}
+  ]
+}

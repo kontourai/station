@@ -16,6 +16,7 @@ import {
   RestoreGlyph,
 } from '../icons/Glyph';
 import { LazyBoundary } from '../LazyBoundary';
+import { StationRunLabel } from '../StationRunLabel';
 import {
   useChildChatTrail,
   useCurrentChildChat,
@@ -355,9 +356,9 @@ export function ChatDockMobileHeader({
             !inboxActive &&
             (agentIdentity || stationName) && (
               <span className="chat-dock__mobile-eyebrow">
-                {!childTrail && reportedStart}
-                {stationName && `Via ${stationName}`}
+                {stationName && <StationRunLabel label={stationName} />}
                 {stationName && agentIdentity && ' · '}
+                {!childTrail && reportedStart}
                 {automationLabel && (
                   <span title={`Automation: ${automationLabel}`}>
                     {'Automation'}
