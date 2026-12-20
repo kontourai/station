@@ -1907,7 +1907,12 @@ function overlayDockProjectMismatchHooks(
       await expect(context).toBeHidden();
       const draft = await openGalleryNewChatDraft(page);
       await chooseGalleryNewChatProject(page, draft, 'Project A');
-      await draft.press('Escape');
+      // The picker hands focus back into the draft a frame after it closes;
+      // Escape reaches the draft only from there (the region takes no focus).
+      await expect
+        .poll(() => draft.evaluate((el) => el.contains(document.activeElement)))
+        .toBe(true);
+      await page.keyboard.press('Escape');
       await expect(draft).toBeHidden();
       await details.click();
       await expect(
