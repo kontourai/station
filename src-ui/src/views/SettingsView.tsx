@@ -1604,7 +1604,17 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                   );
                 }}
                 savedTelemetryChoices={savedConfig.telemetryTier}
-                telemetryStatusError={telemetryStatus.isError}
+                telemetryStatusError={
+                  telemetryStatus.isError
+                    ? {
+                        retry: () =>
+                          void telemetryStatus.refetch({
+                            cancelRefetch: false,
+                          }),
+                        retrying: telemetryStatus.isFetching,
+                      }
+                    : undefined
+                }
                 telemetryAdvanced={
                   <>
                     <PageRow

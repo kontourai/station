@@ -192,12 +192,35 @@ test('usage sharing stays neutral until status arrives and never saves on load',
     screen.getByRole('radio', { name: "Don't share" }).matches(':disabled'),
   ).toBe(true);
 
-  view.rerender(<StationConfigSection {...props} telemetryStatusError />);
+  const retry = vi.fn();
+  const retryChoices = vi.fn();
+  const failed = {
+    ...props,
+    telemetryChoiceAuthority: 'error',
+    onTelemetryChoiceRetry: retryChoices,
+    telemetryStatusError: { retry, retrying: false },
+  } as const;
+  view.rerender(<StationConfigSection {...failed} />);
   expect(selected()).toBeNull();
   expect(screen.queryByText(/Custom choices are set/)).toBeNull();
   expect(
     screen.getByRole('radio', { name: "Don't share" }).matches(':enabled'),
   ).toBe(true);
+  const retryStatus = () =>
+    screen.getByRole('button', { name: 'Retry sharing status' });
+  fireEvent.click(retryStatus());
+  expect(retry).toHaveBeenCalledTimes(1);
+  expect(retryChoices).not.toHaveBeenCalled();
+  view.rerender(
+    <StationConfigSection
+      {...failed}
+      telemetryStatusError={{ retry, retrying: true }}
+    />,
+  );
+  expect(retryStatus().matches(':disabled')).toBe(true);
+  fireEvent.click(screen.getByRole('button', { name: 'Retry loading' }));
+  expect(retryChoices).toHaveBeenCalledTimes(1);
+  expect(retry).toHaveBeenCalledTimes(1);
 
   view.rerender(
     <StationConfigSection

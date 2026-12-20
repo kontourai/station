@@ -44,6 +44,9 @@ that Save acknowledges.
 
 In **Settings → Privacy & sharing**, the usage sharing options stay unselected
 until Station has a status to show. Opening the page leaves consent unchanged.
+If the sharing status fails to load, **Retry** checks it again without reloading
+the page or saving your edits. **Retry loading** checks which choices you can
+make when Station cannot load the sharing options.
 Choosing an option creates a draft and reveals the **Save / Discard** bar.
 Detailed shows the same inline explanation
 as first run and says to select **Save** to confirm. Only that Save action sends
