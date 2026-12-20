@@ -1,7 +1,7 @@
 import { copyFileSync, mkdirSync } from 'node:fs';
 import type { Server } from 'node:http';
 import { isAbsolute, join } from 'node:path';
-import { expect, type Page } from '@playwright/test';
+import { expect, type Page, type Response } from '@playwright/test';
 import {
   createButton,
   deleteAgent,
@@ -18,8 +18,8 @@ import {
 } from './helpers/ollama-fixture';
 
 // Create and Enter submit the same form. Exercise refusal before a write,
-// recovery in the same draft, delivery through a local Ollama fixture and
-// reopening the saved conversation. Only reload after the reply is visible.
+// recovery when a provider is saved before events connect, and delivery
+// through a local Ollama fixture. Only reload after the reply is visible.
 const FIXTURE_CONNECTION_ID = 'e2e-model-turn-fixture';
 const FIXTURE_MODEL = 'station-model-turn:latest';
 const FIXTURE_REPLY = 'Model fixture answered the composer.';
@@ -257,34 +257,67 @@ test.describe('New agent — Use a model connection', () => {
       )
         writes.push(request.postDataJSON().slug);
     });
-    await openModelDraft(page, name);
-    const dialog = page.getByRole('dialog', { name: 'New agent' });
-    await dialog.getByRole('button', { name: 'Done', exact: true }).click();
-    const nameField = dialog.getByLabel('Name', { exact: true });
-    await expect(createButton(page)).toBeEnabled();
-    await nameField.press('Enter');
-    const refusal = dialog.getByText(
-      'Choose a ready engine or provider under Runs on.',
-    );
-    await expect(refusal).toBeVisible();
-    await expect(
-      dialog.getByRole('button', { name: 'Add provider' }),
-    ).toBeVisible();
-    expect(writes).toEqual([]);
-    await capture(page, 'refusal');
-    const absent = await authenticatedRequest.get(
-      `/api/agents/${expectedSlug}`,
-    );
-    expect(absent.status()).toBe(404);
-    expect(await absent.json()).toMatchObject({
-      success: false,
-      error: 'Agent not found',
+    // Hold the real subscription until the provider is saved. No response
+    // is mocked, and the server cannot replay this missed general event.
+    let resume!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      resume = resolve;
     });
+    let waiting = false;
+    await page.route(/\/api\/orchestration\/events(?:\?|$)/, async (route) => {
+      waiting = true;
+      await gate;
+      await route.continue();
+    });
+    const dialog = page.getByRole('dialog', { name: 'New agent' });
+    const nameField = dialog.getByLabel('Name', { exact: true });
+    let refreshed: Promise<Response>;
+    try {
+      await openModelDraft(page, name);
+      await dialog.getByRole('button', { name: 'Done', exact: true }).click();
+      await expect(createButton(page)).toBeEnabled();
+      await nameField.press('Enter');
+      const refusal = dialog.getByText(
+        'Choose a ready engine or provider under Runs on.',
+      );
+      await expect(refusal).toBeVisible();
+      await expect(refusal).toBeInViewport();
+      await expect(
+        dialog.getByRole('button', { name: 'Refresh providers' }),
+      ).toBeFocused();
+      await expect(
+        dialog.getByRole('button', { name: 'Add provider' }),
+      ).toBeVisible();
+      expect(writes).toEqual([]);
+      await capture(page, 'refusal');
+      const absent = await authenticatedRequest.get(
+        `/api/agents/${expectedSlug}`,
+      );
+      expect(absent.status()).toBe(404);
+      expect(await absent.json()).toMatchObject({
+        success: false,
+        error: 'Agent not found',
+      });
 
-    await provisionFixtureConnection(authenticatedRequest);
+      await expect.poll(() => waiting).toBe(true);
+      await provisionFixtureConnection(authenticatedRequest);
+      await expect(
+        dialog.getByRole('option', { name: /Model turn fixture/ }),
+      ).toHaveCount(0);
+      refreshed = page.waitForResponse(
+        (response) =>
+          new URL(response.url()).pathname === '/api/connections/models' &&
+          response.request().method() === 'GET',
+      );
+    } finally {
+      resume();
+    }
+    expect((await refreshed).ok()).toBe(true);
     await expect(
       dialog.getByRole('option', { name: /Model turn fixture.*Ready/ }),
     ).toBeEnabled({ timeout: 20_000 });
+    expect(writes).toEqual([]);
+    expect(modelRequests).toEqual([]);
     await expect(nameField).toHaveValue(name);
     await expect(dialog.getByLabel('What should it do?')).toHaveValue(
       'Answer in one short sentence.',

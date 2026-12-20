@@ -1,5 +1,5 @@
 import { Input, Select } from '@kontourai/ui/react';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
 import { PageRow } from '../../components/PageRow';
@@ -31,6 +31,8 @@ type Props = Pick<
   runsOn: string;
   error: string | null;
   saving: boolean;
+  refreshInventory: () => void;
+  refreshingInventory: boolean;
 };
 
 export function NewAgentDialog({
@@ -45,6 +47,8 @@ export function NewAgentDialog({
   runsOn,
   error,
   saving,
+  refreshInventory,
+  refreshingInventory,
   draftInstructions,
   isEnriching,
   validationErrors,
@@ -57,9 +61,14 @@ export function NewAgentDialog({
   const [changing, setChanging] = useState(false);
   const [draftHint, setDraftHint] = useState(false);
   const nameError = validationErrors.name;
+  const refreshButton = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (validationErrors.engine) setChanging(true);
   }, [validationErrors]);
+  useEffect(() => {
+    if (changing && validationErrors.engine && error)
+      refreshButton.current?.focus();
+  }, [changing, validationErrors, error]);
   return (
     <Dialog
       title="New agent"
@@ -189,6 +198,21 @@ export function NewAgentDialog({
             isLocked={false}
           />
         )}
+        {error && <ErrorState variant="compact" mark="glyph" title={error} />}
+        {changing && validationErrors.engine && (
+          <div className="agent-editor__state-actions">
+            <Button
+              ref={refreshButton}
+              onClick={refreshInventory}
+              disabled={saving || refreshingInventory}
+              pending={refreshingInventory}
+            >
+              {runtime.engineKind === 'model'
+                ? 'Refresh providers'
+                : 'Refresh engines'}
+            </Button>
+          </div>
+        )}
         <fieldset className="agent-create__start editor-field">
           <legend className="editor-label">Start from</legend>
           <div className="segmented">
@@ -241,7 +265,6 @@ export function NewAgentDialog({
             Knowledge, Docs).
           </p>
         )}
-        {error && <ErrorState variant="compact" mark="glyph" title={error} />}
       </form>
     </Dialog>
   );

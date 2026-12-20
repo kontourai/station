@@ -31,6 +31,8 @@ const state = vi.hoisted(() => ({
   create: vi.fn(),
   enrich: vi.fn(),
   providerReady: true,
+  providerError: false,
+  refreshProviders: vi.fn(),
 }));
 
 vi.mock('@kontourai/station-sdk', () => ({
@@ -65,6 +67,8 @@ vi.mock('@kontourai/station-sdk', () => ({
     ],
   }),
   useModelConnectionsQuery: () => ({
+    refetch: state.refreshProviders,
+    isError: state.providerError,
     data: [
       {
         id: 'fixture-provider',
@@ -150,6 +154,8 @@ function mount(path = '/agents/new') {
 
 beforeEach(() => {
   state.providerReady = true;
+  state.providerError = false;
+  state.refreshProviders.mockClear();
   state.enrich.mockReset();
   state.agents = [
     {
@@ -296,22 +302,39 @@ test('Start from Blank or Copy an agent', () => {
   expect(within(dialog).queryByLabelText('Agent to copy')).toBeNull();
 });
 
-test('a refused Create reopens Runs on so the provider can be repaired', () => {
-  state.providerReady = false;
-  mount();
-  const dialog = within(screen.getByRole('dialog', { name: 'New agent' }));
-  fireEvent.change(dialog.getByLabelText('Name'), {
-    target: { value: 'Notes' },
-  });
-  fireEvent.click(dialog.getByRole('button', { name: 'Change' }));
-  fireEvent.change(dialog.getByLabelText('Engine'), { target: { value: '' } });
-  fireEvent.click(dialog.getByRole('button', { name: 'Done' }));
-  fireEvent.click(dialog.getByRole('button', { name: 'Create' }));
-  expect(state.create).not.toHaveBeenCalled();
-  expect(
-    dialog.getByRole('button', { name: 'Fix Fixture Provider' }),
-  ).toBeTruthy();
-});
+test.each([false, true])(
+  'a refused Create reopens Runs on for repair (failed refresh with cached ready provider: %s)',
+  (failed) => {
+    state.providerReady = failed;
+    state.providerError = failed;
+    mount();
+    const dialog = within(screen.getByRole('dialog', { name: 'New agent' }));
+    fireEvent.change(dialog.getByLabelText('Name'), {
+      target: { value: 'Notes' },
+    });
+    fireEvent.click(dialog.getByRole('button', { name: 'Change' }));
+    fireEvent.change(dialog.getByLabelText('Engine'), {
+      target: { value: '' },
+    });
+    fireEvent.click(dialog.getByRole('button', { name: 'Done' }));
+    fireEvent.click(dialog.getByRole('button', { name: 'Create' }));
+    expect(state.create).not.toHaveBeenCalled();
+    if (failed) {
+      expect(dialog.getByRole('alert').textContent).toContain(
+        'Could not check readiness',
+      );
+    } else {
+      expect(
+        dialog.getByRole('button', { name: 'Fix Fixture Provider' }),
+      ).toBeTruthy();
+    }
+    const refresh = dialog.getByRole('button', { name: 'Refresh providers' });
+    expect(document.activeElement).toBe(refresh);
+    fireEvent.click(refresh);
+    expect(state.refreshProviders).toHaveBeenCalledTimes(1);
+    expect(state.create).not.toHaveBeenCalled();
+  },
+);
 
 test("Change opens the Runs on fields with Use the engine's account", () => {
   mount();

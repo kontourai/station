@@ -34,8 +34,10 @@ For full field reference see [docs/reference/config.md](../reference/config.md).
 In **New agent**, select **Change** beside **Runs on** to choose an engine.
 Station needs a ready provider. For an external engine, select a ready
 connection. **Create** and Enter check the selection before saving. If it
-cannot run, **Runs on** opens with the available fixes. Choose a ready
-connection and submit the same draft again.
+cannot run, **Runs on** opens with the available fixes. The draft checks
+again when live updates connect. If a connection fixed elsewhere still
+doesn’t appear, select **Refresh providers** or **Refresh engines**.
+Choose a ready connection and submit the same draft again.
 
 A saved Agent can still be starting. The editor keeps your instructions
 editable while Station checks readiness. When the Agent is ready, choose

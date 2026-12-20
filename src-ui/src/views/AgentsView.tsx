@@ -88,6 +88,8 @@ function AgentsViewForStation({
     setIsLocked,
     copySource,
     creationRunsOn,
+    refreshInventory,
+    refreshingInventory,
     handleBlank,
     handleCopyAgent,
     handleDuplicate,
@@ -172,6 +174,8 @@ function AgentsViewForStation({
 
       {isCreating && (
         <NewAgentDialog
+          refreshInventory={refreshInventory}
+          refreshingInventory={refreshingInventory}
           agents={agents}
           form={form}
           setForm={setForm}

@@ -1,6 +1,5 @@
 import { engineConnectionId } from '@kontourai/station-contracts/agent-identity';
 import { resolveEngineCapabilityMatrix } from '@kontourai/station-contracts/engine-capability-matrix';
-import type { ConnectionConfig } from '@kontourai/station-contracts/tool';
 import {
   isAgentToolsActivatingError,
   StationHttpError,
@@ -19,6 +18,7 @@ import { agentRunnability } from '../../components/agent-runnability';
 import { type AgentData, useAgentActions } from '../../contexts/AgentsContext';
 import { useConfig } from '../../contexts/ConfigContext';
 import { navigationStore } from '../../contexts/navigation-store';
+import { subscribeSharedOrchestrationStream } from '../../hooks/orchestration/sharedStreamListeners';
 import { useAIEnrich } from '../../hooks/useAIEnrich';
 import { useConfirmedWrite } from '../../hooks/useConfirmedWrite';
 import { useDegradedQueryState } from '../../hooks/useDegradedQueryState';
@@ -144,12 +144,10 @@ export function useAgentsViewModel({
   const [pendingCreatedSlug, setPendingCreatedSlug] = useState<string | null>(
     null,
   );
-  const { data: agentConnections = [] } = useEngineConnectionsQuery() as {
-    data?: ConnectionConfig[];
-  };
-  const { data: modelConnections = [] } = useModelConnectionsQuery() as {
-    data?: ConnectionConfig[];
-  };
+  const engines = useEngineConnectionsQuery();
+  const providers = useModelConnectionsQuery();
+  const agentConnections = engines.data ?? [];
+  const modelConnections = providers.data ?? [];
   // Do not bind a fresh agent to a managed engine that is merely present.
   // Backend readiness includes provider prerequisites such as Bedrock
   // credentials and configuration.
@@ -677,6 +675,7 @@ export function useAgentsViewModel({
     // Create and Enter both validate the selected connection before writing.
     if (isSaving || !validate()) return;
     if (isCreating && !createEngineReady) {
+      setActionError(null);
       setValidationErrors({
         engine: 'Choose a ready engine or provider under Runs on.',
       });
@@ -827,11 +826,30 @@ export function useAgentsViewModel({
     formBoundConnection,
   ).engineId;
   const engineKind: EngineKind = engineId === 'station' ? 'model' : 'cli';
-  const createEngineReady = createEngineIsReady({
-    engineKind,
-    stationEngineSelectable: stationModelBinding.kind === 'resolved',
-    namedCliEngineSelectable: isAgentConnectionSelectable(formBoundConnection),
-  });
+  const inventory = engineKind === 'model' ? providers : engines;
+  const { refetch: refreshInventory } = inventory;
+  useEffect(() => {
+    if (!isCreating || !authority) return;
+    // General events start at subscription time. A save in another window
+    // can land after the first inventory read but before the stream opens.
+    // Later reconnects already invalidate these queries in useServerEventsListener.
+    const subscription = subscribeSharedOrchestrationStream(authority.apiBase, {
+      onMessage: () => {},
+      onOpen: () => {
+        subscription.close();
+        if (authority.isCurrent()) void refreshInventory();
+      },
+    });
+    return subscription.close;
+  }, [authority, isCreating, refreshInventory]);
+  const createEngineReady =
+    !inventory.isError &&
+    createEngineIsReady({
+      engineKind,
+      stationEngineSelectable: stationModelBinding.kind === 'resolved',
+      namedCliEngineSelectable:
+        isAgentConnectionSelectable(formBoundConnection),
+    });
   const draftConnection = form.execution.agentConnectionId;
   const creationRoute = agentRunsOn(
     {
@@ -892,7 +910,9 @@ export function useAgentsViewModel({
     error:
       actionError ??
       (isCreating && !createEngineReady
-        ? validationErrors.engine
+        ? validationErrors.engine && inventory.isError
+          ? 'Could not check readiness. Refresh and try again.'
+          : validationErrors.engine
         : undefined) ??
       visibleRefreshError,
     form,
@@ -949,6 +969,8 @@ export function useAgentsViewModel({
     setSavedForm,
     copySource,
     creationRunsOn,
+    refreshInventory: () => void refreshInventory(),
+    refreshingInventory: inventory.isFetching,
     handleBlank,
     handleCopyAgent,
     handleDuplicate,
