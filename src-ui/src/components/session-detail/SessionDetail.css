@@ -142,3 +142,48 @@
 .sessions-detail__session-id .button {
   min-height: 44px;
 }
+
+.sessions-detail__header.peer-task-header {
+  align-items: center;
+  gap: var(--k-space-2);
+  padding-block-end: var(--k-space-2);
+}
+
+.peer-task-header__heading,
+.peer-task-header__access {
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-1);
+}
+
+.peer-task-header__heading {
+  margin: 0;
+  flex-wrap: wrap;
+  gap: var(--k-space-1) var(--k-space-3);
+  min-inline-size: 0;
+  color: var(--k-text);
+  font-size: var(--k-text-md);
+}
+
+.peer-task-header__access,
+.peer-task-header__heading .station-run-label {
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+  font-weight: normal;
+}
+
+.peer-task-reply {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--k-space-2);
+  padding-inline: var(--k-space-3);
+}
+
+.peer-task-reply .message.assistant {
+  white-space: pre-wrap;
+  max-width: 100%;
+  padding: var(--k-space-3) 0;
+  background: transparent;
+  border: 0;
+}

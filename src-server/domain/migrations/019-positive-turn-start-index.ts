@@ -11,10 +11,18 @@ const INDEX_SQL = `CREATE INDEX ${POSITIVE_TURN_START_INDEX}
   WHERE method = 'turn.started' AND (${POSITIVE_TURN_START_SQL})`;
 const normalize = (sql: string) => sql.trim().replace(/\s+/g, ' ');
 
-export function assertPositiveTurnStartIndex(db: SqliteDatabase): void {
-  const row = db
-    .prepare("SELECT sql FROM sqlite_schema WHERE type = 'index' AND name = ?")
-    .get(POSITIVE_TURN_START_INDEX);
+/**
+ * `prepare` lets a caller that checks on every read (the event store's latest
+ * positive turn start) reuse one prepared schema read.
+ */
+export function assertPositiveTurnStartIndex(
+  db: SqliteDatabase,
+  prepare: (sql: string) => ReturnType<SqliteDatabase['prepare']> = (sql) =>
+    db.prepare(sql),
+): void {
+  const row = prepare(
+    "SELECT sql FROM sqlite_schema WHERE type = 'index' AND name = ?",
+  ).get(POSITIVE_TURN_START_INDEX);
   if (
     typeof row !== 'object' ||
     row === null ||

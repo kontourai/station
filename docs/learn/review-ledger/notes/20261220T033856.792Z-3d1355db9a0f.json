@@ -1,0 +1,7 @@
+{
+  "revision": "750ef280965afba1e12485355a2cfec9bd28d93a",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Added visual reply citations, catalog labels and touch placement to 3.3: checked against HtmlReply, html-reply-selection, CitationSelectionToolbar (htmlReplyCandidate, newer-selection rule, TOUCH_HANDLE_GAP 32, catalog label sent to setNativeCiteAvailable), citation-navigation (html outline, no changed-text toast) and html-reply-citation.browser.test.","inputs":["docs/design/chat-composer.md","src-ui/src/components/conversation/ConversationBody.tsx"]}
+  ]
+}

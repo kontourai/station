@@ -50,6 +50,8 @@ describe('i18n foundation', () => {
       [
         'app-shell/RoutePendingSkeleton.tsx',
         'app-shell/RouteViewBoundary.tsx',
+        'components/chat/CitationSelectionToolbar.tsx',
+        'components/chat/CitationPill.tsx',
       ].map((path) => readFile(resolve('src-ui/src', path), 'utf8')),
     );
     const calls = routeShell.flatMap((source) =>

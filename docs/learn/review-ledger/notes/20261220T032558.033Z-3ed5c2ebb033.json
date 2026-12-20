@@ -1,0 +1,11 @@
+{
+  "revision": "38b8108026f6de866d46aef9658c193927da9f31",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed 38b8108026: the latest-event-seek-order mutation case now edits session-projection-reader.ts, where fetchLatestAnyEvent lives; it threw 'Latest-event method not found' before its baseline. The case's test, failure name and mutation are unchanged and it now reports caught and restored. development.md, testing.md and the verification module page describe the runner, not this case's file.","inputs":["scripts/run-test-mutations.mjs"]},
+
+    {"path":"docs/architecture/modules/verification-and-evidence.md","note":"Reviewed 38b8108026: the latest-event-seek-order mutation case now edits session-projection-reader.ts, where fetchLatestAnyEvent lives; it threw 'Latest-event method not found' before its baseline. The case's test, failure name and mutation are unchanged and it now reports caught and restored. development.md, testing.md and the verification module page describe the runner, not this case's file.","inputs":["scripts/run-test-mutations.mjs"]},
+
+    {"path":"docs/guides/development.md","note":"Reviewed 38b8108026: the latest-event-seek-order mutation case now edits session-projection-reader.ts, where fetchLatestAnyEvent lives; it threw 'Latest-event method not found' before its baseline. The case's test, failure name and mutation are unchanged and it now reports caught and restored. development.md, testing.md and the verification module page describe the runner, not this case's file.","inputs":["scripts/run-test-mutations.mjs"]}
+  ]
+}
