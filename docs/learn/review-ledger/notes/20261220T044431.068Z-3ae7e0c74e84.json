@@ -1,0 +1,29 @@
+{
+  "revision": "1b40e90e2915f7b817d79e72a8b15208a4a518ac",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked each citing page against the ChatDock change: peer-delegated imported sessions now label origin 'Task on <Station>' and pass taskStation to the header; other origins still say 'Started in <app>'. chat-composer.md now states the peer label; no other page describes the imported-origin text.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Checked each citing page against the ChatDock change: peer-delegated imported sessions now label origin 'Task on <Station>' and pass taskStation to the header; other origins still say 'Started in <app>'. chat-composer.md now states the peer label; no other page describes the imported-origin text.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Checked each citing page against the ChatDock change: peer-delegated imported sessions now label origin 'Task on <Station>' and pass taskStation to the header; other origins still say 'Started in <app>'. chat-composer.md now states the peer label; no other page describes the imported-origin text.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Checked each citing page against the ChatDock change: peer-delegated imported sessions now label origin 'Task on <Station>' and pass taskStation to the header; other origins still say 'Started in <app>'. chat-composer.md now states the peer label; no other page describes the imported-origin text.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Checked each citing page against the ChatDock change: peer-delegated imported sessions now label origin 'Task on <Station>' and pass taskStation to the header; other origins still say 'Started in <app>'. chat-composer.md now states the peer label; no other page describes the imported-origin text.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked each citing page against the ChatDock change: peer-delegated imported sessions now label origin 'Task on <Station>' and pass taskStation to the header; other origins still say 'Started in <app>'. chat-composer.md now states the peer label; no other page describes the imported-origin text.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked each citing page against the ChatDock change: peer-delegated imported sessions now label origin 'Task on <Station>' and pass taskStation to the header; other origins still say 'Started in <app>'. chat-composer.md now states the peer label; no other page describes the imported-origin text.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Checked each citing page against the ChatDock change: peer-delegated imported sessions now label origin 'Task on <Station>' and pass taskStation to the header; other origins still say 'Started in <app>'. chat-composer.md now states the peer label; no other page describes the imported-origin text.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Checked each citing page against the ChatDock change: peer-delegated imported sessions now label origin 'Task on <Station>' and pass taskStation to the header; other origins still say 'Started in <app>'. chat-composer.md now states the peer label; no other page describes the imported-origin text.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked each citing page against the ChatDock change: peer-delegated imported sessions now label origin 'Task on <Station>' and pass taskStation to the header; other origins still say 'Started in <app>'. chat-composer.md now states the peer label; no other page describes the imported-origin text.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked each citing page against the ChatDock change: peer-delegated imported sessions now label origin 'Task on <Station>' and pass taskStation to the header; other origins still say 'Started in <app>'. chat-composer.md now states the peer label; no other page describes the imported-origin text.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Checked each citing page against the ChatDock change: peer-delegated imported sessions now label origin 'Task on <Station>' and pass taskStation to the header; other origins still say 'Started in <app>'. chat-composer.md now states the peer label; no other page describes the imported-origin text.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]}
+  ]
+}

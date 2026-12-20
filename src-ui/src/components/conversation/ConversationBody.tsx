@@ -291,6 +291,7 @@ const ALL_CITATION_SOURCES: readonly CitationSource[] = [
   'answer',
   'message',
   'tool',
+  'html',
 ];
 
 const loadSourceQuoteDrafts = () =>

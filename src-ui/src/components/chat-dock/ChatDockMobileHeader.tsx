@@ -171,6 +171,7 @@ interface ChatDockMobileHeaderProps {
    */
   identityLine?: string;
   stationName?: string;
+  taskStation?: string;
   /** #5463: the app this chat was sent from (`apps-06` change 4). */
   sentFromApp?: string;
   /** #5869: an automation chat, named in the eyebrow with its reason. */
@@ -218,6 +219,7 @@ export function ChatDockMobileHeader({
   reportedStart,
   identityLine,
   stationName,
+  taskStation,
   sentFromApp,
   automationHeldReason,
   automationLabel,
@@ -258,6 +260,7 @@ export function ChatDockMobileHeader({
   const collapsedInbox =
     collapsed && (inboxActive || !(hasConversation || childTrail));
   const resumeChat = collapsed && !collapsedInbox;
+  const resumeTask = resumeChat && !childTrail && taskStation;
   const Identity = resumeChat && !childTrail ? 'button' : 'div';
   const actions = dockChromeActions({
     dock: collapsed ? 'collapsed' : 'open',
@@ -402,7 +405,9 @@ export function ChatDockMobileHeader({
           ? {
               type: 'button' as const,
               onClick: dockToggle?.onExpand,
-              'aria-label': `Open chat: ${sessionTitle}`,
+              'aria-label': resumeTask
+                ? `Open read-only task on ${resumeTask}: ${sessionTitle}`
+                : `Open chat: ${sessionTitle}`,
             }
           : {})}
         onClickCapture={
@@ -438,7 +443,13 @@ export function ChatDockMobileHeader({
               Subagent of {sessionTitle}
             </span>
           )}
-          {!collapsedInbox &&
+          {resumeTask && (
+            <span className="chat-dock__mobile-eyebrow">
+              <StationRunLabel readOnlyTask label={resumeTask} />
+            </span>
+          )}
+          {!resumeTask &&
+            !collapsedInbox &&
             !(childTrail && currentChild) &&
             !inboxActive &&
             (agentIdentity || stationName) && (

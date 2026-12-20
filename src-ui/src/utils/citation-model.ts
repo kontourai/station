@@ -11,8 +11,8 @@ export const CITATION_CONTEXT_CHARS = 32;
 const MAX_ID_CHARS = 1024;
 const MAX_LABEL_CHARS = 40;
 
-/** What was cited: a finished answer, any other chat message, or a tool's output. */
-export type CitationSource = 'answer' | 'message' | 'tool';
+/** What was cited: a finished answer, any other chat message, a tool's output, or a visual reply's page. */
+export type CitationSource = 'answer' | 'message' | 'tool' | 'html';
 
 export interface TextQuoteSelector {
   /** The selected text as it read on screen (outer whitespace trimmed). */
@@ -64,6 +64,7 @@ export const CITATION_SOURCES: readonly CitationSource[] = [
   'answer',
   'message',
   'tool',
+  'html',
 ];
 
 export function boundedId(value: unknown): value is string {

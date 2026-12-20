@@ -5,9 +5,10 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import { describe, expect, test, vi } from 'vitest';
 import { ToastProvider } from '../contexts/ToastContext';
+import { renderWithIsolatedConnections } from './renderWithIsolatedConnections';
 
 const receiptData = vi.hoisted(() => ({
   value: undefined as unknown[] | undefined,
@@ -130,7 +131,7 @@ async function withClient(node: React.ReactElement) {
   // The real ToastProvider, not a stub: AttachedSessionDetail calls `useToast`
   // at its top and throws outside a provider, so a render without one fails
   // before this file's structural assertions ever run.
-  const view = render(
+  const view = renderWithIsolatedConnections(
     <QueryClientProvider client={queryClient}>
       <ToastProvider>
         <PreviewProvider>{node}</PreviewProvider>

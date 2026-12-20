@@ -147,6 +147,7 @@ function renderHeader(
     extentToggle?: ChatDockMobileExtentToggle | null;
     hasConversation?: boolean;
     draftOpen?: boolean;
+    taskStation?: string;
     inboxActive?: boolean;
     childTrail?: string;
     /** The subagent on screen under the trail, as `ChildChatNavigation` sets it. */
@@ -177,6 +178,7 @@ function renderHeader(
       }
     >
       <ChatDockMobileHeader
+        taskStation={overrides.taskStation}
         sentFromApp={overrides.sentFromApp}
         automationLabel={overrides.automationLabel}
         inboxActive={overrides.inboxActive}
@@ -903,6 +905,20 @@ test('opens Chat inventory from the actions sheet, not a third bar control', asy
 });
 
 describe('full-screen and peek control (#4391)', () => {
+  test('a collapsed task names its Station and reopens the reader', () => {
+    const onExpand = vi.fn();
+    renderHeader({
+      taskStation: 'Studio',
+      hasConversation: true,
+      dockToggle: { state: 'collapsed', onExpand, onCollapse: vi.fn() },
+    });
+    fireEvent.click(
+      screen.getByRole('button', { name: /Open read-only task on Studio/ }),
+    );
+    expect(screen.getByText('Studio')).toBeTruthy();
+    expect(onExpand).toHaveBeenCalledOnce();
+  });
+
   test('a collapsed conversation keeps its title, which resumes it', () => {
     const onExpand = vi.fn();
     const onToggleInbox = vi.fn();

@@ -73,6 +73,18 @@ buttons during that interval and keeps the frame loaded. Clicking an available
 choice fills the bound conversation's draft. The viewer controls when to send
 it through the ordinary composer.
 
+Station's bootstrap in the page posts an `html-reply-selection` report when
+the selection changes: the selected text (at most 4,096 characters), up to 64
+characters of the page's text on each side, and the selection's box. The
+proxy and Station forward or accept a non-empty report only after the person
+has interacted with the page (`userActivation.hasBeenActive`), and Station
+checks the frame it mounted. With the Citations preview on, the transcript
+offers **Cite** for it and cites the enclosing message as a visual reply. A
+page script can forge a report once interacted with; the result only quotes
+the page's own text back, so the citation carries no authority. WebKit does not
+count a long-press as user activation, so on iOS a reply offers **Cite** only
+after an ordinary tap inside it; Android offers it from the first long-press.
+
 **Open beside** reads the same page in a right-region tab for the current
 Station when that region is available. **Pin to Board** retains the page
 reference in the Session or Task Board. Reading a pin still requires access
