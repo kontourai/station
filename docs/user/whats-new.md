@@ -4,6 +4,33 @@ Nightly publications record what changed since the previous ship on that channel
 
 ## 2026-12-20
 
+Nightly desktop `0.2.0-nightly.20261220.1` · Nightly for Android `0.2.0-nightly.20261220.1` · Nightly npm package `0.13.0-nightly.20261220.50665699296`
+
+[`a0d5f8c`](https://github.com/kontourai/station/commit/a0d5f8c99b2b6df828086a18c1c2fcb42796ddf5)
+
+### Features
+
+- [#6729](https://github.com/kontourai/station/pull/6729) feat(projects): unify project settings, views and files
+- [#6728](https://github.com/kontourai/station/pull/6728) feat(projects): unify Tasks and redesign the Task workspace
+
+### Fixes
+
+- [#6767](https://github.com/kontourai/station/pull/6767) fix(settings): keep saved Project defaults visible when refresh fails
+- [#6749](https://github.com/kontourai/station/pull/6749) fix(ui): clear the Gallery findings every pull request inherits from #6139
+- [#6762](https://github.com/kontourai/station/pull/6762) fix(tasks): give the phone New task button a 44px target
+- [#6715](https://github.com/kontourai/station/pull/6715) fix(ui): name the device in hand and the Station's computer per platform, and ratchet hardcoded nouns
+- [#6757](https://github.com/kontourai/station/pull/6757) fix(gallery): isolate Factory rehearsal checkouts across capture attempts
+- [#6750](https://github.com/kontourai/station/pull/6750) fix(cli): explain how to reopen an identified Station when its private listener is off
+- [#6743](https://github.com/kontourai/station/pull/6743) fix(orchestration): preserve an unknown outcome when a terminal write fails
+- [#6736](https://github.com/kontourai/station/pull/6736) fix(platform): protect offline restores and redact partial diagnostic logs
+- [#6741](https://github.com/kontourai/station/pull/6741) fix(projects): protect concurrent edits on deletion and avoid false Task room warnings
+- [#6747](https://github.com/kontourai/station/pull/6747) fix(desktop): keep Node module resolution inside the staged server
+- [#6700](https://github.com/kontourai/station/pull/6700) fix(chat): polish the phone chat and composers, and add Station tools for chats behind a preview
+- [#6738](https://github.com/kontourai/station/pull/6738) fix(chat): keep continuation drafts on the current Station and recover a failed open
+- [#6739](https://github.com/kontourai/station/pull/6739) fix(orchestration): distinguish unanswerable requests from approval waits
+
+## 2026-12-20
+
 Nightly desktop `0.2.0-nightly.20261220` · Nightly for Android `0.2.0-nightly.20261220` · Nightly npm package `0.13.0-nightly.20261220.50594559530`
 
 [`cf0b8c9`](https://github.com/kontourai/station/commit/cf0b8c9d486f25c093492042757cf830505411ea)
@@ -206,26 +233,3 @@ Nightly desktop `0.2.0-nightly.20261218.1` · Nightly for Android `0.2.0-nightly
 - [#6525](https://github.com/kontourai/station/pull/6525) fix(ui): simplify Appearance and account settings and automate preview and native checks
 - [#6533](https://github.com/kontourai/station/pull/6533) fix(apps): align Discover sources and show mobile filter results
 - [#6532](https://github.com/kontourai/station/pull/6532) fix(deps): resolve Babel’s semver 6 to 6.3.2
-
-## 2026-12-18
-
-Nightly npm package `0.13.0-nightly.20261218.50246286819`
-
-[`595ecb4`](https://github.com/kontourai/station/commit/595ecb4cb12922b010a1c7277c62126d3f50693d)
-
-### Features
-
-- [#6589](https://github.com/kontourai/station/pull/6589) feat(orbit): customize dashboards, dock chat and organize sidebar pins
-- [#6594](https://github.com/kontourai/station/pull/6594) feat(projects): inspect Open Factory 0.2.0 declarations from a Project checkout
-- [#6562](https://github.com/kontourai/station/pull/6562) feat(ui): group actionable alerts and follow Appearance motion preferences
-- [#6576](https://github.com/kontourai/station/pull/6576) feat(plugins): follow signed publisher updates with verified recovery
-
-### Fixes
-
-- [#6660](https://github.com/kontourai/station/pull/6660) fix(copilot): send composed ambient context once
-- [#6656](https://github.com/kontourai/station/pull/6656) fix(desktop): explain when a newer Station home prevents startup
-- [#6659](https://github.com/kontourai/station/pull/6659) fix(android): raise the native library ceiling for embedded UI growth
-- [#6641](https://github.com/kontourai/station/pull/6641) fix(cli): create Windows instance state with private permissions atomically
-- [#6646](https://github.com/kontourai/station/pull/6646) fix(ci): require complete dependency audits before closing incidents
-- [#6636](https://github.com/kontourai/station/pull/6636) fix(apps): show separate installs and guide source changes in Discover
-- [#6601](https://github.com/kontourai/station/pull/6601) fix(previews): retire Chat apps and correct Session waits, sign-in reads and preview controls

@@ -1,5 +1,152 @@
 [
   {
+    "timestampUtc": "2026-12-20T19:46:13Z",
+    "channel": "nightly-desktop",
+    "version": "0.2.0-nightly.20261220.1",
+    "sha": "a0d5f8c99b2b6df828086a18c1c2fcb42796ddf5",
+    "artifactBuiltAt": "2026-12-20T18:59:15.873Z",
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/50665699296",
+    "artifacts": [
+      "github-release:nightly-desktop (cohort-finalized)"
+    ],
+    "gateResult": "native cohort final receipt complete",
+    "notes": [
+      "ios: TestFlight delivery success (run 50665699296)"
+    ],
+    "changelog": {
+      "previousSha": "cf0b8c9d486f25c093492042757cf830505411ea",
+      "groups": {
+        "feat": [
+          "[#6729](https://github.com/kontourai/station/pull/6729) feat(projects): unify project settings, views and files",
+          "[#6728](https://github.com/kontourai/station/pull/6728) feat(projects): unify Tasks and redesign the Task workspace"
+        ],
+        "fix": [
+          "[#6767](https://github.com/kontourai/station/pull/6767) fix(settings): keep saved Project defaults visible when refresh fails",
+          "[#6749](https://github.com/kontourai/station/pull/6749) fix(ui): clear the Gallery findings every pull request inherits from #6139",
+          "[#6762](https://github.com/kontourai/station/pull/6762) fix(tasks): give the phone New task button a 44px target",
+          "[#6715](https://github.com/kontourai/station/pull/6715) fix(ui): name the device in hand and the Station's computer per platform, and ratchet hardcoded nouns",
+          "[#6757](https://github.com/kontourai/station/pull/6757) fix(gallery): isolate Factory rehearsal checkouts across capture attempts",
+          "[#6750](https://github.com/kontourai/station/pull/6750) fix(cli): explain how to reopen an identified Station when its private listener is off",
+          "[#6743](https://github.com/kontourai/station/pull/6743) fix(orchestration): preserve an unknown outcome when a terminal write fails",
+          "[#6736](https://github.com/kontourai/station/pull/6736) fix(platform): protect offline restores and redact partial diagnostic logs",
+          "[#6741](https://github.com/kontourai/station/pull/6741) fix(projects): protect concurrent edits on deletion and avoid false Task room warnings",
+          "[#6747](https://github.com/kontourai/station/pull/6747) fix(desktop): keep Node module resolution inside the staged server",
+          "[#6700](https://github.com/kontourai/station/pull/6700) fix(chat): polish the phone chat and composers, and add Station tools for chats behind a preview",
+          "[#6738](https://github.com/kontourai/station/pull/6738) fix(chat): keep continuation drafts on the current Station and recover a failed open",
+          "[#6739](https://github.com/kontourai/station/pull/6739) fix(orchestration): distinguish unanswerable requests from approval waits"
+        ],
+        "ci": [],
+        "docs": [
+          "[#6771](https://github.com/kontourai/station/pull/6771) docs: make visual hierarchy a default for Station agents"
+        ],
+        "other": [
+          "[#6768](https://github.com/kontourai/station/pull/6768) test(previews): honor a refused setup write before restoring the Station",
+          "[#6770](https://github.com/kontourai/station/pull/6770) test(ui): publish the approval choices before checking keyboard focus"
+        ]
+      },
+      "note": null,
+      "commitCount": 18
+    }
+  },
+  {
+    "timestampUtc": "2026-12-20T19:46:13Z",
+    "channel": "nightly-android",
+    "version": "0.2.0-nightly.20261220.1",
+    "sha": "a0d5f8c99b2b6df828086a18c1c2fcb42796ddf5",
+    "artifactBuiltAt": "2026-12-20T18:58:01.717Z",
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/50665699296",
+    "artifacts": [
+      "play-internal-aab:cohort-finalized"
+    ],
+    "gateResult": "native cohort final receipt complete",
+    "notes": [
+      "ios: TestFlight delivery success (run 50665699296)"
+    ],
+    "changelog": {
+      "previousSha": "cf0b8c9d486f25c093492042757cf830505411ea",
+      "groups": {
+        "feat": [
+          "[#6729](https://github.com/kontourai/station/pull/6729) feat(projects): unify project settings, views and files",
+          "[#6728](https://github.com/kontourai/station/pull/6728) feat(projects): unify Tasks and redesign the Task workspace"
+        ],
+        "fix": [
+          "[#6767](https://github.com/kontourai/station/pull/6767) fix(settings): keep saved Project defaults visible when refresh fails",
+          "[#6749](https://github.com/kontourai/station/pull/6749) fix(ui): clear the Gallery findings every pull request inherits from #6139",
+          "[#6762](https://github.com/kontourai/station/pull/6762) fix(tasks): give the phone New task button a 44px target",
+          "[#6715](https://github.com/kontourai/station/pull/6715) fix(ui): name the device in hand and the Station's computer per platform, and ratchet hardcoded nouns",
+          "[#6757](https://github.com/kontourai/station/pull/6757) fix(gallery): isolate Factory rehearsal checkouts across capture attempts",
+          "[#6750](https://github.com/kontourai/station/pull/6750) fix(cli): explain how to reopen an identified Station when its private listener is off",
+          "[#6743](https://github.com/kontourai/station/pull/6743) fix(orchestration): preserve an unknown outcome when a terminal write fails",
+          "[#6736](https://github.com/kontourai/station/pull/6736) fix(platform): protect offline restores and redact partial diagnostic logs",
+          "[#6741](https://github.com/kontourai/station/pull/6741) fix(projects): protect concurrent edits on deletion and avoid false Task room warnings",
+          "[#6747](https://github.com/kontourai/station/pull/6747) fix(desktop): keep Node module resolution inside the staged server",
+          "[#6700](https://github.com/kontourai/station/pull/6700) fix(chat): polish the phone chat and composers, and add Station tools for chats behind a preview",
+          "[#6738](https://github.com/kontourai/station/pull/6738) fix(chat): keep continuation drafts on the current Station and recover a failed open",
+          "[#6739](https://github.com/kontourai/station/pull/6739) fix(orchestration): distinguish unanswerable requests from approval waits"
+        ],
+        "ci": [],
+        "docs": [
+          "[#6771](https://github.com/kontourai/station/pull/6771) docs: make visual hierarchy a default for Station agents"
+        ],
+        "other": [
+          "[#6768](https://github.com/kontourai/station/pull/6768) test(previews): honor a refused setup write before restoring the Station",
+          "[#6770](https://github.com/kontourai/station/pull/6770) test(ui): publish the approval choices before checking keyboard focus"
+        ]
+      },
+      "note": null,
+      "commitCount": 18
+    }
+  },
+  {
+    "timestampUtc": "2026-12-20T19:00:39Z",
+    "channel": "nightly-npm",
+    "version": "0.13.0-nightly.20261220.50665699296",
+    "sha": "a0d5f8c99b2b6df828086a18c1c2fcb42796ddf5",
+    "artifactBuiltAt": null,
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/50665699296",
+    "artifacts": [
+      "npm:@kontourai/station-cli@0.13.0-nightly.20261220.50665699296 (dist-tag nightly; artifactBuiltAt unknown)"
+    ],
+    "gateResult": "Nightly exact gates success; npm registry gitHead equals source SHA",
+    "notes": [
+      "artifactBuiltAt is null: npm package has no native artifact manifest"
+    ],
+    "changelog": {
+      "previousSha": "cf0b8c9d486f25c093492042757cf830505411ea",
+      "groups": {
+        "feat": [
+          "[#6729](https://github.com/kontourai/station/pull/6729) feat(projects): unify project settings, views and files",
+          "[#6728](https://github.com/kontourai/station/pull/6728) feat(projects): unify Tasks and redesign the Task workspace"
+        ],
+        "fix": [
+          "[#6767](https://github.com/kontourai/station/pull/6767) fix(settings): keep saved Project defaults visible when refresh fails",
+          "[#6749](https://github.com/kontourai/station/pull/6749) fix(ui): clear the Gallery findings every pull request inherits from #6139",
+          "[#6762](https://github.com/kontourai/station/pull/6762) fix(tasks): give the phone New task button a 44px target",
+          "[#6715](https://github.com/kontourai/station/pull/6715) fix(ui): name the device in hand and the Station's computer per platform, and ratchet hardcoded nouns",
+          "[#6757](https://github.com/kontourai/station/pull/6757) fix(gallery): isolate Factory rehearsal checkouts across capture attempts",
+          "[#6750](https://github.com/kontourai/station/pull/6750) fix(cli): explain how to reopen an identified Station when its private listener is off",
+          "[#6743](https://github.com/kontourai/station/pull/6743) fix(orchestration): preserve an unknown outcome when a terminal write fails",
+          "[#6736](https://github.com/kontourai/station/pull/6736) fix(platform): protect offline restores and redact partial diagnostic logs",
+          "[#6741](https://github.com/kontourai/station/pull/6741) fix(projects): protect concurrent edits on deletion and avoid false Task room warnings",
+          "[#6747](https://github.com/kontourai/station/pull/6747) fix(desktop): keep Node module resolution inside the staged server",
+          "[#6700](https://github.com/kontourai/station/pull/6700) fix(chat): polish the phone chat and composers, and add Station tools for chats behind a preview",
+          "[#6738](https://github.com/kontourai/station/pull/6738) fix(chat): keep continuation drafts on the current Station and recover a failed open",
+          "[#6739](https://github.com/kontourai/station/pull/6739) fix(orchestration): distinguish unanswerable requests from approval waits"
+        ],
+        "ci": [],
+        "docs": [
+          "[#6771](https://github.com/kontourai/station/pull/6771) docs: make visual hierarchy a default for Station agents"
+        ],
+        "other": [
+          "[#6768](https://github.com/kontourai/station/pull/6768) test(previews): honor a refused setup write before restoring the Station",
+          "[#6770](https://github.com/kontourai/station/pull/6770) test(ui): publish the approval choices before checking keyboard focus"
+        ]
+      },
+      "note": null,
+      "commitCount": 18
+    }
+  },
+  {
     "timestampUtc": "2026-12-20T08:18:29Z",
     "channel": "nightly-desktop",
     "version": "0.2.0-nightly.20261220",
