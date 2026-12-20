@@ -1,0 +1,31 @@
+.delegation-grants {
+  margin-block-start: var(--k-space-5);
+  overflow-wrap: anywhere;
+}
+
+.delegation-grants fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.delegation-grants legend {
+  padding: 0 0 var(--k-space-3);
+  font-weight: 600;
+}
+
+.delegation-grants .checkbox-field {
+  min-block-size: var(--touch-target-min, 0px);
+}
+
+.delegation-grants dl {
+  margin: 0;
+}
+
+.delegation-grants dt {
+  font-weight: 600;
+}
+
+.delegation-grants dd {
+  margin: 0 0 var(--k-space-2);
+}

@@ -143,14 +143,16 @@ additional workspace, approval, contribution, and preview settings, and the `fir
 ### Delegation grants
 
 Enable **Delegation grants** in **Settings → Advanced → Feature previews**.
-The host runtime settings list grants and let the operator add or revoke them.
+Use **Settings → Permissions and safety → Delegation** to add or revoke grants as the operator.
 Station stores them in `config/delegation-grants.json` in the instance home.
 The operator configuration endpoint is `/config/delegation-grants`. The
 general `PUT /config/app` route refuses writes to `delegationGrants`.
 `station config` includes active grants for the operator. A bound Agent's
 `get_config` read lists the grants visible in its Project and conversation.
 
-A grant lists its Agents, models, and Projects. Project is the default scope.
+Settings requires at least one Agent, model and Project. Separate names with
+commas. A saved grant with an empty list matches no delegation. Project is
+the default scope.
 A matching parent conversation takes precedence over a Project grant, which
 takes precedence over a Station grant. An explicit allowlist is refused when
 the engine cannot enforce it. Codex supports open network through its own

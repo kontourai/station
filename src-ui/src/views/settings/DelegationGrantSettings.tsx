@@ -1,7 +1,15 @@
+import './DelegationGrantSettings.css';
 import { authenticatedFetch } from '@kontourai/station-sdk/client';
-import { Empty } from '@kontourai/ui/react';
+import {
+  Checkbox,
+  Empty,
+  Field,
+  Input,
+  Select,
+  Textarea,
+} from '@kontourai/ui/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { Button } from '../../components/Button';
 import { InfoTip } from '../../components/InfoTip';
 import { PageSection } from '../../components/PageSection';
@@ -15,6 +23,7 @@ import {
   useGrantAuthority,
 } from '../../hooks/useGrantAuthority';
 import { userFacingErrorMessage } from '../../utils/errorText';
+import { StationUiError } from '../../utils/StationUiError';
 
 interface GrantRow {
   id: string;
@@ -56,6 +65,8 @@ export function DelegationGrantSettings() {
 }
 
 function GrantControls({ authority }: { authority: GrantAuthority }) {
+  const id = useId();
+  const [invalidPaths, setInvalidPaths] = useState(false);
   const [scope, setScope] = useState('project');
   const [expiry, setExpiry] = useState('parent-session');
   const [network, setNetwork] = useState('default');
@@ -67,14 +78,18 @@ function GrantControls({ authority }: { authority: GrantAuthority }) {
     refetchInterval: 10_000,
   });
   const save = useMutation({
-    mutationFn: async (change: { id: string } | { fields: FormData }) => {
+    mutationFn: async (
+      change:
+        | { id: string }
+        | { values: NonNullable<ReturnType<typeof settings>> },
+    ) => {
       const options =
         'id' in change
           ? { method: 'DELETE' }
           : {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify(settings(change.fields)),
+              body: JSON.stringify(change.values),
             };
       const result = await authenticatedFetch(
         'id' in change
@@ -84,6 +99,15 @@ function GrantControls({ authority }: { authority: GrantAuthority }) {
       );
       if (!result.ok) {
         const failure = await result.json().catch(() => null);
+        if (
+          result.status === 400 &&
+          failure?.error ===
+            'High-risk Git writes require separate operator confirmation.'
+        ) {
+          throw new StationUiError(
+            'Remove the high-risk Git paths or confirm shared Git writes.',
+          );
+        }
         throw new Error(failure?.error ?? 'Unable to save delegation grant.');
       }
     },
@@ -93,11 +117,14 @@ function GrantControls({ authority }: { authority: GrantAuthority }) {
   return (
     <PageSection
       headingAs="h5"
+      className="page-section--embedded delegation-grants"
+      bodyClassName="content-stack content-stack--sections"
       title={
         <>
           Delegation{' '}
           <InfoTip label="Delegation">
-            Set the grants used for confined coding.
+            Choose which agents can work in each project and what they can
+            access.
           </InfoTip>
         </>
       }
@@ -189,108 +216,162 @@ function GrantControls({ authority }: { authority: GrantAuthority }) {
       ))}
       {grants.isSuccess && (
         <form
-          className="content-stack"
           onSubmit={(event) => {
             event.preventDefault();
-            save.mutate({ fields: new FormData(event.currentTarget) });
+            if (save.isPending) return;
+            const form = event.currentTarget;
+            const values = settings(new FormData(form));
+            if (!values) {
+              setInvalidPaths(true);
+              form.querySelector('textarea')?.focus();
+              return;
+            }
+            save.mutate(
+              { values },
+              {
+                onSuccess: () => {
+                  form.reset();
+                  setScope('project');
+                  setNetwork('default');
+                  setExpiry('parent-session');
+                },
+              },
+            );
           }}
         >
-          <h4>Add a grant</h4>
-          <label>
-            Access{' '}
-            <select name="access">
-              <option value="confined">Confined coding</option>
-              <option value="full-access">Full access</option>
-            </select>
-          </label>
-          <label>
-            Scope{' '}
-            <select
-              name="scope"
-              value={scope}
-              onChange={(e) => setScope(e.target.value)}
-            >
-              <option value="project">Project</option>
-              <option value="station">Station</option>
-              <option value="conversation">Parent conversation</option>
-            </select>
-          </label>
-          {scope === 'conversation' && (
-            <label>
-              Parent conversation ID <input name="conversationId" required />
-            </label>
-          )}
-          <label>
-            Agents, comma-separated <input name="agents" />
-          </label>
-          <label>
-            Models, comma-separated <input name="models" />
-          </label>
-          <label>
-            Projects, comma-separated <input name="projects" />
-          </label>
-          <label>
-            Network{' '}
-            <select
-              name="network"
-              value={network}
-              onChange={(e) => setNetwork(e.target.value)}
-            >
-              <option value="default">Engine default</option>
-              <option value="open">Open</option>
-              <option value="allowlist">Allowlist</option>
-            </select>
-          </label>
-          {network === 'allowlist' && (
-            <label>
-              Allowed hosts, comma-separated <input name="allowedHosts" />
-            </label>
-          )}
-          <label>
-            <input name="ownWorktree" type="checkbox" defaultChecked /> Own
-            worktree
-          </label>
-          <label>
-            Extra Git paths by project (JSON map){' '}
-            <textarea
-              name="extraGitWritePaths"
-              placeholder='{"project":["hooks"]}'
-            />
-          </label>
-          <label>
-            <input name="highRiskGitWritesConfirmed" type="checkbox" /> I
-            confirm writes to shared Git metadata. Writing hooks or config can
-            let the child run code as me on the next Git command.
-          </label>
-          <label>
-            Expiry{' '}
-            <select
-              name="expiry"
-              value={expiry}
-              onChange={(e) => setExpiry(e.target.value)}
-            >
-              <option value="parent-session">
-                When the parent session ends
-              </option>
-              <option value="duration">After a duration</option>
-              <option value="revoked">Until revoked</option>
-            </select>
-          </label>
-          {expiry === 'duration' && (
-            <label>
-              Duration in minutes{' '}
-              <input
-                name="duration"
-                type="number"
-                min="1"
-                max="525600"
+          <fieldset className="content-stack" disabled={save.isPending}>
+            <legend>Add a grant</legend>
+            <Field htmlFor={`${id}-access`} label="Access">
+              <Select id={`${id}-access`} name="access">
+                <option value="confined">Confined coding</option>
+                <option value="full-access">Full access</option>
+              </Select>
+            </Field>
+            <Field htmlFor={`${id}-scope`} label="Scope">
+              <Select
+                id={`${id}-scope`}
+                name="scope"
+                value={scope}
+                onChange={(e) => setScope(e.target.value)}
+              >
+                <option value="project">Project</option>
+                <option value="station">Station</option>
+                <option value="conversation">Parent conversation</option>
+              </Select>
+            </Field>
+            {scope === 'conversation' && (
+              <Field
+                htmlFor={`${id}-parent`}
+                label="Parent conversation ID"
                 required
+              >
+                <Input id={`${id}-parent`} name="conversationId" required />
+              </Field>
+            )}
+            <p>
+              Enter at least one name in each list. Separate names with commas.
+            </p>
+            {(
+              [
+                ['agents', 'Agents'],
+                ['models', 'Models'],
+                ['projects', 'Projects'],
+              ] as const
+            ).map(([name, label]) => (
+              <Field
+                key={name}
+                htmlFor={`${id}-${name}`}
+                label={label}
+                required
+              >
+                <Input
+                  id={`${id}-${name}`}
+                  name={name}
+                  required
+                  pattern=".*[^,\s].*"
+                  title="Enter at least one name."
+                />
+              </Field>
+            ))}
+            <Field htmlFor={`${id}-network`} label="Network">
+              <Select
+                id={`${id}-network`}
+                name="network"
+                value={network}
+                onChange={(e) => setNetwork(e.target.value)}
+              >
+                <option value="default">Engine default</option>
+                <option value="open">Open</option>
+                <option value="allowlist">Allowlist</option>
+              </Select>
+            </Field>
+            {network === 'allowlist' && (
+              <Field
+                htmlFor={`${id}-hosts`}
+                label="Allowed hosts, comma-separated"
+              >
+                <Input id={`${id}-hosts`} name="allowedHosts" />
+              </Field>
+            )}
+            <Checkbox name="ownWorktree" defaultChecked label="Own worktree" />
+            <Field
+              htmlFor={`${id}-paths`}
+              label="Extra Git paths by project (JSON map)"
+              error={
+                invalidPaths && (
+                  <span id={`${id}-paths-error`}>
+                    Enter a JSON object that lists Git paths for each project.
+                  </span>
+                )
+              }
+            >
+              <Textarea
+                id={`${id}-paths`}
+                name="extraGitWritePaths"
+                placeholder='{"project":["hooks"]}'
+                invalid={invalidPaths}
+                aria-describedby={
+                  invalidPaths ? `${id}-paths-error` : undefined
+                }
+                onChange={() => setInvalidPaths(false)}
               />
-            </label>
-          )}
-          <Button type="submit" disabled={save.isPending}>
-            Add grant
-          </Button>
+            </Field>
+            <Checkbox
+              name="highRiskGitWritesConfirmed"
+              label="I confirm shared Git writes. Changes to hooks or config can run code as me on my next Git command."
+            />
+            <Field htmlFor={`${id}-expiry`} label="Expiry">
+              <Select
+                id={`${id}-expiry`}
+                name="expiry"
+                value={expiry}
+                onChange={(e) => setExpiry(e.target.value)}
+              >
+                <option value="parent-session">Parent session ends</option>
+                <option value="duration">After a duration</option>
+                <option value="revoked">Until revoked</option>
+              </Select>
+            </Field>
+            {expiry === 'duration' && (
+              <Field
+                htmlFor={`${id}-duration`}
+                label="Duration in minutes"
+                required
+              >
+                <Input
+                  id={`${id}-duration`}
+                  name="duration"
+                  type="number"
+                  min="1"
+                  max="525600"
+                  required
+                />
+              </Field>
+            )}
+            <Button type="submit" variant="primary">
+              Add grant
+            </Button>
+          </fieldset>
         </form>
       )}
       {save.isError && (
@@ -310,6 +391,22 @@ function settings(fields: FormData) {
       .split(',')
       .map((value) => value.trim())
       .filter(Boolean);
+  let extraGitWritePaths: unknown;
+  try {
+    extraGitWritePaths = JSON.parse(field('extraGitWritePaths').trim() || '{}');
+  } catch {
+    return;
+  }
+  if (
+    !extraGitWritePaths ||
+    typeof extraGitWritePaths !== 'object' ||
+    Array.isArray(extraGitWritePaths) ||
+    Object.values(extraGitWritePaths).some(
+      (paths) =>
+        !Array.isArray(paths) || paths.some((path) => typeof path !== 'string'),
+    )
+  )
+    return;
   const scope = field('scope');
   const expiry = field('expiry');
   const mode = field('network');
@@ -332,6 +429,6 @@ function settings(fields: FormData) {
         ? { kind: expiry, seconds: Number(field('duration')) * 60 }
         : { kind: expiry },
     highRiskGitWritesConfirmed: fields.has('highRiskGitWritesConfirmed'),
-    extraGitWritePaths: JSON.parse(field('extraGitWritePaths').trim() || '{}'),
+    extraGitWritePaths,
   };
 }
