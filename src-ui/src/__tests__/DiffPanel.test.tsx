@@ -136,6 +136,19 @@ rename from old-name.ts
 rename to new-name.ts
 `;
 
+const COMBINED_PATCH = `diff --cc renamed draft.md
+index 8a021a8,f31e3ab..0000000
+--- a/renamed draft.md
++++ b/renamed draft.md
+@@@ -1,1 -1,2 +1,6 @@@
+++<<<<<<< HEAD
+ +main text
+++=======
++ topic for review
++ uncommitted topic edit
+++>>>>>>> topic-proof
+`;
+
 const BINARY_PATCH = `diff --git a/image.png b/image.png
 index 1234567..89abcde 100644
 Binary files a/image.png and b/image.png differ
@@ -468,6 +481,45 @@ describe('DiffPanel change counts — hunkless files (station#3170)', () => {
       (el) => el.textContent ?? '',
     );
   }
+
+  test('a worktree conflict is separate from real changes and renames until resolved', () => {
+    diffQueryResult = {
+      data: SAMPLE_PATCH + COMBINED_PATCH + PURE_RENAME_PATCH,
+      isLoading: false,
+      error: null,
+    };
+    const { container, rerender } = render(
+      <DiffPanel workingDir="/repo" projectSlug="project" />,
+    );
+    expect(screen.getByText('3 files')).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Collapse renamed draft.md' }),
+    ).toBeTruthy();
+    expect(perFileStatText(container)).toEqual([
+      '+1−1',
+      'conflicted',
+      'renamed',
+    ]);
+    expect(container.querySelector('.diff-stat__additions')).toBeNull();
+
+    diffQueryResult.data = SAMPLE_PATCH + PURE_RENAME_PATCH;
+    rerender(<DiffPanel workingDir="/repo" projectSlug="project" />);
+    expect(screen.getByText('2 files')).toBeTruthy();
+    expect(perFileStatText(container)).toEqual(['+1−1', 'renamed']);
+    expect(container.querySelector('.diff-stat__additions')?.textContent).toBe(
+      '+1',
+    );
+  });
+
+  test('a combined historical patch makes no claim about current conflicts', () => {
+    const { container } = render(
+      <ObservedDiffPanel
+        diff={COMBINED_PATCH.replace('--cc', '--combined')}
+        observationKey="merge"
+      />,
+    );
+    expect(perFileStatText(container)).toEqual(['combined']);
+  });
 
   test('a pure rename does not display +0 −0', () => {
     diffQueryResult = {
