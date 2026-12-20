@@ -13,7 +13,13 @@ import type { ProjectLifecycle } from '@kontourai/station-contracts/project-life
 import { describe, expect, test } from 'vitest';
 import { ProjectLifecycleService } from '../project-lifecycle-service.js';
 
-function harness(options: { stuck?: string[]; lateTurn?: string } = {}) {
+function harness(
+  options: {
+    stuck?: string[];
+    lateTurn?: string;
+    pending?: Promise<void>;
+  } = {},
+) {
   const projects = new Map<string, ProjectConfig>([
     [
       'atlas',
@@ -83,6 +89,7 @@ function harness(options: { stuck?: string[]; lateTurn?: string } = {}) {
     resolveSessionProjectSlug: (threadId) => projectOf.get(threadId),
     interruptTurn: async (threadId) => {
       interrupted.push(threadId);
+      if (threadId === 'a2' && options.pending) await options.pending;
       if (!options.stuck?.includes(threadId)) running.delete(threadId);
     },
     now: () => clock,
@@ -128,6 +135,46 @@ describe('Pause', () => {
     const result = await service.apply('atlas', 'pause');
 
     expect(result).toMatchObject({ interrupted: 3, stillRunning: 1 });
+  });
+
+  test('a pending interrupt cannot delay the deadline or the next sweep', async () => {
+    let finishInterrupt!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      finishInterrupt = resolve;
+    });
+    const { service, interrupted } = harness({
+      pending,
+      lateTurn: 'a4',
+    });
+    try {
+      // The harness clock advances entirely in microtasks.
+      const result = await Promise.race([
+        service.apply('atlas', 'pause'),
+        new Promise((resolve) => setImmediate(() => resolve('still waiting'))),
+      ]);
+      expect(result).toMatchObject({
+        interrupted: 4,
+        stillRunning: 1,
+        failed: 0,
+      });
+      expect(interrupted).toEqual(['a1', 'a2', 'a3', 'a4']);
+      expect(service.runningThreadIds('atlas')).toEqual(['a2']);
+    } finally {
+      finishInterrupt();
+    }
+  });
+
+  test('an unreadable held Project stays held until a successful read clears it', async () => {
+    const { service, projects } = harness();
+    await service.apply('atlas', 'archive');
+    const archived = projects.get('atlas')!;
+    projects.delete('atlas');
+    expect(service.admitTurn({ threadId: 'a1' }).allowed).toBe(false);
+    expect(service.admitTurn({ threadId: 'b1' }).allowed).toBe(true);
+    projects.set('atlas', archived);
+    expect(service.admitTurn({ threadId: 'a1' }).allowed).toBe(false);
+    await service.apply('atlas', 'unarchive');
+    expect(service.admitTurn({ threadId: 'a1' })).toEqual({ allowed: true });
   });
 
   test('refuses every new turn in the Project until Resume, and only there', async () => {

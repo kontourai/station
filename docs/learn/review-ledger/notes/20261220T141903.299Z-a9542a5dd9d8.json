@@ -1,0 +1,7 @@
+{
+  "revision": "35fd4837217e9989539d480ab74a43adf819522f",
+
+  "notes": [
+    {"path":"docs/guides/desktop-build.md","note":"The cited completeness test now tells its catalog oracle when L's tests enable the Project sharing setting preview; the guide's desktop build and verification claims do not depend on that, so nothing changes.","inputs":["docs/guides/desktop-build.md","src-ui/src/__tests__/settings-catalog-completeness.test.tsx"]}
+  ]
+}

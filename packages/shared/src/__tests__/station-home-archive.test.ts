@@ -5,6 +5,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  renameSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -43,7 +44,7 @@ function root(): string {
   return value;
 }
 
-function homeFixture(): { root: string; home: string } {
+function homeFixture() {
   const parent = root();
   const home = join(parent, 'home');
   ensureStationHomeSchemaSync(home);
@@ -218,6 +219,64 @@ describe('StationHomeArchive', () => {
     ).toThrow(/does not exist/);
     expect(() => readFileSync(join(home, STATION_HOME_SCHEMA_FILE))).toThrow();
   });
+
+  it.each(['dot-prefixed child', 'linked ancestor'])(
+    'refuses a backup inside the home through a %s',
+    (placement) => {
+      const { home, root } = homeFixture();
+      const alias = join(root, 'alias');
+      if (placement === 'linked ancestor') symlinkSync(home, alias, 'junction');
+      const outputDir =
+        placement === 'linked ancestor'
+          ? join(alias, 'config', 'backup')
+          : join(home, '..backups');
+      expect(() =>
+        createStationHomeBackup({ homeDir: home, outputDir }),
+      ).toThrow(/outside STATION_HOME/);
+      expect(existsSync(outputDir)).toBe(false);
+    },
+  );
+
+  it('refuses to restore into the archive and leaves it usable', () => {
+    const { home, root } = homeFixture();
+    const backupDir = join(root, 'backup');
+    const { manifest } = createStationHomeBackup({
+      homeDir: home,
+      outputDir: backupDir,
+    });
+    expect(() =>
+      restoreStationHomeBackup({
+        homeDir: join(backupDir, 'home'),
+        backupDir,
+        confirm: true,
+      }),
+    ).toThrow(/outside STATION_HOME/);
+    expect(readStationHomeBackupManifest(backupDir)).toEqual(manifest);
+  });
+
+  it.each(['reuse', 'rollback'])(
+    'refuses update %s before touching a home containing its own snapshot',
+    (operation) => {
+      const { home, root } = homeFixture();
+      const external = join(root, 'snapshot');
+      createStationHomeUpdateBackup({ homeDir: home, backupDir: external });
+      const backupDir = join(home, '..snapshot');
+      renameSync(external, backupDir);
+      const config = join(home, 'config', 'app.json');
+      writeFileSync(config, '{"model":"trial"}');
+      const options = { homeDir: home, backupDir };
+      expect(() =>
+        operation === 'reuse'
+          ? createStationHomeUpdateBackup(options)
+          : restoreStationHomeUpdateBackup(options),
+      ).toThrow(/outside STATION_HOME/);
+      expect(readFileSync(config, 'utf8')).toBe('{"model":"trial"}');
+      expect(existsSync(join(backupDir, STATION_HOME_BACKUP_MANIFEST))).toBe(
+        true,
+      );
+      expect(existsSync(join(home, STATION_HOME_RECOVERY_RECORD))).toBe(false);
+    },
+  );
 
   it('backs up and atomically restores validated home data', () => {
     const fixture = homeFixture();
@@ -524,13 +583,16 @@ describe('StationHomeArchive', () => {
   });
 
   it.each(['home', 'update'] as const)(
-    'omits media downloads and live engine profiles from a new %s archive',
+    'omits media and engine downloads and live profiles from a new %s archive',
     (kind) => {
       const parent = root();
       const home = join(parent, 'home');
       ensureStationHomeSchemaSync(home);
       mkdirSync(join(home, 'media-tools'));
       writeFileSync(join(home, 'media-tools', 'tool'), 'local download');
+      const install = join(home, 'engines', 'sample', '1');
+      mkdirSync(install, { recursive: true });
+      writeFileSync(join(install, 'runtime'), 'pinned runtime');
       const profile = join(home, 'engine-profiles', 'antigravity');
       mkdirSync(profile, { recursive: true, mode: 0o700 });
       const sessionLog = join(profile, 'conversation.db');
@@ -553,6 +615,7 @@ describe('StationHomeArchive', () => {
       ]);
       expect(manifest.directories).toEqual([]);
       expect(existsSync(join(backupDir, 'home', 'media-tools'))).toBe(false);
+      expect(existsSync(join(backupDir, 'home', 'engines'))).toBe(false);
       expect(existsSync(join(backupDir, 'home', 'engine-profiles'))).toBe(
         false,
       );
@@ -570,6 +633,9 @@ describe('StationHomeArchive', () => {
           'provider wrote after the snapshot',
         );
       }
+      expect(readFileSync(join(install, 'runtime'), 'utf8')).toBe(
+        'pinned runtime',
+      );
     },
   );
 

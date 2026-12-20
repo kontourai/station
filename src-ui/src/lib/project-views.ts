@@ -2,16 +2,10 @@ import {
   BUILTIN_TASKS_LAYOUT,
   type LayoutMetadataReadView,
 } from '@kontourai/station-contracts/layout';
+import type { ProjectConfig } from '@kontourai/station-contracts/project';
 
-type ProjectViewPreferences = {
-  order?: readonly string[];
-  hidden?: readonly string[];
-};
-
-export function projectViewPreferences(project: object) {
-  return 'views' in project
-    ? (project.views as ProjectViewPreferences | undefined)
-    : undefined;
+export function projectViewPreferences(project: Pick<ProjectConfig, 'views'>) {
+  return project.views;
 }
 
 export function sessionBoardPosition(firstView: string | undefined) {
@@ -20,7 +14,7 @@ export function sessionBoardPosition(firstView: string | undefined) {
 
 export function visibleProjectViews(
   layouts: readonly LayoutMetadataReadView[],
-  preferences?: ProjectViewPreferences,
+  preferences?: ProjectConfig['views'],
 ): LayoutMetadataReadView[] {
   const visible = layouts.filter(
     (layout) =>
@@ -29,12 +23,11 @@ export function visibleProjectViews(
       !preferences?.hidden?.includes(layout.slug),
   );
   const bySlug = new Map(visible.map((view) => [view.slug, view]));
-  const tasks = bySlug.get('tasks');
-  const ordered = [...new Set(preferences?.order)].flatMap((slug) => {
+  const order = preferences?.order ?? [BUILTIN_TASKS_LAYOUT.slug];
+  const ordered = order.flatMap((slug) => {
     const view = bySlug.get(slug);
     bySlug.delete(slug);
-    return view && slug !== 'tasks' ? [view] : [];
+    return view ? [view] : [];
   });
-  bySlug.delete('tasks');
-  return [...(tasks ? [tasks] : []), ...ordered, ...bySlug.values()];
+  return [...ordered, ...bySlug.values()];
 }

@@ -1,12 +1,13 @@
 import type { ProjectConfig } from '@kontourai/station-contracts/project';
 import { type ReactNode, useState } from 'react';
-import {
-  HomeStartComposer,
-  type ProjectStartDefaults,
-} from '../../components/home/HomeStartComposer';
+import { HomeStartComposer } from '../../components/home/HomeStartComposer';
 import { InlineLink } from '../../components/InlineLink';
 import { NavRow } from '../../components/NavRow';
 import { PageSection } from '../../components/PageSection';
+import {
+  describeProjectChatDefault,
+  type ProjectStartDefaults,
+} from '../../hooks/useResolvedProjectChatDefault';
 import '../../components/Segmented.css';
 import { requestTaskShaping } from '../../lib/task-shaping';
 import { useProjectSearch } from './project-room-navigation';
@@ -51,7 +52,7 @@ export function ProjectOverviewComposer({
               })
           : undefined
       }
-      renderProjectLayout={(composer, defaults) =>
+      renderProjectLayout={(composer, selection) =>
         renderLayout(
           <>
             <div>
@@ -108,7 +109,7 @@ export function ProjectOverviewComposer({
               </PageSection>
             )}
           </>,
-          defaults,
+          selection && describeProjectChatDefault(selection),
         )
       }
     />

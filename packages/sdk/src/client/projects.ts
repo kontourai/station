@@ -50,6 +50,7 @@ import type {
   WorkspacePaneAvailabilityInput,
 } from '@kontourai/station-contracts/workspace-pane-availability';
 import { envelopeError } from './api-error-message';
+import { hasCapability } from './capability';
 import {
   type ClientRequestOptions,
   getJson,
@@ -61,6 +62,15 @@ import {
   type ProjectEnvelope,
   unwrapProjectResponse as unwrapOrThrow,
 } from './project-response';
+import { fetchPublicStationCapabilities } from './publicStationCapabilities';
+
+export async function readProjectSettingsCapabilities(apiBase: string) {
+  const handshake = await fetchPublicStationCapabilities(apiBase);
+  return {
+    instructions: hasCapability(handshake, 'projectAgentInstructions'),
+    views: hasCapability(handshake, 'projectViewPreferences'),
+  };
+}
 
 /** Read-only, host-produced Pane catalog projection; no renderer state is implied. */
 export interface ProjectWorkspacePaneCatalog {

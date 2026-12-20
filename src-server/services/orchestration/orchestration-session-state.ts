@@ -111,6 +111,7 @@ import { sessionAgentStartUnavailableReason } from './session-agent-start-policy
 import {
   acceptsTurnTerminalEvent,
   activeTurnIdForEvents,
+  currentTurnObservationLoss,
   isUnattributedRuntimeError,
   nextTurnIdentityAnchor,
   projectReadTurnOutcomes,
@@ -793,7 +794,7 @@ export function buildOrchestrationSessionSummary(options: {
     ...(latestTurnCutOff(events)
       ? { lastTurnCutOff: 'max-tokens' as const }
       : {}),
-    ...turnIdentityFields(events, options.eventSequences),
+    ...turnIdentityFields(events, options.eventSequences, hasActiveTurn),
     ...(options.turnProgress ? { turnProgress: options.turnProgress } : {}),
     ...(options.engineStartWait
       ? { engineStartWait: options.engineStartWait }
@@ -1238,6 +1239,9 @@ export function projectionFactKeysForEvent(
   event: CanonicalRuntimeEvent,
 ): Array<{ key: string; first?: boolean }> {
   const facts: Array<{ key: string; first?: boolean }> = [];
+  // A trailing idle or attach report must not evict the current receipt.
+  if (event.method === 'session.state-changed' && event.turnObservationLost)
+    facts.push({ key: 'turn-observation-lost' });
   if (event.method === 'turn.started' && isClientOrigin(event.clientOrigin)) {
     // The write projector adds at most one `turn-origin:other` fact relative
     // to this fixed first fact. Together with the dedicated latest-turn slot,
@@ -1342,7 +1346,8 @@ function latestTurnTerminalEvent(
  */
 function turnIdentityFields(
   events: CanonicalRuntimeEvent[],
-  sequences?: ReadonlyMap<string, number>,
+  sequences: ReadonlyMap<string, number> | undefined,
+  hasActiveTurn: boolean,
 ): Pick<
   OrchestrationSessionSummary,
   | 'lastTurnTerminalTurnId'
@@ -1353,7 +1358,7 @@ function turnIdentityFields(
   | 'activeTurnSequence'
 > {
   const terminal = latestTurnTerminalEvent(events);
-  const anchor = hasOpenTurn(events)
+  const anchor = hasActiveTurn
     ? turnIdentityAnchorForEvents(events)
     : undefined;
   const active =
@@ -2167,6 +2172,7 @@ function deriveAgentRunStatus(options: {
   events: CanonicalRuntimeEvent[];
   answerable: boolean;
 }): AgentRunStatus {
+  if (currentTurnObservationLoss(options.events)) return 'outcome_unknown';
   let status: AgentRunStatus | null = null;
   // The run and session summaries must agree on which turn a terminal settles.
   let turnIdentityAnchor: TurnIdentityAnchor | undefined;

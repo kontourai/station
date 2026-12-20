@@ -1,3 +1,4 @@
+import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import {
   type ComponentProps,
   useCallback,
@@ -78,7 +79,7 @@ function callNeeds(
       input.unsupportedReason ?? `${input.name} cannot use this microphone.`
     );
   if (!output.isSupported)
-    return `${output.name} cannot play replies in this browser.`;
+    return `${output.name} cannot play replies ${currentDeviceNoun().location}.`;
   return undefined;
 }
 

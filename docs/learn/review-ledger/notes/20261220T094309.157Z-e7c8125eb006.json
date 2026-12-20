@@ -1,0 +1,13 @@
+{
+  "revision": "3e962dfef9f055a9affc15bdceadd977d70247b0",
+
+  "notes": [
+    {"path":"docs/design/motion.md","note":"Reviewed the Gallery source change for the four Task PR-watch scenes. The Task-specific fixture now supplies kept PR facts alongside its watch read. The screenshot bucket's cited reduced-motion navigation, Schedule, notification and mobile chat-dock scenes and their computed assertions are unchanged.","inputs":["docs/design/motion.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Reviewed the four Task PR-watch scenes against the targeted capture and fixture-fidelity guidance. The real Task and Project are still created in the isolated Station, the kept PR facts and watch read represent the same three pull requests, the two route handlers are removed during scene cleanup, and disclosure is still opened through the real button before capture. Screen names and the runner command are unchanged.","inputs":["docs/guides/testing.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Reviewed the Gallery source change against the sample workspace section. The PR-watch scene creates its own Task and Project through the fixture Station. The sample automation scenes still use the shared seed and its firstRun selection.","inputs":["docs/reference/shared.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Reviewed the Gallery source delta and the cited telemetry scenes. The task-specific PR-watch fixture routes affect only its kept PR facts and watch status reads. The desktop and phone usage-sharing, outbox and feedback screens retain their existing local endpoint fixtures and the same evidence limits.","inputs":["docs/reference/usage-telemetry.md","tests/screenshots.spec.ts"]}
+  ]
+}

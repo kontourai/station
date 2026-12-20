@@ -138,6 +138,13 @@
       "configKey": "logLevel"
     },
     {
+      "id": "project-sharing",
+      "label": "Project sharing with local accounts",
+      "scope": "station",
+      "section": "system",
+      "route": "/settings?view=system&highlight=project-sharing"
+    },
+    {
       "id": "local-accounts",
       "label": "Accounts and sign-in",
       "help": "Set up sign-in for invited people and manage their accounts.",
