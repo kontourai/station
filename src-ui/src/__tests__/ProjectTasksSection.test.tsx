@@ -481,22 +481,6 @@ describe('ProjectTasksSection', () => {
     ).toBe(false);
   });
 
-  test('the board shows room progress without offering a duplicate Start', () => {
-    tasks[0] = {
-      ...tasks[0],
-      status: 'in_progress',
-      hasDispatchedRoomRequest: true,
-    };
-    render(<ProjectTasksSection slug="project-alpha" presentation="board" />);
-    const card = within(screen.getByRole('article'));
-    expect(card.getByRole('link', { name: 'Existing task' })).toBeTruthy();
-    expect(card.getByText('In progress')).toBeTruthy();
-    expect(
-      card.queryByRole('button', { name: 'Start Existing task' }),
-    ).toBeNull();
-    expect(dispatchTask).not.toHaveBeenCalled();
-  });
-
   test('Start on a Not started card dispatches it exactly as Dispatch does', async () => {
     dispatchTask.mockResolvedValue({ task: { ...tasks[0] } });
     render(
@@ -591,6 +575,13 @@ describe('ProjectTasksSection', () => {
       status: 'todo',
       sessionId: undefined,
     });
+    tasks.push({
+      ...tasks[0],
+      id: 'task-3',
+      title: 'Room request',
+      sessionId: undefined,
+      hasDispatchedRoomRequest: true,
+    });
     sessions = [
       summary('run-1', {
         lifecycleState: 'review_pending',
@@ -612,12 +603,21 @@ describe('ProjectTasksSection', () => {
     }
     render(<Addressed />);
     expect(screen.getByRole('link', { name: 'Quiet Task' })).toBeTruthy();
+    const lane = within(screen.getByRole('region', { name: 'In progress' }));
+    const room = lane.getByRole('link', { name: 'Room request' });
+    expect(
+      within(room.closest('article')!).getByText('In progress'),
+    ).toBeTruthy();
+    expect(
+      lane.queryByRole('button', { name: 'Start Room request' }),
+    ).toBeNull();
     const needsYou = screen.getByRole('button', {
       name: 'Needs you · 1',
       description: 'Show only Tasks waiting on you',
     });
     fireEvent.click(needsYou);
     expect(screen.queryByRole('link', { name: 'Quiet Task' })).toBeNull();
+    expect(screen.queryByText('Room request')).toBeNull();
     expect(
       within(screen.getByRole('region', { name: 'In progress' })).getByText(
         'Waiting on you',
@@ -628,7 +628,16 @@ describe('ProjectTasksSection', () => {
       screen.getByRole('link', { name: 'Open Task: Existing task' }),
     ).toBeTruthy();
     expect(screen.queryByText('Quiet Task')).toBeNull();
+    expect(screen.queryByText('Room request')).toBeNull();
     expect(screen.queryByRole('button', { name: /Refresh Tasks/i })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Needs you · 1' }));
+    const open = screen.getByRole('link', { name: 'Open Task: Room request' });
+    expect(
+      within(open.closest('article')!).getByText('In progress'),
+    ).toBeTruthy();
+    fireEvent.click(open);
+    expect(navigate).toHaveBeenCalledExactlyOnceWith('/tasks/task-3');
+    expect(dispatchTask).not.toHaveBeenCalled();
   });
 
   test('a list row wears the same derived word as its board card', () => {
