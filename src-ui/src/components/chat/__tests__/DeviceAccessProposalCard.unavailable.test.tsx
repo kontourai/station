@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 
 // The card's lazy chunk cannot load (an offline reload, a stale deploy).
@@ -19,6 +19,8 @@ const SCOPE = {
 afterEach(cleanup);
 
 test('a chat that cannot decide still says where to decide the request while the card loads and when it cannot load', async () => {
+  // The boundary's caught error is expected here; keep the log quiet.
+  vi.spyOn(console, 'error').mockImplementation(() => {});
   render(
     <ConversationConnectionProvider
       value={{
@@ -34,10 +36,11 @@ test('a chat that cannot decide still says where to decide the request while the
     'Open the chat on this Station to decide the device access request.';
   // While the chunk is in flight.
   expect(screen.getByText(sentence)).toBeTruthy();
-  // After it fails: still the sentence, not an empty slot or a bare error.
-  await vi.waitFor(() =>
-    expect(screen.queryByText(/could not|couldn.t|retry/i)).toBeNull(),
-  );
-  await new Promise((resolve) => setTimeout(resolve, 50));
+  // After it fails: still the sentence, not the generic "Couldn't load" row.
+  await act(async () => {
+    await vi.dynamicImportSettled();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
   expect(screen.getByText(sentence)).toBeTruthy();
+  expect(screen.queryByText(/couldn.t load/i)).toBeNull();
 });

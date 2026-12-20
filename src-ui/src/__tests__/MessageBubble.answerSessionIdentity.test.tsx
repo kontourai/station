@@ -303,8 +303,13 @@ test('a hold on the current chat makes its existing proposal read only until rel
   const view = render(proposal(false));
   expect(await screen.findByRole('button', create)).toBeTruthy();
   view.rerender(proposal(true));
+  // Before its frame has loaded the read-only brief already leads with its
+  // kind line, as the frame will (#6035).
+  expect(screen.getByText('Task proposal · Read only')).toBeTruthy();
+  expect(screen.getByText(AUTOMATION_CHAT_HELD_REASON)).toBeTruthy();
   // The read-only brief is drawn in the proposal frame once its chunk loads.
   const brief = await screen.findByRole('region', { name: 'Task proposal' });
+  expect(brief.textContent).toContain('Task proposal · Read only');
   expect(brief.textContent).toContain('Steps have counts.');
   expect(brief.textContent).toContain(AUTOMATION_CHAT_HELD_REASON);
   expect(screen.queryByRole('button', create)).toBeNull();
