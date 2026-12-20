@@ -166,8 +166,9 @@ Codex receives your instructions with the first message in each new chat, at
 the same priority as that message. (An Agent that has Station controls also gets Station's own guidance on using them in that first message, unless its **Station instructions** switch on the Tools tab is off.) You can edit or clear them before saving. See the [Agents guide](https://github.com/kontourai/station/blob/main/docs/guides/agent-configuration.md#mcp-tool-configuration)
 for tool selection and approval details.
 
-To browse a Project folder, open **Files** in the Project, choose **Add a
-pane**, then select **Files**. If the folder is missing, choose **Select
+To browse a Project folder in Chats, open the Project’s **Files** tab and
+choose **Browse files**. To open the Files pane from the Project instead,
+choose **Add a pane**, then **Files**. If the folder is missing, choose **Select
 workspace** and set **Working Directory** in Project settings. Select a file
 to preview it. If the preview replaces the tree, choose **Up to Files** to
 return to the selected file. On a phone, **Back** leaves the docked file
@@ -813,8 +814,9 @@ review, ready to land or merged pull requests. The Task page and Tasks view show
 [Linked pull requests preview](settings.md#developer-tools) shows that chip as a
 state icon and number, and lets the Chats search and Search find a chat by its
 pull request's number, URL or title. Chats filters the loaded list. Use
-Search to include older local chats, or Search Project to limit results to one
-Project. When several pull requests are linked, the matching one appears first.
+Search to include older local chats. For results in one Project, choose
+**Search** in its view bar or tap **Search project** beside the tabs on a phone.
+When several pull requests are linked, the matching one appears first.
 
 On a personal Station, enable **Work map** in
 [Feature previews](settings.md#feature-previews). In a Project's Overview,

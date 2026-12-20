@@ -73,7 +73,8 @@
   font-size: var(--k-text-sm);
 }
 
-.global-find__results mark {
+.global-find__results mark,
+.workspace-search__results mark {
   background: color-mix(in srgb, var(--k-focus) 23%, transparent);
   color: inherit;
 }
