@@ -646,7 +646,7 @@ describe('shared inbox rows render in both hosts (station#3312)', () => {
         within(lane).queryByRole('button', { name: /^Ship release.*alpha/ }),
       ).toBeNull();
       fireEvent.click(
-        within(lane).getByRole('button', { name: 'Open task Ship release' }),
+        within(lane).getByRole('button', { name: /^Open task Ship release\b/ }),
       );
       expect(window.location.pathname).toBe('/tasks/task-1');
       expect(new URL(window.location.href).searchParams.get('dock')).toBeNull();
@@ -1142,10 +1142,16 @@ describe('shared inbox rows render in both hosts (station#3312)', () => {
       );
       fireEvent.keyDown(row(), { key: 'ContextMenu' });
       select('Pin to top');
-      expect(row().getAttribute('aria-label')).toContain('Pinned');
+      expect(
+        screen.getByRole('button', {
+          name: /^Open task Shared row title.*, Pinned$/,
+        }),
+      ).toBe(row());
       fireEvent.contextMenu(row());
       select('Unpin');
-      expect(row().getAttribute('aria-label')).not.toContain('Pinned');
+      expect(
+        screen.queryByRole('button', { name: /^Open task .*Pinned$/ }),
+      ).toBeNull();
     } finally {
       if (original) Object.defineProperty(navigator, 'clipboard', original);
       else Reflect.deleteProperty(navigator, 'clipboard');
@@ -1761,7 +1767,7 @@ it.each([0, 1, 2])(
       name: count ? /^Working/ : /^Idle/,
     });
     expect(
-      within(lane).getAllByRole('button', { name: 'Open task One outcome' }),
+      within(lane).getAllByRole('button', { name: /^Open task One outcome\b/ }),
     ).toHaveLength(1);
     // The Tasks board's word: the Task names no run of its own (#5057).
     expect(within(lane).getByText('Not started')).toBeTruthy();
