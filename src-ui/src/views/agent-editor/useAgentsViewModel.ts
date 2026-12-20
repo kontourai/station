@@ -653,6 +653,9 @@ export function useAgentsViewModel({
   }
 
   function handleDeselect() {
+    // Another client may have deleted or replaced the Agent while this
+    // client missed the event. Only the current catalog can settle the row.
+    if (missingAgent) void catalog.refetch();
     urlDeselect();
     // As in `handleSelect`: a dirty form's exit is the route guard's decision.
     if (dirty) return;
@@ -811,6 +814,7 @@ export function useAgentsViewModel({
   // "Agent not found" dead end.
   const selectedIsUnmaterializedEngine =
     !isCreating && selectedAgent?.engineDefault === true;
+  const missingAgent = notFound && !selectedIsUnmaterializedEngine;
   const materializeEngineAgent = useMaterializeEngineAgentMutation();
   async function handleEnableSelected() {
     const enable =
@@ -953,7 +957,7 @@ export function useAgentsViewModel({
       (detailReadStalled
         ? 'The request is taking longer than expected and has not returned yet.'
         : null),
-    notFound: notFound && !selectedIsUnmaterializedEngine,
+    notFound: missingAgent,
     enableError,
     enableInFlight: materializeEngineAgent.isPending,
     handleEnableSelected: () => void handleEnableSelected(),

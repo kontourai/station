@@ -91,6 +91,75 @@ test.describe('New agent — Copy an existing agent', () => {
     fixtureProvider = undefined;
   });
 
+  for (const outcome of ['deleted', 'replaced'] as const) {
+    test(`Back to agents refreshes a source ${outcome} before live updates connect`, async ({
+      page,
+      authenticatedRequest,
+    }) => {
+      // Hold only the event subscription. Both clients use real Station reads.
+      let resume!: () => void;
+      const gate = new Promise<void>((resolve) => {
+        resume = resolve;
+      });
+      let waiting = false;
+      await page.route(
+        /\/api\/orchestration\/events(?:\?|$)/,
+        async (route) => {
+          waiting = true;
+          await gate;
+          await route.continue();
+        },
+      );
+      try {
+        await page.goto('/agents');
+        const source = page.getByRole('link', {
+          name: SOURCE_NAME,
+          exact: true,
+        });
+        await expect(source).toBeVisible({ timeout: 20_000 });
+        await expect.poll(() => waiting).toBe(true);
+        const removed = await authenticatedRequest.delete(
+          `/agents/${SOURCE_SLUG}`,
+        );
+        expect(removed.ok()).toBe(true);
+        await waitForAgentRemoved(authenticatedRequest, SOURCE_SLUG);
+        await source.click();
+        const back = page.getByRole('button', { name: 'Back to agents' });
+        await expect(back).toBeVisible({ timeout: 20_000 });
+        await expect(
+          page.getByText('Agent not found', { exact: true }),
+        ).toBeVisible();
+        await expect(
+          page.getByRole('button', { name: 'Chat', exact: true }),
+        ).toHaveCount(0);
+
+        const replacement = 'Replacement writer';
+        if (outcome === 'replaced') {
+          await seedAgent(authenticatedRequest, {
+            slug: SOURCE_SLUG,
+            name: replacement,
+          });
+          await waitForSeededAgent(authenticatedRequest, SOURCE_SLUG);
+        }
+        const read = page.waitForResponse(
+          (response) => new URL(response.url()).pathname === '/api/agents',
+        );
+        await back.click();
+        expect((await read).ok()).toBe(true);
+        await expect(page).toHaveURL(/\/agents$/);
+        await expect(source).toHaveCount(0);
+        const current = page.locator(`a[href="/agents/${SOURCE_SLUG}"]`);
+        if (outcome === 'replaced') {
+          await expect(current).toHaveAccessibleName(replacement);
+        } else {
+          await expect(current).toHaveCount(0);
+        }
+      } finally {
+        resume();
+      }
+    });
+  }
+
   test('the clone is named "<original> copy", carries the authored fields, and carries no credential binding', async ({
     page,
     authenticatedRequest,

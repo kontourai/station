@@ -74,6 +74,7 @@ const MODEL_CONNECTIONS = [
 ];
 const EMPTY: never[] = [];
 const refetchAgent = vi.fn();
+const refetchCatalog = vi.fn();
 const refetchAgentTools = vi.fn();
 const useAgentToolsQuery = vi.fn();
 
@@ -99,7 +100,7 @@ vi.mock('@kontourai/station-sdk', async (original) => ({
     data: state.agents,
     catalogState: state.catalogReconciling ? 'reconciling' : undefined,
     isSuccess: true,
-    refetch: vi.fn(),
+    refetch: refetchCatalog,
   }),
   useAgentQuery: () => ({
     data: state.detail,
@@ -188,6 +189,7 @@ beforeEach(() => {
   state.toolsError = undefined;
   state.toolsFailureReason = undefined;
   state.catalogReconciling = false;
+  refetchCatalog.mockClear();
   createAgent.mockReset().mockResolvedValue({ data: { slug: 'writer' } });
   updateAgent.mockReset().mockResolvedValue({ data: {} });
   deleteAgent.mockReset().mockResolvedValue(undefined);
@@ -526,6 +528,23 @@ describe('AC7 — engineDefault is not a lock', () => {
     expect(withoutFlag).toBe(false);
   });
 
+  test.each([
+    ['Agent not found', true],
+    ['Service unavailable', false],
+  ] as const)(
+    'Back to agents after %s refreshes only a missing record',
+    (message, missing) => {
+      state.agents = [agent({ slug: 'writer' })];
+      state.selectedId = 'writer';
+      state.detailError = new Error(message);
+      const { result } = render();
+      expect(result.current.notFound).toBe(missing);
+      expect(refetchCatalog).not.toHaveBeenCalled();
+      act(() => result.current.handleDeselect());
+      expect(refetchCatalog).toHaveBeenCalledTimes(missing ? 1 : 0);
+    },
+  );
+
   test('an engine identity with no file gets a Not-set-up pane, not a dead editor', () => {
     state.agents = [
       agent({
@@ -550,6 +569,8 @@ describe('AC7 — engineDefault is not a lock', () => {
       unavailableReason: "Agent 'claude' has no authored Agent definition.",
       enable: { engineConnectionId: 'claude' },
     });
+    act(() => result.current.handleDeselect());
+    expect(refetchCatalog).not.toHaveBeenCalled();
   });
 
   test('its Enable materializes the engine and selects the resulting Agent', async () => {
