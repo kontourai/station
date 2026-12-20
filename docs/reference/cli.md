@@ -4191,6 +4191,11 @@ prints one `station.home-recovery-plan/v1` object. The plan never allows apply
 
 ### `home verify`
 
+For `home verify`, `home backup`, `home restore` and `home reset`, use
+`--json` to read the result as a single JSON object on standard output.
+Station announces the selected home on standard error before acting. Keep
+the two streams separate in scripts and check the exit code.
+
 Run an integrity check over `data/orchestration.sqlite` and
 `scheduler/scheduler.sqlite` and report each one. This command does not inspect
 the home's other authentication, membership, native replay or Knowledge stores.

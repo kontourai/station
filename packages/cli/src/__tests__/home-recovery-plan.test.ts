@@ -4,6 +4,7 @@ import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { inspectStationHomeRecovery } from '@kontourai/station-shared/station-home-recovery-preflight';
+import { ensureStationHomeSchemaSync } from '@kontourai/station-shared/station-home-schema';
 import { afterEach, expect, it, vi } from 'vitest';
 import { runCli } from '../cli.js';
 
@@ -25,6 +26,37 @@ function homeFixture() {
   fs.writeFileSync(join(root, '.station-home-schema.json'), '{"version":1}');
   return root;
 }
+it('keeps home announcements separate from each JSON receipt across a recovery drill', async () => {
+  const root = homeFixture();
+  const home = join(root, 'source');
+  const backup = join(root, 'backup');
+  const restored = join(root, 'restored');
+  ensureStationHomeSchemaSync(home);
+  const stdout = vi.spyOn(console, 'log').mockImplementation(() => {});
+  const stderr = vi.spyOn(console, 'error').mockImplementation(() => {});
+  async function receipt(action: string, target: string, ...args: string[]) {
+    stdout.mockClear();
+    stderr.mockClear();
+    await runCli(['home', action, `--home=${target}`, '--json', ...args]);
+    expect(stderr).toHaveBeenCalledWith(`Station home: ${target} (--home)`);
+    return JSON.parse(stdout.mock.calls.flat().join('\n'));
+  }
+  expect(await receipt('backup', home, `--output=${backup}`)).toMatchObject({
+    backupDir: backup,
+  });
+  expect(
+    await receipt('restore', restored, `--from=${backup}`, '--confirm'),
+  ).toMatchObject({
+    homeDir: restored,
+    recovery: { authorityTransferred: false },
+  });
+  expect(await receipt('reset', restored, '--if-incompatible')).toMatchObject({
+    archived: false,
+  });
+  expect(await receipt('verify', restored)).toMatchObject({ exitCode: 3 });
+  expect(process.exitCode).toBe(3);
+});
+
 it('runs the real observer through CLI dispatch with no keyring, writes, or process launches', async () => {
   const home = homeFixture();
   const expected = inspectStationHomeRecovery({ homeDir: home });
