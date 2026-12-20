@@ -8343,6 +8343,11 @@ reading the week that holds today and the week after. An optional
 to each returned job. The display time zone only groups and formats these
 instants. The scheduler's stored time zone continues to govern execution.
 
+For a built-in Project schedule, the read-only `projectHold` field explains
+why runs cannot start (`unavailable`, `paused-or-archived` or `preview-off`).
+During a hold the row keeps its stored `enabled` value, omits `nextRun` and
+returns no occurrences in a requested week.
+
 ### Preview Cron Schedule
 
 ```http

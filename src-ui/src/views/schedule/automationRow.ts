@@ -41,6 +41,12 @@ function shortDate(ms: number): string {
   return runInstant(ms, { date: true });
 }
 
+export const projectHoldText = {
+  unavailable: 'Project unavailable',
+  'paused-or-archived': 'Project paused or archived',
+  'preview-off': 'Project schedules preview is off',
+} satisfies Record<NonNullable<SchedulerJob['projectHold']>, string>;
+
 /** What the row says about the next run. */
 export function nextRunText(job: SchedulerJob, now: number): string {
   if (hasFinished(job, now)) {
@@ -50,6 +56,7 @@ export function nextRunText(job: SchedulerJob, now: number): string {
     if (!job.recentOutcomes) return 'No more runs';
     return `Ran ${shortDate(Date.parse(job.lastRun ?? ''))}`;
   }
+  if (job.projectHold) return projectHoldText[job.projectHold];
   if (!job.enabled) return "Won't run while paused";
   const next = Date.parse(job.nextRun ?? '');
   if (Number.isFinite(next)) return `Next: ${runLabel(next, now)}`;
@@ -60,6 +67,7 @@ export function nextRunText(job: SchedulerJob, now: number): string {
 
 export type AutomationStatus =
   | 'Active'
+  | 'Held'
   | 'Paused'
   | 'Running'
   | 'Done'
@@ -72,13 +80,14 @@ export function automationStatus(
 ): AutomationStatus {
   if (running) return 'Running';
   if (hasFinished(job, now)) return wasMissed(job) ? 'Missed' : 'Done';
+  if (job.enabled && job.projectHold) return 'Held';
   return job.enabled ? 'Active' : 'Paused';
 }
 
 /** Where a row sorts: active first, then paused, then done or missed. */
 export function statusRank(job: SchedulerJob, now: number): number {
   if (hasFinished(job, now)) return 2;
-  return job.enabled ? 0 : 1;
+  return job.enabled && !job.projectHold ? 0 : 1;
 }
 
 /**

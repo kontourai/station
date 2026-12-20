@@ -230,7 +230,12 @@ export class SchedulerService {
         (job.cron ? { kind: 'cron' as const, expr: job.cron } : undefined);
       const times: string[] = [];
       let truncated = false;
-      if (!job.enabled || !schedule || validateSchedule(schedule))
+      if (
+        !job.enabled ||
+        job.projectHold ||
+        !schedule ||
+        validateSchedule(schedule)
+      )
         return { ...job, weekOccurrences: { times, truncated } };
       for (let day = 0; day < 7; day += 1) {
         const start = boundaries[day]!;

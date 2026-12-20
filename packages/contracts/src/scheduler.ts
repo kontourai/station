@@ -378,6 +378,8 @@ export interface SchedulerJob {
    * `target` and `monitor`. Set at create; it cannot move to another Project.
    */
   projectId?: string;
+  /** Read-only on list results. A Project hold prevents runs without changing `enabled`. */
+  projectHold?: 'unavailable' | 'paused-or-archived' | 'preview-off';
   /**
    * Server-recorded creator every run acts as (#2377 slice D: untargeted
    * jobs too; #5126: a Project job's Task too). Who may change or run a job

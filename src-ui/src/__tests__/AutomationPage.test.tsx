@@ -250,6 +250,24 @@ beforeEach(() => {
 describe('what the page says about the automation', () => {
   afterEach(() => vi.unstubAllEnvs());
 
+  test('a held Project keeps its rule without a forecast or an enabled Run now', () => {
+    state.jobs = [
+      job({
+        target: undefined,
+        projectId: 'retired',
+        projectHold: 'unavailable',
+      }),
+    ];
+    render(<AutomationPage name="digest" />);
+    expect(screen.getByText(/^Weekdays at/)).toBeTruthy();
+    expect(screen.getByText('Project unavailable')).toBeTruthy();
+    expect(screen.queryByText(/^Next:/)).toBeNull();
+    expect(
+      (screen.getByRole('button', { name: 'Run now' }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(true);
+  });
+
   test('says when, the next three runs, the prompt verbatim and who runs it', () => {
     vi.stubEnv('TZ', 'UTC');
     render(<AutomationPage name="digest" />);
@@ -2196,6 +2214,7 @@ describe('the header actions', () => {
 describe('the page’s status pill', () => {
   test.each([
     ['Active', 'Active'],
+    ['Held', 'Held'],
     ['Paused', 'Paused'],
     ['Running', 'Running'],
     ['Done', 'Done'],

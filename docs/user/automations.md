@@ -77,9 +77,14 @@ would start another run.
 ## An automation's page
 
 Each automation has a page at `/automations/<name>`. Its name carries the
-status (**Active**, **Paused**, **Running**, **Done** or **Missed**), and
+status (**Active**, **Held**, **Paused**, **Running**, **Done** or **Missed**), and
 **Run now** and **Pause** or **Resume** sit beside it, with **Edit**,
 **Duplicate** and **Delete** behind **⋯**.
+
+**Held** means an enabled Project schedule cannot start because its Project is
+unavailable, paused or archived, or because the Project schedules preview is
+off. The schedule keeps its rule, but **Run now** is disabled and there is
+no forecast while the hold lasts. You can still pause or delete it.
 
 - **When** says the schedule in its own zone ("Weekdays at 8:00 AM, Denver
   time") and lists the next five runs. A paused automation says it has no runs

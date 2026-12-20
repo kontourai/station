@@ -16,7 +16,7 @@ import { agentRunsOn } from '../../lib/agentRunsOn';
 import { describeProviderDefaultFailure } from '../../utils/providerDefaultFailure';
 import { runInstant } from '../../utils/runTime';
 import type { EngineCondition } from './automationEngine';
-import { automationAgentSlug } from './automationRow';
+import { automationAgentSlug, projectHoldText } from './automationRow';
 import { automationLimits, pausedReasonLine } from './automationRuns';
 import { ScheduleReadBack } from './ScheduleReadBack';
 
@@ -85,6 +85,7 @@ export function AutomationWhen({
     <PageSection title="When" className="automation-page__card">
       <ScheduleReadBack
         schedule={scheduleForJob(job)}
+        holdReason={job.projectHold && projectHoldText[job.projectHold]}
         paused={paused}
         finished={finished}
         nextRun={job.nextRun}

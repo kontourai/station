@@ -1386,6 +1386,31 @@ describe('Automations list (first-release automations-inbox-01 and -02)', () => 
     expect(screen.queryByRole('button', { name: /^(on|off)$/i })).toBeNull();
   });
 
+  test('a missing Project holds the row, and Delete still names the original job', () => {
+    schedulerHooks.jobs.data = [
+      job({
+        projectId: 'retired',
+        projectHold: 'unavailable',
+        unattendedPrincipal: { kind: 'scheduled-job', jobId: 'residual-id' },
+      }),
+    ];
+    render(<ScheduleView />);
+    const row = within(screen.getByTestId('job-row-digest'));
+    expect(row.getByText('Held')).toBeTruthy();
+    expect(row.getByText('Project unavailable')).toBeTruthy();
+    fireEvent.click(row.getByRole('button', { name: 'Actions for digest' }));
+    expect(
+      (screen.getByRole('menuitem', { name: 'Run now' }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(true);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    expect(deleteMutation.mutate).toHaveBeenCalledWith(
+      { target: 'digest', jobId: 'residual-id' },
+      expect.any(Object),
+    );
+  });
+
   test('a one-time automation that has run reads Done, offers no Pause or Resume, and sorts last', () => {
     const at = Date.now() - 3_600_000;
     schedulerHooks.jobs.data = [

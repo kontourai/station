@@ -345,7 +345,11 @@ function AutomationRow({
             {
               key: 'run',
               label: 'Run now',
-              disabled: running || runNow.pending || pending === 'delete',
+              disabled:
+                !!job.projectHold ||
+                running ||
+                runNow.pending ||
+                pending === 'delete',
               onSelect: runNow.start,
             },
             // A finished one-time automation has nothing to pause or
@@ -363,13 +367,15 @@ function AutomationRow({
                     : {
                         key: 'resume',
                         label: 'Resume',
-                        disabled: Boolean(pending),
+                        disabled:
+                          Boolean(pending) || job.projectHold === 'unavailable',
                         onSelect: () => actions.onResume(job),
                       },
                 ]),
             {
               key: 'edit',
               label: 'Edit',
+              disabled: job.projectHold === 'unavailable',
               haspopup: 'dialog' as const,
               onSelect: () => actions.onEdit(job),
             },

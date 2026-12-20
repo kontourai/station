@@ -132,6 +132,12 @@ describe('a Project job', () => {
     });
 
     // The scheduler's own claim: the held job is left unclaimed and unrun.
+    const [waiting] = await scheduler.listJobs();
+    expect(waiting).toMatchObject({
+      enabled: true,
+      projectHold: 'paused-or-archived',
+    });
+    expect(waiting?.nextRun).toBeUndefined();
     scheduler.start();
     const claimedWhileHeld = ledger.claimDue(Date.now(), (job) =>
       Boolean(job.projectId && held.has(job.projectId)),
@@ -146,6 +152,7 @@ describe('a Project job', () => {
     expect(invocations).toHaveLength(0);
 
     held.delete(PROJECT);
+    expect((await scheduler.listJobs())[0]?.projectHold).toBeUndefined();
     await scheduler.runJob('due-now');
     expect(invocations).toHaveLength(1);
   });
@@ -163,6 +170,7 @@ describe('a Project job', () => {
       projectId: PROJECT,
     });
     preview.on = false;
+    expect((await scheduler.listJobs())[0]?.projectHold).toBe('preview-off');
     scheduler.start();
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(ledger.logs('due-now')).toEqual({ kind: 'available', value: [] });

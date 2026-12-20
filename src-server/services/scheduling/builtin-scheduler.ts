@@ -332,6 +332,17 @@ export interface ScheduledProjectHold {
   projectRunsEnabled?(): boolean;
 }
 
+/** Project schedules use the same decision for claiming work and displaying it. */
+function projectScheduleHolds(hold: ScheduledProjectHold) {
+  const ids = hold.heldProjectIds();
+  const enabled = hold.projectRunsEnabled?.() ?? true;
+  return (id: string): SchedulerJob['projectHold'] => {
+    if (!hold.projectExists(id)) return 'unavailable';
+    if (!enabled) return 'preview-off';
+    return ids.has(id) ? 'paused-or-archived' : undefined;
+  };
+}
+
 export interface BuiltinSchedulerOptions {
   logger?: Logger;
   ledger?: SchedulerLedger;
@@ -1155,13 +1166,11 @@ export class BuiltinScheduler implements ISchedulerProvider {
     const hold = this.options.projectHold;
     const refused = this.options.jobRefusal;
     if (!hold) return refused && ((job) => refused(job) !== undefined);
-    let ids: ReadonlySet<string>;
+    let projectHold: ReturnType<typeof projectScheduleHolds>;
     let slugs: ReadonlySet<string>;
-    let runsEnabled: boolean;
     try {
-      ids = hold.heldProjectIds();
+      projectHold = projectScheduleHolds(hold);
       slugs = hold.heldProjectSlugs();
-      runsEnabled = hold.projectRunsEnabled?.() ?? true;
     } catch {
       // Unknown Project state holds Project work rather than running it.
       return (job) =>
@@ -1171,12 +1180,7 @@ export class BuiltinScheduler implements ISchedulerProvider {
     }
     return (job) => {
       if (refused?.(job) !== undefined) return true;
-      if (job.projectId)
-        return (
-          !runsEnabled ||
-          ids.has(job.projectId) ||
-          !hold.projectExists(job.projectId)
-        );
+      if (job.projectId) return projectHold(job.projectId) !== undefined;
       return (
         job.target?.kind === 'dedicated' &&
         job.target.workspace?.kind === 'project' &&
@@ -2072,7 +2076,14 @@ export class BuiltinScheduler implements ISchedulerProvider {
   }
 
   async listJobs(): Promise<SchedulerJob[]> {
+    const hold = this.options.projectHold;
+    let projectHolds: ReturnType<typeof projectScheduleHolds> | undefined;
     return this.requireRead(this.ledger.listViews()).map((job) => {
+      if (job.projectId && hold) {
+        projectHolds ??= projectScheduleHolds(hold);
+        const projectHold = projectHolds(job.projectId);
+        if (projectHold) return { ...job, projectHold, nextRun: undefined };
+      }
       if (!job.monitor || !job.unattendedPrincipal) return job;
       const accounting = this.ledger.readMonitorAccounting({
         monitorId: job.unattendedPrincipal.jobId,
