@@ -202,7 +202,9 @@
 
     "src-ui/src/components/usage-stats/UsageViews.tsx",
 
-    "src-ui/src/components/usage-stats/OutsideEngineUsage.tsx"
+    "src-ui/src/components/usage-stats/OutsideEngineUsage.tsx",
+
+    "packages/contracts/src/runtime-events.ts"
   ],
 
   "checks": [

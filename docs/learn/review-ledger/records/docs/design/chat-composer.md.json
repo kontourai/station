@@ -456,7 +456,17 @@
 
     "src-ui/src/components/chat-start/StartStationMenu.css",
 
-    "src-ui/src/components/chat-start/StartFileThumbnail.tsx"
+    "src-ui/src/components/chat-start/StartFileThumbnail.tsx",
+
+    "packages/shared/src/runtime-event-projection.ts",
+
+    "src-ui/src/components/chat/transcriptTurnLandmarks.ts",
+
+    "src-ui/src/hooks/orchestration/useActiveChatTranscript.ts",
+
+    "src-ui/src/hooks/orchestration/sessionHandlers.ts",
+
+    "tests/native-conversation-restart.spec.ts"
   ],
 
   "checks": [
