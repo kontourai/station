@@ -8,7 +8,7 @@ import { scrollBrowserFixture } from './scroll-browser-fixture';
 declare global {
   interface Window {
     toastFixture: {
-      mount: (preview?: boolean) => void;
+      mount: (preview?: boolean, withActions?: boolean) => void;
       raise: (message: string, tone: string) => void;
       raiseAction: () => void;
       clearToasts: () => void;
@@ -22,15 +22,23 @@ const fixture = `
   import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
   import {NavigationProvider} from './src-ui/src/contexts/NavigationContext';
   import {ToastProvider, toastStore} from './src-ui/src/contexts/ToastContext';
+  import {PageFrame, PageFrameActions} from './src-ui/src/components/page-frame/PageFrame';
   import {NotificationContainer} from './src-ui/src/components/notifications/NotificationContainer';
   let root;
   const api=window.toastFixture={};
-  api.mount = (enabled) => {
+  api.mount = (enabled, withActions) => {
     const preview=enabled?{mode:'all',projects:[],perProject:{}}:undefined;
     root?.unmount();
     document.body.dataset.theme = document.documentElement.dataset.theme;
     root = createRoot(document.getElementById('root'));
     root.render(<QueryClientProvider client={new QueryClient()}><NavigationProvider><ToastProvider>
+      {withActions && <main style={{paddingTop:'48px'}}>
+        <PageFrame spec={{title:'Release check'}} routeIdentity="automation">
+          <PageFrameActions>
+            <button className="button button--small" onClick={()=>document.body.dataset.paused='yes'}>Pause</button>
+          </PageFrameActions>
+        </PageFrame>
+      </main>}
       <NotificationContainer preview={preview}/>
     </ToastProvider></NavigationProvider></QueryClientProvider>);
   };
@@ -71,6 +79,43 @@ async function touchDrag(
       }),
   };
 }
+
+test('a live toast leaves the page action clickable and accepts keyboard dismissal', async () => {
+  const { page, browser, errors } = await scrollBrowserFixture(fixture, []);
+  try {
+    await page.addStyleTag({
+      content: resolveCssImports(resolve('src-ui/src/index.css')),
+    });
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.evaluate(() => {
+      window.toastFixture.mount(false, true);
+      window.toastFixture.raise('Release check started', 'success');
+    });
+    const toast = page.getByTestId('toast-card');
+    const pause = page.getByRole('button', { name: 'Pause' });
+    await toast.waitFor();
+    await pause.waitFor();
+    for (const width of [1280, 390]) {
+      await page.setViewportSize({ width, height: 800 });
+      const actionBox = await pause.boundingBox();
+      const toastBox = await toast.boundingBox();
+      if (!toastBox || !actionBox)
+        throw new Error('Missing toast or page action');
+      expect(toastBox.y).toBeGreaterThanOrEqual(actionBox.y + actionBox.height);
+      expect(toastBox.y + toastBox.height).toBeLessThanOrEqual(800);
+    }
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await pause.click({ timeout: 3000 });
+    expect(await page.locator('body').getAttribute('data-paused')).toBe('yes');
+    await toast
+      .getByRole('button', { name: 'Dismiss notification' })
+      .press('Enter');
+    await toast.waitFor({ state: 'detached', timeout: 3000 });
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+}, 60_000);
 
 test('a touch swipe dismisses a toast, a short drag springs back, and the stack renders at phone and desktop widths', async () => {
   const { page, browser, errors } = await scrollBrowserFixture(fixture, [], {

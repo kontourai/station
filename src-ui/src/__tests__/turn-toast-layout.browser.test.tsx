@@ -15,7 +15,7 @@ function Raise() {
   useEffect(() => {
     const id = toastStore.showTurnActivity({
       sessionId: 'chat-background',
-      message: 'Codex finished',
+      message: 'Connection qualification (Station) finished',
       conversationTitle: 'Queued message',
       detail: 'Renamed loginUser to signIn across the module and its tests.',
       failed: false,
@@ -52,11 +52,16 @@ test('an agent-turn toast is a compact snackbar on a phone and a full card on de
           (button) => button.textContent === 'Open',
         );
         const dismiss = element.querySelector('.toast-card__dismiss');
+        const message = element.querySelector('.toast-card__message');
+        if (!message) throw new Error('Missing turn outcome');
         return {
           width: box.width,
           height: box.height,
           eyebrow: visible('.toast-card__eyebrow'),
           message: visible('.toast-card__message'),
+          outcomeFits:
+            message.scrollWidth <= message.clientWidth &&
+            message.scrollHeight <= message.clientHeight,
           title: visible('.toast-card__conversation'),
           openHeight: open?.getBoundingClientRect().height ?? 0,
           dismissWidth: dismiss?.getBoundingClientRect().width ?? 0,
@@ -69,6 +74,9 @@ test('an agent-turn toast is a compact snackbar on a phone and a full card on de
         (value) => document.documentElement.setAttribute('data-theme', value),
         theme,
       );
+      const narrow = await measure(390);
+      expect(narrow.outcomeFits, theme).toBe(true);
+      expect(narrow.height, theme).toBeLessThanOrEqual(72);
       const phone = await measure(412);
       expect(phone.height, theme).toBeLessThanOrEqual(72);
       expect(phone.message && phone.title, theme).toBe(true);

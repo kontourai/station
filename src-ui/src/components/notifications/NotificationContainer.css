@@ -6,7 +6,11 @@
   z-index: var(--layer-notification);
   --notification-top: calc(
     max(
-      calc(var(--app-toolbar-height, 46px) + var(--safe-top, 0px)),
+      calc(
+        var(--app-toolbar-height, 46px) +
+        var(--safe-top, 0px) +
+        var(--notification-header-height, 0px)
+      ),
       var(--notification-project-bar-edge, 0px)
     ) +
     8px
@@ -19,6 +23,29 @@
   flex-direction: column;
   gap: 8px;
   pointer-events: none;
+}
+
+/* Keep page actions reachable while a toast is paused on hover. Measure
+   the header's size so a scrolling page never pulls the fixed stack away.
+   Older webviews reserve one row below the frame's top padding. */
+.page-frame:not([inert]) > .page-frame__header:has(.page__actions:not(:empty)) {
+  anchor-name: --notification-page-header;
+}
+
+@supports (top: anchor-size(--notification-page-header height, 0px)) {
+  .notification-container {
+    --notification-header-height: min(
+      40dvh,
+      anchor-size(--notification-page-header height, 0px)
+    );
+  }
+}
+
+@supports not (top: anchor-size(--notification-page-header height, 0px)) {
+  :root:has(.page-frame:not([inert]) .page__actions:not(:empty))
+    .notification-container {
+    --notification-header-height: calc(2rem + var(--st-control-h));
+  }
 }
 
 .notification-approval-queue {
@@ -629,7 +656,15 @@
     display: none;
   }
 
-  .toast-card--turn:not(.toast-card--provider-refusal) .toast-card__message,
+  /* The outcome follows the Agent and engine. A nowrap flex row clips
+     mid-letter, so give the outcome another line before truncating. */
+  .toast-card--turn:not(.toast-card--provider-refusal) .toast-card__message {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+  }
+
   .toast-card--turn .toast-card__conversation span {
     overflow: hidden;
     text-overflow: ellipsis;
