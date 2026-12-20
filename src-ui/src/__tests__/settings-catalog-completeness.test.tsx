@@ -1687,6 +1687,7 @@ describe('settings catalog completeness', () => {
       isMobile: false,
       isDesktop,
       isOperator: true,
+      projectSharingSettingEnabled: true,
     });
     expectExactCatalog(rendered, expected);
   });
@@ -2017,6 +2018,7 @@ describe('settings catalog completeness', () => {
       isMobile: true,
       isDesktop,
       isOperator: true,
+      projectSharingSettingEnabled: true,
     });
     expectExactCatalog(rendered, expected);
     expect(rendered).toContain('haptic-feedback');
