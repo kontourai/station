@@ -697,6 +697,12 @@ the revision, then sends `If-Match` and an `Idempotency-Key`. Settings settles
 the writes separately and reports failures; this is not one atomic transaction
 across Station and Project documents.
 
+The Project update returns the saved record. Settings uses its overrides while
+the Project read still holds the snapshot that was edited. If the refresh fails
+or stalls, the saved value stays visible. The next successful read takes over.
+An edit made during Save stays in the draft. Discard returns to the confirmed
+value.
+
 Registry URL, default skill registries, the device helper address, layout sources,
 and workspace checkpoints are read when their runtime owners are constructed.
 Save persists their choices; their rows state that changes apply after the next
