@@ -23,7 +23,7 @@ export function TaskPullRequestChip({
   return (
     <button
       type="button"
-      className="task-pr-chip"
+      className="task-pr-open"
       tabIndex={tabIndex}
       aria-describedby={describedBy}
       onClick={() => onOpen(fact)}
