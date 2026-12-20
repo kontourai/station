@@ -18,6 +18,11 @@ test.describe('Flow gate verdicts in session UI', () => {
       {
         sessionId: 'session-1',
         conversationId: 'conv-1',
+        // A different child or connection retires the prior Flow binding
+        // when the conversation opens, even if its event has just arrived.
+        currentSessionId: 'session-1',
+        agentConnectionId: 'codex',
+        executionMode: 'external',
         agentSlug: 'dev-agent',
         model: 'claude-sonnet',
         provider: 'codex',
@@ -65,9 +70,17 @@ test.describe('Flow gate verdicts in session UI', () => {
     page: Page,
     binding: 'current' | 'unknown' = 'current',
   ) {
+    const opened = page.waitForResponse('**/api/conversations/conv-1/open');
     await page.goto('/?dock=open&maximize=true&chat=conv-1');
     await openChatRegion(page);
     await waitForMockOrchestrationSse(page);
+    expect(await (await opened).json()).toMatchObject({
+      success: true,
+      data: {
+        currentSessionId: 'session-1',
+        execution: { engineConnectionId: 'codex' },
+      },
+    });
 
     await emitMockOrchestrationEvent(page, 'orchestration:event', {
       event: {
