@@ -41,15 +41,20 @@ function ensureOrchestrationEventStream(
 
 const connectionStatus: {
   status: 'connected' | 'connecting' | 'error';
-  bootId: string;
+  id: string;
+  bootId: string | undefined;
 } = {
   status: 'connecting',
+  id: 'host',
   bootId: 'boot-a',
 };
 
 vi.mock('@kontourai/station-connect', () => ({
   useConnections: () => ({
-    activeConnection: { id: 'host', lastBootId: connectionStatus.bootId },
+    activeConnection: {
+      id: connectionStatus.id,
+      lastBootId: connectionStatus.bootId,
+    },
   }),
   useConnectionStatus: () => ({
     status: connectionStatus.status,
@@ -77,6 +82,7 @@ function wrapper(queryClient: QueryClient) {
 
 beforeEach(() => {
   connectionStatus.status = 'connecting';
+  connectionStatus.id = 'host';
   connectionStatus.bootId = 'boot-a';
 });
 
@@ -116,8 +122,31 @@ describe('useQueryCacheReconnectSync', () => {
       await waitFor(() =>
         expect(result.current).toEqual(['after', 'after', 'after']),
       );
+      expect(read).toHaveBeenCalledTimes(keys.length);
     },
   );
+
+  it('keeps successful job reads on mount, initial boot discovery and a Station switch', () => {
+    connectionStatus.status = 'connected';
+    connectionStatus.bootId = undefined;
+    const client = new QueryClient();
+    const key = ['scheduler', 'jobs'];
+    client.setQueryData(key, ['current']);
+    const { rerender } = renderHook(() => useQueryCacheReconnectSync(), {
+      wrapper: wrapper(client),
+    });
+    expect(client.getQueryState(key)?.isInvalidated).toBe(false);
+    connectionStatus.bootId = 'boot-a';
+    rerender();
+    expect(client.getQueryState(key)?.isInvalidated).toBe(false);
+    connectionStatus.id = 'other';
+    connectionStatus.bootId = 'boot-b';
+    rerender();
+    expect(client.getQueryState(key)?.isInvalidated).toBe(false);
+    connectionStatus.bootId = 'boot-c';
+    rerender();
+    expect(client.getQueryState(key)?.isInvalidated).toBe(true);
+  });
 
   it('invalidates the automation capability on reconnect and a changed boot', () => {
     const queryClient = new QueryClient();
