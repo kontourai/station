@@ -507,9 +507,13 @@ export function ChatDockHeader({
                 : undefined
               : workingLabel
           }
-          // The Background tasks sheet anchors to the control that opened it,
-          // and since #1536 F that control is this menu's trigger.
-          triggerRef={workspaceControls?.backgroundTasksTriggerRef}
+          // Only return focus to More when it offers Background tasks.
+          // With the inline card, the sheet captures its Activity button.
+          triggerRef={
+            backgroundTasksBadgeHidden
+              ? undefined
+              : workspaceControls?.backgroundTasksTriggerRef
+          }
           // Folding Background tasks into the menu took its running-count badge
           // off the bar with it, and a count that only exists inside a closed
           // menu is not a signal. It rides the trigger instead.
