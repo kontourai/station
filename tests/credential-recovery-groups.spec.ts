@@ -2,9 +2,10 @@ import {
   AUTHORITY_OBSERVATION_SCHEMA_VERSION,
   type AuthorityObservation,
 } from '@kontourai/station-contracts/authority-observation';
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { E2E_STATION_COMPATIBILITY } from './helpers/current-station-contract';
-import { mockShellRecoveryStatus } from './helpers/station-shell-fixtures';
+import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
+import { fulfillStationShellRead } from './helpers/station-shell-fixtures';
 
 const ENVIRONMENT_ID = '11111111-1111-4111-8111-111111111111';
 const CANARY_SECRET = 'credential-canary-never-render';
@@ -229,17 +230,8 @@ async function seedCredentialRecoveryRoutes(
       await route.fulfill(json({ success: true, data: [runtime] }));
       return;
     }
-    // Every credential entry row mounts its own `CredentialProfileEnrolment`
-    // (`views/AgentConnectionView.tsx:1278-1285`), inside the Advanced
-    // `<details>` whose children React renders even while collapsed. The SDK
-    // hands the route's payload straight through
-    // (`packages/sdk/src/query-domains/workspaceConnections.ts:878-892`,
-    // `result.data ?? {}` cast, no validation), so the catch-all's `[]` became
-    // `{}`, passed the `error || !data` guard, and `data.command.command`
-    // (`views/CredentialProfileEnrolment.tsx:73`) threw — taking the whole
-    // route into its error boundary, which is why the Advanced disclosure could
-    // not be found. Shape from `src-server/routes/connections/app-home.ts`;
-    // `profileDir` is stripped client-side and is deliberately not modelled.
+    // Each credential row reads its enrolment command even while Advanced
+    // is closed. The SDK strips the host-only profile directory.
     const enrolmentStatus = path.match(
       /^\/api\/connections\/agent\/[^/]+\/enrolment\/[^/]+$/,
     );
@@ -261,13 +253,8 @@ async function seedCredentialRecoveryRoutes(
       );
       return;
     }
-    // The engine page's account card and Activity read three more things before
-    // anything under Advanced is reachable. The catch-all's `[]` failed each of
-    // them: the SDK parses the authority read closed, so the page said it could
-    // not check access and never mounted the account controls, and a rollup
-    // with no `rows` threw inside the Activity card. The caller here is the
-    // Station operator, whose bearer is verified (`kind: 'operator'` carries no
-    // other field), so account and activity management are both open.
+    // This journey needs the operator grant for account management. Handle it
+    // before the shared shell's default paired-device observation.
     if (path === '/api/auth/authority' && method === 'GET') {
       await route.fulfill(
         json({
@@ -340,13 +327,9 @@ async function seedCredentialRecoveryRoutes(
       );
       return;
     }
-    if (path === '/api/agents' || path === '/api/projects') {
-      await route.fulfill(json({ success: true, data: [] }));
-      return;
-    }
-    await route.fulfill(json({ success: true, data: [] }));
+    if (await fulfillStationShellRead(route)) return;
+    return rejectUnexpectedFixtureRequest(route);
   });
-  await mockShellRecoveryStatus(page);
   return { recovery };
 }
 
