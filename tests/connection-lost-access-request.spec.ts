@@ -1,3 +1,4 @@
+import { copyFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { BrowserContext, Page } from '@playwright/test';
 import {
@@ -279,9 +280,13 @@ test.describe('a paired connection that lost access (station#3850)', () => {
           const name = `lost-access-${viewport.width}-${theme}.png`;
           const directory = process.env.STATION_UI_REVIEW_SCREENSHOT_DIR;
           await page.screenshot({
-            path: directory ? join(directory, name) : testInfo.outputPath(name),
+            path: testInfo.outputPath(name),
             animations: 'disabled',
           });
+          if (directory) {
+            mkdirSync(directory, { recursive: true });
+            copyFileSync(testInfo.outputPath(name), join(directory, name));
+          }
           expect((await paintLuminance(notice)) > 0.5).toBe(theme === 'light');
           expect(await contrastRatio(notice)).toBeGreaterThanOrEqual(4.5);
           expect(await contrastRatio(reviewStation)).toBeGreaterThanOrEqual(
