@@ -39,7 +39,7 @@
  *    every live-connection tuple change, in-flight reads are cancelled
  *    FIRST (every recovery query threads its AbortSignal) and then every
  *    entry is RESET to its initial state BEFORE PAINT (`useLayoutEffect`),
- *    with mounted reads re-fetching live under the new connection. The
+ *    with mounted reads re-fetching unless a browser needs access. The
  *    reset destroys no shelf — there is no persister — and covers the
  *    origin-keyed reads (system status, disclosure) whose keys a
  *    same-origin rotation shares.
@@ -71,6 +71,7 @@ import {
   stationQueryDefaults,
 } from '../lib/queryDefaults';
 import { useHostRequestAuthorityScope } from './ApiBaseContext';
+import { useBrowserAccessRequired } from './BrowserSessionContext';
 
 /**
  * The live recovery scope: the explicit origin recovery reads dispatch
@@ -157,6 +158,7 @@ export function RecoveryQueryBoundary({
   const { apiBase, activeConnection, credentialAuthorityGeneration } =
     useConnections();
   const requestScope = useHostRequestAuthorityScope();
+  const accessRequired = useBrowserAccessRequired();
   const [client] = useState(() => createRecoveryClient());
 
   const connectionId = activeConnection?.id ?? null;
@@ -215,14 +217,21 @@ export function RecoveryQueryBoundary({
     // re-reads live under the new connection. This client has NO persister
     // and restores NOTHING, so the reset destroys no shelf.
     void client.cancelQueries();
-    void client.resetQueries();
+    if (accessRequired) {
+      // resetQueries also refetches active observers. Their new disabled
+      // options take effect after this layout effect, so reset in place
+      // without dispatching a last batch under the rejected credential.
+      for (const query of client.getQueryCache().getAll()) query.reset();
+    } else {
+      void client.resetQueries();
+    }
     // NOTE: protected toasts/actions are NOT re-scoped here. The toast
     // store is a module singleton with no unmount clearing at baseline;
     // a connection-only ambient dismissal here would miss same-origin
     // authority changes and mis-stamp late callbacks from the retired
     // authority as current. Full toast/notification/action isolation is a
     // separate #481/106 follow-up; this boundary keeps the prior behavior.
-  }, [client, switchTuple]);
+  }, [client, switchTuple, accessRequired]);
 
   return (
     <QueryClientProvider client={client}>

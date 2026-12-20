@@ -25,6 +25,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { useBrowserAccessRequired } from '../contexts/BrowserSessionContext';
 import {
   BANNER_IDS,
   BANNER_PRIORITY,
@@ -125,8 +126,15 @@ const loadBundledServiceBanner = () =>
   }));
 
 export function OnboardingGate({ children }: { children: ReactNode }) {
-  const { data: systemStatus, refetch } = useSystemStatus();
   const { apiBase, activeConnection, connections } = useConnections();
+  const credentialRequired = activeConnection?.credentialState === 'required';
+  // The recovery client resets when credentials change. Don't spend the
+  // rejected browser's remaining attempts on automatic protected reads.
+  const readStatus = !useBrowserAccessRequired();
+  const { data: systemStatus, refetch } = useSystemStatus(
+    undefined,
+    readStatus,
+  );
   const activeHealth = useConnectionStatus({
     checkHealth: checkServerHealth,
     probeEndpoint: probeServerConnection,
@@ -187,7 +195,7 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
   };
   // #4519: the connected Station's policy allows no remote clients, so its
   // pairing panel explains that instead of offering a code.
-  const remoteClientsLimit = useManagedRemoteClientsLimit();
+  const remoteClientsLimit = useManagedRemoteClientsLimit(readStatus);
   const connectionLabel = useConnectionLabel();
   const [connectionModalMode, setConnectionModalMode] =
     useState<ConnectionModalMode>('list');
@@ -238,7 +246,6 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
     message: string;
     reason?: 'match_mismatch';
   } | null>(null);
-  const credentialRequired = activeConnection?.credentialState === 'required';
   const connectionEvidence = `${activeConnection?.id ?? ''}:${activeConnection?.lastSuccessAt ?? ''}:${activeConnection?.credentialState ?? ''}`;
   const previousConnectionEvidence = useRef(connectionEvidence);
   // DISCLOSED TRADEOFF: while a decline stands for ANY Station, the active
@@ -439,10 +446,10 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (previousConnectionEvidence.current === connectionEvidence) return;
     previousConnectionEvidence.current = connectionEvidence;
-    if (activeConnection) {
+    if (activeConnection && readStatus) {
       void refetch();
     }
-  }, [activeConnection, connectionEvidence, refetch]);
+  }, [activeConnection, connectionEvidence, readStatus, refetch]);
 
   // archive#1876: a browser or Android pairing request has no native
   // transport state, so every health probe looks like a dead host until a

@@ -172,6 +172,7 @@ import {
   type ClientBootstrapReadiness,
 } from './AuthorityPersistenceContext';
 import { activeChatsStore } from './active-chats-store';
+import { useBrowserAccessRequired } from './BrowserSessionContext';
 
 export interface AuthorityObservationRequest {
   apiBase: string;
@@ -295,6 +296,7 @@ export function AuthorityQueryProvider({
 
   const connectionId = activeConnection?.id ?? null;
   const credentialState = activeConnection?.credentialState ?? null;
+  const skipBoot = useBrowserAccessRequired();
   const authorityGeneration = connectionId
     ? credentialAuthorityGeneration(connectionId)
     : 0;
@@ -515,6 +517,8 @@ export function AuthorityQueryProvider({
     let cancelled = false;
     const startedAt = Date.now();
     const promise = (async () => {
+      // Only the authority read should recheck a refused browser session.
+      if (skipBoot) return null;
       try {
         const [boot, resolution] = await Promise.all([
           import('../../../packages/sdk/src/boot'),
@@ -544,7 +548,7 @@ export function AuthorityQueryProvider({
       cancelled = true;
       if (bootReadRef.current?.scope === scope) bootReadRef.current = null;
     };
-  }, [boundScope, profile.isTauri, localUiApiBase]);
+  }, [boundScope, profile.isTauri, localUiApiBase, skipBoot]);
 
   // Boot-payload seed (moved from `main.tsx`): the payload is fetched at the
   // EXACT captured origin — never a module-global resolved after a switch —

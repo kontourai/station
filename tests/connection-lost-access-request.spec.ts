@@ -224,10 +224,17 @@ test.describe('a paired connection that lost access (station#3850)', () => {
           'a connection whose credential still works must not be offered a request',
         ).toHaveCount(0);
 
-        if (journey)
+        // A toolbar can appear while the protected Home is still loading.
+        const composer = page.getByRole('form', {
+          name: 'Start work',
+          includeHidden: true,
+        });
+        if (journey) {
           await expect(
             page.getByTestId('app-toolbar-connection'),
           ).toBeVisible();
+          await expect(composer).toBeVisible();
+        }
 
         // PREMISE 2 — the revoke lands, read from the SERVER's own record.
         // Deliberately not by polling a protected route until it 401s: the
@@ -262,6 +269,7 @@ test.describe('a paired connection that lost access (station#3850)', () => {
           page.getByRole('heading', { name: 'Station access required' }),
         ).toBeVisible({ timeout: 120_000 });
         await expect(page.getByTestId('app-toolbar-connection')).toHaveCount(0);
+        if (journey) await expect(composer).toHaveCount(0);
         expect(await protectedRouteStatus(page)).toBe(401);
         const notice = page
           .getByRole('status')

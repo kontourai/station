@@ -31,6 +31,7 @@ import { NotificationContainer } from '../components/notifications/NotificationC
 import { StationDetailsHost } from '../components/notifications/StationConditions';
 import { openStationDetails } from '../components/notifications/stationDetailsEvents';
 import { SHARING_LABELS } from '../components/UsageSharingChoices';
+import { BrowserSessionRemoved } from '../contexts/BrowserSessionContext';
 import { BANNER_IDS, bannerStore } from '../contexts/banner-store';
 import type { ToastOptions } from '../contexts/ToastContext';
 import type { BundledServerStatus } from '../platform/native';
@@ -909,6 +910,21 @@ describe('OnboardingGate', () => {
       </OnboardingGate>,
     );
 
+    expect(refetch).toHaveBeenCalledTimes(1);
+  });
+
+  test('a local refusal pauses status refresh until the browser reconnects', () => {
+    const gate = () => (
+      <BrowserSessionRemoved.Provider value={vi.fn()}>
+        <OnboardingGate>{null}</OnboardingGate>
+      </BrowserSessionRemoved.Provider>
+    );
+    const { rerender } = render(gate());
+    credentialState = 'required';
+    rerender(gate());
+    expect(refetch).not.toHaveBeenCalled();
+    credentialState = 'saved';
+    rerender(gate());
     expect(refetch).toHaveBeenCalledTimes(1);
   });
 

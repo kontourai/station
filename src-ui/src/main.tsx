@@ -91,7 +91,7 @@ import { ApiBaseProvider } from './contexts/ApiBaseContext';
 import { AuthProvider } from './contexts/AuthContext';
 import { useAuthorityPersistence } from './contexts/AuthorityPersistenceContext';
 import { AuthorityQueryProvider } from './contexts/AuthorityQueryContext';
-import { BrowserSessionRemoved } from './contexts/BrowserSessionContext';
+import { useBrowserAccessRequired } from './contexts/BrowserSessionContext';
 import { ConversationsProvider } from './contexts/ConversationsContext';
 import { KeyboardShortcutsProvider } from './contexts/KeyboardShortcutsContext';
 import { MessageContextContext } from './contexts/MessageContextContext';
@@ -253,17 +253,12 @@ function ScopedToastProvider({ children }: { children: React.ReactNode }) {
 }
 
 function WorkspaceAccess({ children }: { children: React.ReactNode }) {
-  const localBrowser = React.useContext(BrowserSessionRemoved);
-  const { activeConnection } = useConnections();
+  const accessRequired = useBrowserAccessRequired();
   const { refused } = useAuthorityPersistence();
   // The recovery shell above us owns the saved Station and its request flow.
   // After a confirmed refusal, remounting workspace providers would issue a
   // fresh set of protected requests with the same refused credential.
-  if (
-    localBrowser &&
-    refused &&
-    activeConnection?.credentialState === 'required'
-  ) {
+  if (accessRequired && refused) {
     return (
       <main id="station-main" className="local-ui-session-recovery">
         <h1>Station access required</h1>
