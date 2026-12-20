@@ -3200,7 +3200,10 @@ and account. Calls without a scope invalidate `['projects']` on success.
 
 ### `useDeleteProjectMutation()`
 
-Deletes a project. Invalidates `['projects']` on success.
+Deletes a Project. A running chat can prevent deletion after Station has
+put the Project on hold. The mutation invalidates `['projects']` and
+`['scheduler']` on success or failure and removes the Project's cached
+details only on success.
 
 ### `useProjectLifecycleMutation(slug: string)`
 
