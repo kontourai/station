@@ -17,7 +17,8 @@ import {
  * `ChatDockHeader`), the menus they open, the phone's Chats list
  * (`MobileInboxPanel`, empty, whose tools it draws into the bar), the toast
  * stack (`NotificationContainer` with a toast raised through the store), the
- * dock's grab handle, and every stylesheet.
+ * dock's grab handle, the Project and page headers behind a maximized dock,
+ * and every stylesheet.
  *
  * A stand-in: the shell around them (`App.tsx`'s `.app__main` and its
  * full-screen class, `DockShell`'s root, classes and inline height), and what
@@ -41,6 +42,8 @@ import { NavigationProvider } from '@/contexts/NavigationContext';
 import { KeyboardShortcutsProvider } from '@/contexts/KeyboardShortcutsContext';
 import { ToastProvider, toastStore } from '@/contexts/ToastContext';
 import { NotificationContainer } from '@/components/notifications/NotificationContainer';
+import { PageFrame, PageFrameActions } from '@/components/page-frame/PageFrame';
+import { ProjectFrame } from '@/views/project-page/ProjectFrame';
 import { ChatWorkspaceHeader } from '@/components/chat-dock/ChatWorkspaceHeader';
 import { ChatDockMobileHeader } from '@/components/chat-dock/ChatDockMobileHeader';
 import { ChatDockHeader } from '@/components/chat-dock/ChatDockHeader';
@@ -92,7 +95,19 @@ function Shell() {
     <div className="app app--with-sidebar" style={{ height: '100dvh' }}>
       <div className={'app__main' + (phone && full ? ' app__main--mobile-dock-fullscreen' : '')}>
         <header className="app-toolbar" data-testid="toolbar"><span>Station</span></header>
-        <main className="main-content" style={{ flex: 1 }}><div className="content-view"><h1>Home</h1></div></main>
+        <main className="main-content" style={{ flex: 1 }}>
+          <div className="content-view">
+            {scene.covered === 'project' ? (
+              <ProjectFrame member project={{ id: 'p1', slug: 'dev', name: 'Dev' }}>
+                <div>Overview</div>
+              </ProjectFrame>
+            ) : scene.covered === 'actions' ? (
+              <PageFrame spec={{ title: 'Release check' }} routeIdentity="automation">
+                <PageFrameActions><button className="button button--small">Pause</button></PageFrameActions>
+              </PageFrame>
+            ) : <h1>Home</h1>}
+          </div>
+        </main>
         <section id="chat-dock" data-testid="dock" data-region="bottom" aria-label="Dock"
           className={['chat-dock', collapsed ? 'is-collapsed' : '', full ? 'is-maximized' : '', 'chat-dock--bottom'].join(' ')}
           style={{
@@ -630,6 +645,48 @@ test('at 390px every state of the dock shows the same controls in the same place
     await browser.close();
   }
 }, 90_000);
+
+test.each([390, 1440])(
+  'at %ipx a maximized Chat clears only the visible bar on a short screen',
+  async (width) => {
+    const { browser, page, errors } = await mount(width);
+    try {
+      const height = width === 390 ? 480 : 540;
+      await page.setViewportSize({ width, height });
+      await page.evaluate(() => window.raise());
+      await page.getByTestId('toast-card').waitFor();
+      await scene(page, { dock: 'full' });
+      const home = await measure(page);
+      for (const covered of ['project', 'actions']) {
+        await scene(page, { covered });
+        const header =
+          covered === 'project'
+            ? '.project-frame__bar'
+            : '.page__actions button';
+        await page.locator(header).waitFor({ state: 'attached' });
+        const m = await measure(page);
+        expect(m.card!.top, covered).toBe(home.card!.top);
+        expect(m.card!.top, covered).toBeGreaterThanOrEqual(m.bar!.bottom);
+        expect(m.card!.bottom, covered).toBeLessThan(height);
+        expect(m.actions.length, covered).toBeGreaterThan(0);
+        expect(
+          m.actions.every((action) => action.hit),
+          covered,
+        ).toBe(true);
+      }
+      const dismiss = page.getByRole('button', {
+        name: 'Dismiss notification',
+      });
+      if (width === 390) await dismiss.tap();
+      else await dismiss.click();
+      await page.getByTestId('toast-card').waitFor({ state: 'detached' });
+      expect(errors).toEqual([]);
+    } finally {
+      await browser.close();
+    }
+  },
+  60_000,
+);
 
 test('at 390px a notice stands under a full-screen chat bar, and the bar keeps one aligned mark', async () => {
   const { browser, page, errors } = await mount(390);
