@@ -50,6 +50,7 @@ const fixture = `
   };
   const engine = {
     id: 'claude', name: 'Claude Code', type: 'claude', kind: 'agent', enabled: true, status: 'ready',
+    setup: { state: 'ready', detected: true, configured: true },
     capabilities: ['agent-runtime'], config: { engineId: 'claude' },
   };
   const codex = {
@@ -280,6 +281,9 @@ test.each([1440, 390])(
         await page
           .getByRole('heading', { name: 'What Release reviewer is made of' })
           .waitFor();
+        // The picker drops malformed engine rows. A ready editor capture
+        // must also have the engine needed to open Chat.
+        await page.getByRole('button', { name: 'Chat', exact: true }).waitFor();
         if (!mobile) {
           const tops = await page
             .locator('.agent-overview__parts .page-row__label')
