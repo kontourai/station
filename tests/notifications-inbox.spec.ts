@@ -15,6 +15,7 @@ import {
 } from '@playwright/test';
 import { buildAuthorityNamespace } from '../src-ui/src/lib/authorityNamespace';
 import type { OutboundDispatchTurn } from '../src-ui/src/lib/outboundQueue';
+import { seedDeveloperPreview } from './helpers/developer-previews';
 import { foregroundMessageReceiptEnvelope } from './helpers/execution-receipt';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
 import {
@@ -969,6 +970,92 @@ for (const width of [1440, 390]) {
     });
   }
 }
+
+test.describe('phone Inbox swipe actions', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+  test('Snooze and Mark done stay separated inside a short update', async ({
+    page,
+  }) => {
+    const title = 'Weekly report available';
+    await seedDeveloperPreview(page, 'experimentalSheetGesturesEnabled');
+    await fixture(page, {
+      empty: true,
+      splitInbox: true,
+      additionalNotifications: [
+        {
+          id: 'report-ready',
+          title,
+          category: 'info',
+          source: 'reports',
+          priority: 'normal',
+          status: 'delivered',
+          completionRevision: 1,
+          createdAt: stamp,
+          updatedAt: stamp,
+        },
+      ],
+    });
+    await page.goto('/inbox');
+    await page.getByRole('tab', { name: /^Activity/ }).tap();
+    await page.getByRole('button', { name: title }).tap();
+    const detail = page.getByRole('region', { name: 'Notification details' });
+    const heading = detail.getByText(title);
+    await heading.tap({ trial: true });
+    const box = await heading.boundingBox();
+    if (!box) throw new Error('Missing update title');
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+    const touch = await page.context().newCDPSession(page);
+    try {
+      await touch.send('Input.dispatchTouchEvent', {
+        type: 'touchStart',
+        touchPoints: [{ x, y }],
+      });
+      for (const dx of [20, 60, 100, 140]) {
+        await touch.send('Input.dispatchTouchEvent', {
+          type: 'touchMove',
+          touchPoints: [{ x: x - dx, y }],
+        });
+      }
+      await touch.send('Input.dispatchTouchEvent', {
+        type: 'touchEnd',
+        touchPoints: [],
+      });
+    } finally {
+      await touch.detach();
+    }
+    const snooze = detail.getByRole('button', { name: 'Snooze', exact: true });
+    const done = detail.getByRole('button', { name: 'Mark done', exact: true });
+    await done.tap({ trial: true });
+    await detail.evaluate(async (node) => {
+      await Promise.all(
+        node
+          .getAnimations({ subtree: true })
+          .map((animation) => animation.finished),
+      );
+    });
+    const row = await detail
+      .locator('.notification-history__row')
+      .boundingBox();
+    const first = await snooze.boundingBox();
+    const second = await done.boundingBox();
+    if (!row || !first || !second) throw new Error('Missing swipe controls');
+    for (const target of [first, second]) {
+      expect(target.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+      expect(target.width).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+      expect(target.x).toBeGreaterThanOrEqual(row.x);
+      expect(target.y).toBeGreaterThanOrEqual(row.y);
+      expect(target.y + target.height).toBeLessThanOrEqual(row.y + row.height);
+      expect(target.x + target.width).toBeLessThanOrEqual(row.x + row.width);
+    }
+    expect(first.x + first.width).toBeLessThan(second.x);
+    await snooze.tap();
+    await expect(
+      page.getByRole('menuitem', { name: /^In 1 hour/ }),
+    ).toBeVisible();
+  });
+});
 
 test('phone: a snoozed approval link focuses its row, wakes the request and keeps its copy out of Updates', async ({
   page,

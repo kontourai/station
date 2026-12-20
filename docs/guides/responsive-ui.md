@@ -408,6 +408,11 @@ phone Chats list covers the chat it names, the list closes and the request's
 card is brought into view. A tap on the queue's own trigger still opens the
 queue while the chat is covered.
 
+With Swipe actions enabled, swiping left on a phone Inbox update reveals
+its available controls. **Snooze** opens the time choices. **Mark done**
+offers Undo. The controls share the row’s height with its content so that
+wrapped labels stay inside the row.
+
 With **Chat workspace** on, editable chats on this Station in Chats offer **More →
 Work** and **Jump to a turn…**. Work uses the inline inspector on wide screens
 and the same full-height sheet as Usage on phones. A jump closes the sheet.
