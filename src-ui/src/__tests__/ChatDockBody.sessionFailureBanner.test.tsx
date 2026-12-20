@@ -1427,8 +1427,10 @@ describe('ChatDockBody failed-session banner (station#3213)', () => {
 
     expect(await screen.findByText('first answer')).toBeTruthy();
     expect(
-      screen.queryByRole('status', { name: "Reading this chat's record" }),
-    ).toBeNull();
+      screen
+        .getByRole('status', { name: "Reading this chat's record" })
+        .classList.contains('sr-only'),
+    ).toBe(true);
     expect(document.querySelector('.skeleton-list')).toBeNull();
   });
 
@@ -1447,9 +1449,11 @@ describe('ChatDockBody failed-session banner (station#3213)', () => {
     });
 
     expect(screen.getByLabelText('Loading chat')).toBeTruthy();
-    expect(
-      screen.queryByRole('status', { name: "Reading this chat's record" }),
-    ).toBeNull();
+    const recordRead = screen.getByRole('status', {
+      name: "Reading this chat's record",
+    });
+    expect(recordRead.classList.contains('sr-only')).toBe(true);
+    expect(recordRead.classList.contains('skeleton-list')).toBe(false);
   });
 
   test('reports a failed session read as a failed read, with a retry', () => {

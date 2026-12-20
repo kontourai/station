@@ -548,8 +548,12 @@ const STATUS_ROW_STAYS =
  * the caller reserves again.
  */
 function placeStatusRow(body: HTMLElement, composer: HTMLElement) {
+  // A conversation still opening (the empty transcript's busy status, which
+  // the transcript replaces in place) decides as its transcript will: the
+  // room is then already kept when the rows arrive, instead of arriving a
+  // frame after them and lifting every row by its height.
   const transcript = body.querySelector<HTMLElement>(
-    ':scope > .chat-messages[data-surface="transcript"]',
+    ':scope > .chat-messages:is([data-surface="transcript"], .chat-messages--empty[aria-busy="true"])',
   );
   let floats =
     transcript !== null &&
