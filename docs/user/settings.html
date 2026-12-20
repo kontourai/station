@@ -139,11 +139,11 @@
 <h3 id="pause-archive-delete">Pause, archive, delete</h3>
 <p>The last section of Project settings stops or removes a Project's work. Pause is a Feature Preview (<code>project-pause-archive</code>). Archive and Delete are always offered:</p>
 <ul>
-<li><strong>Pause</strong> stops every chat running in the Project, through the same Stop a chat offers, and holds it: no message, schedule or restart starts a turn there until you <strong>Resume</strong>. Station waits up to 10 seconds for running chats to stop and says how many it stopped. A stopped chat continues only when you message it after Resume. The Project page shows a banner with <strong>Resume</strong> while it is paused.
+<li><strong>Pause</strong> asks every running chat in the Project to stop. No message, schedule or restart starts a turn there until you <strong>Resume</strong>. Station waits up to 10 seconds and reports any chats still running. A stopped chat continues only when you message it after Resume. The Project page shows a banner with <strong>Resume</strong> while it is paused.
 </li>
 <li><strong>Archive</strong> does what Pause does and hides the Project from the sidebar. <strong>Archived (n)</strong> at the end of the Project list shows archived Projects; <strong>Unarchive</strong> returns one, active.
 </li>
-<li><strong>Delete</strong> first lists what it removes (Project settings, Layouts, knowledge documents, schedules), the running chats it stops, and what it keeps: Tasks, chats, the repository checkout, pushed branches and pull requests. Tasks and chats stay readable in history.
+<li><strong>Delete</strong> first lists what it removes (Project settings, Layouts, knowledge documents, schedules), the running chats it stops, and what it keeps: Tasks, chats, the repository checkout, pushed branches and pull requests. Tasks and chats stay readable in history. If a chat is still running after 10 seconds, Station keeps the Project and its schedules on hold. Try <strong>Delete</strong> again when the chat stops. If a schedule remains after deletion, <a href="automations.html#project-schedules">remove it in Automations</a>.
 </li>
 </ul>
 <p><strong>Schedules</strong> (the <code>project-schedules</code> Feature Preview) lists the Project's own automations. See <a href="automations.html#project-schedules">Project schedules</a>.</p>
