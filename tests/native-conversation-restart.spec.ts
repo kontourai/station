@@ -352,6 +352,35 @@ test('delegated Chat preserves one unknown outcome through a same-home restart',
       'Station could not record how this turn ended. Check the result before sending more work.';
     const verify = async (phase: string) => {
       const detail = await read();
+      const liveRows = await api<{
+        data: { threadId: string; status: string }[];
+      }>(live, '/api/orchestration/sessions');
+      console.log(
+        'Adapter binding',
+        phase,
+        liveRows.data.find((item) => item.threadId === handle.sessionId)
+          ?.status ?? 'not loaded',
+      );
+      const { data } = await api<{
+        data: OrchestrationSessionDetail['session'][];
+      }>(live, '/api/orchestration/sessions/read-model');
+      const row = data.find((item) => item.threadId === handle.sessionId);
+      expect(row).toBeDefined();
+      const summaries = [detail.session, row!];
+      console.log(
+        'Observation facts',
+        phase,
+        JSON.stringify(
+          summaries.map((item) => ({
+            status: item.status,
+            lifecycle: item.lifecycleState,
+            loss: !!item.turnObservationLost,
+            answerable: item.answerability?.answerable,
+            pendingReview: item.pendingReview,
+            active: item.hasActiveTurn,
+          })),
+        ),
+      );
       const { data: history } = await api<{
         data: OrchestrationSessionEventPage;
       }>(live, path + '/event-page?afterSequence=0&limit=100');
@@ -364,7 +393,7 @@ test('delegated Chat preserves one unknown outcome through a same-home restart',
         .soft(run)
         .toMatchObject({ status: 'outcome_unknown', retryEligible: false });
       const lost = { boundaryId, providerTurnId: turnId, invocationId };
-      for (const summary of [detail.session, history.session]) {
+      for (const summary of [...summaries, history.session]) {
         expect.soft(summary.lifecycleState).toBe('blocked');
         expect.soft(summary.hasActiveTurn).toBe(false);
         expect.soft(summary.turnObservationLost).toMatchObject(lost);
@@ -406,6 +435,12 @@ test('delegated Chat preserves one unknown outcome through a same-home restart',
       ).toBe(true);
       await expect(transcript).toContainText(partial, { timeout: 30_000 });
       await expect.soft(transcript).toContainText(warning);
+      await expect
+        .soft(page.locator('[data-surface="chat-header"]'))
+        .toContainText('Blocked');
+      await expect
+        .soft(page.getByTestId('inbox-row').filter({ hasText: prompt }))
+        .toContainText('Blocked');
       await expect
         .soft(transcript.getByText(partial, { exact: true }))
         .toHaveCount(1);
