@@ -5873,6 +5873,22 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
     text-overflow: ellipsis;
   }
 
+  /* An unavailable breadcrumb (its chunk did not load) is the location's name
+     and a Reload. Reload stays a whole touch target whichever sheet lands
+     last, and the name gives way to it. */
+  :is(.app-toolbar__breadcrumb--pane, .app-toolbar__breadcrumb--project)
+    > .app-toolbar__icon-btn {
+    flex: none;
+    min-width: var(--touch-target-min, 44px);
+    min-height: var(--touch-target-min, 44px);
+    overflow: visible;
+  }
+
+  :is(.app-toolbar__breadcrumb--pane, .app-toolbar__breadcrumb--project)
+    > .app-toolbar__breadcrumb-current:has(+ .app-toolbar__icon-btn) {
+    flex: 1 1 auto;
+  }
+
   .app-toolbar__breadcrumb--pane > .app-toolbar__breadcrumb-sep {
     flex: none;
   }
