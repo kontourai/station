@@ -9,6 +9,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { chatBelongsToStation } from '../../connections/station-state';
 import { useActiveChatActions } from '../../contexts/ActiveChatsContext';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
 import { activeChatsStore } from '../../contexts/active-chats-store';
@@ -136,21 +137,22 @@ export default function ImportedConversationPane({
       return;
     const heldIntent = intent.current;
     const current = () => mounted.current && intent.current === heldIntent;
+    const conversationId = session.conversationId ?? session.threadId;
     setOpenFailed(false);
     let opened = false;
     try {
-      opened = await onContinueInDock(
-        session.conversationId ?? session.threadId,
-        current,
-      );
+      opened = await onContinueInDock(conversationId, current);
     } catch {
       /* The original reader remains available for retry. */
     }
     if (!current()) return;
     if (opened && confirmedMessage.current.trim() && !dispatched.current) {
-      const conversationId = session.conversationId ?? session.threadId;
       const target = Object.entries(activeChatsStore.getSnapshot()).find(
-        ([, chat]) => chat.conversationId === conversationId,
+        ([, chat]) =>
+          chat.conversationId === conversationId &&
+          chatBelongsToStation(chat) &&
+          (!chat.stationBinding ||
+            chat.stationBinding.environmentId === station),
       );
       if (target) {
         dispatched.current = true;

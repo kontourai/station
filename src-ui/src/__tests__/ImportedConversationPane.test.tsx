@@ -25,6 +25,30 @@ vi.mock('../contexts/ActiveChatsContext', () => ({
 vi.mock('../contexts/active-chats-store', () => ({
   activeChatsStore: {
     getSnapshot: () => ({
+      remote: {
+        conversationId: 'conversation-1',
+        agentSlug: 'remote-agent',
+        stationBinding: {
+          version: 1,
+          environmentId: 'station-a',
+          stationName: 'Receiver',
+          affinity: {
+            kind: 'device',
+            connectionId: 'receiver',
+            principalNamespace: 'operator',
+          },
+        },
+      },
+      formerHost: {
+        conversationId: 'conversation-1',
+        agentSlug: 'previous-agent',
+        stationBinding: {
+          version: 1,
+          environmentId: 'station-b',
+          stationName: 'Previous host',
+          affinity: { kind: 'host' },
+        },
+      },
       tab: { conversationId: 'conversation-1', agentSlug: 'claude' },
     }),
   },
@@ -198,7 +222,7 @@ describe('imported conversation in the dock', () => {
       }
     },
   );
-  test('opens the confirmed durable conversation through the normal dock controller', async () => {
+  test('writes and sends the continuation draft only on the current host when conversation IDs collide', async () => {
     const view = setup();
     fireEvent.click(
       screen.getByRole('button', { name: 'Confirm continuation' }),
@@ -209,7 +233,7 @@ describe('imported conversation in the dock', () => {
         expect.any(Function),
       ),
     );
-    expect(updateChat).toHaveBeenCalledWith('tab', {
+    expect(updateChat).toHaveBeenCalledExactlyOnceWith('tab', {
       input: 'My exact message',
     });
     expect(sendMessage).toHaveBeenCalledExactlyOnceWith(
