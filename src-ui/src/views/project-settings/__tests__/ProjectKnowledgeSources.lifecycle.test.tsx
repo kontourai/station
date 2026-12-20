@@ -119,7 +119,7 @@ test('a failed source refetch with retained query data preserves the preview and
     await screen.findByLabelText('Destination store');
     const text = await prepareImport();
     failRoots = true;
-    fireEvent.click(screen.getByRole('button', { name: 'Refresh sources' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh libraries' }));
     await waitFor(() => expect(failRead).toBeTypeOf('function'));
     await waitFor(() =>
       expect(
@@ -127,7 +127,7 @@ test('a failed source refetch with retained query data preserves the preview and
       ).toBe(true),
     );
     await act(async () => failRead!());
-    await screen.findByRole('button', { name: 'Retry sources' });
+    await screen.findByRole('button', { name: 'Retry libraries' });
     expect(
       client.getQueryData([
         'knowledge',
@@ -146,7 +146,7 @@ test('a failed source refetch with retained query data preserves the preview and
     expect(state.upload).not.toHaveBeenCalled();
     expect(Object.values(localStorage).join('')).not.toContain(text);
     failRoots = false;
-    fireEvent.click(screen.getByRole('button', { name: 'Retry sources' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Retry libraries' }));
     await waitFor(() =>
       expect(screen.getByRole('button', stagedImport)).toHaveProperty(
         'disabled',

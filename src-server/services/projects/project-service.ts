@@ -646,10 +646,7 @@ export class ProjectService {
         delete (input as Record<string, unknown>)[field];
     }
     const project: ProjectConfig = {
-      // A new Project starts with a modest coordinator effort (#5068), and
-      // has no legacy rules to copy into its brief (#5062).
       coordinatorEffort: DEFAULT_PROJECT_COORDINATOR_EFFORT,
-      instructionsMigratedAt: now,
       ...input,
       ...(typeof input.goal === 'string' ? { goal: input.goal.trim() } : {}),
       name,
@@ -676,6 +673,8 @@ export class ProjectService {
        * that read `never` cannot land after the mode was lowered.
        */
       mayRaiseFullAccessDefault?: boolean;
+      rulesAdopted?: boolean;
+      rulesDismissed?: boolean;
     } = {},
   ): Promise<ProjectConfig> {
     const revision = this.storageAdapter.projectRevision(slug);
@@ -721,6 +720,12 @@ export class ProjectService {
         delete updated[field];
     }
     if (typeof updated.goal === 'string') updated.goal = updated.goal.trim();
+    if (options.rulesAdopted && updated.instructions) {
+      updated.instructionsMigratedAt ??= updated.updatedAt;
+      updated.legacyRulesResolution = 'copied';
+    } else if (options.rulesDismissed) {
+      updated.legacyRulesResolution = 'dismissed';
+    }
     if (updates.defaultAgent === null) delete updated.defaultAgent;
     if (updated.defaultEnvironment?.kind === 'current') {
       delete updated.defaultEnvironment;

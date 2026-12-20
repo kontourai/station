@@ -70,7 +70,7 @@ test('creates a store for the current Project and reports failed detection witho
   const view = render(
     <ProjectKnowledgeStores slug="demo" projectId="project-demo" />,
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Create store' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Create library' }));
   expect(state.create).toHaveBeenCalledWith({
     scope: { kind: 'project', projectSlug: 'demo' },
     expectedProjectId: 'project-demo',
@@ -81,9 +81,9 @@ test('creates a store for the current Project and reports failed detection witho
     <ProjectKnowledgeStores slug="demo" projectId="project-demo" />,
   );
   expect(screen.getByRole('alert').textContent).toContain(
-    'Could not load stores',
+    "Couldn't load libraries",
   );
-  expect(screen.queryByRole('button', { name: 'Create store' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Create library' })).toBeNull();
 });
 
 test('detects only current Project stores and loads canonical records on expansion', async () => {
@@ -152,7 +152,7 @@ test('a failed fresh graph read withholds its retained record navigation', async
   );
   expect(screen.queryByText('Demo records')).toBeNull();
   expect(screen.getByRole('alert').textContent).toContain(
-    'Could not load stores',
+    "Couldn't load libraries",
   );
 });
 
@@ -204,7 +204,7 @@ test('a read-only folder can coexist with a writable store for Task lessons', ()
   const panel = <ProjectKnowledgeStores slug="demo" projectId="project-demo" />;
   const view = render(panel);
   expect(screen.getByText('Team notes')).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Create store' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Create library' }));
   expect(state.create).toHaveBeenCalledWith({
     scope: { kind: 'project', projectSlug: 'demo' },
     expectedProjectId: 'project-demo',
@@ -220,13 +220,13 @@ test('a read-only folder can coexist with a writable store for Task lessons', ()
     <ProjectKnowledgeStores slug="demo" projectId="project-demo" />,
   );
   expect(screen.getByText('Lessons')).toBeTruthy();
-  expect(screen.queryByRole('button', { name: 'Create store' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Create library' })).toBeNull();
 });
 
 test('a read-only Project connection does not offer store creation', () => {
   state.manage = false;
   render(<ProjectKnowledgeStores slug="demo" projectId="project-demo" />);
-  expect(screen.queryByRole('button', { name: 'Create store' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Create library' })).toBeNull();
   expect(state.create).not.toHaveBeenCalled();
 });
 
@@ -235,15 +235,15 @@ test('held permissions cannot authorize store creation', () => {
   const view = render(
     <ProjectKnowledgeStores slug="demo" projectId="project-demo" />,
   );
-  expect(screen.queryByRole('button', { name: 'Create store' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Create library' })).toBeNull();
   expect(
-    screen.getByRole('status', { name: 'Checking store permissions' }),
+    screen.getByRole('status', { name: 'Checking library permissions' }),
   ).toBeTruthy();
   expect(state.create).not.toHaveBeenCalled();
   state.placeholderPermissions = false;
   view.rerender(
     <ProjectKnowledgeStores slug="demo" projectId="project-demo" />,
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Create store' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Create library' }));
   expect(state.create).toHaveBeenCalledOnce();
 });

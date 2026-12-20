@@ -32,10 +32,14 @@ export type ProjectForm = Pick<
   | 'workingDirectory'
   | 'agents'
   | 'toolDefaults'
+  | 'pullRequestWatch'
+  | 'views'
 > & {
   /** #5062: the Project brief. `''` is no goal / no instructions. */
   goal: string;
   instructions: string;
+  rulesAdopted?: boolean;
+  rulesDismissed?: boolean;
   /** #5068: `'inherit'` is no Project setting (stored as absent). */
   coordinatorEffort: ProjectEffort | 'inherit';
   taskEffort: ProjectEffort | 'inherit';
@@ -50,16 +54,7 @@ export type ProjectForm = Pick<
   defaultApprovalMode: ProjectChatApprovalPosture | 'inherit';
 };
 
-export interface DocMeta {
-  id: string;
-  filename: string;
-  chunkCount: number;
-  createdAt: string;
-}
-
-export interface KnowledgeStatus {
-  provider: string;
-  documentCount: number;
-  totalChunks: number;
-  lastIndexed: string | null;
-}
+export type SetProjectField = <K extends keyof ProjectForm>(
+  key: K,
+  value: ProjectForm[K],
+) => void;

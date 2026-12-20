@@ -56,6 +56,45 @@ describe('knowledge-store routes', () => {
     return createKnowledgeStoreRoutes({ store, dataDir });
   }
 
+  test('direct attachment refuses a member even with a valid library and project reference', async () => {
+    const expectedRoot = await store.createRoot({
+      scope: { kind: 'project', projectSlug: 'acme' },
+      adapterId: 'kit-default-store',
+      storeRoot: join(dataDir, 'fixture-library'),
+      displayName: 'Fixture library',
+    });
+    const app = createKnowledgeStoreRoutes({
+      store,
+      dataDir,
+      mayRegisterRoot: (request) =>
+        request.headers.get('x-caller') === 'operator',
+      projectIdForSlug: (slug) =>
+        slug === 'acme' ? 'fixture-project' : undefined,
+    });
+    const attach = (caller: string) =>
+      app.request(
+        `/roots/${encodeURIComponent(expectedRoot.id)}/attach-project`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-caller': caller },
+          body: JSON.stringify({
+            expectedRoot,
+            projectSlug: 'acme',
+            projectId: 'fixture-project',
+          }),
+        },
+      );
+    const member = await attach('member');
+    expect(member.status).toBe(403);
+    expect(await store.getRoot(expectedRoot.id)).toEqual(expectedRoot);
+
+    const operator = await attach('operator');
+    expect(operator.status, await operator.clone().text()).toBe(200);
+    expect(await store.getRoot(expectedRoot.id)).toMatchObject({
+      projectId: 'fixture-project',
+    });
+  });
+
   describe('GET /roots + POST /roots', () => {
     test('list empty -> create personal (default path applied) -> list shows it', async () => {
       const app = routesApp();

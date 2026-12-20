@@ -15,7 +15,10 @@ import {
   mutateJson,
   readJsonBody,
 } from './http';
-import { fetchPublicStationCapabilities } from './publicStationCapabilities.js';
+import {
+  fetchPublicStationCapabilities,
+  readPublicStationCapabilities,
+} from './publicStationCapabilities.js';
 
 type Envelope<T> = { success: boolean; data?: T; error?: string };
 
@@ -211,7 +214,12 @@ export async function downloadProjectLibraryContent(
  */
 export async function readProjectLibraryCapability(
   apiBase: string,
+  options?: { requireHandshake?: boolean },
 ): Promise<boolean> {
-  const handshake = await fetchPublicStationCapabilities(apiBase);
-  return handshake ? hasCapability(handshake, 'projectLibrary') : false;
+  const handshake = options?.requireHandshake
+    ? await readPublicStationCapabilities(apiBase)
+    : await fetchPublicStationCapabilities(apiBase);
+  if (!handshake && options?.requireHandshake)
+    throw new Error('Could not check Library availability.');
+  return hasCapability(handshake, 'projectLibrary');
 }

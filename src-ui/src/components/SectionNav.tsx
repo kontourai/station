@@ -33,6 +33,7 @@ export interface SectionNavItem {
   /** Stable identity — what `activeKey` compares against and `onNavigate` receives. */
   key: string;
   label: string;
+  value?: string;
   /** The real, bookmarkable URL for this section (typically `hrefForSection(id)`). */
   href: string;
   /**
