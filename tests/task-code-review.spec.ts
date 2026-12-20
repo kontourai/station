@@ -337,6 +337,38 @@ test('actual Task checkout and dirty-file disclosure stay distinct from review o
   await expect(page).toHaveURL(/\/agents(?:\?|$)/);
 });
 
+test('Task inspection keeps the diff and room history usable together and returns to the same Task', async ({
+  page,
+}, info) => {
+  const { directory, task, panel } = await fixture(page, info);
+  await writeFile(join(directory, 'README.md'), 'Uncommitted edit\n');
+  await writeFile(join(directory, 'notes.md'), 'Review notes\n');
+  await page.getByRole('tab', { name: 'Details', exact: true }).click();
+  await page.getByRole('button', { name: 'Inspect worktree diff' }).click();
+  const history = page.locator('details').filter({
+    has: page.getByText('Raw room history', { exact: true }),
+  });
+  const summary = history.locator('summary');
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    await expect(
+      page.getByText('Uncommitted edit', { exact: true }),
+    ).toBeVisible();
+    await expect(page.getByText('Review notes', { exact: true })).toBeVisible();
+    await summary.click();
+    await expect(history.locator('pre')).toBeVisible();
+    await expect(page.getByText('Review notes', { exact: true })).toBeVisible();
+    await summary.press('Enter');
+    await expect(history.locator('pre')).toBeHidden();
+  }
+  await page.getByRole('tab', { name: 'Overview', exact: true }).click();
+  await expect(page).toHaveURL((url) => url.pathname === `/tasks/${task.id}`);
+  await expect(panel).toBeVisible();
+  await page.reload();
+  await expect(panel).toBeVisible();
+  await expect(page.getByText(fixtureGoal, { exact: true })).toBeVisible();
+});
+
 test('controlled review transport loss never automatically starts another review and retains freshness and failure states', async ({
   page,
 }, info) => {
