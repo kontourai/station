@@ -1,3 +1,4 @@
+import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import { useEffect, useState } from 'react';
 import { Button } from '../../components/Button';
 import { IconButton } from '../../components/IconButton';
@@ -81,7 +82,7 @@ export function BrowserScreenshot({
             ? 'Copy failed. Try again or save the image.'
             : copyable
               ? 'Screenshot ready.'
-              : 'Screenshot ready. Copy is unavailable in this browser.'}
+              : `Screenshot ready. Copy is unavailable ${currentDeviceNoun().location}.`}
       </p>
       {url ? (
         <a

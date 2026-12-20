@@ -1,3 +1,4 @@
+import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import { runAccountOperation } from '@kontourai/station-sdk/account-authentication';
 import { StationHttpError } from '@kontourai/station-sdk/client';
 import { useState } from 'react';
@@ -39,7 +40,7 @@ export function AccountIdentityConflict({
       title="Account sign-in conflicts with owner controls"
       description={
         error ??
-        'This browser is signed in to a Station account. Sign out of that account to use owner controls.'
+        `${currentDeviceNoun().sentenceStart} is signed in to a Station account. Sign out of that account to use owner controls.`
       }
       action={
         <Button

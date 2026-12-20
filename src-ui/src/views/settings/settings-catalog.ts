@@ -1283,7 +1283,7 @@ const SETTINGS_MESSAGES = {
   scopePersonal: 'Managed by the Station operator.',
   scopeDevice: 'Saved to this device.',
   scopeMixed: 'Exports and imports include this Station and this device.',
-  scopeTemporary: 'Available only for this browser session.',
+  scopeTemporary: 'Available only for this session.',
   scopeInformational: 'Status and guidance for this Station.',
   unavailableHaptics:
     'Available on a mobile device with haptic feedback support.',

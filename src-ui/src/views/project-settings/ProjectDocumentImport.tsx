@@ -1,3 +1,4 @@
+import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import {
   KNOWLEDGE_DOCUMENT_BATCH_MAX_BYTES,
   KNOWLEDGE_DOCUMENT_BATCH_MAX_FILES,
@@ -471,8 +472,9 @@ export function ProjectDocumentImport({
             </p>
           )}
           <p>
-            Setting this aside only clears it from this browser. Originals and
-            imported records stay on Station; keep the import ID to recover it.
+            Setting this aside only clears it from {currentDeviceNoun().noun}.
+            Originals and imported records stay on Station; keep the import ID
+            to recover it.
           </p>
           {!canManage && (
             <ActionRow
