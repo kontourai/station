@@ -549,6 +549,13 @@ export interface InboxRowProps {
    * the reason `gitLocation` is not.
    */
   facts?: WorkFacts;
+  /**
+   * What the row leads with in place of its title, where the host lists
+   * rows that share one (Home's folded Tasks lead with when each was
+   * created). The title stays in the row's name, ahead of it. `coversTime`
+   * drops the row's own time, for a headline that already says that day.
+   */
+  headline?: { text: string; coversTime?: boolean };
   /** The focus-preservation key; defaults to the item id. */
   rowKey?: string;
   /**
@@ -741,6 +748,7 @@ export function InboxRowSummary({
   status,
   statusId,
   pinned,
+  headline,
   children,
 }: {
   item: HomeWorkItem;
@@ -748,12 +756,15 @@ export function InboxRowSummary({
   pinned: boolean;
   status: WorkStatus;
   statusId: string;
+  headline?: InboxRowProps['headline'];
   children: ReactNode;
 }) {
   const quietSince = status.rung === 'quiet' ? status.since : undefined;
   return (
     <>
-      <InboxRowTitle title={item.title} pinned={pinned} /> {children}{' '}
+      {headline && <span className="sr-only">{item.title}, </span>}
+      <InboxRowTitle title={headline?.text ?? item.title} pinned={pinned} />{' '}
+      {children}{' '}
       <span className="inbox-row__status-column">
         <span
           className="inbox-row__status"
@@ -761,7 +772,10 @@ export function InboxRowSummary({
           data-tone={status.tone}
           data-testid="inbox-row-status"
         >
-          <InboxRowStatusGlyph status={status} />
+          <InboxRowStatusGlyph
+            status={status}
+            animate={status.tone === 'active'}
+          />
           <span className="inbox-row__word">
             {item.kind === 'task'
               ? status.word.replace(/^Task · /, '')
@@ -784,7 +798,9 @@ export function InboxRowSummary({
           />
         ) : status.rung === 'scheduled' && item.nextWakeUpAt ? (
           <span>Check at {clockTime(Date.parse(item.nextWakeUpAt), now)}</span>
-        ) : status.rung !== 'running' && item.updatedAt > 0 ? (
+        ) : status.rung !== 'running' &&
+          !headline?.coversTime &&
+          item.updatedAt > 0 ? (
           // Sub-agent work with no open turn shows its recency here, in the
           // desktop row's compact form (`3m`, never "ago") (#6137).
           <span className="inbox-row__time">
@@ -837,6 +853,7 @@ export function InboxRow({
   isWoken = false,
   hoverCard = true,
   facts,
+  headline,
   rowKey,
   detailsOpen: controlledDetailsOpen,
   onDetailsOpenChange,
@@ -1334,6 +1351,7 @@ export function InboxRow({
               status={status}
               statusId={statusId}
               pinned={pinned}
+              headline={headline}
             >
               {projectLine}
             </InboxRowSummary>
@@ -1352,10 +1370,15 @@ export function InboxRow({
                   : undefined
               }
             >
-              {chatList && status.rung === 'running' ? (
+              {chatList &&
+              status.rung === 'running' &&
+              status.tone === 'active' ? (
                 <span className="button__spinner" aria-hidden="true" />
               ) : (
-                <InboxRowStatusGlyph status={status} />
+                <InboxRowStatusGlyph
+                  status={status}
+                  animate={status.tone === 'active'}
+                />
               )}
             </span>
             {!chatList && (
@@ -1424,7 +1447,11 @@ export function InboxRow({
                 the title leads, with the time beside it in the slot the
                 hover actions take over. */}
             <span className="inbox-row__headline">
-              <InboxRowTitle title={item.title} pinned={pinned} />{' '}
+              {headline && <span className="sr-only">{item.title}, </span>}
+              <InboxRowTitle
+                title={headline?.text ?? item.title}
+                pinned={pinned}
+              />{' '}
               {hasRunDuration ? (
                 <WorkRunDuration
                   startedAt={status.turnStartedAt}
@@ -1432,7 +1459,7 @@ export function InboxRow({
                   className="inbox-row__time"
                   descriptionId={durationId}
                 />
-              ) : showRelativeTime ? (
+              ) : showRelativeTime && !headline?.coversTime ? (
                 <span className="inbox-row__time">
                   {relativeTime(item.updatedAt, now)}
                 </span>

@@ -34,7 +34,7 @@ const controls = (fullToolbar = false): Plugin => ({
     for (const name of names) modules[name] = `export const ${name}=()=>null;`;
     // The shared Agent & model picker formats the context window with it.
     modules.SessionModelPicker +=
-      ' export const formatContextWindow=(tokens)=>`${Math.round(tokens/1000)}k`; export const StaleModelCatalogNote=()=>null;';
+      ' export const formatContextWindow=(tokens)=>`${Math.round(tokens/1000)}k`;';
     modules.ModelSelector = 'export const ModelSelectorAutocomplete=()=>null;';
     builder.onResolve({ filter: /./ }, (args) => {
       const name = args.path.split('/').at(-1)!;
@@ -237,7 +237,7 @@ test('the narrow Chat workspace composer keeps Agent & model and Send in separat
     const send = row.getByRole('button', { name: 'Send', exact: true });
     // The one-row phone bar (#6559): `+` leads the bar and holds Attach and
     // the draft actions, so the controls row keeps Mic, Agent & model and Send.
-    await row.getByRole('button', { name: 'Speak message' }).waitFor();
+    await row.getByRole('button', { name: 'Dictate message' }).waitFor();
     await page
       .locator('.chat-input__phone-leading')
       .getByRole('button', { name: 'Composer actions' })

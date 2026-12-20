@@ -85,6 +85,12 @@ interface ForegroundMessageFields extends CoordinatorForegroundTurnContext {
   message: string;
   mcpPromptOrigin?: import('@kontourai/station-contracts/mcp-prompts').AgentMcpPromptOrigin;
   conversationId?: string;
+  /**
+   * `none` starts the conversation without Station's default orchestration
+   * tools. Read only by the send that starts a conversation; a Station that
+   * predates it ignores it and gives a chat no default tools anyway.
+   */
+  stationTools?: 'none';
   attachments?: ChatAttachmentInput[];
   /** Byte-free current-host staging references; hydrated only at provider dispatch. */
   attachmentRefs?: StagedAttachmentReference[];

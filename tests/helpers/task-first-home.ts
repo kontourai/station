@@ -443,6 +443,36 @@ export async function mockTaskFirstHome(
       });
       return;
     }
+    // A Project's Overview start form reads the chosen engine's accounts to
+    // show who a chat would run as. This fixture's Codex connection is
+    // signed in with its default account.
+    if (
+      path === '/api/connections/agent/codex/accounts' &&
+      route.request().method() === 'GET'
+    ) {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          success: true,
+          data: {
+            engine: 'codex',
+            activeProfileRef: null,
+            allowed: { signIn: true },
+            accounts: [
+              {
+                ref: null,
+                label: 'Default account',
+                authState: 'authenticated',
+                login: 'device-code',
+                signInAllowed: true,
+              },
+            ],
+          },
+        }),
+      });
+      return;
+    }
     // The New chat draft reads the skill-experience inventory (#3201). This
     // fixture installs none, which the route answers with an empty inventory.
     if (

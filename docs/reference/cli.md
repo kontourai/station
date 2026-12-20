@@ -669,6 +669,29 @@ request for that saved Station goes over the same pinned listener.
 `station mcp-clients authorize --station=<name>` authorizes the CLI there
 again, for example after the home gets a new identity key.
 
+If you turned off **Private connection for the Station app** after the
+home acquired its identity, `station open` can report `unreachable` even
+while the ordinary API is healthy. In a signed-in browser, turn the preview
+back on under **Settings → Advanced → Feature previews** and allow a few
+seconds for the listener to return.
+
+If you are signed out everywhere and own the Station home, recover on that
+computer.
+
+1. Stop that Station using its usual launcher or service manager. Keep the
+   same home and instance name.
+2. Back up `<home>/config/feature-previews.json` privately. In the existing
+   `"pinned-local-host"` entry, change only `"enabled": false` to
+   `"enabled": true`. Preserve the other settings and file permissions.
+   If the entry is missing or already enabled, check the selected home and
+   the listener's startup logs. Leave the identity files in place.
+3. Start Station again with the same home. Run
+   `station open --home=<directory> --instance=<name>` to sign in.
+
+These steps address a disabled preview. An `identity-mismatch` means the
+listener could not prove the expected identity. Investigate what is running
+on that port before trying again.
+
 ```text
 station open [--home=<directory>] [--instance=<name>] [--dev-ui-port=<port>] [--manage] [--print]
 ```
@@ -1761,13 +1784,18 @@ point, or a target Agent not available in the Project). An agent forks through
 Station Control's `fork_conversation`, which the route holds to the agent's
 scope; a person's fork is not.
 
-`settle` and `reopen` move a conversation between **Open** and **Settled** in
-your own inbox (`PUT /api/conversations/:id/work-state`, SDK
-`setConversationWorkState`) and need the **Open and Settled inbox** Feature
-Preview. Your next message, a question, a failure or a stop reopens it on its
-own. `--json` prints `{ok, kind: "conversation.work-state", data}`. Exit codes:
-0 done, 1 usage error, 2 Station unreachable, 3 refused (preview off, or a
-conversation you cannot read). An agent uses Station Control's
+`settle` and `reopen` are the inbox's **Mark done** and **Reopen**: they move
+a conversation between **Open** and **Settled** in your own inbox
+(`PUT /api/conversations/:id/work-state`, SDK `setConversationWorkState`) and
+need the **Open and Settled inbox** Feature Preview. Your next message, a
+question, a failure or a stop reopens it on its own. Any conversation you can
+read can be settled, including one that no longer opens. A conversation that
+is waiting on your answer or approval is refused (`conversation_needs_you`)
+and stays open: answer it with `station approvals respond`, or stop it, then
+settle. Nothing answers a request for you. `--json` prints
+`{ok, kind: "conversation.work-state", data}`. Exit codes: 0 done, 1 usage
+error, 2 Station unreachable, 3 refused (preview off, a conversation you
+cannot read, or one waiting on you). An agent uses Station Control's
 `settle_conversation`, only when you ask.
 
 ### `claims`
@@ -2193,6 +2221,7 @@ rejected.
 station tasks list [--api-base=<url>]
 station tasks get <task-id> [--api-base=<url>]
 station tasks create --json='<task-json>' [--api-base=<url>]
+station tasks set-status <task-id> <status> [--api-base=<url>]
 station tasks attach-turn <task-id> --session=<session-id> --turn=<turn-id> [--api-base=<url>]
 station tasks show-turn <task-id> [--api-base=<url>]
 station tasks attach-input <task-id> --session=<session-id> --event=<event-id> [--api-base=<url>]
@@ -2219,6 +2248,7 @@ Examples:
 station tasks list
 station tasks get 61cc19c7-3b56-46e2-b0d4-9ff6ce7c2b4b
 station tasks create --json='{"projectId":"station","title":"Document durable Task recovery","workspaceBinding":{"sourceSurface":"cli"}}'
+station tasks set-status 61cc19c7-3b56-46e2-b0d4-9ff6ce7c2b4b done
 station tasks attach-turn 61cc19c7-3b56-46e2-b0d4-9ff6ce7c2b4b --session=session-1 --turn=turn-1
 station tasks show-turn 61cc19c7-3b56-46e2-b0d4-9ff6ce7c2b4b
 station tasks attach-result 61cc19c7-3b56-46e2-b0d4-9ff6ce7c2b4b --session=session-1 --event=tool-result-event-1
@@ -2227,6 +2257,16 @@ station tasks basis 61cc19c7-3b56-46e2-b0d4-9ff6ce7c2b4b --format=json
 station tasks keep-output 61cc19c7-3b56-46e2-b0d4-9ff6ce7c2b4b --path=dist/report.json --title="Release report" --operation=keep-report-1
 station tasks download-output 61cc19c7-3b56-46e2-b0d4-9ff6ce7c2b4b <output-id> --out=/tmp/report.json
 ```
+
+`set-status` changes a Task's status, as the Tasks board's status button does
+(`PATCH /api/tasks/:taskId/status`). The statuses are `todo`, `ready`,
+`triage`, `in_progress`, `blocked`, `review`, `verification`, `done` and
+`canceled`; any other word is refused before a request is sent. Station
+refuses a move the Task cannot make and prints why: only a Task that is
+`in_progress`, `review` or `verification` can become `done`, so cancel one
+that never started, and a Task that is `done` or `canceled` never moves
+again. It prints the stored Task. This is a person's command: agents cannot
+change a Task's status, so Station Control has no counterpart.
 
 `attach-turn` persists only the exact Session/turn identity. Station
 reauthorizes the Session and confirms a completed assistant answer before it
@@ -4062,7 +4102,8 @@ started without the supervisor is refused with the `station start --force`
 remedy.
 
 A restart interrupts every agent turn that is running: engines do not survive
-the swap, and each of those chats shows **Turn interrupted** afterwards.
+the swap, and each of those chats shows **Interrupted when Station restarted**
+afterwards.
 Before the handoff, `restart` prints how many turns are running and will be
 interrupted, with up to ten of the titles this device may read and a count of
 the rest. It reads them from the instance
@@ -4197,6 +4238,11 @@ prints one `station.home-recovery-plan/v1` object. The plan never allows apply
 
 ### `home verify`
 
+For `home verify`, `home backup`, `home restore` and `home reset`, use
+`--json` to read the result as a single JSON object on standard output.
+Station announces the selected home on standard error before acting. Keep
+the two streams separate in scripts and check the exit code.
+
 Run an integrity check over `data/orchestration.sqlite` and
 `scheduler/scheduler.sqlite` and report each one. This command does not inspect
 the home's other authentication, membership, native replay or Knowledge stores.
@@ -4257,7 +4303,8 @@ station home backup [--output=<directory>] [--home=<dir>] [--base=<dir>] [--json
 ```
 
 If `--output` is omitted, Station creates a timestamped sibling of the home.
-The destination must not already exist or be inside the home.
+Choose a new directory outside the home. Station checks the location of the
+parent directory on disk, including ancestors reached through links.
 
 New backups use `station.home-backup/v2` and retain empty directories as well
 as file content. Restore them with a CLI that supports v2; older tools refuse
@@ -4277,6 +4324,10 @@ For v2 archives, directory paths and contents must match the manifest before
 the current home is replaced. Duplicate, aliased, unsafe or incomplete directory
 plans are refused. Directory preservation does not reconcile effect history
 created after the backup or grant a restored home execution authority.
+
+Keep the backup and target home in separate directories. Neither can contain
+the other. To try a restore without replacing your home, choose a new sibling
+directory outside the backup. Leave the backup's own `home/` directory intact.
 
 The CLI identifies the result as **recovered from a copy**, prints the backup's
 snapshot time, and notes that work after that snapshot may be missing. Its JSON
@@ -4750,8 +4801,11 @@ the payload explicitly contains:
 ```
 
 Start Station with `--log` (optionally `--log=<path>`) to include recent server
-logs in the bundle. Log text and JSON-encoded configuration values pass through
-the same diagnostic redaction boundary. A bundle with log text includes a
+logs in the bundle. If the 256 KiB cutoff splits a line, Station reads up to
+64 KiB farther back to find its start before redacting it. If the start is
+still missing, Station leaves out that fragment. Log text and JSON-encoded
+configuration values pass through the same diagnostic redaction boundary.
+A bundle with log text includes a
 `sharingWarning`. Before sharing, review the logs for private host names,
 file paths and tokens in third-party error text that redaction may miss.
 

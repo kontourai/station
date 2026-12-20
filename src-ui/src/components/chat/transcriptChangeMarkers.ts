@@ -5,6 +5,7 @@ import {
   type TurnProvenanceEngine,
 } from '@kontourai/station-contracts/turn-provenance';
 import type { ChatMessage } from '../../types';
+import { isStationMarkerRow } from './message-bubble/visibleContent';
 
 /** The models two adjacent turns of one Session ran on. */
 export interface TranscriptModelChange {
@@ -31,7 +32,8 @@ export interface TranscriptChangeFacts {
   startedFrom?: ConversationContextBoundaryPolicy;
   /** A switch row with no switch behind it: not drawn at all. */
   hidden?: true;
-  /** The first row after a drawn switch or fresh-context row. */
+  /** The first row after a drawn marker row: a switch, a fresh context or
+   * one of Station's own lines. */
   afterMarker?: true;
 }
 
@@ -311,7 +313,9 @@ export function transcriptChangeFacts(
       if (part.modelReroute?.scope === 'session')
         reroutedSessions.add(part.modelReroute.sessionId);
     if (markerDrawn) set(index, { afterMarker: true });
-    markerDrawn = false;
+    // One of Station's own lines is a marker too (a compaction, an
+    // interruption, a message Station sent itself).
+    markerDrawn = isStationMarkerRow(message);
     if (message.role !== 'assistant' || !message.turnId) return;
     if (seen.has(message.turnId)) return;
     seen.add(message.turnId);

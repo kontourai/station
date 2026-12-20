@@ -11,10 +11,14 @@ export type RunSource =
   | 'plugin';
 
 export type RunStatus =
+  /** The accepted turn's outcome is unconfirmed. Reconcile before another send. */
+  | 'outcome_unknown'
   | 'queued'
   | 'starting'
   | 'running'
   | 'waiting_for_approval'
+  /** An open blocking request has no answering path on this Station right now. */
+  | 'request_unavailable'
   | 'completed'
   | 'failed'
   | 'cancelled';

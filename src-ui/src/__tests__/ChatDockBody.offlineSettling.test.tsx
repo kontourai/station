@@ -443,7 +443,11 @@ describe('ChatDockBody offline settling (station#2605)', () => {
       expect(document.querySelector('.conversation-loading')).toBeNull();
       expect(screen.queryByLabelText('Loading chat')).toBeNull();
       expect(screen.queryByText('Loading offline messages')).toBeNull();
-      expect(screen.getByText('Try again in a moment.')).toBeTruthy();
+      // A failed refresh says what did not happen and offers Retry over the
+      // transcript it kept, without the raw cause.
+      expect(screen.getByRole('alert').textContent).toBe(
+        "Couldn't refresh messagesRetry",
+      );
       expect(screen.queryByText(/Station unreachable/)).toBeNull();
     }
 

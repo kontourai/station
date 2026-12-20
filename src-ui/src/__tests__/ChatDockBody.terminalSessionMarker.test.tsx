@@ -623,11 +623,13 @@ describe('ChatDockBody terminal-session marker (station#1827)', () => {
       ),
     );
 
+    // The words alone. A notice is drawn as written (`EphemeralMessage`), so
+    // a `[SYSTEM_EVENT]` tag in front of them reached the reader.
     await waitFor(() =>
       expect(addEphemeralSpy).toHaveBeenCalledWith(session.id, {
         role: 'system',
         endsWhen: 'dismissed',
-        content: '[SYSTEM_EVENT] Try again in a moment.',
+        content: 'Try again in a moment.',
       }),
     );
   });

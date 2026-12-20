@@ -2,6 +2,12 @@
 
 Canonical cross-package contract ownership for Station.
 
+[`RunStatus`](../../packages/contracts/src/runs.ts) adds the nonterminal
+`request_unavailable` value for orchestration runs. Clients with exhaustive
+status handling should show that the request cannot currently be answered
+and read the [answerability observation](session-api.md#run-status-and-open-requests).
+This status grants no retry or approval authority.
+
 `ModelOptionCapabilities` in [`tool.ts`](../../packages/contracts/src/tool.ts)
 carries optional `serviceTiers` (exact ids, names and descriptions) and a
 catalog `defaultServiceTier`. Consumers show only reported choices. Codex's
@@ -258,6 +264,39 @@ materializer. Existing staging owner/tenant identity, grants and `stage_*` codes
 remain unchanged. The [CLI](cli.md#delegate) and [SDK](sdk.md#delegatetaskapibase-input-options-with-files)
 references describe cleanup and uncertain delivery outcomes.
 
+### Station session tools record
+
+`STATION_SESSION_TOOLS_METADATA_KEY` (`stationSessionTools`,
+`@kontourai/station-contracts/provider`) is reserved start metadata:
+`{ version: 1, tools: 'orchestration' | 'none' }`
+(`StationSessionToolsRecord`, read with `parseStationSessionToolsRecord`). The
+server writes it at a person's own chat start and strips any caller-supplied
+value; a session without it has no default tools. `stationTools: 'none'`
+(`STATION_TOOLS_START_PARAMETER_METADATA_KEY`) is the restrict-only start
+parameter that records `none`. `STATION_DEFAULT_ORCHESTRATION_TOOLS`
+(`@kontourai/station-contracts/agent`) is the tool list. On an Agent the set
+is the reserved Station tools server (`STATION_ORCHESTRATION_SERVER_ID`,
+`station-orchestration`): `AgentTools.stationDefaults` says whether the Agent
+has it (absent is Station's default, attached; `false` is removed; `true` is
+added back) and `station-orchestration_<tool>` entries in `tools.available`
+select its tools. `AgentStationToolsConfig` is that effective state
+(`EnrichedAgentProjection.stationTools` on a detail read), and
+`AgentStationToolsView` is the server's answer for a new chat on the Agent:
+whether the tools apply, the one reason they do not, each tool with its line
+and when it asks first, how they reach the engine, and the guidance text with
+its size. `AgentStationToolsDraft` carries an editor's unsaved choices to that
+read. `stationOrchestrationAttachment`
+(`@kontourai/station-shared/mcp-tool-selection`) derives the effective state
+from an Agent's tools. A resolved
+`ResolvedAgentToolServer` with `stationDefault: true` always carries
+`allowedTools`: an adapter that cannot hold the engine to that list delivers
+nothing. In `engine-capability-matrix`, a `builtinStationControlDelivery` with
+`scope: 'default-tools'` (Muse, the Copilot SDK) marks an engine that is
+delivered that set and no other tool server, and
+`deliversAuthoredToolServers(matrix)` answers whether an engine delivers the
+tool servers an Agent names. The [decision](../decisions/html-replies.md#default-orchestration-tools-amendment-2026-12-18-6067)
+owns the rules.
+
 ### Station orchestration instructions receipt
 
 `ResolvedAgentDefinition.stationInstructions` (`@kontourai/station-contracts/provider`)
@@ -269,8 +308,8 @@ append, after an authored prompt. `SessionCapabilityDeliveryMetadata.stationInst
 and the channel text's UTF-8 byte count and digest (the first 16 hex digits of
 its SHA-256 hash). `appendText` holds the Claude append. `firstTurnText` holds the first message's Station
 instructions block, including its wrapper. `channel: 'none'` includes a
-reason when the Agent turned guidance off or OpenCode has no guidance
-assurance mapping. Older records can omit the byte count and append text or carry a digest of
+reason when the Agent turned guidance off. Records written before OpenCode
+received guidance can carry `opencode-assurance-unavailable`. Older records can omit the byte count and append text or carry a digest of
 the first-turn text before wrapping.
 
 The Claude adapter confirms its append at configuration. For first-message
@@ -1128,6 +1167,14 @@ requests.
 This display hint never changes request types, lifecycle folding, or exact request
 routing. Unknown request kinds retain conservative approval display.
 
+`OrchestrationSessionSummary.turnObservationLost` identifies an accepted
+turn whose terminal could not be stored. Its `boundaryId`, `providerTurnId`
+and, for a sent turn, `invocationId` match the durable
+`session.state-changed` event. An engine-opened turn has no invocation.
+The field describes only the current turn and clears on a matching terminal
+or a new turn. The historical event remains. `RunStatus` includes the
+nonterminal `outcome_unknown` for this case. No retry is implied.
+
 `OrchestrationSessionSummary.currentSessionId` names the current durable
 execution child for the row's conversation, including when no turn is open.
 It is omitted when the current child is outside the caller's readable scope.
@@ -1444,7 +1491,6 @@ non-retryable.
 | `client_turn_input_unsupported` | `input_unsupported` | `false` |
 | `client_turn_settled` | `conflict` | `false` |
 | `confined_full_access_unavailable` | `permission_denied` | `false` |
-| `agent_station_tools_unavailable` | `warning` | `false` |
 | `confinement_mechanism_unavailable` | `permission_denied` | `false` |
 | `confinement_not_observed` | `permission_denied` | `false` |
 | `confinement_workspace_incompatible` | `permission_denied` | `false` |
@@ -2072,22 +2118,26 @@ The source route is the [window resolver](../../packages/contracts/src/turn-stal
 [watchdog](../../src-server/services/orchestration/turn-stall-watchdog.ts), and
 [progress projection](../../src-server/services/orchestration/turn-progress-tracker.ts).
 
-An interrupted adapter event consumer is also observation loss, not a turn
-terminal. The shared consumer publishes `runtime.warning` with code
-`adapter-event-stream-interrupted` and resumes consumption without changing
-the affected turns' lifecycle or dispatching replacements. Only subsequent
-engine evidence establishes completion or failure. This applies across engines.
-Before that, a publish that fails on event-store contention (the SQLITE_BUSY
-family; SQLITE_LOCKED is not retried) is retried for the same event, with the
-same `eventId`, at most twice before the next event is consumed. When the
+When an adapter event consumer stops unexpectedly, the shared consumer
+attempts to publish `runtime.warning` with code `adapter-event-stream-interrupted`
+for the affected Sessions and resumes consumption. The warning alone changes
+no turn's lifecycle and authorizes no replacement send. A separate committed
+`turnObservationLost` receipt identifies the specific accepted turn whose
+terminal write failed. Only that turn stops reporting progress. A later
+matching engine terminal can still establish the outcome.
+
+Before reporting interruption, Station retries event-store contention
+(`SQLITE_BUSY`) with the same `eventId` within a five-second budget before
+consuming another event. When the
 failure was the delta coalescer's flush of text buffered before that event,
 the text is kept, with no window timer, and the retry delivers it first. Once
 no retry is in flight its window timer is re-armed, so text left after
 exhausted retries is flushed by that timer; a timer flush that still fails is
 dropped with a warning, as before. An event that already committed is never
 replayed, and no flushed text contains the delta being offered, so a retried
-delta is never stored twice. Any other failure, and exhausted retries, are the
-observation loss described above.
+delta is never stored twice. Exhausted contention retries keep the stream
+warning path. They do not produce a per-turn receipt.
+
 A failed append changes no shown or durable state that the event justifies.
 The session row and a provider-started turn's boundary row are written inside
 the event's own append transaction. The read model, the turn-progress and

@@ -14,7 +14,7 @@
 
 import { agentId } from '@kontourai/station-contracts/agent-identity';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 const previews = vi.hoisted(() => ({
@@ -216,8 +216,11 @@ function buildSession(overrides: Partial<ChatSession>): ChatSession {
   };
 }
 
+/** The reason recovery stores; the transcript never shows it as written. */
 const BANNER_TEXT =
   'Turn interrupted — the process restarted while this turn was in progress.';
+/** What the transcript's marker says for that reason. */
+const MARKER_LABEL = 'Interrupted when Station restarted';
 
 function renderDock(session: ChatSession) {
   const queryClient = new QueryClient({
@@ -240,7 +243,7 @@ function renderDock(session: ChatSession) {
 }
 
 describe('ChatDockBody interrupted-turn marker (station#4080 slice 1)', () => {
-  test('strips the raw [TURN_INTERRUPTED] tag and shows the human-readable notice', async () => {
+  test('draws the notice as Station’s marker with a short label, never the raw tag or a card', async () => {
     const session = buildSession({
       messages: [
         {
@@ -258,9 +261,17 @@ describe('ChatDockBody interrupted-turn marker (station#4080 slice 1)', () => {
 
     renderDock(session);
 
-    expect(await screen.findByText(BANNER_TEXT)).toBeTruthy();
-    // The raw bracket tag must never reach the DOM as visible text.
+    const label = await screen.findByText(MARKER_LABEL);
+    // The marker family every Station line uses, not the failed-turn card,
+    // and nothing a theme paints as the person's message.
+    const marker = label.closest('.transcript-change--interrupted');
+    expect(marker).not.toBeNull();
+    expect(document.querySelector('.system-event')).toBeNull();
+    expect(label.closest('.message')).toBeNull();
+    expect(marker?.querySelector('button')).toBeNull();
+    // The raw bracket tag and the stored sentence never reach the DOM.
     expect(screen.queryByText(/\[TURN_INTERRUPTED\]/)).toBeNull();
+    expect(screen.queryByText(BANNER_TEXT)).toBeNull();
   });
 
   test('offers no resend/new-chat action for slice 1 (needs-input-only, no auto-resume)', async () => {
@@ -281,7 +292,7 @@ describe('ChatDockBody interrupted-turn marker (station#4080 slice 1)', () => {
 
     renderDock(session);
 
-    await screen.findByText(BANNER_TEXT);
+    await screen.findByText(MARKER_LABEL);
     expect(screen.queryByRole('button', { name: 'Send again' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'New chat' })).toBeNull();
   });
@@ -430,7 +441,16 @@ describe('ChatDockBody Continue after a restart', () => {
         ],
       }),
     ).sendComposedMessage;
-    fireEvent.click(await screen.findByRole('button', { name: 'Continue' }));
+    const action = await screen.findByRole('button', { name: 'Continue' });
+    // Station kept running, so the marker does not claim a restart.
+    const marker = action.closest('.transcript-change--interrupted');
+    expect(
+      within(marker as HTMLElement).getByText(
+        'Interrupted when the agent exited',
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText(MARKER_LABEL)).toBeNull();
+    fireEvent.click(action);
     expect(sendComposed).toHaveBeenCalledWith(
       ENGINE_ENDED_PROMPT,
       `continue-interrupted:${BOUNDARY}`,
@@ -474,7 +494,7 @@ describe('ChatDockBody Continue after a restart', () => {
         ],
       }),
     );
-    await screen.findByText(BANNER_TEXT);
+    await screen.findByText(MARKER_LABEL);
     expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull();
   });
 
@@ -493,7 +513,7 @@ describe('ChatDockBody Continue after a restart', () => {
 
   test('is not offered while a turn is running', async () => {
     renderWith(buildSession({ messages: [prompt, banner], status: 'sending' }));
-    await screen.findByText(BANNER_TEXT);
+    await screen.findByText(MARKER_LABEL);
     expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull();
   });
 
@@ -517,7 +537,7 @@ describe('ChatDockBody Continue after a restart', () => {
         conversationOpenPending: true,
       }),
     );
-    await screen.findByText(BANNER_TEXT);
+    await screen.findByText(MARKER_LABEL);
     expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull();
   });
 
@@ -525,14 +545,14 @@ describe('ChatDockBody Continue after a restart', () => {
     renderWith(
       buildSession({ messages: [prompt, banner], queuedMessages: ['next'] }),
     );
-    await screen.findByText(BANNER_TEXT);
+    await screen.findByText(MARKER_LABEL);
     expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull();
   });
 
   test('is not offered for a notice that names no interruption', async () => {
     const { interruptedTurnBoundaryId: _id, ...unnamed } = banner;
     renderWith(buildSession({ messages: [prompt, unnamed] }));
-    await screen.findByText(BANNER_TEXT);
+    await screen.findByText(MARKER_LABEL);
     expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull();
   });
 });

@@ -78,7 +78,11 @@ export function ChatRowCorners({
             data-testid="inbox-row-status"
             title={workStatusText(status)}
           >
-            <InboxRowStatusGlyph status={status} compact />
+            <InboxRowStatusGlyph
+              status={status}
+              compact
+              animate={status.tone === 'active'}
+            />
             <span className="sr-only">{status.word}</span>
           </span>
           {status.turnStartedAt !== undefined || quietSince !== undefined ? (

@@ -1106,7 +1106,9 @@ When a running conversation is designated as the person's coordinator, its
 next turn also acquires Station tools. An engine with per-Session refresh
 updates that Session; another supported engine starts a successor through this
 same continuity path. The chat identifies a restart to acquire tools. An
-engine declaring tool servers unsupported can remain designated; the chat and
+engine that cannot carry a coordinator's tool server (one declaring tool
+servers unsupported, or one that takes only a chat's default Station tools,
+as Muse and the Copilot SDK do) can remain designated; the chat and
 Home explain that it can receive updates but cannot act through those tools.
 
 ## Lifecycle control commands
@@ -1455,6 +1457,19 @@ An open request in the attention inbox closes on `request.resolved`, so an
 answered request leaves the inbox when the decision is recorded; an
 unacknowledged decision surfaces as a `runtime.warning` on its session, not
 as a reopened request.
+
+A different case is a terminal event that Station saw but could not store.
+When Station can still write a separate receipt for that accepted turn,
+the authorized Session and event-page summaries carry `turnObservationLost`
+and a `blockedReason`. The lifecycle reads `blocked`, `hasActiveTurn` is
+false and the conversation no longer reports that turn as open. Its run
+reads `outcome_unknown` without a completion time or permission to retry.
+Check the engine's result and any effects before sending more work.
+
+The history keeps partial output and the `session.state-changed` receipt.
+A later matching terminal takes precedence. An adapter warning alone
+establishes neither the outcome nor a lost observation. The receipt does
+not resolve an approval, stop the engine or start another turn.
 
 A request also closes, with no decision, when the turn it belonged to is
 aborted. Two aborts count, and they settle different sets
@@ -2105,6 +2120,21 @@ correct:
 | --- | --- | --- |
 | `GET /api/orchestration/sessions/:threadId/events` | JSON array, one-shot response | A point-in-time replay of everything persisted so far. Not a stream — call it again to see new events (or use `event-page` below to poll a cursor). |
 | `GET /api/orchestration/events` | `text/event-stream` (SSE), long-lived connection | The live feed. Optional `?threadId=<id>` query param narrows it to one session; omitted, it streams every session the caller can read. |
+
+### Run status and open requests
+
+`GET /api/orchestration/runs` and `GET /api/orchestration/runs/:runId` return
+`answerability` with each run. When a run is waiting on a blocking request,
+it reads `waiting_for_approval` while answerable. It reads `request_unavailable`
+when the serving Station has no way to answer. Check `qualification`
+(`provider_absent` or `past_resume`), `observedBy` and `observedAt` on the
+negative observation. A provider registering later can restore the wait
+on the next read.
+
+This observation leaves the Session lifecycle and recorded outcomes intact.
+It records no decision, completion time or failure. The generic
+`GET /api/runs?source=orchestration` and `GET /api/runs/:runId` readers
+use the same status and carry the observation in `metadata.answerability`.
 
 ### Parallel worktree changes
 

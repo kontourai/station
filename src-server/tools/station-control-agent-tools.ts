@@ -9,6 +9,7 @@ import {
   listAgentConversations,
   updateAgentRaw,
 } from '@kontourai/station-sdk/client';
+import { stationOrchestrationAttachment } from '@kontourai/station-shared/mcp-tool-selection';
 import { z } from 'zod';
 
 import {
@@ -54,6 +55,7 @@ export function buildAgentPayload(params: {
   skills?: string[];
   mcpServers?: string[];
   stationInstructions?: boolean;
+  stationTools?: boolean;
 }) {
   return {
     ...(typeof params.name === 'string' ? { name: params.name } : {}),
@@ -63,12 +65,23 @@ export function buildAgentPayload(params: {
       ? { prompt: params.systemPrompt }
       : {}),
     ...(params.skills ? { skills: params.skills } : {}),
-    ...(params.mcpServers || params.stationInstructions !== undefined
+    ...(params.mcpServers ||
+    params.stationInstructions !== undefined ||
+    params.stationTools !== undefined
       ? {
           tools: {
             ...(params.mcpServers ? { mcpServers: params.mcpServers } : {}),
             ...(params.stationInstructions !== undefined
               ? { stationInstructions: params.stationInstructions }
+              : {}),
+            // #6067: the Station tools server (`station-orchestration`).
+            // Only this removes it, because a list that omits it says
+            // nothing. Sent alone, it is merged onto the Agent's stored
+            // tools. Adding the server (`true`, or naming it in
+            // `mcpServers`) is a person's action: the Agent route refuses it
+            // from a tool call.
+            ...(params.stationTools !== undefined
+              ? { stationDefaults: params.stationTools }
               : {}),
           },
         }
@@ -114,12 +127,29 @@ export function registerAgentTools(server: StationControlToolRegistry) {
         return jsonToolResult(listing);
       const agent = listing.data.find(
         (entry) => (entry as { slug?: unknown } | null)?.slug === slug,
-      );
-      return jsonToolResult(
-        agent === undefined
-          ? { success: false, error: `Agent '${slug}' not found` }
-          : { success: true, data: agent },
-      );
+      ) as
+        | {
+            kind?: unknown;
+            toolsConfig?: Parameters<typeof stationOrchestrationAttachment>[0];
+          }
+        | undefined;
+      if (agent === undefined)
+        return jsonToolResult({
+          success: false,
+          error: `Agent '${slug}' not found`,
+        });
+      // A Project member's listing is the member view: identity and
+      // presentation only. Station tools are operator configuration.
+      if (slug === 'station' || agent.kind === 'member-agent')
+        return jsonToolResult({ success: true, data: agent });
+      // #6067: the effective Station tools server, Station's default
+      // included, so what the stored tools leave unsaid is still shown.
+      const { everyTool: _everyTool, ...stationTools } =
+        stationOrchestrationAttachment(agent.toolsConfig);
+      return jsonToolResult({
+        success: true,
+        data: { ...agent, stationTools },
+      });
     },
   );
 
@@ -178,6 +208,11 @@ export function registerAgentTools(server: StationControlToolRegistry) {
         .boolean()
         .optional()
         .describe('Include Station tool guidance'),
+      stationTools: z
+        .boolean()
+        .optional()
+        // 27 bytes, as the text it replaces: the context budget is exact.
+        .describe('false removes Station tools'),
       mcpServers: z.array(z.string()).optional(),
     },
     async ({ slug, ...updates }) =>

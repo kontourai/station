@@ -3,6 +3,7 @@ import { groupMobileActivity } from '../components/chat-dock/mobile-activity-gro
 import { HOME_LIFECYCLE_LABELS } from '../utils/lifecycle-priority';
 import {
   computeStableActiveOrder,
+  foldRepeatedTasks,
   type HomeLaneItem,
   isTerminalLifecycle,
   orderItemsByKeys,
@@ -731,5 +732,78 @@ describe('withStableIds (AC1 identity-alias fix, review finding)', () => {
     expect(local.stableId).toBe('thread-1');
     expect(remote.stableId).toBe('remote:env-a:thread-1');
     expect(local.stableId).not.toBe(remote.stableId);
+  });
+});
+
+describe('foldRepeatedTasks', () => {
+  const review = (id: string, over: Partial<HomeWorkItem> = {}) =>
+    item({
+      id,
+      kind: 'task',
+      kindLabel: 'Task · In review',
+      title: 'Automation: Main qualification red',
+      projectSlug: 'station',
+      projectLabel: 'station',
+      agentLabel: 'main-repair',
+      lifecycleLabel: 'Needs attention',
+      ...over,
+    });
+
+  it('folds the Tasks a row cannot tell apart at the first one, and keeps every Task', () => {
+    const chat = item({
+      id: 'chat',
+      title: 'Automation: Main qualification red',
+    });
+    const folds = foldRepeatedTasks([
+      review('a'),
+      chat,
+      review('b'),
+      review('c'),
+    ]);
+    expect(folds.map((fold) => fold.items.map((task) => task.id))).toEqual([
+      ['a', 'b', 'c'],
+      ['chat'],
+    ]);
+    // The same key whichever Task leads, so an open fold stays open.
+    expect(foldRepeatedTasks([review('c'), review('a')])[0].key).toBe(
+      folds[0].key,
+    );
+    expect(folds[1].key).toBe('chat');
+  });
+
+  it('keeps apart Tasks that differ in a fact the row shows', () => {
+    const folds = foldRepeatedTasks([
+      review('a'),
+      review('status', { kindLabel: 'Task · Blocked' }),
+      review('project', { projectSlug: 'other', projectLabel: 'other' }),
+      review('agent', { agentLabel: 'triage' }),
+      review('title', { title: 'Automation: Nightly red' }),
+    ]);
+    expect(folds.map((fold) => fold.key)).toEqual([
+      'a',
+      'status',
+      'project',
+      'agent',
+      'title',
+    ]);
+  });
+
+  it('never folds chats, and leaves a Task the host holds out on its own row', () => {
+    const chats = [
+      item({ id: 'one', title: 'Continue' }),
+      item({ id: 'two', title: 'Continue' }),
+    ];
+    expect(foldRepeatedTasks(chats).map((fold) => fold.key)).toEqual([
+      'one',
+      'two',
+    ]);
+    const folds = foldRepeatedTasks(
+      [review('a'), review('asked'), review('c')],
+      (task) => task.id === 'asked',
+    );
+    expect(folds.map((fold) => fold.items.map((task) => task.id))).toEqual([
+      ['a', 'c'],
+      ['asked'],
+    ]);
   });
 });

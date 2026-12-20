@@ -1,0 +1,13 @@
+{
+  "revision": "0ccc5663a5dbb058b5b107ac14e9d9421b4ba251",
+
+  "notes": [
+    {"path":"docs/architecture/modules/background-services.md","note":"Checked the stop deadline, exact revision removal and cleanup order against ProjectLifecycleService and the Delete route. Describing the 10-second deadline directly restores setup guidance as the first cron search result without changing the duration or scheduler behavior.","inputs":["docs/architecture/modules/background-services.md"]},
+
+    {"path":"docs/reference/api.md","note":"The timeout test uses a Promise with an explicit resolver and releases it in finally. The simulated pending interrupt and second sweep still exercise the same deadline. The public lifecycle response, authorization, terminal and integration behavior are unchanged.","inputs":["src-server/services/projects/__tests__/project-lifecycle-service.test.ts"]},
+
+    {"path":"docs/user/automations.md","note":"The scheduler test accepts a boolean Project lookup so it can simulate removal across a ledger restart. It still asserts that Run now is refused, no invocation or log is written, and the operator can remove the remaining job. The Automations recovery instructions are unchanged.","inputs":["src-server/services/scheduling/__tests__/project-schedules.test.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Rebuilt the shipped topics and searched for “set up a cron job” with Corpus. The scheduled jobs guide again ranks first and describes cron expressions. The architecture topic retains the deadline and cleanup guarantees. The search implementation and offline contract are unchanged.","inputs":["src-server/tools/station-docs-content.ts"]}
+  ]
+}

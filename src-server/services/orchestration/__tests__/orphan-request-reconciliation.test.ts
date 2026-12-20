@@ -342,7 +342,7 @@ function approvalNotificationFor(
  * (`agentRunStatusFromEvents`' `session.state-changed` arm switches on it and
  * ignores `sessionState` entirely). A helper that always sent `to: 'idle'`
  * would author fixtures whose lifecycle state says `failed` while the runs
- * board still says `waiting_for_approval` — which is a real product shape,
+ * board still shows a request status — which is a real product shape,
  * but not the one a runs-fold assertion means to build. So `to` is explicit.
  */
 function stateChangedEvent(
@@ -1078,6 +1078,10 @@ describe('OrchestrationService — read-time orphan projection (station#1284, st
       threadId,
       INTERNAL_SESSION_READ_SCOPE,
     );
+    expect(
+      (await service.readAgentRun(threadId, INTERNAL_SESSION_READ_SCOPE))
+        ?.status,
+    ).toBe('request_unavailable');
     expect(settled?.session.answerability).toEqual({
       answerable: false,
       qualification: 'past_resume',
@@ -1240,11 +1244,6 @@ describe('OrchestrationService — read-time orphan projection (station#1284, st
    * reached at all from this path — but the symptom is what mattered, so it is
    * pinned directly: a failed session holding an open request must not report
    * as `running`.
-   *
-   * It also pins, in the same test, the DISCLOSED consequence of writing
-   * nothing: a session that merely stopped — no terminal event of any kind —
-   * keeps reading `waiting_for_approval` rather than acquiring a fabricated
-   * cancellation. See the second half.
    */
   test('runs fold: a failed session holding an open request reports as failed, never as the freshest running work', async () => {
     const threadId = 'thread-failed-runs-fold';
@@ -1287,16 +1286,7 @@ describe('OrchestrationService — read-time orphan projection (station#1284, st
     // ended — a value with no truthful source, on every reconciled session.
     expect(run?.completedAt).toBe('2026-07-20T00:00:02.000Z');
 
-    // THE DISCLOSED HALF, pinned so it is a decision and not a discovery.
-    // A session that simply STOPPED — no `session.exited`, no errored
-    // transition, just an open request and a process that died, which is
-    // AC1's own fixture — keeps reading `waiting_for_approval` on the runs
-    // board. archive#1338's boot pass changed that incidentally, by writing a
-    // cancellation whose `completedAt` was the moment the pass ran rather
-    // than the moment the session ended. Removing the write returns the runs
-    // board to what the log actually says. It is NOT the runs-fold symptom
-    // (`running`, sorted as the freshest active work) and it is not a claim
-    // that anything is in progress.
+    // A stranded request alone supplies neither a decision nor an end time.
     const stoppedThreadId = 'thread-stopped-no-terminal-event';
     eventStore.upsertSession({
       provider: 'codex',
@@ -1309,7 +1299,7 @@ describe('OrchestrationService — read-time orphan projection (station#1284, st
     const stoppedRun = (
       await service.listAgentRuns(INTERNAL_SESSION_READ_SCOPE)
     ).find((candidate) => candidate.runId === stoppedThreadId);
-    expect(stoppedRun?.status).toBe('waiting_for_approval');
+    expect(stoppedRun?.status).toBe('request_unavailable');
     expect(stoppedRun?.status).not.toBe('running');
     expect(stoppedRun?.completedAt).toBeUndefined();
   });

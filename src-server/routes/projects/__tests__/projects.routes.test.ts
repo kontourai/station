@@ -1980,7 +1980,9 @@ describe('Project Routes', () => {
     const deleted = await app.request('/test', { method: 'DELETE' });
     // A shell that will not end never turns the finished delete into a failure.
     expect(deleted.status).toBe(200);
-    expect(projectService.deleteProject).toHaveBeenCalledWith('test');
+    expect(projectService.deleteProject).toHaveBeenCalledWith(
+      expect.objectContaining({ value: { id: 'project-test', slug: 'test' } }),
+    );
     expect(endProjectTerminals).toHaveBeenCalledExactlyOnceWith('project-test');
   });
 

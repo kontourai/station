@@ -121,7 +121,14 @@ import {
   automationChatHeldReadRefusal,
   automationChatSendsOutside,
 } from '../automation-chat-held-refusal.js';
-import { refuseOutOfScopeDispatch } from '../orchestration/dispatch-scope.js';
+import {
+  confirmDefaultSetStart,
+  type DefaultSetStartRequest,
+  type DelegationTargetDirectory,
+  decideDefaultSetStart,
+  recheckDefaultSetStart,
+  refuseOutOfScopeDispatch,
+} from '../orchestration/dispatch-scope.js';
 import {
   contextActionSchema,
   conversationUpdateSchema,
@@ -764,6 +771,12 @@ export function createConversationRoutes(
     AutomationChatHoldReader,
     'forConversation' | 'heldFrom' | 'peerStationRequest' | 'sendsOutside'
   >,
+  /**
+   * #6067: Agents and Projects as the default-tools rules read them, and the
+   * question put to a person before a chat's default tools copy a chat
+   * outside its own Project. Absent, such a fork is refused.
+   */
+  delegationTargets?: DelegationTargetDirectory,
 ) {
   const app = new Hono();
   const sessionSummaries =
@@ -1551,6 +1564,34 @@ export function createConversationRoutes(
         }
         const targetRefused = refuseOutOfScopeTarget(targetProjectSlug);
         if (targetRefused) return targetRefused;
+        // #6067: a chat's default tools copy a chat into another Project (or
+        // to the reserved Station Agent) only after the person approves. The
+        // question is put below, once the target Agent is known to be
+        // available there.
+        const realSourceTitle =
+          sourceRecord?.title ?? lineageSource?.title ?? sourceSession?.title;
+        const defaultSetForkRequest: DefaultSetStartRequest = {
+          toolName: 'fork_conversation',
+          agent: targetAgent,
+          facts: {
+            ...(targetProjectSlug ? { projectSlug: targetProjectSlug } : {}),
+            remote: false,
+          },
+          // One approval is for copying this chat and no other, and a chat
+          // outside the caller's own Project asks wherever the copy lands.
+          source: {
+            conversationId: sourceConversationId,
+            ...(realSourceTitle ? { title: realSourceTitle } : {}),
+          },
+        };
+        const defaultSetFork = await decideDefaultSetStart(
+          c,
+          stationControlDispatchScope,
+          defaultSetForkRequest,
+          delegationTargets,
+        );
+        if (defaultSetFork && 'refused' in defaultSetFork)
+          return defaultSetFork.refused;
         if (targetProjectSlug || ownedTargetProject) {
           try {
             const target =
@@ -1591,6 +1632,22 @@ export function createConversationRoutes(
             'Target agent not found',
           );
         }
+        const forkUnconfirmed = await confirmDefaultSetStart(
+          c,
+          defaultSetFork,
+          delegationTargets,
+        );
+        if (forkUnconfirmed) return forkUnconfirmed;
+        // Second review, finding 4: decided again after the wait, with the
+        // target Agent's availability in the Project.
+        const forkChanged = await recheckDefaultSetStart(
+          c,
+          stationControlDispatchScope,
+          defaultSetForkRequest,
+          delegationTargets,
+          defaultSetFork,
+        );
+        if (forkChanged) return forkChanged;
         const targetConversationId = idempotencyKey
           ? `conversation:fork:${createHash('sha256')
               .update(
