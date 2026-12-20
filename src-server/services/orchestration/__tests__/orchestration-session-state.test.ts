@@ -3589,6 +3589,68 @@ describe('orchestration-session-state', () => {
     });
   });
 
+  test('a lost terminal outranks an unavailable request until this invocation settles', () => {
+    const turn = {
+      provider: 'claude',
+      threadId: 'approval-with-loss',
+      turnId: 'native',
+      invocationId: 'current',
+      createdAt: OBSERVATION.observedAt,
+    } as const;
+    const events: CanonicalRuntimeEvent[] = [
+      { ...turn, method: 'turn.started', eventId: 'start' },
+      {
+        ...turn,
+        method: 'request.opened',
+        eventId: 'request',
+        requestId: 'approval',
+        requestType: 'approval',
+        title: 'Allow command',
+      },
+    ];
+    const read = () =>
+      buildAgentRunSummary({
+        loaded: {
+          provider: turn.provider,
+          threadId: turn.threadId,
+          createdAt: turn.createdAt,
+          updatedAt: turn.createdAt,
+          status: 'running',
+        },
+        answerability: { ...OBSERVATION, providerRegistered: false },
+        events,
+      });
+    expect(read().status).toBe('request_unavailable');
+    events.push({
+      ...turn,
+      method: 'session.state-changed',
+      eventId: 'loss',
+      sessionId: turn.threadId,
+      from: 'running',
+      to: 'review_pending',
+      sessionState: 'blocked',
+      transitionSource: 'system_recovery',
+      turnObservationLost: {
+        boundaryId: 'turn-boundary:current',
+        providerTurnId: turn.turnId,
+        invocationId: turn.invocationId,
+      },
+    });
+    expect(read()).toMatchObject({
+      status: 'outcome_unknown',
+      retryEligible: false,
+    });
+    events.push({
+      ...turn,
+      method: 'turn.completed',
+      invocationId: 'earlier',
+      eventId: 'stale',
+    });
+    expect(read().status).toBe('outcome_unknown');
+    events.push({ ...turn, method: 'turn.completed', eventId: 'confirmed' });
+    expect(read().status).toBe('completed');
+  });
+
   test('buildAgentRunSummary lets terminal failures override stale open requests', () => {
     expect(
       buildAgentRunSummary({
