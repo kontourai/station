@@ -303,7 +303,7 @@ test.describe('Flow run console layout', () => {
     page,
   }) => {
     let taskReads = 0;
-    let retained: unknown;
+    const retained: unknown[] = [];
     await page.route(
       '**/api/projects/dev/flow/runs/dogfood-005-trust-surfaces/gates/implement-gate/evaluations/018f4b67-7f1d-4e68-8e10-5eb8a4958c51',
       (route) =>
@@ -325,7 +325,7 @@ test.describe('Flow run console layout', () => {
       });
     });
     await page.route('**/api/tasks/task-a/references', async (route) => {
-      retained = route.request().postDataJSON();
+      retained.push(route.request().postDataJSON());
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
@@ -333,17 +333,7 @@ test.describe('Flow run console layout', () => {
       });
     });
 
-    const projectTaskList = page.waitForResponse((response) => {
-      const url = new URL(response.url());
-      return (
-        response.request().method() === 'GET' &&
-        url.pathname === '/api/tasks' &&
-        url.searchParams.get('projectId') === 'dev' &&
-        response.ok()
-      );
-    });
     await page.goto('/projects/dev/layouts/flow-console');
-    await projectTaskList;
     const inspect = page.getByRole('button', { name: 'Inspect evaluation' });
     // The Project shell can read Tasks before the console mounts.
     await expect(inspect).toBeVisible();
@@ -362,12 +352,6 @@ test.describe('Flow run console layout', () => {
       page.getByRole('button', { name: /Keep gate evaluation/ }),
     ).toBeFocused();
     expect(taskReads).toBeGreaterThan(taskReadsBeforeInspect);
-    expect(retained).toEqual({
-      kind: 'gate-evaluation',
-      ref: GATE_EVALUATION_REF,
-      sourceSurface: 'flow-console',
-    });
-
     const keep = page.getByRole('button', {
       name: /Keep gate evaluation/,
     });
@@ -390,6 +374,13 @@ test.describe('Flow run console layout', () => {
       page.getByRole('dialog', { name: 'Keep gate evaluation in Task' }),
     ).toHaveCount(0);
     await expect(keep).toBeFocused();
+    expect(retained).toEqual([
+      {
+        kind: 'gate-evaluation',
+        ref: GATE_EVALUATION_REF,
+        sourceSurface: 'flow-console',
+      },
+    ]);
   });
 
   test('shows the empty state for a project without runs', async ({ page }) => {
