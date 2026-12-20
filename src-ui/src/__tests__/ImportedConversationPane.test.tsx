@@ -6,6 +6,7 @@ import { describe, expect, test, vi } from 'vitest';
 import { resolveCssImports } from '../../../tests/helpers/css-cascade-fixture';
 import ImportedConversationPane from '../components/chat-dock/ImportedConversationPane';
 import { SessionReaderBindingProvider } from '../components/conversation/SessionReaderBinding';
+import type { ChatStationBindingV1 } from '../connections/station-connection';
 import { AuthorityHarness } from '../contexts/__tests__/paneRelationsHarness';
 import {
   handOffAttachedContinuation,
@@ -16,6 +17,12 @@ const query = vi.hoisted(() => vi.fn());
 const receiptQuery = vi.hoisted(() => vi.fn().mockReturnValue({ data: [] }));
 const sendMessage = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
 const updateChat = vi.hoisted(() => vi.fn());
+type HostTab = {
+  conversationId: string;
+  agentSlug: string;
+  stationBinding?: ChatStationBindingV1;
+};
+const hostTabs = vi.hoisted(() => vi.fn<() => Record<string, HostTab>>());
 vi.mock('../hooks/useActiveChatSessionMessaging', () => ({
   useSendMessage: () => sendMessage,
 }));
@@ -25,7 +32,31 @@ vi.mock('../contexts/ActiveChatsContext', () => ({
 vi.mock('../contexts/active-chats-store', () => ({
   activeChatsStore: {
     getSnapshot: () => ({
-      tab: { conversationId: 'conversation-1', agentSlug: 'claude' },
+      remote: {
+        conversationId: 'conversation-1',
+        agentSlug: 'remote-agent',
+        stationBinding: {
+          version: 1,
+          environmentId: 'station-a',
+          stationName: 'Receiver',
+          affinity: {
+            kind: 'device',
+            connectionId: 'receiver',
+            principalNamespace: 'operator',
+          },
+        },
+      },
+      formerHost: {
+        conversationId: 'conversation-1',
+        agentSlug: 'previous-agent',
+        stationBinding: {
+          version: 1,
+          environmentId: 'station-b',
+          stationName: 'Previous host',
+          affinity: { kind: 'host' },
+        },
+      },
+      ...hostTabs(),
     }),
   },
 }));
@@ -75,6 +106,9 @@ function setup(
 ) {
   sendMessage.mockClear();
   updateChat.mockClear();
+  hostTabs.mockReset().mockReturnValue({
+    tab: { conversationId: 'conversation-1', agentSlug: 'claude' },
+  });
   query.mockImplementation((id: string) => ({
     ...(id === 'continued' ? { refetch: refetchContinued } : {}),
     data:
@@ -91,16 +125,18 @@ function setup(
           : undefined,
     ...(id === 'continued' ? {} : { refetch: vi.fn() }),
   }));
+  const onContinuationReady = vi.fn();
   const view = render(
     <AuthorityHarness initial={{ station: 'station-a' }}>
       <ImportedConversationPane
         threadId="source"
         apiBase=""
         onContinueInDock={onContinueInDock}
+        onContinuationReady={onContinuationReady}
       />
     </AuthorityHarness>,
   );
-  return { ...view, onContinueInDock };
+  return { ...view, onContinueInDock, onContinuationReady };
 }
 describe('imported conversation in the dock', () => {
   test('a peer task keeps its reader without a second provider line on phones', () => {
@@ -120,6 +156,7 @@ describe('imported conversation in the dock', () => {
           originLabel="Started in Station"
           showOrigin
           onContinueInDock={vi.fn()}
+          onContinuationReady={vi.fn()}
         />
       </AuthorityHarness>,
     );
@@ -186,6 +223,7 @@ describe('imported conversation in the dock', () => {
               apiBase="http://example.test"
               threadId="delegated-session"
               onContinueInDock={vi.fn()}
+              onContinuationReady={vi.fn()}
             />
           </AuthorityHarness>,
         );
@@ -198,7 +236,7 @@ describe('imported conversation in the dock', () => {
       }
     },
   );
-  test('opens the confirmed durable conversation through the normal dock controller', async () => {
+  test('writes and sends the continuation draft only on the current host when conversation IDs collide', async () => {
     const view = setup();
     fireEvent.click(
       screen.getByRole('button', { name: 'Confirm continuation' }),
@@ -209,7 +247,7 @@ describe('imported conversation in the dock', () => {
         expect.any(Function),
       ),
     );
-    expect(updateChat).toHaveBeenCalledWith('tab', {
+    expect(updateChat).toHaveBeenCalledExactlyOnceWith('tab', {
       input: 'My exact message',
     });
     expect(sendMessage).toHaveBeenCalledExactlyOnceWith(
@@ -222,6 +260,44 @@ describe('imported conversation in the dock', () => {
     expect(isCurrent()).toBe(true);
     view.unmount();
     expect(isCurrent()).toBe(false);
+  });
+  test('a missing host tab keeps the draft for retry on the explicitly bound host', async () => {
+    const view = setup();
+    hostTabs.mockReturnValue({});
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Confirm continuation' }),
+    );
+    const retry = await screen.findByRole('button', { name: 'Retry opening' });
+    expect(screen.getByText('Original conversation')).toBeTruthy();
+    expect(view.onContinuationReady).not.toHaveBeenCalled();
+    expect(updateChat).not.toHaveBeenCalled();
+    expect(sendMessage).not.toHaveBeenCalled();
+    hostTabs.mockReturnValue({
+      bound: {
+        conversationId: 'conversation-1',
+        agentSlug: 'claude',
+        stationBinding: {
+          version: 1,
+          environmentId: 'station-a',
+          stationName: 'Current host',
+          affinity: { kind: 'host' },
+        },
+      },
+    });
+    fireEvent.click(retry);
+    await waitFor(() =>
+      expect(sendMessage).toHaveBeenCalledExactlyOnceWith(
+        'bound',
+        'claude',
+        'conversation-1',
+        'My exact message',
+      ),
+    );
+    expect(updateChat).toHaveBeenCalledExactlyOnceWith('bound', {
+      input: 'My exact message',
+    });
+    expect(view.onContinueInDock).toHaveBeenCalledTimes(2);
+    expect(view.onContinuationReady).toHaveBeenCalledOnce();
   });
   test('failed opening retains the original and retries opening, not adoption', async () => {
     const onContinue = vi.fn().mockResolvedValue(false);
@@ -338,6 +414,7 @@ test('a failed refresh preserves history and explains that updates are unavailab
         threadId="source"
         apiBase=""
         onContinueInDock={view.onContinueInDock}
+        onContinuationReady={view.onContinuationReady}
       />
     </AuthorityHarness>,
   );
@@ -367,6 +444,7 @@ test('the imported reader forwards the consumed evidence intent for the matching
           threadId="source"
           apiBase="http://station.test"
           onContinueInDock={async () => true}
+          onContinuationReady={vi.fn()}
         />
       </AuthorityHarness>
     </SessionReaderBindingProvider>

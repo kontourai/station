@@ -4167,7 +4167,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         });
         if (!focusAllowed || !request.current()) return 'cancelled';
         if (!opened) return 'unavailable';
-        if (keepReader) setImportedSessionId(null);
         return true;
       } catch (error) {
         if (!request.current()) return 'cancelled';
@@ -7796,6 +7795,8 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                         isCurrent,
                                         true,
                                       ),
+                                    onContinuationReady: () =>
+                                      setImportedSessionId(null),
                                   }}
                                   pending={
                                     <SkeletonBlock
