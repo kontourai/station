@@ -69,6 +69,10 @@ vi.mock('../lib/outboundQueue', () => ({
       fenceConversationHandoff(...(args as [unknown, () => Promise<unknown>])),
   },
 }));
+// Chat details off: the dialog keeps its layout from before that preview.
+vi.mock('../hooks/useSurfaceVisibilityFlags', () => ({
+  useSurfaceVisibilityFlags: () => new Set<string>(),
+}));
 vi.mock('../hooks/useNewChatSelectionModel', () => ({
   useNewChatSelectionModel: (...args: unknown[]) =>
     useNewChatSelectionModel(...args),

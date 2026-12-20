@@ -107,6 +107,48 @@ export const HANDOFF_KEEPS_SUMMARY =
 export const HANDOFF_STARTS_FRESH_SUMMARY =
   "The previous engine's own session and tools, approvals given in this chat, its task links, and anything queued or running.";
 
+/**
+ * The selected target's account limits. Drawn only with Chat details on, so
+ * the preview-off dialog reads no authority or account usage; the read is for
+ * the chosen target alone, once it is chosen (lane O, O-SQ1 item 5).
+ */
+function HandoffAccountLimits({
+  connectionId,
+  profileRef,
+}: {
+  connectionId?: string;
+  profileRef?: string | null;
+}) {
+  const account = useChatAccountUsage(connectionId, profileRef);
+  const tightestWindow = account.windows?.reduce<
+    EngineAccountUsageWindow | undefined
+  >(
+    (tightest, window) =>
+      !tightest || window.usedPercent > tightest.usedPercent
+        ? window
+        : tightest,
+    undefined,
+  );
+  return (
+    <section aria-label="Account limits">
+      <h3>Account</h3>
+      <p>
+        {account.status === 'restricted'
+          ? ACCOUNT_ADMIN_ONLY
+          : account.status === 'loading'
+            ? 'Reading account limits…'
+            : [
+                account.planLabel,
+                tightestWindow &&
+                  `${Math.round(Math.max(0, 100 - tightestWindow.usedPercent))}% left`,
+              ]
+                .filter(Boolean)
+                .join(' · ') || 'Account limits not reported'}
+      </p>
+    </section>
+  );
+}
+
 export function ConversationHandoffDialog({
   apiBase,
   conversationId,
@@ -281,21 +323,6 @@ export function ConversationHandoffDialog({
     targetModels,
   ]);
 
-  const account = useChatAccountUsage(
-    chatDetails && where === 'current' && targetId
-      ? executionTarget?.execution?.agentConnectionId
-      : undefined,
-    executionTarget?.execution?.credentialProfileRef,
-  );
-  const tightestWindow = account.windows?.reduce<
-    EngineAccountUsageWindow | undefined
-  >(
-    (tightest, window) =>
-      !tightest || window.usedPercent > tightest.usedPercent
-        ? window
-        : tightest,
-    undefined,
-  );
   const dialogTitle =
     chatDetails && where === 'current' && targetId && targetName
       ? `Switch this chat to ${targetName}?`
@@ -440,22 +467,14 @@ export function ConversationHandoffDialog({
           </div>
           {chatDetails && (
             <>
-              <section aria-label="Account limits">
-                <h3>Account</h3>
-                <p>
-                  {account.status === 'restricted'
-                    ? ACCOUNT_ADMIN_ONLY
-                    : account.status === 'loading'
-                      ? 'Reading account limits…'
-                      : [
-                          account.planLabel,
-                          tightestWindow &&
-                            `${Math.round(Math.max(0, 100 - tightestWindow.usedPercent))}% left`,
-                        ]
-                          .filter(Boolean)
-                          .join(' · ') || 'Account limits not reported'}
-                </p>
-              </section>
+              <HandoffAccountLimits
+                connectionId={
+                  where === 'current' && targetId
+                    ? executionTarget?.execution?.agentConnectionId
+                    : undefined
+                }
+                profileRef={executionTarget?.execution?.credentialProfileRef}
+              />
               <div className="page-columns">
                 <section>
                   <h3>Carries over</h3>

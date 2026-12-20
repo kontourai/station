@@ -89,18 +89,30 @@ vi.mock('../../../contexts/ApiBaseContext', () => ({
     isCurrent: () => true,
   }),
 }));
-vi.mock('@kontourai/station-sdk/engine-accounts', () => ({
-  useEngineAccountsQuery: () => ({
-    data: {
-      activeProfileRef: 'personal',
-      accounts: [{ ref: 'personal', label: 'Personal Max' }],
-    },
+// The host grants access:manage, so the inspector reads the account's plan
+// and windows through the scoped account-usage route (lane O, O-SQ1).
+vi.mock('@kontourai/station-sdk/authority-observation', () => ({
+  getAuthorityObservation: async () => ({
+    schemaVersion: 'station.authority-observation/v1',
+    environmentId: 'test',
+    principal: { kind: 'human', id: 'human:local:operator' },
+    grant: { kind: 'operator' },
   }),
-  useEngineAccountUsageQuery: () => ({
-    data: {
+}));
+vi.mock('@kontourai/station-sdk/engine-accounts', () => ({
+  engineAccountUsageQueryOptions: (
+    id: string,
+    ref: string | null,
+    scope: { apiBase: string; authorityKey: string },
+    enabled: boolean,
+  ) => ({
+    queryKey: ['engine-accounts', scope.apiBase, scope.authorityKey, id, ref],
+    queryFn: async () => ({
       status: 'ok',
+      planLabel: 'Personal Max',
       windows: account.windows,
-    },
+    }),
+    enabled,
   }),
 }));
 vi.mock('@kontourai/station-sdk/conversation-pull-request-links', () => ({
@@ -402,7 +414,7 @@ test('Details shows the active execution, lineage, child-inclusive usage, provid
   } finally {
     act(() => setShowEstimatedCosts(true));
   }
-  expect(usage.getByText('62% week left')).toBeTruthy();
+  expect(await usage.findByText('62% week left')).toBeTruthy();
   expect(screen.queryByRole('region', { name: 'Checks' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Customize' }));
   fireEvent.click(screen.getByRole('checkbox', { name: 'Checks' }));
@@ -433,7 +445,7 @@ test('the inspector switches between chat-owned tabs, including Setup and Delega
   ).toBe('true');
   fireEvent.click(screen.getByRole('tab', { name: 'Setup' }));
   const setup = within(screen.getByRole('tabpanel', { name: 'Setup' }));
-  expect(setup.getByText('Personal Max')).toBeTruthy();
+  expect(await setup.findByText('Personal Max')).toBeTruthy();
   expect(setup.getByText('Linear')).toBeTruthy();
   expect(setup.getByText('Station · release')).toBeTruthy();
   expect(setup.getByText('Same for every Claude Code chat.')).toBeTruthy();
@@ -519,7 +531,7 @@ test('Setup shows the engine-reported Codex goal and token budget', () => {
   expect(setup.getByText('Same for every Codex chat.')).toBeTruthy();
   expect(setup.getByText('Budget reached')).toBeTruthy();
   expect(setup.getByText('Ship the release')).toBeTruthy();
-  expect(setup.getByText('The engine enforces the budget.')).toBeTruthy();
+  expect(setup.getByText('Codex enforces the budget.')).toBeTruthy();
   const budget = setup.getByRole('meter', { name: 'Token budget' });
   expect(budget.getAttribute('value')).toBe('64000');
   expect(budget.getAttribute('max')).toBe('200000');

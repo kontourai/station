@@ -790,7 +790,7 @@ test.each([false, true])(
         name: /^Show chats\b/,
       });
       expect(
-        screen.queryByRole('button', { name: 'Chat settings' }),
+        screen.queryByRole('button', { name: 'Open chat details' }),
       ).toBeNull();
       expect(chats.getAttribute('aria-expanded')).toBe('false');
       fireEvent.click(chats);
@@ -798,7 +798,7 @@ test.each([false, true])(
     } else {
       expect(
         await screen.findByRole('button', {
-          name: 'Chat settings',
+          name: 'Open chat details',
         }),
       ).toBeTruthy();
       expect(screen.queryByRole('button', { name: 'More' })).toBeNull();
@@ -873,8 +873,11 @@ test('a built-in Chat render error in the hydrated dock offers kernel recovery a
   }
 });
 
+// The connection quota route serves account usage at the read tier (lane O,
+// SS-O1): Details reads account limits only through the scoped account-usage
+// route, so the quota snapshot below must never be read or shown.
 test.each([10080, 300])(
-  'Details shows a limit only for a weekly account window (%s minutes)',
+  'Details never reads the connection quota for account limits (%s minutes)',
   async (windowDurationMins) => {
     accountRead.scope = {
       apiBase: 'http://test.local',
@@ -915,11 +918,9 @@ test.each([10080, 300])(
     await waitFor(() =>
       expect(usage.queryByText('Loading engine account')).toBeNull(),
     );
-    expect(accountRead.quotaReads).toBe(1);
-    if (windowDurationMins === 10080) {
-      expect(usage.getByText('62% week left')).toBeTruthy();
-    } else {
-      expect(usage.queryByText('Weekly limit')).toBeNull();
-    }
+    expect(await usage.findByRole('heading', { name: 'Now' })).toBeTruthy();
+    expect(accountRead.quotaReads).toBe(0);
+    expect(usage.queryByText('62% week left')).toBeNull();
+    expect(usage.queryByText('Weekly limit')).toBeNull();
   },
 );

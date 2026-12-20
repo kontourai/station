@@ -181,9 +181,9 @@ test.each(['no-worktree', 'older-host'] as const)(
     try {
       await expect.poll(worktreeReads).toBe(1);
       await openAt(page, 60);
-      await page.getByRole('button', { name: 'Close chat context' }).click();
+      await page.getByRole('button', { name: 'Close details' }).click();
       await page
-        .getByRole('dialog', { name: 'This chat' })
+        .getByRole('dialog', { name: 'Details' })
         .waitFor({ state: 'hidden' });
       await openAt(page, 60);
       expect(

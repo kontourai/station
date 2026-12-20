@@ -169,7 +169,7 @@ describe('the Chat pane toolbar control set (#928 C2b, #2046 2b)', () => {
 
   test('an open dock pane offers exactly this control, by accessible name; the region controls are not its to offer', () => {
     renderHeader();
-    expect(controlNames()).toEqual(['Chat settings']);
+    expect(controlNames()).toEqual(['Open chat details']);
     expect(screen.queryByLabelText('Move the dock')).toBeNull();
     expect(screen.queryByLabelText(/dock region/)).toBeNull();
     expect(screen.queryByLabelText('Hide Chat')).toBeNull();
@@ -208,7 +208,7 @@ describe('the Chat pane toolbar control set (#928 C2b, #2046 2b)', () => {
       expect(leading.textContent).toContain('Active conversation');
       // A collapsed bar offers New chat beside the chat it names (the dock
       // rule, `dockChromeActions`), then the one folded command.
-      expect(controlNames(trailing)).toEqual(['New chat', 'Chat settings']);
+      expect(controlNames(trailing)).toEqual(['New chat', 'Open chat details']);
       // The full-screen placement has no region bar and keeps its own.
       render(
         <RegionChromeSlotsContext.Provider value={{ leading, trailing }}>

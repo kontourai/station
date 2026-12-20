@@ -28,9 +28,8 @@ function publish(key: string, isCurrent = () => true) {
     isCurrent,
     trigger: () => document.body,
   };
-  const view = renderHook(
-    ({ id }: { id?: ChatCommandIdentity }) =>
-      usePublishThisChatCommands(id, rows),
+  const view = renderHook<void, { id?: ChatCommandIdentity }>(
+    ({ id }) => usePublishThisChatCommands(id, rows),
     { initialProps: { id: identity } },
   );
   return { rename, summary, view };

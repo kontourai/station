@@ -492,7 +492,7 @@ async function contactSheet(
 // to right. MENU is the bar's own menu; LIST is what the Chats list draws
 // into the bar (search, filter and its own menu). A `bare` row is a pane
 // with nothing for the Chat workspace menu to list; the dock's sheet always
-// has Chat settings, so its menu stays.
+// has Details, so its menu stays.
 const LIST = ['Search chats', 'Filter chats', 'Actions for Chats'];
 const ROWS: [
   name: string,
@@ -568,7 +568,7 @@ test('at 390px every state of the dock shows the same controls in the same place
           expect(rows.length, label).toBeGreaterThan(0);
           if (showing === 'start' && !bare) {
             expect(rows, label).toContain('Switch to Terminal');
-            if (bar === 'dock') expect(rows, label).toContain('Chat settings');
+            if (bar === 'dock') expect(rows, label).toContain('Details');
           }
         }
         await contactSheet(
@@ -854,7 +854,9 @@ test('at 1440px the dock bars follow the same rule and the notice keeps its plac
       ] as const) {
         await scene(page, { bar: 'classic', dock, showing, unread: 0 });
         await page
-          .getByRole('button', { name: /^More dock actions|^Chat settings/ })
+          .getByRole('button', {
+            name: /^More dock actions|^Open chat details/,
+          })
           .first()
           .waitFor();
         if (newChat)

@@ -132,7 +132,7 @@ async function restoreRowFor({
         <ConversationConnectionProvider
           value={{
             apiBase: station?.targetApiBase ?? 'http://station.test',
-            ...(station ? { station, requestScope: station.requestScope } : {}),
+            ...(station ? { station } : {}),
           }}
         >
           <MessageBubble
