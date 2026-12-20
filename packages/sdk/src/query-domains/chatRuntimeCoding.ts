@@ -45,15 +45,7 @@ async function postCodingFiles<T>(
       body: JSON.stringify(body),
     },
   );
-  const result = (await response.json()) as {
-    success: boolean;
-    data?: T;
-    error?: string;
-  };
-  if (!result.success) {
-    throw new Error(apiErrorMessage(result, `Failed to ${op} file`));
-  }
-  return result.data as T;
+  return (await readEnvelopeOrThrow<T>(response)) as T;
 }
 
 /** Create an empty file or a directory at `target` (relative to `workingDir`). */
@@ -425,4 +417,5 @@ import {
   type ApiRequestScope,
   authenticatedFetch,
   getJson,
+  readEnvelopeOrThrow,
 } from '../client/http';

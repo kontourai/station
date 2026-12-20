@@ -1673,6 +1673,11 @@ access.
 400 rather than being clamped. Listings exclude symlinks and preserve workspace
 containment while traversing asynchronously.
 
+`createCodingFile` and `renameCodingFile` reject a name already in use by a
+file or folder with a `StationHttpError` carrying status 409 and code
+`file-exists`. Choose another name before trying again. Older hosts may
+return a generic 400 without a code.
+
 `fetchCodingFileContent` and `useCodingFileContentQuery` use
 `GET /api/coding/files/content`. Text previews are limited to 2 MiB; larger
 files receive 413 with code `file-too-large` and an instruction to open the file

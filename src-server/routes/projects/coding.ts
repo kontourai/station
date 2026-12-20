@@ -770,6 +770,18 @@ export function createCodingRoutes(
   const commandFailure = (c: Context, error: unknown) =>
     c.json({ success: false, error: errorMessage(error) }, 400);
 
+  const fileNameFailure = (c: Context, error: unknown) =>
+    error instanceof Error && 'code' in error && error.code === 'EEXIST'
+      ? c.json(
+          {
+            success: false,
+            code: 'file-exists',
+            error: 'A file or folder with that name already exists.',
+          },
+          409,
+        )
+      : commandFailure(c, error);
+
   app.get('/files', async (c) => {
     codingOps.add(1, { operation: 'files' });
     try {
@@ -868,7 +880,7 @@ export function createCodingRoutes(
       const entry = fileTreeService.createEntry(location.target, target, type);
       return c.json({ success: true, data: entry });
     } catch (e: unknown) {
-      return c.json({ success: false, error: errorMessage(e) }, 400);
+      return fileNameFailure(c, e);
     }
   });
 
@@ -881,7 +893,7 @@ export function createCodingRoutes(
       const entry = fileTreeService.renameEntry(location.target, from, to);
       return c.json({ success: true, data: entry });
     } catch (e: unknown) {
-      return c.json({ success: false, error: errorMessage(e) }, 400);
+      return fileNameFailure(c, e);
     }
   });
 
