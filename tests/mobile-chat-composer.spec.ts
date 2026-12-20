@@ -2666,12 +2666,6 @@ test('a Task inventory outage does not block the mobile inbox or New chat', asyn
   await expect(newChat).toBeVisible();
 });
 
-/**
- * The two-chat + delegated-row fixture the mobile task switcher is exercised
- * against. Shared by the switch-and-restore journey below and the Escape
- * dismissal regression beside it (archive#3771), so two tests about one sheet
- * cannot drift into describing two different products.
- */
 test('switching chats before autosave keeps both messages after reload', async ({
   page,
 }, testInfo) => {
@@ -2705,6 +2699,27 @@ test('switching chats before autosave keeps both messages after reload', async (
   await page.reload();
   await expect(page).toHaveURL(/chat=conv-review/);
   await expect(textarea).toHaveValue('Second draft after switching');
+
+  const storedDrafts = () =>
+    page.evaluate(
+      () =>
+        JSON.parse(localStorage.getItem('station:chat-drafts:v1') ?? '{}')
+          .sessions,
+    );
+  expect((await storedDrafts())['chat-review'].text).toBe(
+    'Second draft after switching',
+  );
+  // Clearing cancels the pending edit. Neither a switch nor its old timer
+  // may write it back after the user chose Clear message.
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 250);
+  await textarea.fill('Discard this edit');
+  await page
+    .getByRole('button', { name: 'Composer actions', exact: true })
+    .click();
+  await page
+    .getByRole('menuitem', { name: 'Clear message', exact: true })
+    .click();
+  await expect(textarea).toHaveValue('');
   await switcher.click();
   await menu
     .getByRole('button', { name: /^Station Chat.*Default/i })
@@ -2712,6 +2727,11 @@ test('switching chats before autosave keeps both messages after reload', async (
     .click();
   await expect(page).toHaveURL(/chat=conv-running/);
   await expect(textarea).toHaveValue('First draft before switching');
+  await page.clock.runFor(501);
+  await page.clock.resume();
+  const stored = await storedDrafts();
+  expect(stored['chat-running'].text).toBe('First draft before switching');
+  expect(stored['chat-review']).toBeUndefined();
   const directory = process.env.STATION_UI_REVIEW_SCREENSHOT_DIR;
   if (directory) {
     for (const width of [390, 1440]) {
@@ -2735,6 +2755,12 @@ test('switching chats before autosave keeps both messages after reload', async (
   expect(sends).toEqual([]);
 });
 
+/**
+ * The two-chat + delegated-row fixture the mobile task switcher is exercised
+ * against. Shared by the switch-and-restore journey below and the Escape
+ * dismissal regression beside it (archive#3771), so two tests about one sheet
+ * cannot drift into describing two different products.
+ */
 test('switches between mobile tasks and restores the exact active chat context', async ({
   page,
 }, testInfo) => {
