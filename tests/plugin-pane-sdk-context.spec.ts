@@ -10,11 +10,12 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 import { authenticatedE2EFetch } from './helpers/authenticated-request';
-import { codingViewItem, selectCodingPane } from './helpers/coding-stack';
 import { resolveE2EApiBase } from './helpers/e2e-target';
 import { installPluginWithConsent } from './helpers/install-plugin';
+import { openProjectPane } from './helpers/project-pane';
+import { openStackPicker, stackSlug, test } from './helpers/stack-layout';
 
 const api = resolveE2EApiBase();
 const projectSlug = 'plugin-pane-sdk-context';
@@ -63,7 +64,7 @@ async function removeProject() {
 test.describe('direct plugin Pane SDK context', () => {
   test.describe.configure({ mode: 'serial', timeout: 180_000 });
 
-  test.beforeAll(async () => {
+  test.beforeAll(async ({ stackLayoutId }) => {
     // Playwright gives beforeAll its own timeout; describe.configure only
     // sets the test-body budget. The real preview/consent/install journey
     // must settle before cleanup or any renderer assertion can begin.
@@ -100,7 +101,7 @@ test.describe('direct plugin Pane SDK context', () => {
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ layoutId: 'builtin:coding' }),
+        body: JSON.stringify({ layoutId: stackLayoutId }),
       },
     );
     expect(layoutResponse.status).toBe(201);
@@ -197,24 +198,9 @@ test.describe('direct plugin Pane SDK context', () => {
     await page.addInitScript(() => {
       localStorage.setItem('station:onboarding-setup-dismissed', '1');
     });
-    const openWorkspacePanePicker = async () => {
-      await page.goto(`/projects/${projectSlug}`);
-      await page.getByText('Open workspace', { exact: true }).click();
-      await page
-        .getByRole('region', { name: 'Workspace views' })
-        .getByRole('button', { name: '+ Add pane', exact: true })
-        .click();
-    };
     for (const plugin of plugins) {
       const descriptorName = descriptorNames.get(plugin.id)!;
-      await openWorkspacePanePicker();
-      const dialog = page.getByRole('dialog', { name: 'Add workspace pane' });
-      const card = dialog
-        .getByRole('listitem')
-        .filter({ has: page.getByText(descriptorName, { exact: true }) });
-      await card
-        .getByRole('button', { name: `Open ${descriptorName}` })
-        .click({ timeout: 20_000 });
+      await openProjectPane(page, projectSlug, descriptorName);
       await expect(page).toHaveURL(/\/panes\//);
       await expect(
         page.getByText(plugin.expectedText, { exact: true }),
@@ -238,14 +224,11 @@ test.describe('direct plugin Pane SDK context', () => {
       await expect(proof.getByText(/^Discovered Agents: \d+$/)).toBeVisible();
     }
 
-    await openWorkspacePanePicker();
-    const descriptorName = descriptorNames.get('pane-sdk-context-proof')!;
-    await page
-      .getByRole('dialog', { name: 'Add workspace pane' })
-      .getByRole('listitem')
-      .filter({ has: page.getByText(descriptorName, { exact: true }) })
-      .getByRole('button', { name: `Open ${descriptorName}` })
-      .click();
+    await openProjectPane(
+      page,
+      projectSlug,
+      descriptorNames.get('pane-sdk-context-proof')!,
+    );
     await page.getByRole('button', { name: 'Open Chat Dock' }).click();
     await expect(
       page.getByText('Pane proof chat dock opened', { exact: true }),
@@ -263,19 +246,12 @@ test.describe('direct plugin Pane SDK context', () => {
     baseURL,
   }) => {
     const expectedHost = new URL(
-      `/projects/${projectSlug}/layouts/coding`,
+      `/projects/${projectSlug}/layouts/${stackSlug}`,
       baseURL,
     );
-    await page.goto(expectedHost.href);
-    // The layout lands on its Chat page (#928 coding stack); Files is the
-    // intended placement origin, reached as a drill-in, not an implicit
-    // fallback after invalid context records are lost.
-    await selectCodingPane(page, 'Files');
-    // The pane catalog is the rail's last item (#928 coding stack).
-    await codingViewItem(page, 'Add pane').click();
+    const picker = await openStackPicker(page, projectSlug);
     const plugin = plugins[0];
     const descriptorName = descriptorNames.get(plugin.id)!;
-    const picker = page.getByRole('dialog', { name: 'Add workspace pane' });
     // #1616: this route's chunk never loads views/ProjectPage.css, and the
     // picker used to take its overlay geometry from there — so it rendered
     // inline and unstyled HERE while looking correct on /projects/:slug. This
@@ -289,9 +265,7 @@ test.describe('direct plugin Pane SDK context', () => {
       ...page.viewportSize()!,
     });
     await picker
-      .getByRole('listitem')
-      .filter({ has: page.getByText(descriptorName, { exact: true }) })
-      .getByRole('button', { name: `Open ${descriptorName}` })
+      .getByRole('button', { name: `${descriptorName} Add`, exact: true })
       .click();
     await expect(
       page.getByText(plugin.expectedText, { exact: true }),
@@ -316,7 +290,7 @@ test.describe('direct plugin Pane SDK context', () => {
     await expect(page).toHaveURL(
       (url) =>
         url.origin === expectedHost.origin &&
-        url.pathname === `/projects/${projectSlug}/layouts/coding` &&
+        url.pathname === expectedHost.pathname &&
         url.searchParams.get('pane') === occurrenceIds.get(plugin.id) &&
         url.searchParams.get('paneScope') ===
           JSON.stringify(['project', catalogProjectId, appliedLayoutId]),

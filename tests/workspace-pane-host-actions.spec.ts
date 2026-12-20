@@ -7,17 +7,18 @@
 import { copyFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 import { authenticatedE2EFetch } from './helpers/authenticated-request';
 import { selectCodingPane } from './helpers/coding-stack';
 import { resolveE2EApiBase } from './helpers/e2e-target';
+import { stackSlug, test } from './helpers/stack-layout';
 
 const api = resolveE2EApiBase();
 const slug = 'pane-host-actions-proof';
 let workspace = '';
 let directRoute = '';
 test.describe.configure({ mode: 'serial' });
-test.beforeAll(async () => {
+test.beforeAll(async ({ stackLayoutId }) => {
   workspace = mkdtempSync(join(tmpdir(), 'station-host-actions-browser-'));
   const response = await authenticatedE2EFetch(`${api}/api/projects`, {
     method: 'POST',
@@ -34,7 +35,7 @@ test.beforeAll(async () => {
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ layoutId: 'builtin:coding' }),
+      body: JSON.stringify({ layoutId: stackLayoutId }),
     },
   );
   expect(applied.status).toBe(201);
@@ -43,14 +44,14 @@ test.beforeAll(async () => {
   ).json();
   const descriptor = catalog.data.descriptors.find(
     (item: { renderer?: { name?: string } }) =>
-      item.renderer?.name === 'workspace-coding-file-browser',
+      item.renderer?.name === 'layout-parity-review-workbench-notes',
   );
   expect(descriptor).toBeTruthy();
   const occurrence = catalog.data.instances.find(
     (item: { descriptorId: string }) => item.descriptorId === descriptor.id,
   );
   expect(occurrence).toBeTruthy();
-  directRoute = `/projects/${slug}/layouts/coding/panes/${encodeURIComponent(descriptor.id)}/${encodeURIComponent(occurrence.instanceId)}`;
+  directRoute = `/projects/${slug}/panes/${encodeURIComponent(descriptor.id)}/${encodeURIComponent(occurrence.instanceId)}`;
 });
 test.afterAll(async () => {
   const response = await authenticatedE2EFetch(`${api}/api/projects/${slug}`, {
@@ -127,9 +128,16 @@ for (const width of [1280, 390]) {
       }
       await route.fulfill({ json: { success: true, data } });
     });
-    for (const path of [`/projects/${slug}/layouts/coding`, directRoute]) {
+    for (const path of [
+      `/projects/${slug}/layouts/${stackSlug}`,
+      directRoute,
+    ]) {
       await page.goto(path);
-      if (!path.includes('/panes/')) await selectCodingPane(page, 'Files');
+      if (!path.includes('/panes/'))
+        await selectCodingPane(page, 'Parity notes');
+      await expect(
+        page.getByText('Parity notes drill-in', { exact: true }),
+      ).toBeVisible({ timeout: 20_000 });
       const bar = page.getByRole('region', {
         name: 'Workspace actions',
         exact: true,
