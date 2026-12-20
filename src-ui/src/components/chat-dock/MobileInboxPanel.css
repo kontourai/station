@@ -123,13 +123,15 @@
   padding-inline: var(--k-space-4);
   box-shadow: var(--k-shadow);
 }
+/* The list ends above New chat, so no row scrolls under it to be pressed
+   through it: the action's height, its offset and a gap above it. */
 .mobile-inbox:has(.mobile-inbox__new-chat) .mobile-inbox__list {
-  padding-bottom: calc(
+  margin-bottom: calc(
     var(--touch-target-min) +
+    var(--k-space-2) +
     var(--k-space-6) +
     var(--safe-bottom, 0px)
   );
-  scroll-padding-bottom: calc(var(--touch-target-min) + var(--k-space-6));
 }
 .mobile-inbox__filter-glyph {
   width: 14px;
