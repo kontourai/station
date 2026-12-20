@@ -13557,8 +13557,14 @@ export function configureRuntimeRoutes(
             ),
           remove: (job) => projectScheduler!.removeJob(job.name, job),
         },
-        countProjectTasks: (projectId) =>
-          context.taskGraphService.listTasks(projectId).length,
+        countProjectTasks: ({ id, slug }) => {
+          // A different Project's exact ID takes precedence over this slug.
+          const refs =
+            localProjectIdFor(context.storageAdapter, slug) === id
+              ? [id, slug]
+              : [id];
+          return context.taskGraphService.countProjectTasks(refs);
+        },
         countProjectSessions: (slug) =>
           (context.orchestrationEventStore?.readSessions() ?? []).filter(
             (session) =>
