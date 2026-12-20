@@ -10,7 +10,12 @@ import {
 } from '@kontourai/station-connect';
 import { PAIRING_LINK_REMEDY } from '@kontourai/station-connect/pairing-deep-link';
 import type { TelemetryPublisherStatus } from '@kontourai/station-contracts/product-telemetry';
-import { getJson, mutateJson, type SystemStatus } from '@kontourai/station-sdk';
+import {
+  authenticatedFetch,
+  getJson,
+  mutateJson,
+  type SystemStatus,
+} from '@kontourai/station-sdk';
 import {
   QueryClient,
   QueryClientProvider,
@@ -3321,32 +3326,115 @@ describe('OnboardingGate', () => {
   });
 
   describe('local self-authorization (station#1715)', () => {
-    test('only desktop can retry local authorization after a refusal', async () => {
-      const gate = render(<OnboardingGate>Workspace</OnboardingGate>);
+    test('web pairing has no native reconnect action', () => {
+      render(<OnboardingGate>Workspace</OnboardingGate>);
       act(() => openConnectionsModal({ mode: 'pair-host' }));
       expect(screen.getByTestId('connection-manager')).toBeTruthy();
       expect(reconnectLocal).toBeUndefined();
-
-      platformProfile = { ...platformProfile, isDesktop: true, isTauri: true };
-      gate.rerender(<OnboardingGate>Workspace</OnboardingGate>);
-      if (!reconnectLocal) throw new Error('Desktop reconnect action missing');
-      pendingLocalSelfProvisionProfileNameMock.mockReturnValue('local');
-      const attempts: unknown[] = [];
-      vi.mocked(invokeTauri).mockImplementation(async (command, args) => {
-        if (command !== 'station_local_self_provision') return 'unavailable';
-        attempts.push(args);
-        if (attempts.length === 1) throw new Error('refused');
-        return undefined;
-      });
-      await expect(reconnectLocal()).resolves.toBe(false);
-      expect(nativeProfileRefreshMock).not.toHaveBeenCalled();
-      await expect(reconnectLocal()).resolves.toBe(true);
-      expect(attempts).toEqual([
-        { profileName: 'local' },
-        { profileName: 'local' },
-      ]);
-      expect(nativeProfileRefreshMock).toHaveBeenCalledTimes(1);
     });
+
+    test.each(['refused provisioning', 'missing module'])(
+      'keeps desktop reconnect available after %s without spending more protected requests',
+      async (failure) => {
+        platformProfile = {
+          ...platformProfile,
+          isDesktop: true,
+          isTauri: true,
+        };
+        currentStatus = chatReadyStatus();
+        renderRealConnectionManager = true;
+        vi.stubGlobal('indexedDB', new IDBFactory());
+        const missing = vi.fn(() => {
+          throw new Error('Reconnect module unavailable');
+        });
+        if (failure === 'missing module')
+          vi.doMock('../platform/native/localServiceReconnect', missing);
+        const attempts: unknown[] = [];
+        vi.mocked(invokeTauri).mockImplementation(async (command, args) => {
+          if (command !== 'station_local_self_provision') return 'unavailable';
+          attempts.push(args);
+          if (attempts.length === 1) throw new Error('refused');
+          return undefined;
+        });
+        const reads = vi.mocked(authenticatedFetch);
+        reads.mockReset().mockImplementation(async (input) => {
+          const path = new URL(String(input)).pathname;
+          if (
+            path !== '/api/pairing/requests' &&
+            path !== '/api/pairing/devices'
+          )
+            return Response.json(
+              { error: 'Unexpected pairing request' },
+              { status: 500 },
+            );
+          return attempts.length < 2
+            ? Response.json(
+                { error: { code: 'authentication_required' } },
+                { status: 401 },
+              )
+            : Response.json(
+                path.endsWith('requests') ? { requests: [] } : { devices: [] },
+              );
+        });
+        const client = new QueryClient({
+          defaultOptions: { queries: { retry: false } },
+        });
+        const view = render(
+          <QueryClientProvider client={client}>
+            <ConnectionsProvider defaultUrl={activeConnectionUrl}>
+              <OnboardingGate>Workspace</OnboardingGate>
+            </ConnectionsProvider>
+          </QueryClientProvider>,
+        );
+        try {
+          act(() =>
+            openConnectionsModal({
+              mode: 'pair-host',
+              focusRequestId: 'review',
+            }),
+          );
+          const dialog = within(await screen.findByRole('dialog'));
+          const reconnect = await dialog.findByRole('button', {
+            name: 'Reconnect this Station',
+          });
+          expect(attempts).toEqual([]);
+          expect(missing).not.toHaveBeenCalled();
+          pendingLocalSelfProvisionProfileNameMock.mockReturnValue('local');
+          const before = reads.mock.calls.length;
+          expect(before).toBeGreaterThanOrEqual(2);
+          fireEvent.click(reconnect);
+          await dialog.findByText(/reopen Station/i);
+          expect(nativeProfileRefreshMock).not.toHaveBeenCalled();
+          expect(reads).toHaveBeenCalledTimes(before);
+          const retry = dialog.getByRole('button', {
+            name: 'Reconnect this Station',
+          });
+          expect(retry.hasAttribute('disabled')).toBe(false);
+          if (failure === 'missing module') {
+            expect(missing).toHaveBeenCalledOnce();
+            expect(attempts).toEqual([]);
+            return;
+          }
+          expect(attempts).toEqual([{ profileName: 'local' }]);
+          fireEvent.click(retry);
+          await waitFor(() =>
+            expect(nativeProfileRefreshMock).toHaveBeenCalledOnce(),
+          );
+          expect(attempts).toEqual([
+            { profileName: 'local' },
+            { profileName: 'local' },
+          ]);
+          await waitFor(() => expect(reads).toHaveBeenCalledTimes(before + 2));
+          expect(dialog.queryByRole('alert')).toBeNull();
+        } finally {
+          view.unmount();
+          reads.mockReset();
+          vi.unstubAllGlobals();
+          if (failure === 'missing module')
+            vi.doUnmock('../platform/native/localServiceReconnect');
+        }
+      },
+    );
 
     test('does nothing on a non-desktop platform, even with a pending profile', async () => {
       platformProfile = { ...platformProfile, isDesktop: false };
@@ -3375,10 +3463,9 @@ describe('OnboardingGate', () => {
           <div>App</div>
         </OnboardingGate>,
       );
-      await act(async () => {
-        await Promise.resolve();
-      });
-      expect(pendingLocalSelfProvisionProfileNameMock).toHaveBeenCalled();
+      await waitFor(() =>
+        expect(pendingLocalSelfProvisionProfileNameMock).toHaveBeenCalled(),
+      );
       expect(attemptLocalSelfProvisionOnceMock).not.toHaveBeenCalled();
     });
 
@@ -3395,13 +3482,9 @@ describe('OnboardingGate', () => {
           <div>App</div>
         </OnboardingGate>,
       );
-      await act(async () => {
-        await Promise.resolve();
-        await Promise.resolve();
-        await Promise.resolve();
-      });
-
-      expect(attemptLocalSelfProvisionOnceMock).toHaveBeenCalledTimes(1);
+      await waitFor(() =>
+        expect(attemptLocalSelfProvisionOnceMock).toHaveBeenCalledTimes(1),
+      );
       expect(attemptLocalSelfProvisionOnceMock).toHaveBeenCalledWith(
         expect.objectContaining({ profileName: 'local' }),
       );
@@ -3422,12 +3505,9 @@ describe('OnboardingGate', () => {
           <div>App</div>
         </OnboardingGate>,
       );
-      await act(async () => {
-        await Promise.resolve();
-        await Promise.resolve();
-      });
-
-      expect(attemptLocalSelfProvisionOnceMock).toHaveBeenCalledTimes(1);
+      await waitFor(() =>
+        expect(attemptLocalSelfProvisionOnceMock).toHaveBeenCalledTimes(1),
+      );
       expect(nativeProfileRefreshMock).not.toHaveBeenCalled();
       expect(forceRefetch).not.toHaveBeenCalled();
     });

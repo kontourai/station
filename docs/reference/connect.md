@@ -754,6 +754,15 @@ server address: the phone needs a reachable HTTPS address, not localhost.
 The panel warns when the address is a loopback one, and remembers the last
 reachable address an offer was created with for that Station, offering it back
 as the field's starting value the next time (#2228).
+
+If the desktop app’s own access needs review, choose **Reconnect this
+Station**. The pairing panel pauses its request and device checks while the
+app tries to reconnect. Any code already on screen still expires on time.
+If reconnecting fails, the checks stay paused and you can try again.
+If the app still cannot load the reconnect action, quit and reopen
+Station. A successful reconnect refreshes the lists. It does not repeat a
+failed request to create a code.
+
 Scan the code with the phone's Camera app to open the selected
 installed Station channel. Under the code the panel says which app it opens
 (**Opens Station** or **Opens Station Nightly**), and **Change** opens **More
