@@ -40,7 +40,9 @@
 
     "src-ui/src/hooks/useOutboundQueueFlush.ts",
 
-    "src-ui/src/__tests__/outboundQueueLiveReconcile.test.ts"
+    "src-ui/src/__tests__/outboundQueueLiveReconcile.test.ts",
+
+    "src-ui/src/__tests__/offline-reading.browser.test.ts"
   ],
 
   "checks": [

@@ -256,7 +256,27 @@
 
     "examples/meeting-notes/src/meeting-notes.css",
 
-    "src-ui/src/views/project-page/ProjectKnowledgeSection.tsx"
+    "src-ui/src/views/project-page/ProjectKnowledgeSection.tsx",
+
+    "src-ui/src/__tests__/KnowledgeSourceSearch.test.tsx",
+
+    "src-ui/src/__tests__/project-page-utils.test.ts",
+
+    "src-ui/src/views/project-page/ProjectKnowledgeDocGroup.tsx",
+
+    "src-ui/src/views/project-page/ProjectKnowledgeRulesEditor.tsx",
+
+    "src-ui/src/views/project-page/ProjectKnowledgeNamespaceConfig.tsx",
+
+    "src-ui/src/views/project-page/ProjectKnowledgeViewerModal.tsx",
+
+    "src-ui/src/views/project-page/__tests__/ProjectKnowledgeSection.test.tsx",
+
+    "src-ui/src/views/project-page/types.ts",
+
+    "src-ui/src/views/project-page/utils.ts",
+
+    "tests/answer-quoting.spec.ts"
   ],
 
   "checks": [
