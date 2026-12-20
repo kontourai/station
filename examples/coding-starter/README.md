@@ -22,9 +22,9 @@ station plugin install .
 ```
 
 Review the `navigation.dock` and `agents.invoke` permissions. Open the intended
-Project, choose **Add pane**, then **Coding Workspace** or **Coding Diff Review**. Installation makes
-the contribution discoverable; placement is an explicit Project action. Both
-Panes can also be placed in the host's supported Project Layout regions.
+Project and choose **Files** → **Add a pane**. Select **Coding Workspace** or
+**Coding Diff Review**. You can also add either pane to a supported Project
+layout using that layout’s pane picker.
 
 **Open Chat Dock** only opens the existing dock through the public navigation
 SDK. It does not submit the sample code or choose an Agent. **Review current
