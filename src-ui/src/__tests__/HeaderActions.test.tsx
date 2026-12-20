@@ -104,8 +104,8 @@ vi.mock('../components/notifications/NotificationHistory', () => ({
   NotificationHistory: () => null,
 }));
 
-vi.mock('../components/header/HelpMenu', () => ({
-  HelpMenu: () => null,
+vi.mock('../components/header/HelpMenuController', () => ({
+  default: () => null,
 }));
 
 vi.mock('../components/header/OverflowMenu', () => ({
