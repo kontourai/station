@@ -120,7 +120,9 @@ describe('station tasks set-status', () => {
     });
     const before = service.readTask(task.id);
     // The control this case depends on: the store's own rule refuses it.
-    expect(before && canTransitionTaskStatus(before.status, 'done')).toBe(false);
+    expect(before && canTransitionTaskStatus(before.status, 'done')).toBe(
+      false,
+    );
 
     const { error, printed, refused, rejected } = await run([
       'tasks',
