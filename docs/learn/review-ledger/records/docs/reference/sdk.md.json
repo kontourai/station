@@ -998,7 +998,9 @@
 
     "src-server/routes/projects/__tests__/coding.routes.test.ts",
 
-    "packages/sdk/src/__tests__/coding-file-mutations.test.ts"
+    "packages/sdk/src/__tests__/coding-file-mutations.test.ts",
+
+    "packages/sdk/src/__tests__/git-repos-domain.public.test.tsx"
   ],
 
   "checks": [
