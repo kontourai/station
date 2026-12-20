@@ -20,6 +20,7 @@ import {
   type ReposResult,
   StationHttpError,
   setClientCredentialResolver,
+  useCodingDiffQuery,
   useGitBranchesQuery,
   useGitCheckoutMutation,
   useGitCommitMutation,
@@ -344,7 +345,7 @@ describe('git writes', () => {
     );
     const queryClient = client();
     const other = '/work/acme/web';
-    for (const read of ['git-status', 'git-log']) {
+    for (const read of ['git-status', 'git-log', 'coding-diff']) {
       queryClient.setQueryData([read, API_REPO.root], { seeded: true });
       queryClient.setQueryData([read, other], { seeded: true });
     }
@@ -390,7 +391,7 @@ describe('git writes', () => {
     });
     // The mounted branch list re-reads; the folder's other reads are stale.
     await waitFor(() => expect(branchReads()).toBe(2));
-    for (const read of ['git-status', 'git-log']) {
+    for (const read of ['git-status', 'git-log', 'coding-diff']) {
       expect(
         queryClient.getQueryState([read, API_REPO.root])?.isInvalidated,
       ).toBe(true);
@@ -429,6 +430,44 @@ describe('git writes', () => {
     });
     expectOnlyFolderRefreshed(queryClient);
   });
+
+  test.each(['open', 'closed'])(
+    'commit refreshes the %s worktree diff without another manual refresh',
+    async (pane) => {
+      const location = { projectSlug: 'acme', workingDir: API_REPO.root };
+      const queryClient = client();
+      queryClient.setQueryDefaults(['coding-diff'], { refetchOnMount: false });
+      const wrapper = wrapperFor(queryClient);
+      let dirty = true;
+      const fetchMock = stubFetch((url) => {
+        if (url.endsWith('/git/commit')) {
+          dirty = false;
+          return json(200, { success: true, data: { sha: 'abc1234' } });
+        }
+        if (!url.includes('/git/diff?')) throw new Error('Unexpected read');
+        return json(200, {
+          success: true,
+          data: { diff: dirty ? '+draft' : '' },
+        });
+      });
+      const openDiff = () =>
+        renderHook(() => useCodingDiffQuery(location, ORIGIN), { wrapper });
+      let diff = openDiff();
+      await waitFor(() => expect(diff.result.current.data).toBe('+draft'));
+      if (pane === 'closed') diff.unmount();
+      const commit = renderHook(() => useGitCommitMutation(location), {
+        wrapper,
+      });
+      await act(async () => {
+        await commit.result.current.mutateAsync({ message: 'save draft' });
+      });
+      if (pane === 'closed') diff = openDiff();
+      await waitFor(() => expect(diff.result.current.data).toBe(''));
+      expect(
+        urls(fetchMock).filter((url) => url.includes('/git/diff?')),
+      ).toHaveLength(2);
+    },
+  );
 
   test("a refused commit rejects with the server's sentence, naming the files", async () => {
     const error =

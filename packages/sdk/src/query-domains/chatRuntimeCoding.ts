@@ -1,5 +1,10 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { type QueryConfig, resolveApiBase, useApiQuery } from '../query-core';
+import {
+  type QueryConfig,
+  resolveApiBase,
+  useApiQuery,
+  useApiQueryRefetchingInvalidatedOnMount,
+} from '../query-core';
 import { readCodingWriteResponse } from './coding-write-response';
 
 /**
@@ -327,7 +332,7 @@ export function useCodingDiffQuery(
   apiBase?: string,
   config?: QueryConfig<string>,
 ) {
-  return useApiQuery(
+  return useApiQueryRefetchingInvalidatedOnMount(
     ['coding-diff', location?.workingDir ?? ''],
     () => fetchCodingDiff(location!, apiBase),
     {

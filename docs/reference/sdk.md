@@ -3395,7 +3395,8 @@ server refusal rejects with a `StationHttpError` carrying the HTTP status and
 the server's `code` when supplied. Its message includes validation reasons
 when available, otherwise the server's `error` sentence. A successful write invalidates that
 folder's `useGitStatusQuery`, `useGitBranchesQuery` and `useGitLogQuery`
-reads.
+reads. Checkout and commit also invalidate the folder's `useCodingDiffQuery`
+so an open pane refreshes, and a closed pane refreshes when it reopens.
 
 ### `useProviderCommandsQuery(provider, config?)`
 

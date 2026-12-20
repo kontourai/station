@@ -344,16 +344,21 @@ async function postGitWrite<T>(
 }
 
 /**
- * Refresh the git reads of one folder (status, branches, log) after a write,
+ * Refresh the git reads of one folder after a write,
  * so every surface reading that folder shows the new repository state.
  */
-function useRefreshGitReads(location: GitReadLocation | null | undefined) {
+function useRefreshGitReads(
+  location: GitReadLocation | null | undefined,
+  operation: 'commit' | 'checkout' | 'push',
+) {
   const queryClient = useQueryClient();
   const workingDir = location?.workingDir ?? '';
   return () => {
     for (const read of ['git-status', 'git-branches', 'git-log']) {
       queryClient.invalidateQueries({ queryKey: [read, workingDir] });
     }
+    if (operation !== 'push')
+      queryClient.invalidateQueries({ queryKey: ['coding-diff', workingDir] });
   };
 }
 
@@ -361,7 +366,7 @@ function useRefreshGitReads(location: GitReadLocation | null | undefined) {
 export function useGitCheckoutMutation(
   location: GitReadLocation | null | undefined,
 ) {
-  const refresh = useRefreshGitReads(location);
+  const refresh = useRefreshGitReads(location, 'checkout');
   return useMutation({
     mutationFn: ({ branch, create }: { branch: string; create?: boolean }) =>
       postGitWrite<GitCheckoutResult>('checkout', location, { branch, create }),
@@ -383,7 +388,7 @@ export function useGitCheckoutMutation(
 export function useGitCommitMutation(
   location: GitReadLocation | null | undefined,
 ) {
-  const refresh = useRefreshGitReads(location);
+  const refresh = useRefreshGitReads(location, 'commit');
   return useMutation({
     mutationFn: ({ message }: { message: string }) =>
       postGitWrite<GitCommitResult>('commit', location, { message }),
@@ -395,7 +400,7 @@ export function useGitCommitMutation(
 export function useGitPushMutation(
   location: GitReadLocation | null | undefined,
 ) {
-  const refresh = useRefreshGitReads(location);
+  const refresh = useRefreshGitReads(location, 'push');
   return useMutation({
     mutationFn: (
       args: { remote?: string; branch?: string; setUpstream?: boolean } = {},
