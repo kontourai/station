@@ -662,12 +662,29 @@ test.each(['before', 'after'])(
     expect(restored.isCurrent()).toBe(true);
     expect(original.isCurrent()).toBe(false);
     expect(restored.root.dataRoot).toBe(original.root.dataRoot);
-    expect(realpathSync(join(f.plugins, 'fixture'))).toBe(
-      original.root.packageRoot,
+    const loader = new AgentPluginLoader({
+      projectHomeDir: f.home,
+      journal: () => f.journal,
+    });
+    const plugin = loader.listInstalled()[0]!;
+    expect(plugin.root).toBe(realpathSync(join(f.plugins, 'fixture')));
+    expect(plugin.skills.map((skill) => skill.name)).toEqual(['fixture-skill']);
+    expect(readFileSync(plugin.skills[0]!.manifestPath, 'utf8')).toContain(
+      'Source generation one.',
     );
     await uninstallInstalledPlugin('fixture', f.deps);
     expect(restored.isCurrent()).toBe(false);
-    expect(f.journal.currentInstallation('fixture').state).toBe('not-observed');
+    expect(loader.listInstalled()).toEqual([]);
+
+    stores.splice(stores.indexOf(f.store), 1);
+    f.store.close();
+    const restarted = await peer(f.home, f.source);
+    expect(await restarted('reconcile-all', null)).toEqual({
+      status: 'applied',
+      pending: [],
+    });
+    expect(await restarted('inspect', 'fixture')).toBeNull();
+    expect(resolveInstalledPluginRoot(f.plugins, 'fixture')).toBeNull();
     expect(readFileSync(data, 'utf8')).toBe('keep this');
   },
 );
