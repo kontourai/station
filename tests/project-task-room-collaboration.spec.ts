@@ -86,20 +86,6 @@ async function documentReceipt(
   };
 }
 
-function waitForDocumentReceipt(page: Page) {
-  // Query cancellation can abort a 200 after headers. Only a complete body
-  // establishes the authoritative document used by the mounted browser.
-  return page
-    .waitForResponse(
-      async (response) =>
-        response.request().method() === 'GET' &&
-        new URL(response.url()).pathname.endsWith('/room/document') &&
-        response.status() === 200 &&
-        (await response.finished()) === null,
-    )
-    .then(documentReceipt);
-}
-
 async function liveFixtureCommand(
   page: Page,
   taskId: string,
@@ -940,56 +926,18 @@ test.describe
         );
         await expect(peerDocument).toHaveValue(retryAuthoritative.text);
 
-        // Drop both real browser networks so the existing SSE clients must
-        // reconnect. Their reconnect snapshots drive document queries; no
-        // Resync button or page reload participates in convergence.
+        // A reconnect snapshot can supersede and cancel the document GET.
+        // Publish a new revision while both browsers are offline so neither
+        // pre-disconnect editor can pass by retaining its cached text.
+        expect(sharedBase).not.toBe(converged);
         await Promise.all([
           owner.context().setOffline(true),
           peerContext.setOffline(true),
         ]);
-        await new Promise((resolve) => setTimeout(resolve, 250));
-        const ownerReconnectedDocument = waitForDocumentReceipt(owner);
-        const peerReconnectedDocument = waitForDocumentReceipt(peer);
-        await Promise.all([
-          owner.context().setOffline(false),
-          peerContext.setOffline(false),
-        ]);
-        const [ownerDurable, peerDurable] = await Promise.all([
-          ownerReconnectedDocument,
-          peerReconnectedDocument,
-        ]);
-        expect(ownerDurable).toEqual(peerDurable);
-        expect(ownerDurable).toMatchObject({
-          revision: expect.stringMatching(/^swsr-v2:[0-9a-f]{64}$/),
-          text: converged,
-        });
-        for (const page of [owner, peer]) {
-          await expect(
-            page.getByRole('tab', { name: 'Plan', exact: true }),
-          ).toHaveAttribute('aria-selected', 'true');
-          expect(new URL(page.url()).searchParams.get('taskView')).toBe('plan');
-          const panel = page.getByRole('tabpanel', {
-            name: 'Plan',
-            exact: true,
-          });
-          await expect(panel).toBeVisible();
-          // A protected-tree remount starts the fresh editor in preview mode.
-          // Prove the selected view displays the durable text before editing.
-          const mode = panel.getByRole('button', {
-            name: /^(Edit|View) brief$/,
-          });
-          if ((await mode.textContent()) === 'Edit brief') {
-            await expect(
-              panel
-                .getByText(converged, { exact: true })
-                .filter({ visible: true }),
-            ).toBeVisible();
-            await mode.click();
-          }
-        }
-        await expect(ownerDocument).toHaveValue(converged);
-        await expect(peerDocument).toHaveValue(converged);
-        expect(sharedBase).not.toBe(converged);
+        for (const page of [owner, peer])
+          await expect
+            .poll(() => page.evaluate(() => navigator.onLine))
+            .toBe(false);
 
         const agentText =
           'The Station agent settled this authoritative shared edit.';
@@ -1009,10 +957,53 @@ test.describe
           agentId: 'station',
           text: agentText,
         });
-        for (const context of [owner, peer]) {
+        expect(agentEdit.revision).not.toBe(retryAuthoritative.revision);
+        expect(agentEdit.revision).toMatch(/^swsr-v2:[0-9a-f]{64}$/);
+        for (const page of [owner, peer]) {
+          await expect(page.locator('body')).not.toContainText(agentText);
           await expect(
-            context.getByRole('textbox', { name: 'Task brief' }),
-          ).toHaveValue(agentText);
+            page.locator(
+              `[data-station-working-revision="${agentEdit.revision}"]`,
+            ),
+          ).toHaveCount(0);
+        }
+        await Promise.all([
+          owner.context().setOffline(false),
+          peerContext.setOffline(false),
+        ]);
+        for (const page of [owner, peer]) {
+          await expect(
+            page.getByRole('tab', { name: 'Plan', exact: true }),
+          ).toHaveAttribute('aria-selected', 'true');
+          expect(new URL(page.url()).searchParams.get('taskView')).toBe('plan');
+          const panel = page.getByRole('tabpanel', {
+            name: 'Plan',
+            exact: true,
+          });
+          await expect(panel).toBeVisible();
+          // A protected-tree remount starts the fresh editor in preview mode.
+          // Prove the selected view displays the durable text before editing.
+          const mode = panel.getByRole('button', {
+            name: /^(Edit|View) brief$/,
+          });
+          await expect(mode).toBeVisible();
+          if ((await mode.textContent()) === 'Edit brief') {
+            await expect(
+              panel
+                .getByText(agentText, { exact: true })
+                .filter({ visible: true }),
+            ).toBeVisible();
+            await mode.click();
+          }
+        }
+        for (const editor of [ownerDocument, peerDocument]) {
+          await expect(editor).toHaveValue(agentText);
+          await expect(editor).toHaveAttribute(
+            'data-station-working-revision',
+            agentEdit.revision,
+          );
+        }
+        for (const context of [owner, peer]) {
           await expectAgentPresence(
             context,
             taskId,
