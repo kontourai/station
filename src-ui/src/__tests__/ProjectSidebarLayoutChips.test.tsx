@@ -13,6 +13,8 @@
  * chip goes. A harness that mounted `ProjectLayoutChips` alone could satisfy
  * all four while the sidebar never rendered a chip.
  */
+import { ConnectionsProvider } from '@kontourai/station-connect';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -91,6 +93,18 @@ vi.mock('../contexts/ProjectsContext', () => ({
   }),
 }));
 vi.mock('../contexts/AgentsContext', () => ({ useAgents: () => [] }));
+vi.mock('../contexts/AuthContext', () => ({
+  useAuth: () => ({ user: { name: 'Ada Lovelace' } }),
+}));
+vi.mock(
+  '../components/project-conversations/useProjectConversationIndex',
+  () => ({
+    useProjectConversationIndex: () => ({
+      channels: { entries: [], isPending: false, isError: false },
+      tasks: { entries: [], isPending: false, isError: false },
+    }),
+  }),
+);
 vi.mock('../contexts/ActiveChatsContext', () => ({
   useAllActiveChats: () => ({}),
 }));
@@ -161,6 +175,7 @@ vi.mock('../hooks/useIsMobile', async (importActual) => ({
   useIsMobile: () => false,
 }));
 vi.mock('@kontourai/station-sdk', () => ({
+  useCoreUpdateStatusQuery: () => ({ data: undefined }),
   useOrchestrationSessionsQuery: () => ({ data: [] }),
   useTasksQuery: () => ({ data: [] }),
   useModelConnectionsQuery: () => ({ data: [] }),
@@ -241,7 +256,13 @@ const TASKS_LAYOUT = {
 };
 
 function renderSidebar(ui: ReactElement) {
-  return render(<KeyboardShortcutsProvider>{ui}</KeyboardShortcutsProvider>);
+  return render(
+    <QueryClientProvider client={new QueryClient()}>
+      <ConnectionsProvider seedDefault={false}>
+        <KeyboardShortcutsProvider>{ui}</KeyboardShortcutsProvider>
+      </ConnectionsProvider>
+    </QueryClientProvider>,
+  );
 }
 
 function chipRow() {
@@ -268,9 +289,10 @@ describe('project layout chips in the real sidebar (#2063)', () => {
     deviceSettingsStore.reloadFromStorage();
   });
 
-  test('the layouts render as one labelled chip row naming their project', async () => {
+  test('the sidebar loads its footer and a vertical list naming the Project', async () => {
     renderSidebar(<ProjectSidebar />);
     await screen.findByRole('toolbar', { name: 'Demo views in sidebar' });
+    await screen.findByRole('button', { name: 'Updates' });
 
     const row = chipRow();
     // The label names the project, so a reader landing on the row from
