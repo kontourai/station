@@ -1,6 +1,9 @@
 .unpaired-sample {
   position: fixed;
-  inset: 0;
+  inset: var(--safe-top, 0px) var(--safe-right, 0px) var(--safe-bottom, 0px)
+    var(--safe-left, 0px);
+  overflow-wrap: anywhere;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   background: var(--bg-primary);
@@ -37,9 +40,9 @@
 
 .unpaired-sample__done {
   position: fixed;
-  left: 16px;
-  right: 16px;
-  bottom: 24px;
+  left: calc(16px + var(--safe-left, 0px));
+  right: calc(16px + var(--safe-right, 0px));
+  bottom: calc(24px + var(--safe-bottom, 0px));
   display: flex;
   flex-direction: column;
   align-items: stretch;
@@ -59,9 +62,6 @@
   color: var(--text-secondary);
 }
 
-.unpaired-sample {
-  overflow-y: auto;
-}
 .unpaired-sample__workspace {
   display: flex;
   flex-wrap: wrap;
@@ -177,4 +177,42 @@
   margin: 16px 0;
   border: 1px solid var(--border-primary);
   border-radius: 10px;
+}
+
+@media (pointer: coarse) {
+  .unpaired-sample button {
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 760px) {
+  .unpaired-sample__workspace {
+    flex: none;
+    flex-flow: column nowrap;
+    gap: 12px;
+    padding: 12px;
+  }
+  .unpaired-sample__nav {
+    flex: none;
+    flex-flow: row wrap;
+    align-items: center;
+    padding: 0;
+    gap: 8px;
+  }
+  .unpaired-sample__nav h2 {
+    flex-basis: 100%;
+    margin: 0;
+  }
+  .unpaired-sample__nav > button {
+    flex: 1 1 auto;
+    padding-inline: 8px;
+  }
+  .unpaired-sample__conversation,
+  .unpaired-sample__inspector {
+    flex: none;
+  }
+  .unpaired-sample__messages,
+  .unpaired-sample__inspector {
+    padding: 12px;
+  }
 }
