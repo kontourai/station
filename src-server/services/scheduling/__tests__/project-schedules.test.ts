@@ -14,6 +14,7 @@
  */
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { engineConnectionId } from '@kontourai/station-contracts/agent-identity';
 import { humanPrincipal } from '@kontourai/station-contracts/principal';
 import {
   AUTOMATION_RUN_POLICY,
@@ -27,6 +28,8 @@ import {
   composeScheduledProjectRuns,
 } from '../../../runtime/routes/project-lifecycle-composition.js';
 import { createLogger, type Logger } from '../../../utils/logger.js';
+import type { AgentMetadata } from '../../agents/agent-service.js';
+import { modelOptionsRefusal } from '../../execution-target/execution-target-resolver.js';
 import { FeaturePreviewRegistry } from '../../feature-previews/feature-preview-registry.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../identity/principal-resolver.js';
 import { ProjectManifestStore } from '../../projects/project-manifest-store.js';
@@ -594,12 +597,28 @@ describe("a Project job's run acts as its creator (#5126)", () => {
     const dispatches: (DispatchIntent & { taskId: string })[] = [];
     const turns: ScheduledConversationRunInput[] = [];
     const may = createProjectPrincipalPermission(membership);
+    const agents: AgentMetadata[] = [
+      {
+        slug: 'writer',
+        name: 'Writer',
+        execution: { agentConnectionId: engineConnectionId('claude') },
+      },
+    ];
     const runs = composeScheduledProjectRuns({
+      agentService: { listAgents: async () => agents },
       projectService: projects,
       taskGraphService: graph,
       taskDispatcher: {
         dispatch: async (taskId, intent) => {
           dispatches.push({ taskId, ...intent });
+          const provider =
+            agents[0]?.execution?.agentConnectionId ?? 'station-agent';
+          const refusal = modelOptionsRefusal(
+            provider,
+            intent.runtimeConfig?.modelOptions,
+            'writer',
+          );
+          if (refusal) return { kind: 'failed', reason: refusal };
           return {
             kind: 'dispatched',
             result: { session: { threadId: 'session-1' } },
@@ -661,8 +680,46 @@ describe("a Project job's run acts as its creator (#5126)", () => {
         projectId,
         ...(createdBy ? { createdBy } : {}),
       });
-    return { scheduler, ledger, addJob, graph, dispatches, turns, projectId };
+    return {
+      scheduler,
+      ledger,
+      addJob,
+      graph,
+      dispatches,
+      turns,
+      projectId,
+      agents,
+    };
   }
+
+  test('a Station-engine Task pins its provider without an unsupported approval override', async () => {
+    const world = runWorld(await membershipWorld());
+    await world.addJob('digest', { userId: LOCAL_OPERATOR_PRINCIPAL_ID });
+    world.agents[0] = { slug: 'writer', name: 'Writer' };
+    expect(await world.scheduler.runJob('digest')).toMatchObject({
+      outcome: 'completed',
+    });
+    expect(world.dispatches).toEqual([
+      expect.objectContaining({
+        agentId: 'writer',
+        provider: 'station-agent',
+        fullAccessGrant: null,
+      }),
+    ]);
+    expect(world.turns).toHaveLength(1);
+  });
+
+  test('a missing scheduled Agent cannot be treated as an unbound Agent', async () => {
+    const world = runWorld(await membershipWorld());
+    await world.addJob('digest', { userId: LOCAL_OPERATOR_PRINCIPAL_ID });
+    world.agents.length = 0;
+    expect(await world.scheduler.runJob('digest')).toMatchObject({
+      outcome: 'failed',
+      message: expect.stringContaining('scheduled Agent is unavailable'),
+    });
+    expect(world.dispatches).toEqual([]);
+    expect(world.turns).toEqual([]);
+  });
 
   test("a member without the Project's execute permission: the run is refused, while the operator's job in the same Project runs", async () => {
     const world = runWorld(await membershipWorld());

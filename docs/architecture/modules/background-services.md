@@ -453,6 +453,10 @@ ScheduledConversationRuns, and writes a run summary as the Task summary.
 The schedule and its permission checks use the stable Project ID. At Task
 creation the runner resolves that ID to the current workspace slug and
 checks that the slug still belongs to the same Project before writing.
+The dispatcher gets no full-access grant. An Agent bound to an engine
+connection gets an explicit `ask` approval mode. Station's own engine has
+no per-run approval setting, so the runner pins `station-agent` and sends
+no override. Dispatch refuses a different engine if the binding changes.
 That Task and turn act as the job's `createdBy` exactly as recorded (#5126):
 the dispatch's `ownerUserId` and owner attribution and the queued turn's actor
 are the creator's, so the Session's station-control caller, Project role and

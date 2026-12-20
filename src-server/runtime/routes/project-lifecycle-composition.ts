@@ -10,6 +10,7 @@
  * - A Project job's run becomes a Task in its Project (`ScheduledProjectRuns`),
  *   acting as the job's creator (#5126).
  */
+import type { AgentService } from '../../services/agents/agent-service.js';
 import type {
   FeaturePreviewRegistry,
   FeaturePreviewSelector,
@@ -97,6 +98,7 @@ export function composeProjectLifecycle(context: {
 }
 
 export function composeScheduledProjectRuns(context: {
+  agentService: Pick<AgentService, 'listAgents'>;
   projectService: Pick<ProjectService, 'listProjects' | 'getProject'>;
   taskGraphService: Pick<TaskGraphService, 'createTaskIdempotent'>;
   taskDispatcher: TaskDispatcher;
@@ -125,8 +127,19 @@ export function composeScheduledProjectRuns(context: {
       );
     },
     dispatchTask: ({ taskId, agentId, principal, owner, signal }) =>
-      runWithUnattendedPrincipal(principal, principal.runId, () =>
-        context.taskDispatcher.dispatch(taskId, {
+      runWithUnattendedPrincipal(principal, principal.runId, async () => {
+        // The catalog includes virtual Agents and the built-in Agent's
+        // current engine binding. Its name alone cannot tell us the engine.
+        const agent = await context.agentService
+          .listAgents()
+          .then((agents) => agents.find((entry) => entry.slug === agentId))
+          .catch(() => undefined);
+        if (!agent)
+          return {
+            kind: 'failed' as const,
+            reason: 'The scheduled Agent is unavailable.',
+          };
+        return context.taskDispatcher.dispatch(taskId, {
           agentId,
           sourceSurface: 'scheduled-job',
           // A schedule acts for no request: it may not grant full access.
@@ -141,9 +154,13 @@ export function composeScheduledProjectRuns(context: {
             ? { ownerAttribution: owner.ownerAttribution }
             : {}),
           signal,
-          runtimeConfig: { modelOptions: { approvalMode: 'ask' } },
-        }),
-      ),
+          // Station's engine has no per-start approval setting. Pin the
+          // provider so a rebind cannot start another engine without Ask.
+          ...(agent.execution?.agentConnectionId
+            ? { runtimeConfig: { modelOptions: { approvalMode: 'ask' } } }
+            : { provider: 'station-agent' }),
+        });
+      }),
     creatorMayRunInProject: context.creatorMayRunInProject,
     conversationForSession: (sessionId) =>
       context.eventStore.conversationForSession(sessionId)?.conversationId,
