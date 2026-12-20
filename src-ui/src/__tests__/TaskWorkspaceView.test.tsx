@@ -1606,7 +1606,12 @@ describe('TaskWorkspaceView', () => {
     expect(screen.getByText(/Task room is unavailable/i)).toBeTruthy();
   });
 
-  test('the Task conversation invokes an agent in the resolved Project slug and exact Task incarnation', async () => {
+  test('an unassigned To do Task starts one request for the explicitly chosen agent in the same Project and Task', async () => {
+    queryResult.data = graph({
+      status: 'todo',
+      sessionId: undefined,
+      agentId: undefined,
+    });
     roomAgentBinding.mockClear();
     roomAgentSend
       .mockReset()
@@ -1652,6 +1657,7 @@ describe('TaskWorkspaceView', () => {
         target: { value: 'Probe this idea' },
       },
     );
+    expect(roomAgentSend).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Ask Researcher' }));
     await waitFor(() => expect(roomAgentSend).toHaveBeenCalledOnce());
     expect(roomAgentBinding).toHaveBeenCalledWith(

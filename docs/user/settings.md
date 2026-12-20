@@ -356,11 +356,11 @@ The last section of Project settings stops or removes a Project's work.
 Pause is a Feature Preview (`project-pause-archive`). Archive and Delete are
 always offered:
 
-- **Pause** stops every chat running in the Project, through the same Stop a
-  chat offers, and holds it: no message, schedule or restart starts a turn
-  there until you **Resume**. Station waits up to 10 seconds for running
-  chats to stop and says how many it stopped. A stopped chat continues only
-  when you message it after Resume. The Project page shows a banner with
+- **Pause** asks every running chat in the Project to stop. No message,
+  schedule or restart starts a turn there until you **Resume**. Station
+  waits up to 10 seconds and reports any chats still running.
+  A stopped chat continues only when you message it after Resume.
+  The Project page shows a banner with
   **Resume** while it is paused.
 - **Archive** does what Pause does and hides the Project from the sidebar.
   **Archived (n)** at the end of the Project list shows archived Projects;
@@ -368,7 +368,10 @@ always offered:
 - **Delete** first lists what it removes (Project settings, Layouts,
   knowledge documents, schedules), the running chats it stops, and what it
   keeps: Tasks, chats, the repository checkout, pushed branches and pull
-  requests. Tasks and chats stay readable in history.
+  requests. Tasks and chats stay readable in history. If a chat is still
+  running after 10 seconds, Station keeps the Project and its schedules
+  on hold. Try **Delete** again when the chat stops. If a schedule remains
+  after deletion, [remove it in Automations](automations.md#project-schedules).
 
 **Schedules** (the `project-schedules` Feature Preview) lists the Project's
 own automations. See

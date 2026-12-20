@@ -5,6 +5,7 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync, lstatSync, readFileSync, realpathSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import { agentId } from '@kontourai/station-contracts/agent-identity';
 import {
   PAIRING_SCOPE_ORCHESTRATION_OPERATE,
@@ -62,6 +63,7 @@ import {
   MAX_PULL_REQUEST_FIX_ATTEMPTS,
   parseProjectPullRequestWatchSettings,
 } from '@kontourai/station-contracts/pull-request-watch';
+import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
 import { BROWSER_PANE_DEPLOYMENT_CAPABILITY } from '@kontourai/station-contracts/workspace-browser-pane';
 import { WORKSPACE_BROWSER_PREVIEW_PANE_DESCRIPTOR_ID } from '@kontourai/station-contracts/workspace-browser-preview';
 import {
@@ -298,6 +300,11 @@ async function registerPluginNamespaces(
   });
 }
 
+type ProjectSchedule = Pick<
+  SchedulerJob,
+  'name' | 'provider' | 'unattendedPrincipal'
+>;
+
 interface ProjectRouteDeps {
   projectSharingEnabled?: (slug: string) => boolean;
   repositoryAcquisitions?: RepositoryAcquisitionService;
@@ -357,9 +364,7 @@ interface ProjectRouteDeps {
    */
   projectLifecycle?: ProjectLifecycleService;
   /**
-   * The `project-pause-archive` preview: off refuses starting a Pause or an
-   * Archive. Resume and Unarchive stay available, so a hold made while it
-   * was on can always be lifted.
+   * The `project-pause-archive` preview gates only Pause.
    */
   projectLifecyclePreview?: FeaturePreviewSelector;
   /**
@@ -369,9 +374,8 @@ interface ProjectRouteDeps {
   roomCoordinatorPreview?: FeaturePreviewSelector;
   /** #5070: the scheduled jobs that belong to a Project. */
   projectSchedules?: {
-    count(projectId: string): Promise<number>;
-    /** Deletes them and returns how many it deleted. */
-    removeAll(projectId: string): Promise<number>;
+    list(projectId: string): Promise<ProjectSchedule[]>;
+    remove(job: ProjectSchedule): Promise<void>;
   };
   /** #5069: what Delete keeps, for its confirmation. */
   countProjectTasks?: (projectId: string) => number;
@@ -1678,7 +1682,8 @@ export function createProjectRoutes(
         removes: {
           layouts: storageAdapter.listLayouts(slug).length,
           knowledgeDocuments: storageAdapter.listDocuments(slug).length,
-          schedules: (await deps.projectSchedules?.count(project.id)) ?? 0,
+          schedules:
+            (await deps.projectSchedules?.list(project.id))?.length ?? 0,
         },
         stops: {
           runningSessions:
@@ -1696,24 +1701,43 @@ export function createProjectRoutes(
     }
   });
 
-  // Delete project. #5069: first holds the Project and stops its running
-  // turns (as Pause does), then deletes its schedules, then the Project.
+  // Stop work before removal. A failed revision check must leave schedules intact.
   app.delete('/:slug', async (c) => {
     try {
       const slug = param(c, 'slug');
-      let projectId: string | undefined;
-      try {
-        projectId = storageAdapter.getProject(slug).id;
-      } catch {
-        // The delete below reports the missing Project.
-      }
-      if (projectId && deps.projectLifecycle)
-        await deps.projectLifecycle.apply(slug, 'pause');
-      if (projectId && deps.projectSchedules)
-        await deps.projectSchedules.removeAll(projectId);
-      await projectService.deleteProject(slug);
+      if ((await deps.memberProjectAdmission?.(c, slug)) !== undefined)
+        return c.json({ success: false, error: 'Project not found' }, 404);
+      const held = deps.projectLifecycle
+        ? await deps.projectLifecycle.hold(slug, 'paused')
+        : undefined;
+      const revision = storageAdapter.projectRevision(slug);
+      if (held && !isDeepStrictEqual(revision.value, held))
+        throw new FileStorageConflictError('Project changed while pausing');
+      const projectId = revision.value.id;
+      const stop = await deps.projectLifecycle?.stopProjectTurns(slug);
+      if (stop?.stillRunning)
+        return c.json(
+          {
+            success: false,
+            error:
+              'Some chats are still running. The Project is on hold. Try deleting it again when they stop.',
+          },
+          409,
+        );
+      const schedules = await deps.projectSchedules?.list(projectId);
+      await projectService.deleteProject(revision);
       deps.projectLifecycle?.forget(slug);
       projectOps.add(1, { op: 'delete' });
+      // Missing Projects hold their jobs. A cleanup failure cannot undo Delete.
+      for (const job of schedules ?? []) {
+        try {
+          await deps.projectSchedules?.remove(job);
+        } catch (error) {
+          logger.error("Removing a deleted Project's schedule failed", {
+            error: errorMessage(error),
+          });
+        }
+      }
       // The Project is gone either way; a shell that will not end is logged,
       // not reported as a failed delete.
       if (projectId && deps.endProjectTerminals)
