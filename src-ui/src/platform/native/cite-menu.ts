@@ -8,7 +8,8 @@
  * localized label with {@link setNativeCiteAvailable}, and the shell shows the
  * item only while that report is true, the webview is on the bundled app
  * origin and the selection is read-only. The shell uses the label when it is
- * a non-empty single line of at most {@link NATIVE_CITE_LABEL_MAX} characters
+ * a non-empty single line of at most 40 code points (`SelectionCite.LABEL_MAX`
+ * on Android, `SelectionCite.labelMax` on iOS)
  * and otherwise falls back to "Cite". A tap dispatches
  * {@link NATIVE_CITE_EVENT} on `window`; listeners run before the shell closes
  * its menu, so `window.getSelection()` still holds the cited text.
@@ -25,8 +26,6 @@ export const NATIVE_CITE_EVENT = 'station:native-cite';
 /** Defined by `src-desktop/plugins/media-intake/src/lib.rs`. */
 const NATIVE_CITE_MENU_MARKER = '__STATION_NATIVE_CITE_MENU__';
 const SET_CITE_AVAILABLE = 'plugin:station-media-intake|set_cite_available';
-/** Mirrors `SelectionCite.LABEL_MAX` (Android) and `SelectionCite.labelMax` (iOS), in Unicode code points. */
-export const NATIVE_CITE_LABEL_MAX = 40;
 
 interface CiteReport {
   readonly available: boolean;
