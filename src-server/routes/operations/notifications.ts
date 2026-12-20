@@ -47,10 +47,8 @@ export function createNotificationRoutes(
      */
     isAgentOriginatedRequest?: (request: Request) => boolean;
     /**
-     * #3276: for a request acting for a Project member, the readable rows it
-     * may not action or dismiss (a live approval: answering it steers the
-     * operator's turn) and the refusal it gets. Absent, or `undefined` for
-     * the caller, leaves every readable row to the rules below.
+     * #3276: a Project member may read a live approval but cannot answer,
+     * dismiss or reschedule it on the operator's behalf.
      */
     approvalAnswerGuard?: (c: Context) => Promise<
       | {
@@ -320,11 +318,36 @@ export function createNotificationRoutes(
 
   // Snooze a notification
   app.post('/:id/snooze', validate(notificationSnoozeSchema), async (c) => {
-    if (!(await readableNotification(param(c, 'id'), c.req.raw))) {
+    const guard = await options.approvalAnswerGuard?.(c);
+    const { until } = getBody(c);
+    const result = await notificationService.snooze(
+      param(c, 'id'),
+      until,
+      (row) => {
+        if (!canReadNotification(row, c.req.raw)) return 'not-found';
+        return guard?.withholds(row) ? 'withheld' : undefined;
+      },
+    );
+    if (result === 'not-found') {
       return c.json({ success: false, error: 'Notification not found' }, 404);
     }
-    const { until } = getBody(c);
-    await notificationService.snooze(param(c, 'id'), until);
+    if (result === 'withheld' && guard) return guard.refusal();
+    if (result === 'invalid-until')
+      return c.json(
+        {
+          success: false,
+          error: 'Choose a future UTC time including milliseconds.',
+        },
+        400,
+      );
+    if (result !== 'snoozed')
+      return c.json(
+        {
+          success: false,
+          error: 'This notification can no longer be snoozed.',
+        },
+        409,
+      );
     return c.json({ success: true });
   });
 

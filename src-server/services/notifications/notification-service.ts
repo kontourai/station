@@ -1334,28 +1334,41 @@ export class NotificationService {
     return 'actioned';
   }
 
-  async snooze(id: string, until: string): Promise<void> {
-    const n = await this.mutate((all) => {
+  async snooze(
+    id: string,
+    until: string,
+    refusalFor?: (row: Notification) => 'not-found' | 'withheld' | undefined,
+  ) {
+    const n = await this.mutate<
+      | StoredNotification
+      | 'not-found'
+      | 'withheld'
+      | 'unavailable'
+      | 'invalid-until'
+    >((all) => {
       const notification = all.find((candidate) => candidate.id === id);
-      if (!notification || notification.actionLease?.phase === 'dispatching') {
-        return { result: undefined };
-      }
+      if (!notification) return { result: 'not-found' };
+      const refusal = refusalFor?.(toPublicNotification(notification));
+      if (refusal) return { result: refusal };
+      if (SETTLED_STATUSES.has(notification.status) || notification.actionLease)
+        return { result: 'unavailable' };
+      if (!isCanonicalTimestamp(until) || Date.parse(until) <= Date.now())
+        return { result: 'invalid-until' };
       notification.status = 'pending';
       notification.scheduledAt = until;
       notification.deliveredAt = null;
       notification.updatedAt = new Date().toISOString();
       notification.revision += 1;
-      delete notification.actionLease;
       return { result: notification, next: all };
     });
-    if (!n) return;
+    if (typeof n === 'string') return n;
     notificationOps.add(1, { op: 'snooze' });
-    this.clearTimer(id);
     this.scheduleTimer(n);
     this.eventBus.emit(
       SERVER_EVENTS.NOTIFICATION_UPDATED,
       toPublicNotification(n),
     );
+    return 'snoozed' as const;
   }
 
   async get(id: string): Promise<Notification | undefined> {
