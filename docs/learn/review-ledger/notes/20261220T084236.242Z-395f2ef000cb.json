@@ -1,0 +1,13 @@
+{
+  "revision": "3c402a01ec60135716551642d5d168ae14871f2b",
+
+  "notes": [
+    {"path":"docs/guides/starter-work.md","note":"Reviewed the ProjectPage.css change: .project-detail > .inline-link (the Tasks and Overview back links) gains an inline-flex box sized by --touch-target-min, which is set only on a phone or coarse pointer, so desktop rendering is unchanged and a phone gets a 44px target. Citing pages do not describe that link's size; desktop captures are unchanged in frame.","inputs":["src-ui/src/views/ProjectPage.css"]},
+
+    {"path":"docs/learn/media/project-with-task.png","note":"Reviewed the ProjectPage.css change: .project-detail > .inline-link (the Tasks and Overview back links) gains an inline-flex box sized by --touch-target-min, which is set only on a phone or coarse pointer, so desktop rendering is unchanged and a phone gets a 44px target. Citing pages do not describe that link's size; desktop captures are unchanged in frame.","inputs":["src-ui/src/views/ProjectPage.css"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Reviewed the ProjectPage.css change: .project-detail > .inline-link (the Tasks and Overview back links) gains an inline-flex box sized by --touch-target-min, which is set only on a phone or coarse pointer, so desktop rendering is unchanged and a phone gets a 44px target. Citing pages do not describe that link's size; desktop captures are unchanged in frame.","inputs":["src-ui/src/views/ProjectPage.css"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the ProjectPage.css change: .project-detail > .inline-link (the Tasks and Overview back links) gains an inline-flex box sized by --touch-target-min, which is set only on a phone or coarse pointer, so desktop rendering is unchanged and a phone gets a 44px target. Citing pages do not describe that link's size; desktop captures are unchanged in frame.","inputs":["src-ui/src/views/ProjectPage.css"]}
+  ]
+}

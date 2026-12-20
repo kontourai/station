@@ -1,0 +1,7 @@
+{
+  "revision": "3c402a01ec60135716551642d5d168ae14871f2b",
+
+  "notes": [
+    {"path":"docs/guides/theming.md","note":"The callout sentence now includes the link action among the text that takes --st-on-soft on a tone's soft fill, matching PageCallout.css and page-callout-link-contrast.browser.test.tsx on this branch. Nothing else in the guide changed.","inputs":["docs/guides/theming.md"]}
+  ]
+}

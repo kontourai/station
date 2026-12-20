@@ -1,0 +1,7 @@
+{
+  "revision": "3c402a01ec60135716551642d5d168ae14871f2b",
+
+  "notes": [
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Reviewed the theming.md change it cites: a callout's link action now takes --st-on-soft. This design document cites the theming guide for theme tokens and distribution theming, which the one-word addition does not contradict.","inputs":["docs/design/shell-plugins-distributions.md","docs/guides/theming.md"]}
+  ]
+}

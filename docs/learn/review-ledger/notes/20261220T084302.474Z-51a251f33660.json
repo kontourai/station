@@ -1,0 +1,13 @@
+{
+  "revision": "3c402a01ec60135716551642d5d168ae14871f2b",
+
+  "notes": [
+    {"path":"docs/design/portable-project-identity.md","note":"Reviewed the useNewProjectSubmit.ts change: the Project created toast no longer shows when a new Project opens on its Overview (the Overview's ready card confirms it); it still shows when the new Project opens on a chat draft or a settings section, and never on a phone. Citing pages were checked for a Project created toast claim; none describes it, so their claims hold. docs/design/first-release-projects.md records the rule.","inputs":["src-ui/src/hooks/useNewProjectSubmit.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed the useNewProjectSubmit.ts change: the Project created toast no longer shows when a new Project opens on its Overview (the Overview's ready card confirms it); it still shows when the new Project opens on a chat draft or a settings section, and never on a phone. Citing pages were checked for a Project created toast claim; none describes it, so their claims hold. docs/design/first-release-projects.md records the rule.","inputs":["src-ui/src/hooks/useNewProjectSubmit.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed the useNewProjectSubmit.ts change: the Project created toast no longer shows when a new Project opens on its Overview (the Overview's ready card confirms it); it still shows when the new Project opens on a chat draft or a settings section, and never on a phone. Citing pages were checked for a Project created toast claim; none describes it, so their claims hold. docs/design/first-release-projects.md records the rule.","inputs":["src-ui/src/hooks/useNewProjectSubmit.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the useNewProjectSubmit.ts change: the Project created toast no longer shows when a new Project opens on its Overview (the Overview's ready card confirms it); it still shows when the new Project opens on a chat draft or a settings section, and never on a phone. Citing pages were checked for a Project created toast claim; none describes it, so their claims hold. docs/design/first-release-projects.md records the rule.","inputs":["src-ui/src/hooks/useNewProjectSubmit.ts"]}
+  ]
+}

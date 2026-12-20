@@ -1,0 +1,13 @@
+{
+  "revision": "3c402a01ec60135716551642d5d168ae14871f2b",
+
+  "notes": [
+    {"path":"docs/design/motion.md","note":"Reviewed the screenshots.spec.ts change: the Gallery's project-created screen now asserts no Project created toast on the Overview landing, matching the product change. Citing pages describe the Gallery harness, screens and evidence, which are otherwise unchanged.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Reviewed the screenshots.spec.ts change: the Gallery's project-created screen now asserts no Project created toast on the Overview landing, matching the product change. Citing pages describe the Gallery harness, screens and evidence, which are otherwise unchanged.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Reviewed the screenshots.spec.ts change: the Gallery's project-created screen now asserts no Project created toast on the Overview landing, matching the product change. Citing pages describe the Gallery harness, screens and evidence, which are otherwise unchanged.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Reviewed the screenshots.spec.ts change: the Gallery's project-created screen now asserts no Project created toast on the Overview landing, matching the product change. Citing pages describe the Gallery harness, screens and evidence, which are otherwise unchanged.","inputs":["tests/screenshots.spec.ts"]}
+  ]
+}
