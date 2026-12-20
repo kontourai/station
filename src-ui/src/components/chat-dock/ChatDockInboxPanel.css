@@ -403,7 +403,12 @@
   min-block-size: var(--touch-target-min, 0px);
 }
 
-.inbox-row:has(> .inbox-row__pull-request) > .inbox-row__open {
+/* The status-column row's own padding (InboxRow.css) is as specific as the
+   bare rule and loads after it, so the reservation names that row too;
+   without it the chip sat over the row's status and time (#4834). */
+.inbox-row:has(> .inbox-row__pull-request) > .inbox-row__open,
+.inbox-row:has(> .inbox-row__pull-request)
+  > .inbox-row__open:has(.inbox-row__status-column) {
   padding-inline-end: calc(12ch + var(--inbox-row-pad-inline));
 }
 
@@ -420,7 +425,9 @@
   color: var(--k-text-muted);
   padding-inline: var(--k-space-2);
 }
-.inbox-row:has(> .inbox-row__pull-request[data-visual]) > .inbox-row__open {
+.inbox-row:has(> .inbox-row__pull-request[data-visual]) > .inbox-row__open,
+.inbox-row:has(> .inbox-row__pull-request[data-visual])
+  > .inbox-row__open:has(.inbox-row__status-column) {
   padding-inline-end: calc(9ch + var(--inbox-row-pad-inline));
 }
 
