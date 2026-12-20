@@ -1068,13 +1068,17 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
     // BOTH model fields on a project that had set them.
     // Pinned once: the whole settle path below refers to the project this
     // save was for, not to whatever the selector holds by the time it lands.
-    const overrideSlug =
+    const overrideTarget =
       selectedProjectSlug && overrideDirty && selectedProject !== undefined
-        ? selectedProjectSlug
+        ? {
+            slug: selectedProjectSlug,
+            snapshot: selectedProject,
+            readAt: projectReadAt,
+          }
         : undefined;
-    const overrideWrite = overrideSlug
+    const overrideWrite = overrideTarget
       ? updateProject.mutateAsync({
-          slug: overrideSlug,
+          slug: overrideTarget.slug,
           ...buildProjectOverrideUpdate(overrideDelta, savedOverrides),
         })
       : undefined;
@@ -1133,11 +1137,11 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
         invalidate(['config']);
         onSaved?.();
       }
-      if (overrideSlug && overrideOutcome.status === 'fulfilled') {
+      if (overrideTarget && overrideOutcome.status === 'fulfilled') {
         const saved: ProjectConfig = overrideOutcome.value;
         setConfirmed({
-          snapshot: selectedProject,
-          readAt: projectReadAt,
+          snapshot: overrideTarget.snapshot,
+          readAt: overrideTarget.readAt,
           overrides: savedOverridesFor(saved),
         });
         // An edit made during the request belongs to the next save.
@@ -1148,7 +1152,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
           }
           return remaining;
         });
-        void invalidate(['config', 'provenance', overrideSlug]);
+        void invalidate(['config', 'provenance', overrideTarget.slug]);
       }
       const overrideFailed =
         overrideWrite !== undefined && overrideOutcome.status === 'rejected';
