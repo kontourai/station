@@ -6,12 +6,11 @@ receipts, and availability are always read from their owning feature.
 
 ## Pin and arrange work
 
-Open a Project, expand **Open workspace**, then choose **Add pane** and
-**Work Board**. Enter the
-exact reference ID and any required owner scope. A Task's owner scope is the
-exact Station Project **slug** (not its UUID); a Flow run's scope is the exact
-Project ID. You can pin Projects, Tasks, Sessions, approval requests, gate or
-Flow runs, scheduled outcomes, receipts, artifacts, and Agents. Station keeps
+Open a Project, select **Files**, then choose **Add a pane** and
+**Work Board**. Enter the exact reference ID and any required owner scope.
+Use the exact Project **slug** for a Task and the Project ID for a Flow run.
+You can pin Projects, Tasks, Sessions, approval requests, gate or Flow runs,
+scheduled outcomes, receipts, artifacts, and Agents. Station keeps
 the typed identity you entered and never tries to repair a mismatched owner.
 You can type the next reference ID while a pin saves. When the save succeeds,
 Station clears the ID field only if it still contains the submitted text.

@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from './helpers/authenticated-request';
 import { resolveE2EApiBase } from './helpers/e2e-target';
+import { openProjectPane } from './helpers/project-pane';
 
 const API = resolveE2EApiBase();
 const slug = 'work-board-live';
@@ -49,14 +50,7 @@ test.describe
       const project = (await projectResponse.json()).data as Project;
       expect(project.id).toBeTruthy();
 
-      await page.goto(`/projects/${slug}`);
-      await page.getByText('Open workspace', { exact: true }).click();
-      await page
-        .getByRole('button', { name: '+ Add pane', exact: true })
-        .click();
-      const picker = page.getByRole('dialog', { name: 'Add workspace pane' });
-      await expect(picker).toBeVisible({ timeout: 20_000 });
-      await picker.getByRole('button', { name: /Open Work Board/i }).click();
+      await openProjectPane(page, slug, 'Work Board');
       await expect(
         page.getByRole('region', { name: 'Personal Work Board' }),
       ).toBeVisible({ timeout: 20_000 });
@@ -395,14 +389,7 @@ test.describe
         title: 'Current Work Board task',
       });
 
-      await page.goto(`/projects/${slug}`);
-      await page.getByText('Open workspace', { exact: true }).click();
-      await page
-        .getByRole('button', { name: '+ Add pane', exact: true })
-        .click();
-      const picker = page.getByRole('dialog', { name: 'Add workspace pane' });
-      await expect(picker).toBeVisible({ timeout: 20_000 });
-      await picker.getByRole('button', { name: /Open Work Board/i }).click();
+      await openProjectPane(page, slug, 'Work Board');
       await expect(
         page.getByRole('region', { name: 'Personal Work Board' }),
       ).toBeVisible({ timeout: 20_000 });

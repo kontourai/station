@@ -279,9 +279,8 @@ function primaryNavigation(page: Page) {
   return page.getByRole('navigation', { name: 'Primary navigation' });
 }
 
-async function openProjectWorkspace(page: Page) {
-  await page.getByText('Open workspace', { exact: true }).click();
-  return page.getByRole('region', { name: 'Workspace views' });
+function addView(page: Page) {
+  return page.getByRole('button', { name: 'Add view', exact: true });
 }
 
 /** Opens the Customize page from the sidebar and returns its item list. */
@@ -389,16 +388,19 @@ test.describe('Project Sidebar', () => {
     await expect(page.getByRole('menuitem', { name: /Chat/ })).toBeVisible();
   });
 
-  test('project page shows layout affordances', async ({ page }) => {
+  test('project overview adds views and Files offers panes', async ({
+    page,
+  }) => {
     await alphaProjectButton(page).click();
     await expect(page).toHaveURL(/\/projects\/alpha$/);
-    await expect(page.getByRole('heading', { name: 'Alpha' })).toBeVisible();
-    const workspace = await openProjectWorkspace(page);
+    await expect(addView(page)).toBeVisible();
+    await page
+      .getByRole('tablist', { name: 'Alpha views' })
+      .getByRole('tab', { name: 'Files' })
+      .click();
+    await expect(page).toHaveURL(/\/projects\/alpha\/files$/);
     await expect(
-      workspace.getByRole('button', { name: '+ Add layout', exact: true }),
-    ).toBeVisible();
-    await expect(
-      workspace.getByRole('button', { name: '+ Add pane', exact: true }),
+      page.getByRole('button', { name: 'Add a pane', exact: true }),
     ).toBeVisible();
   });
 
@@ -406,10 +408,7 @@ test.describe('Project Sidebar', () => {
     page,
   }) => {
     await alphaProjectButton(page).click();
-    const workspace = await openProjectWorkspace(page);
-    await workspace
-      .getByRole('button', { name: '+ Add layout', exact: true })
-      .click();
+    await addView(page).click();
     const dialog = page.getByRole('dialog', { name: 'Add layout' });
     await expect(dialog).toBeVisible();
     const projectUrl = page.url();
@@ -418,14 +417,20 @@ test.describe('Project Sidebar', () => {
 
     await expect(dialog).not.toBeVisible();
     await expect(page).toHaveURL(projectUrl);
-    await expect(page.getByRole('heading', { name: 'Alpha' })).toBeVisible();
+    await expect(
+      page.getByRole('tablist', { name: 'Alpha views' }),
+    ).toBeVisible();
   });
 
   test('layout picker does not invent a starter while the catalog loads', async ({
     page,
   }) => {
+    let releaseCatalog!: () => void;
+    const catalog = new Promise<void>((resolve) => {
+      releaseCatalog = resolve;
+    });
     await page.route('**/api/projects/layouts/available', async (route) => {
-      await new Promise((resolve) => setTimeout(resolve, 500));
+      await catalog;
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
@@ -434,17 +439,20 @@ test.describe('Project Sidebar', () => {
     });
 
     await alphaProjectButton(page).click();
-    const workspace = await openProjectWorkspace(page);
-    await workspace
-      .getByRole('button', { name: '+ Add layout', exact: true })
-      .click();
+    await addView(page).click();
 
     const dialog = page.getByRole('dialog', { name: 'Add layout' });
-    await expect(dialog).toBeVisible();
-    await expect(dialog.getByRole('button', { name: /Coding/ })).toHaveCount(0);
-    await expect(
-      dialog.getByRole('status', { name: 'Loading more layouts' }),
-    ).toBeVisible();
+    try {
+      await expect(
+        dialog.getByRole('status', { name: 'Loading more layouts' }),
+      ).toBeVisible();
+      await expect(dialog.getByRole('button', { name: /Coding/ })).toHaveCount(
+        0,
+      );
+    } finally {
+      releaseCatalog();
+    }
+    await expect(dialog.getByText('Nothing to add yet')).toBeVisible();
   });
 
   test('failed layout catalog remains stable, bounded, and recoverable', async ({
@@ -466,14 +474,11 @@ test.describe('Project Sidebar', () => {
         : route.fulfill({ status: 503, body: 'catalog unavailable' });
     });
     await alphaProjectButton(page).click();
-    const workspace = await openProjectWorkspace(page);
 
     for (const width of [320, 390, 1280]) {
       await page.setViewportSize({ width, height: 700 });
       if (width === 320) {
-        await workspace
-          .getByRole('button', { name: '+ Add layout', exact: true })
-          .click();
+        await addView(page).click();
       }
       const dialog = page.getByRole('dialog', { name: 'Add layout' });
       await expect(dialog.getByRole('button', { name: /Coding/ })).toHaveCount(
@@ -544,11 +549,10 @@ test.describe('Project Sidebar', () => {
 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/projects/alpha');
-    await expect(page.getByRole('heading', { name: 'Alpha' })).toBeVisible();
-    const workspace = await openProjectWorkspace(page);
-    await workspace
-      .getByRole('button', { name: '+ Add layout', exact: true })
-      .click();
+    await expect(
+      page.getByRole('tablist', { name: 'Alpha views' }),
+    ).toBeVisible();
+    await addView(page).click();
     await page
       .getByRole('dialog', { name: 'Add layout' })
       .getByRole('button', { name: /Coding/ })

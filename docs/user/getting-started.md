@@ -2350,7 +2350,7 @@ explanation alongside any work it could load locally.
 
 ## Arrange Work You Already Own
 
-In a Project, use **Add Pane** and choose **Work Board** to arrange exact
+In a Project, select **Files**, then **Add a pane** and **Work Board** to arrange exact
 references to current work. It does not replace Home or create a new route.
 See [Work Board](work-board.md) for pinning, keyboard controls, recovery, and
 the meaning of linked-work states.

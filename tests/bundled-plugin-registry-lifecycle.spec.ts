@@ -7,6 +7,7 @@ import {
   test,
 } from './helpers/authenticated-request';
 import { resolveE2EApiBase } from './helpers/e2e-target';
+import { openProjectPane } from './helpers/project-pane';
 
 const API = resolveE2EApiBase();
 // Registry display name of the bundled `minimal-layout` package (#265: the
@@ -34,25 +35,11 @@ async function openBundledPluginInDiscover(
   return card;
 }
 
-/**
- * The Pane-era project journey, mirroring minimal-workspace-example.spec.ts:
- * the "+ Add pane" picker offers the installed contribution and opens its
- * Project-bound occurrence. Returns the committed pane URL so the caller can
- * revisit the same occurrence after the plugin is removed.
- */
 async function openMinimalWorkspacePane(
   page: import('@playwright/test').Page,
   slug: string,
 ): Promise<string> {
-  await page.goto(`/projects/${slug}`);
-  await page.getByText('Open workspace', { exact: true }).click();
-  await page.getByRole('button', { name: '+ Add pane', exact: true }).click();
-  await page
-    .getByRole('dialog', { name: 'Add workspace pane' })
-    .getByRole('listitem')
-    .filter({ has: page.getByText(PLUGIN_NAME, { exact: true }) })
-    .getByRole('button', { name: `Open ${PLUGIN_NAME}`, exact: true })
-    .click();
+  await openProjectPane(page, slug, PLUGIN_NAME);
   await expect(
     page.getByRole('heading', { name: PLUGIN_NAME, exact: true }),
   ).toBeVisible();
@@ -231,7 +218,7 @@ test.describe('Bundled plugin registry lifecycle', () => {
       await page.getByRole('button', { name: 'Back to Project' }).click();
       await expect(page).toHaveURL(new URL(`/projects/${slug}`, paneUrl).href);
       await expect(
-        page.getByText('Open workspace', { exact: true }),
+        page.getByRole('tab', { name: 'Files', exact: true }),
       ).toBeVisible();
 
       const reinstallCard = await openBundledPluginInDiscover(page);
