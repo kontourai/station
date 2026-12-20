@@ -188,8 +188,13 @@ export function ProjectDocumentImport({
     (root) =>
       root.id === saved?.rootId && root.registrationId === saved.registrationId,
   );
+  const writing = upload.isPending || resume.isPending;
   const canCheck =
-    canManage && sourcesAvailable && !permissionPending && !!savedRoot;
+    canManage &&
+    sourcesAvailable &&
+    !permissionPending &&
+    !!savedRoot &&
+    !writing;
   const receipt = useKnowledgeDocumentImportQuery(
     authority,
     canCheck ? savedRoot.id : undefined,
@@ -202,7 +207,7 @@ export function ProjectDocumentImport({
   const uncertain = currentReceipt?.documents.some(
     (file) => file.phase === 'uncertain',
   );
-  const busy = preparing || upload.isPending || resume.isPending;
+  const busy = preparing || writing;
   const { DiscardModal } = useUnsavedGuard(preview.length > 0 && !saved);
   async function choose(files: FileList | null) {
     setError(undefined);
@@ -394,7 +399,9 @@ export function ProjectDocumentImport({
               ))}
             </select>
           </label>
-          {permissionPending ? (
+          {writing ? (
+            <SkeletonBlock count={1} label="Importing documents" />
+          ) : permissionPending ? (
             <SkeletonBlock count={1} label="Checking permission" />
           ) : !sourcesAvailable ? (
             <p>Reload sources to check this saved import.</p>
@@ -518,7 +525,10 @@ export function ProjectDocumentImport({
             />
           </label>
           {preview.map((file) => (
-            <details key={`${file.filename}:${file.sha256}`}>
+            <details
+              className="project-sources__diagnostics"
+              key={`${file.filename}:${file.sha256}`}
+            >
               <summary>
                 {file.filename} · {file.bytes} bytes
               </summary>

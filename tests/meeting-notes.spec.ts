@@ -26,6 +26,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
 import { authenticatedE2EFetch } from './helpers/authenticated-request';
+import { contrastRatio } from './helpers/color-contrast';
 import { resolveE2EApiBase } from './helpers/e2e-target';
 import {
   buildExamplePlugin,
@@ -391,6 +392,7 @@ test.describe('Meeting Notes plugin', () => {
   test('ask: a query returns provenance-linked answer cards, and a second query shows the honest NO_EMBEDDER state', async ({
     page,
   }) => {
+    await page.emulateMedia({ colorScheme: 'light' });
     await mockKnowledgeRoutes(page);
 
     await page.goto(`/projects/${PROJECT_SLUG}/layouts/meeting-notes`);
@@ -408,7 +410,10 @@ test.describe('Meeting Notes plugin', () => {
       'Discussed roadmap. Action items: Ship K5',
     );
 
-    await page.getByTestId('mn-ask-source-link-rec_compiled_1').click();
+    const source = page.getByTestId('mn-ask-source-link-rec_compiled_1');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+    await expect.poll(() => contrastRatio(source)).toBeGreaterThanOrEqual(4.5);
+    await source.click();
     await expect(page.getByTestId('mn-ask-detail')).toBeVisible({
       timeout: 10_000,
     });

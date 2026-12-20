@@ -338,7 +338,7 @@
   background: none;
   border: none;
   padding: 0;
-  color: var(--color-accent, #3b82f6);
+  color: var(--st-link, inherit);
   font-size: 0.85rem;
   cursor: pointer;
   text-decoration: underline;

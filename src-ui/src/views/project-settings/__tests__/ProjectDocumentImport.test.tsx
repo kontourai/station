@@ -17,6 +17,7 @@ import { ProjectDocumentImport } from '../ProjectDocumentImport';
 
 const state = vi.hoisted(() => ({
   upload: vi.fn(),
+  uploading: false,
   resume: vi.fn(),
   refetch: vi.fn(),
   readReceipt: vi.fn(),
@@ -26,7 +27,10 @@ const state = vi.hoisted(() => ({
   placeholder: false,
 }));
 vi.mock('@kontourai/station-sdk', () => ({
-  useImportKnowledgeDocumentsMutation: () => ({ mutateAsync: state.upload }),
+  useImportKnowledgeDocumentsMutation: () => ({
+    mutateAsync: state.upload,
+    isPending: state.uploading,
+  }),
   useResumeKnowledgeDocumentImportMutation: () => ({
     mutateAsync: state.resume,
   }),
@@ -63,6 +67,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
   state.data = undefined;
+  state.uploading = false;
   state.error = state.fetching = state.placeholder = false;
   vi.stubGlobal('crypto', webcrypto);
 });
@@ -214,6 +219,31 @@ test('preview precedes upload and lost acknowledgement retains only a recovery p
   expect(screen.queryByText(/Saved import:/)).toBeNull();
   expect(state.upload).toHaveBeenCalledTimes(1);
   expect(state.resume).not.toHaveBeenCalled();
+});
+
+test('receipt checks wait for publication before offering recovery', () => {
+  saved();
+  state.uploading = true;
+  state.error = true;
+  const view = render(<ProjectDocumentImport {...props} />);
+  expect(
+    screen.getByRole('status', { name: 'Importing documents' }),
+  ).toBeTruthy();
+  expect(state.readReceipt).toHaveBeenLastCalledWith(
+    authority,
+    undefined,
+    undefined,
+  );
+  expect(screen.queryByRole('button', { name: 'Check' })).toBeNull();
+  state.uploading = false;
+  view.rerender(<ProjectDocumentImport {...props} />);
+  expect(state.readReceipt).toHaveBeenLastCalledWith(
+    authority,
+    root.id,
+    state.data!.requestId,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Check' }));
+  expect(state.refetch).toHaveBeenCalledTimes(1);
 });
 
 test('a permission still being read is a wait, never the sentence that says it is missing (PR-04)', () => {
