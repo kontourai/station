@@ -24,27 +24,27 @@
   overflow-wrap: anywhere;
   width: 100%;
   gap: 0.3rem;
-  border: 1px solid var(--border, var(--border-primary, ButtonBorder));
+  border: 1px solid var(--border, var(--k-line, ButtonBorder));
   border-radius: 0.5rem;
   padding: 0.75rem;
-  color: var(--text-primary, CanvasText);
+  color: var(--k-text, CanvasText);
   text-align: left;
-  background: var(--background, var(--bg-secondary, Canvas));
+  background: var(--background, var(--k-panel, Canvas));
   cursor: pointer;
 }
 
 .knowledge-recall-node:hover,
 .knowledge-recall-node--selected {
-  border-color: var(--accent, var(--accent-primary, #60a5fa));
+  border-color: var(--accent, var(--st-accent, Highlight));
 }
 
 .knowledge-recall-node--selected {
-  box-shadow: inset 3px 0 var(--accent, var(--accent-primary, #60a5fa));
+  box-shadow: inset 3px 0 var(--accent, var(--st-accent, Highlight));
 }
 
 .knowledge-recall-node:focus-visible,
 .knowledge-recall-link:focus-visible {
-  outline: 2px solid var(--accent, var(--accent-primary, #60a5fa));
+  outline: 2px solid var(--accent, var(--st-accent, Highlight));
   outline-offset: 2px;
 }
 
@@ -89,7 +89,7 @@
 .knowledge-recall-status {
   display: inline-flex;
   align-items: center;
-  border: 1px solid var(--border, var(--border-primary, ButtonBorder));
+  border: 1px solid var(--border, var(--k-line, ButtonBorder));
   border-radius: 999px;
   padding: 0.3rem 0.65rem;
   color: var(--text-secondary, inherit);
@@ -98,13 +98,13 @@
 }
 
 .knowledge-recall-status--retired {
-  color: var(--error-text, inherit);
-  border-color: #9f1239;
+  color: var(--st-danger-ink, inherit);
+  border-color: currentColor;
 }
 
 .knowledge-recall-status--implemented {
-  color: var(--success-text, inherit);
-  border-color: #166534;
+  color: var(--st-success-ink, inherit);
+  border-color: currentColor;
 }
 
 .knowledge-recall-facts,
@@ -134,7 +134,7 @@
 
 .knowledge-recall-detail section {
   margin-top: 1.25rem;
-  border-top: 1px solid var(--border, var(--border-primary, ButtonBorder));
+  border-top: 1px solid var(--border, var(--k-line, ButtonBorder));
   padding-top: 1rem;
 }
 

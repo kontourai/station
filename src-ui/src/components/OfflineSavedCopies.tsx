@@ -68,7 +68,9 @@ export default function OfflineSavedCopies({
           retrying={clearing}
         />
       )}
-      {error === 'clear' && <p role="alert">Couldn’t clear saved copies.</p>}
+      {error === 'clear' && (
+        <ErrorState variant="compact" title="Couldn’t clear saved copies." />
+      )}
       {!error && binding && !copies && !cleared && (
         <p role="status">Loading saved copies…</p>
       )}

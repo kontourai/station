@@ -75,10 +75,11 @@ export function ProjectKnowledgeRulesEditor({
             className="project-page__rules-textarea"
           />
           {changed && (
-            <p role="alert">
-              The rules document changed. Copy your draft before discarding it
-              to load the current document.
-            </p>
+            <ErrorState
+              variant="compact"
+              title="The rules document changed."
+              description="Copy your draft before discarding it to load the current document."
+            />
           )}
           <Button
             variant="primary"
