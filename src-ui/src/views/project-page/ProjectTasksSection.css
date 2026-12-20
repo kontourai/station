@@ -58,6 +58,13 @@
   padding-inline: calc(var(--k-space-1) / 2);
 }
 
+@media (max-width: 359px) {
+  .project-task-board[data-layout="swipe"] .task-board-control {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(max-content, 1fr));
+  }
+}
+
 .project-tasks-section__needs-you {
   min-height: var(--st-control-h);
   white-space: nowrap;

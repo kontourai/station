@@ -361,6 +361,24 @@ test('phone lane counts stay readable and Done opens by touch and keyboard', asy
     ).toBe(true);
     await page.keyboard.press('Enter');
     await expect.poll(() => done.getAttribute('aria-pressed')).toBe('true');
+
+    await page.setViewportSize({ width: 320, height: 700 });
+    await expect
+      .poll(() =>
+        done.evaluate((button) => {
+          const rect = button.getBoundingClientRect();
+          return (
+            button === document.activeElement &&
+            button.contains(
+              document.elementFromPoint(
+                rect.right - 4,
+                rect.top + rect.height / 2,
+              ),
+            )
+          );
+        }),
+      )
+      .toBe(true);
     expect(errors).toEqual([]);
   } finally {
     await browser.close();
