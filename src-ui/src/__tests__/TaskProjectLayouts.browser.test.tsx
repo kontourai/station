@@ -261,7 +261,7 @@ test('the Share reason stays inside 390 px without resizing the Task header', as
   try {
     const share = page.getByRole('button', { name: 'Share', exact: true });
     const header = page.locator('.task-room-header-controls');
-    const reason = page.getByRole('region', {
+    const reason = page.getByRole('group', {
       name: 'Why sharing is unavailable',
     });
     await share.waitFor();
@@ -278,12 +278,20 @@ test('the Share reason stays inside 390 px without resizing the Task header', as
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(390);
-    expect(
-      await reason
-        .getByRole('link', { name: 'Sharing settings' })
-        .getAttribute('href'),
-    ).toBe('/settings?view=system&highlight=project-sharing');
+    const settings = reason.getByRole('link', { name: 'Sharing settings' });
+    expect(await settings.getAttribute('href')).toBe(
+      '/settings?view=system&highlight=project-sharing',
+    );
     await expectAppLink(page, 'Sharing settings');
+    await page.keyboard.press('Tab');
+    expect(
+      await settings.evaluate((node) => node === document.activeElement),
+    ).toBe(true);
+    await page.keyboard.press('Escape');
+    await reason.waitFor({ state: 'hidden' });
+    expect(
+      await share.evaluate((node) => node === document.activeElement),
+    ).toBe(true);
     expect(errors).toEqual([]);
   } finally {
     await browser.close();

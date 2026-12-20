@@ -199,7 +199,7 @@ function ActivityWithAuthority({
           })}
         </ul>
       ) : failed.length === 0 ? (
-        <Empty label="No activity yet." />
+        <Empty label="Activity will appear here." />
       ) : null}
       {activity.length > 8 && (
         <Button size="sm" onClick={() => setShowAll(!showAll)}>

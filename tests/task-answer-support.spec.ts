@@ -1711,7 +1711,7 @@ for (const width of [390, 1440]) {
       "Sharing isn't available from here.",
     );
     await share.focus();
-    const reason = page.getByRole('region', {
+    const reason = page.getByRole('group', {
       name: 'Why sharing is unavailable',
     });
     await reason.getByRole('link', { name: 'Sharing settings' }).click();

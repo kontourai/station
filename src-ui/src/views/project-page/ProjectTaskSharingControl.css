@@ -44,3 +44,21 @@
   padding-block-start: var(--k-space-4);
   border-block-start: 1px solid var(--k-line);
 }
+.task-room-share {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-size: var(--k-text-sm);
+}
+.task-room-share__popover {
+  inline-size: 300px;
+  padding: var(--k-space-4);
+  background: var(--st-overlay);
+  border: 1px solid var(--k-line-strong);
+  border-radius: var(--st-radius-card);
+  box-shadow: var(--st-elev-2);
+}
+.task-room-share__popover p {
+  margin-block: 0 var(--k-space-2);
+}

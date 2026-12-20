@@ -21,6 +21,7 @@ import {
 } from '@kontourai/station-sdk/project-shared-tasks';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useId, useRef, useState } from 'react';
+import { AnchoredMenu } from '../../components/AnchoredMenu';
 import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
 import {
@@ -271,31 +272,36 @@ function ProjectTaskSharingControlInner({
           if (!event.currentTarget.contains(event.relatedTarget))
             setReasonOpen(false);
         }}
-        onKeyDown={(event) => {
-          if (event.key !== 'Escape' || !reasonOpen) return;
-          event.stopPropagation();
-          reasonButton.current?.focus();
-          setReasonOpen(false);
-        }}
       >
         <Button
           ref={reasonButton}
           aria-disabled="true"
-          aria-controls={`${reasonId}-popover`}
-          aria-describedby={reasonId}
+          aria-controls={reasonOpen ? reasonId : undefined}
+          aria-description={reason}
           aria-expanded={reasonOpen}
           onFocus={() => setReasonOpen(true)}
           onClick={() => setReasonOpen(true)}
         >
           {compact ? 'Share' : 'Share Task'}
         </Button>
-        <section
-          id={`${reasonId}-popover`}
+        <AnchoredMenu
+          id={reasonId}
           className="task-room-share__popover"
-          aria-label="Why sharing is unavailable"
-          hidden={!reasonOpen}
+          label="Why sharing is unavailable"
+          role="group"
+          open={reasonOpen}
+          inline
+          anchorRef={reasonButton}
+          placement="end"
+          layer="--layer-popover"
+          focusOnOpen={false}
+          onClose={() => setReasonOpen(false)}
+          onEscape={() => {
+            reasonButton.current?.focus();
+            setReasonOpen(false);
+          }}
         >
-          <p id={reasonId}>{reason}</p>
+          <p>{reason}</p>
           {fix === 'sharing-settings' && (
             <a
               className="inline-link"
@@ -335,7 +341,7 @@ function ProjectTaskSharingControlInner({
               Sign in
             </a>
           )}
-        </section>
+        </AnchoredMenu>
       </fieldset>
     );
   }
