@@ -779,8 +779,10 @@ installer, execution journal or receipt store.
 `ProjectTaskRoomProvider` joins and publishes on mount and departs on teardown;
 `TaskRoomEditorPane` stays mounted across tabs and autosaves through edit plans.
 `ProjectTaskRoomConversation` shows named, timed messages and agent threads.
-The provider serializes join, announce and departure across mount replacement;
-reannouncing an already-published viewer refreshes it. Expired departures settle before a renewed join replaces their handles. Legacy checkpoints can recover a retired handle only from a retained principal whose original announcement receipt matches; a different policy remains unavailable. Browser message history
+The provider serializes join, announce and departure across mount replacement.
+A new live room generation after restart triggers one fresh join and announcement
+for the same previously published viewer. A refusal leaves **Retry** available.
+Reannouncing an already-published viewer refreshes it. Expired departures settle before a renewed join replaces their handles. Legacy checkpoints can recover a retired handle only from a retained principal whose original announcement receipt matches; a different policy remains unavailable. Browser message history
 filters human presence lifecycle facts separately from the internal history.
 Shared history pages retain their continuation cursor and human-only filter.
 Room dispatch records a human-authored title separately from the provider prompt

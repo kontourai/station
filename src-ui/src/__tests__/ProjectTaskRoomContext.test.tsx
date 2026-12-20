@@ -407,6 +407,61 @@ test('a queued departure cannot remove the replacement viewer after a session ch
   expect(mocks.command).not.toHaveBeenCalled();
 });
 
+test('a restarted room renews the same viewer once, and a refusal stays visible without a loop', async () => {
+  render(
+    <ProjectTaskRoomProvider taskId="task-1">
+      <Consumer />
+    </ProjectTaskRoomProvider>,
+  );
+  await act(async () => {});
+  const next = snapshot('peer', 'generation-2');
+  const commands = () =>
+    mocks.command.mock.calls.map(([input]) => input.command);
+  mocks.command.mockClear();
+  await act(async () => {
+    mocks.stream?.onRoom?.(snapshot('self'));
+    mocks.stream?.onRoom?.({ ...next, viewerActorId: 'other-viewer' });
+  });
+  expect(commands()).toEqual([]);
+  mocks.command.mockImplementation(async ({ command }) => ({
+    kind: 'available',
+    snapshot: {
+      ...next,
+      result: { outcome: command === 'join' ? 'joined' : 'updated' },
+    },
+  }));
+  await act(async () => {
+    mocks.stream?.onRoom?.(next);
+    mocks.stream?.onRoom?.(next);
+  });
+  await act(async () => mocks.stream?.onRoom?.(next));
+  expect(commands()).toEqual(['join', 'announce']);
+  mocks.command.mockResolvedValueOnce({ kind: 'unavailable' });
+  const refused = snapshot('peer', 'generation-3');
+  await act(async () => mocks.stream?.onRoom?.(refused));
+  await act(async () => mocks.stream?.onRoom?.(refused));
+  expect(commands()).toEqual(['join', 'announce', 'join']);
+  expect(screen.getByRole('alert').textContent).toContain(
+    'Presence could not join',
+  );
+});
+
+test('terminal access loss cancels even a queued generation recovery', async () => {
+  render(
+    <ProjectTaskRoomProvider taskId="task-1">
+      <Consumer />
+    </ProjectTaskRoomProvider>,
+  );
+  await act(async () => {});
+  mocks.command.mockClear();
+  await act(async () => {
+    mocks.stream?.onRoom?.(snapshot('peer', 'generation-2'));
+    mocks.stream?.onTerminal?.();
+  });
+  expect(screen.getByText('terminal')).toBeTruthy();
+  expect(mocks.command).not.toHaveBeenCalled();
+});
+
 test('a refused implicit join remains visible and cannot announce membership it did not obtain', async () => {
   mocks.command.mockResolvedValueOnce({
     kind: 'available',

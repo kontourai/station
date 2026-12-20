@@ -111,6 +111,9 @@ export function ProjectTaskRoomProvider({
   const [presenceError, setPresenceError] = useState<string>();
   const streamRef = useRef(stream);
   const liveGenerationRef = useRef<string | undefined>(undefined);
+  const recoverPresence = useRef<
+    ((snapshot: ProjectTaskRoomBrowserLiveSnapshot) => void) | undefined
+  >(undefined);
   const terminalGenerationRef = useRef<string | undefined>(undefined);
   const commandPendingRef = useRef(mutation.isPending);
   const heartbeatPendingRef = useRef(false);
@@ -161,6 +164,7 @@ export function ProjectTaskRoomProvider({
         liveGenerationRef.current = snapshot.generation;
         terminalGenerationRef.current = undefined;
         setOwnActorId(snapshot.viewerActorId);
+        recoverPresence.current?.(snapshot);
       },
       onDocument: (value) => {
         if (streamRef.current !== 'terminal') setStream('live');
@@ -189,6 +193,7 @@ export function ProjectTaskRoomProvider({
         }
       },
       onTerminal: () => {
+        recoverPresence.current = undefined;
         terminalGenerationRef.current = liveGenerationRef.current;
         streamRef.current = 'terminal';
         setStream('terminal');
@@ -255,11 +260,15 @@ export function ProjectTaskRoomProvider({
     void presenceAttempt;
     if (!liveAvailable) return;
     let departed = false;
+    const inactive = () => departed || streamRef.current === 'terminal';
+    let announced:
+      | Pick<ProjectTaskRoomBrowserLiveSnapshot, 'generation' | 'viewerActorId'>
+      | undefined;
     const join = async () => {
-      if (departed) return;
+      if (inactive()) return;
       setPresenceError(undefined);
       const joined = await command({ command: 'join' });
-      if (departed) return;
+      if (inactive()) return;
       if (
         joined.kind !== 'available' ||
         !['joined', 'refreshed'].includes(joined.snapshot.result?.outcome ?? '')
@@ -270,14 +279,19 @@ export function ProjectTaskRoomProvider({
       // Announcing publishes the otherwise private join in the room projection.
       const published = await command({ command: 'announce' });
       if (departed) return;
-      setPresenceError(
-        published.kind === 'available' &&
-          ['updated', 'refreshed'].includes(
-            published.snapshot.result?.outcome ?? '',
-          )
-          ? undefined
-          : 'Presence could not be published. Try again.',
-      );
+      if (
+        published.kind !== 'available' ||
+        !['updated', 'refreshed'].includes(
+          published.snapshot.result?.outcome ?? '',
+        )
+      ) {
+        setPresenceError('Presence could not be published. Try again.');
+        return;
+      }
+      announced = {
+        generation: published.snapshot.generation,
+        viewerActorId: published.snapshot.viewerActorId,
+      };
     };
     const connect = () => {
       presenceChain.current = presenceChain.current
@@ -289,8 +303,23 @@ export function ProjectTaskRoomProvider({
         });
     };
     connect();
+    // A restarted Station restores the Brief but allocates a new live room.
+    // Only a viewer who published in the old room owes a fresh join. Consume
+    // that publication before queuing so repeated frames cannot start a loop.
+    recoverPresence.current = (snapshot) => {
+      if (
+        departed ||
+        !announced ||
+        snapshot.viewerActorId !== announced.viewerActorId ||
+        snapshot.generation === announced.generation
+      )
+        return;
+      announced = undefined;
+      connect();
+    };
     const depart = () => {
       departed = true;
+      announced = undefined;
       presenceChain.current = presenceChain.current
         .catch(() => {})
         .then(async () => {
@@ -307,6 +336,7 @@ export function ProjectTaskRoomProvider({
     window.addEventListener('pageshow', restore);
     window.addEventListener('pagehide', depart);
     return () => {
+      recoverPresence.current = undefined;
       window.removeEventListener('pageshow', restore);
       window.removeEventListener('pagehide', depart);
       depart();

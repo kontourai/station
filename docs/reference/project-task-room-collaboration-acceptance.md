@@ -131,8 +131,11 @@ restoration after a full server restart. While both browsers are offline, the
 fixture restarts Station to close existing streams, then uses the dispatcher
 to publish a new Brief revision. Reconnect checks the selected
 Plan tab, the updated preview when shown, and the exact text and revision in
-both editors. A live snapshot can cancel a document read. The check does not
-require both transports to deliver the same revision. It does not claim
+both editors. Both viewers must join and announce exactly once in the same
+new generation and see only themselves, each other and the Agent. After
+revocation and another restart, only the owner and Agent remain. A live
+snapshot can cancel a document read. The check does not require both
+transports to deliver the same revision. It does not claim
 draft or edit-mode continuity across authority re-verification. After restart,
 the fixture waits for the viewer's published presence before issuing heartbeat;
 recovered live snapshots must contain no old cursors or follow panes.

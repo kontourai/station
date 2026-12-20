@@ -143,8 +143,14 @@ async function expectAgentPresence(
   taskId: string,
   sessionId: string,
   runId: string,
+  expectedParticipants: number,
 ) {
   await page.getByRole('tab', { name: 'Chat', exact: true }).click();
+  // An old avatar alone can outlive a server restart. Wait for the full
+  // published roster before issuing any fixture heartbeat.
+  await expect(participants(page)).toHaveCount(expectedParticipants, {
+    timeout: 15_000,
+  });
   const here = page.getByRole('region', {
     name: 'Present in this Task',
     exact: true,
@@ -974,6 +980,21 @@ test.describe
             ),
           ).toHaveCount(0);
         }
+        const publications = [owner, peer].map((page) => {
+          const commands: string[] = [];
+          page.on('request', (request) => {
+            if (
+              request.method() !== 'POST' ||
+              !new URL(request.url()).pathname.endsWith('/room/live')
+            )
+              return;
+            const { command } =
+              request.postDataJSON() as ProjectTaskRoomLiveCommand;
+            if (command === 'join' || command === 'announce')
+              commands.push(command);
+          });
+          return commands;
+        });
         await Promise.all([
           owner.context().setOffline(false),
           peerContext.setOffline(false),
@@ -1010,14 +1031,34 @@ test.describe
             agentEdit.revision,
           );
         }
+        const humans = [stoppedAfterInput.viewerActorId, peerActorId].sort();
+        let recoveredGeneration: string | undefined;
         for (const context of [owner, peer]) {
-          await expectAgentPresence(
+          const restored = await expectAgentPresence(
             context,
             taskId,
             agentEdit.sessionId,
             agentEdit.runId,
+            3,
           );
+          expect(restored.generation).not.toBe(stoppedAfterInput.generation);
+          recoveredGeneration ??= restored.generation;
+          expect(restored.generation).toBe(recoveredGeneration);
+          expect(restored.viewerActorId).toBe(
+            context === owner ? stoppedAfterInput.viewerActorId : peerActorId,
+          );
+          expect(
+            restored.participants
+              .filter((p) => p.actor.kind === 'human')
+              .map((p) => p.actor.actorId)
+              .sort(),
+          ).toEqual(humans);
+          expect(restored.participants).toHaveLength(3);
         }
+        expect(publications).toEqual([
+          ['join', 'announce'],
+          ['join', 'announce'],
+        ]);
         await expect(await rawHistory(owner)).toContainText(
           agentEdit.sessionId,
         );
@@ -1111,7 +1152,14 @@ test.describe
           taskId,
           agentEdit.sessionId,
           agentEdit.runId,
+          2,
         );
+        expect(
+          restartedPresence.participants.some(
+            (p) => p.actor.actorId === peerActorId,
+          ),
+        ).toBe(false);
+        expect(publications[1]).toEqual(['join', 'announce']);
         expect(restartedPresence.cursors).toEqual([]);
         expect(restartedPresence.panes).toEqual([]);
         await owner.getByRole('tab', { name: 'Plan', exact: true }).click();
