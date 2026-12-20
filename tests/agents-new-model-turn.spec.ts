@@ -6,12 +6,14 @@ import {
   createButton,
   deleteAgent,
   openAgentCreationEngine,
+  readAgent,
   readAgentCatalogEnvelope,
 } from './helpers/agents-journey';
 import {
   type AuthenticatedE2ERequest,
   test,
 } from './helpers/authenticated-request';
+import { withOfferedPreviews } from './helpers/offered-previews';
 import {
   closeFixtureServer,
   startOllamaFixture,
@@ -166,6 +168,7 @@ async function runModelAgent(
   page: Page,
   request: AuthenticatedE2ERequest,
   slug: string,
+  capturePrefix = '',
 ) {
   await expect
     .poll(
@@ -184,7 +187,7 @@ async function runModelAgent(
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Ready');
   const chat = page.getByRole('button', { name: 'Chat', exact: true });
   await expect(chat).toBeVisible();
-  await capture(page, 'ready');
+  await capture(page, `${capturePrefix}ready`);
   await chat.click();
   const draft = page.getByRole('form', { name: 'Start work' });
   await draft
@@ -218,12 +221,12 @@ async function runModelAgent(
   await expectAnswer();
   const conversation = new URL(page.url()).searchParams.get('chat');
   if (!conversation) throw new Error('The first turn did not open a chat');
-  await capture(page, 'reply');
+  await capture(page, `${capturePrefix}reply`);
   await page.reload();
   await expectAnswer();
   expect(new URL(page.url()).searchParams.get('chat')).toBe(conversation);
   await expect(transcript.getByText('ping', { exact: true })).toBeVisible();
-  await capture(page, 'history');
+  await capture(page, `${capturePrefix}history`);
   const history = await request.get(
     `/api/orchestration/conversations/${encodeURIComponent(conversation)}/event-window?turnLimit=20`,
   );
@@ -338,6 +341,49 @@ test.describe('New agent — Use a model connection', () => {
     expect(slug).toBe(expectedSlug);
     expect(writes).toEqual([expectedSlug]);
     await runModelAgent(page, authenticatedRequest, slug);
+  });
+});
+
+test('with all previews, a provider outage preserves the draft and recovery sends one saved turn', async ({
+  page,
+  authenticatedRequest,
+}) => {
+  test.setTimeout(180_000);
+  await suspendProviders(authenticatedRequest);
+  await provisionFixtureConnection(authenticatedRequest);
+  const providers = await enabledLlmConnections(authenticatedRequest);
+  expect(providers.map(({ id }) => id)).toEqual([FIXTURE_CONNECTION_ID]);
+  await withOfferedPreviews(authenticatedRequest, page, async () => {
+    await openModelDraft(page, 'Local provider recovery');
+    const slug = await createModelAgent(page);
+    const chat = page.getByRole('button', { name: 'Chat', exact: true });
+    await expect(chat).toBeVisible({ timeout: 30_000 });
+    await page.getByRole('tab', { name: 'Instructions' }).click();
+    const instructions = page.getByRole('textbox', { name: 'Instructions' });
+    const prompt = 'Keep this instruction while the model is offline.';
+    await instructions.fill(prompt);
+    await setConnectionsEnabled(authenticatedRequest, providers, false);
+    const title = page.getByRole('heading', { level: 1 });
+    await expect(title).toContainText("Can't start", { timeout: 30_000 });
+    await expect(chat).toHaveCount(0);
+    await expect(instructions).toHaveValue(prompt);
+    expect((await readAgent(authenticatedRequest, slug)).prompt).toBe(
+      'Answer in one short sentence.',
+    );
+    await capture(page, 'previews-unavailable');
+
+    await setConnectionsEnabled(authenticatedRequest, providers, true);
+    await expect(title).toContainText('Ready', { timeout: 30_000 });
+    await expect(instructions).toHaveValue(prompt);
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Discard' })).toHaveCount(0);
+    expect(await readAgent(authenticatedRequest, slug)).toMatchObject({
+      prompt,
+      execution: { modelConnectionId: FIXTURE_CONNECTION_ID },
+    });
+    expect(modelRequests).toEqual([]);
+    await runModelAgent(page, authenticatedRequest, slug, 'previews-');
+    await expect(instructions).toHaveValue(prompt);
   });
 });
 

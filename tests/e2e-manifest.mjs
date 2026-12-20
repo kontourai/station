@@ -644,7 +644,7 @@ export const e2eManifest = [
     tierTarget: 'full',
     primary: true,
     rationale:
-      'On desktop, Enter without a ready provider reopens Runs on with Add provider, sends no create request and leaves no Agent. A local Ollama fixture saved before live updates connect appears automatically in the same draft. Only explicit submission creates the Agent. Desktop and 390x844 both open Chat without reloading, render the controlled reply and recover the same conversation with one saved turn after reload.',
+      'On desktop, Enter without a ready provider reopens Runs on with Add provider, sends no create request and leaves no Agent. A local Ollama fixture saved before live updates connect appears automatically in the same draft. Only explicit submission creates the Agent. Desktop and 390x844 both open Chat without reloading, render the controlled reply and recover the same conversation with one saved turn after reload. With all offered previews enabled, a saved Agent loses and regains its local provider during an instruction edit. The draft stays intact and only explicit Save updates the Agent.',
     exceptions: [],
   },
   {
