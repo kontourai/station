@@ -298,7 +298,6 @@ const PUBLISHED_SCOPE_BY_ID: Readonly<Record<string, string>> = {
   'backup-restore': 'mixed',
   'project-sharing': 'station',
   'local-accounts': 'station',
-  'project-sharing': 'station',
   'reset-defaults': 'station',
   'reset-device-defaults': 'device',
   'feature-previews': 'station',
