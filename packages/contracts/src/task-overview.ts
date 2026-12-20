@@ -1,10 +1,10 @@
 import type { TaskRecord } from './task-graph.js';
-import {
-  type TaskLaneDerivation,
-  type TaskLaneRung,
-  type TaskPullRequestFact,
-  WAITING_ON_YOU_RUNGS,
+import type {
+  TaskLaneDerivation,
+  TaskLaneRung,
+  TaskPullRequestFact,
 } from './task-lane.js';
+import { WAITING_ON_YOU_RUNGS } from './task-lane-attention.js';
 
 /**
  * THE PROJECT OVERVIEW'S GROUPS (#5064): every Task filed under what it needs

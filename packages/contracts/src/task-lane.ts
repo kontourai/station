@@ -19,6 +19,7 @@ import {
   type TaskStatus,
   taskStatusLabel,
 } from './task-graph.js';
+import { WAITING_ON_YOU_RUNGS } from './task-lane-attention.js';
 import { type TaskMemoryAttention, taskAwaitsAnswer } from './task-memory.js';
 
 /** Task activity comes from the run and provider facts. Board placement comes from stored status. */
@@ -494,18 +495,6 @@ const SESSION_NEEDS_LABEL = {
  * One Task's lane, rung, words and next action. First match wins, in the
  * numbered order below. Pure, and reads no clock: nothing here ages.
  */
-export const WAITING_ON_YOU_RUNGS: ReadonlySet<TaskLaneRung> =
-  new Set<TaskLaneRung>([
-    'approval',
-    'answer',
-    'interrupted',
-    'blocked',
-    'waiting',
-    'taskQuestion',
-    'failed',
-    'markedBlocked',
-  ]);
-
 export function describeTaskPullRequest(fact: TaskPullRequestFact): {
   word: string;
   tone: TaskLaneTone;
