@@ -11,7 +11,7 @@ import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen } from '@testing-library/react';
 import { createRef } from 'react';
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, expect, type Mock, test, vi } from 'vitest';
 import {
   conversationCapabilitiesFromAuthority,
   type StationConnection,
@@ -37,7 +37,9 @@ vi.mock('../../../contexts/StatsContext', () => ({
   }),
 }));
 
-let transport: ReturnType<typeof vi.fn>;
+let transport: Mock<
+  (input: URL | RequestInfo, init?: RequestInit) => Promise<Response>
+>;
 beforeEach(() => {
   host.grant = 'operator';
   transport = vi.fn(async (input: URL | RequestInfo) => {
@@ -97,17 +99,18 @@ const accountReads = () =>
     /\/(account-usage|accounts|quota|credential-usage)$/.test(path),
   );
 
+const relayScope = {
+  apiBase: station,
+  authorityKey: 'viewer',
+  isCurrent: () => true,
+};
 const relay: StationConnection = {
   routeKind: 'relay',
   environmentId: 'build',
   stationName: 'Build Box',
   stationKey: 'build',
   targetApiBase: station,
-  requestScope: {
-    apiBase: station,
-    authorityKey: 'viewer',
-    isCurrent: () => true,
-  },
+  requestScope: relayScope,
   authorityNamespace: 'viewer',
   runtimeKey: 'build-runtime',
   binding: {

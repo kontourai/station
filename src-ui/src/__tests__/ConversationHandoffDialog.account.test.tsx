@@ -10,7 +10,15 @@
 import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  expect,
+  type Mock,
+  test,
+  vi,
+} from 'vitest';
 import { ChatWorkspacePreviewContext } from '../app-shell/chat-workspace-preview';
 import { ConversationHandoffDialog } from '../components/chat-dock/ConversationHandoffDialog';
 
@@ -90,7 +98,9 @@ const agents = ['claude', 'codex', 'gemini', 'kiro', 'opencode'].map(
   }),
 );
 
-let transport: ReturnType<typeof vi.fn>;
+let transport: Mock<
+  (input: URL | RequestInfo, init?: RequestInit) => Promise<Response>
+>;
 beforeEach(() => {
   host.grant = 'operator';
   sessionStorage.clear();

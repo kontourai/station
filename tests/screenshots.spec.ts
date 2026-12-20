@@ -2895,6 +2895,35 @@ function inventoryDrilldownScreens(): Screen[] {
                 `**/api/orchestration/sessions/${INVENTORY_CONVERSATION}/inventory?**`,
                 json(galleryInventory.inventory),
               ),
+              // Details' Usage reads the execution group page beside Work. The
+              // live server does not know this fixture chat and would answer
+              // 404, which the client treats as lost authority over the whole
+              // inventory; serve the fixture's own group, as the server would.
+              await withRoute(
+                page,
+                `**/api/orchestration/sessions/${INVENTORY_CONVERSATION}/inventory/groups/**`,
+                async (route) => {
+                  if (route.request().method() !== 'GET')
+                    return rejectUnexpectedFixtureRequest(route);
+                  const id = new URL(route.request().url()).pathname
+                    .split('/')
+                    .at(-1);
+                  const group = galleryInventory.inventory.groups.find(
+                    (candidate) => candidate.id === id,
+                  );
+                  if (!group) return rejectUnexpectedFixtureRequest(route);
+                  await route.fulfill({
+                    json: {
+                      success: true,
+                      data: {
+                        version: 'station.session-inventory/v1',
+                        scope: galleryInventory.inventory.scope,
+                        group,
+                      },
+                    },
+                  });
+                },
+              ),
               await withRoute(
                 page,
                 `**/api/orchestration/sessions/${INVENTORY_CONVERSATION}/inputs/**`,

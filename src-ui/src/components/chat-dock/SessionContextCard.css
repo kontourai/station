@@ -316,12 +316,19 @@
   border-radius: var(--k-radius-sm);
 }
 
+/* Details keeps its header still and scrolls its body beneath it, so a
+   section heading scrolled up is clipped by the body, never left under the
+   header where a tap would land on the bar. */
+.chat-details-sheet {
+  overflow: hidden;
+}
+
 .chat-details-sheet > .responsive-dialog-header {
-  position: sticky;
-  inset-block-start: 0;
-  z-index: 1;
   flex: 0 0 auto;
-  background: var(--st-overlay);
+}
+
+.chat-details-sheet > .session-context-card--sheet {
+  flex: 1 1 auto;
 }
 
 .chat-details-work__asked {

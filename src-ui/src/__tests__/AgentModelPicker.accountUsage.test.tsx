@@ -71,6 +71,7 @@ function Harness() {
         anchorRef={anchor}
         onClose={vi.fn()}
         onSelect={vi.fn()}
+        onRuntimeOptionChange={vi.fn()}
       />
     </KeyboardShortcutsProvider>
   );

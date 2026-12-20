@@ -11,7 +11,7 @@ import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, expect, type Mock, test, vi } from 'vitest';
 import { ConversationConnectionProvider } from '../../components/conversation/ConversationConnectionContext';
 import { useCanManageAccess } from '../useCanManageAccess';
 
@@ -26,7 +26,9 @@ vi.mock('../../contexts/ApiBaseContext', () => ({
   }),
 }));
 
-let transport: ReturnType<typeof vi.fn>;
+let transport: Mock<
+  (input: URL | RequestInfo, init?: RequestInit) => Promise<Response>
+>;
 beforeEach(() => {
   host.grant = 'reader';
   transport = vi.fn(async (input: URL | RequestInfo) => {
