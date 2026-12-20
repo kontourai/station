@@ -1586,10 +1586,10 @@ describe('authority query isolation (real provider tree, mocked wire)', () => {
     await waitFor(() =>
       expect(probe().getAttribute('data-status')).toBe('unverified'),
     );
-    const id = connections?.activeConnection?.id;
-    if (!id) throw new Error('No active browser connection');
+    const { id } = await addHome('throttled');
     harness.observationPlan.set('default', async () => OBS_DEFAULT);
     await act(async () => connections?.markDeviceSession(id));
+    await switchTo(id);
     await waitFor(() =>
       expect(probe().getAttribute('data-status')).toBe('verified'),
     );
