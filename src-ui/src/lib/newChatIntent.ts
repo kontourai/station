@@ -15,6 +15,17 @@ export interface StartAutopilot {
   seconds: number;
 }
 
+export const MANAGE_FLEET_EVENT = 'station:manage-fleet';
+/** Home cancels ordinary Fleet navigation when it takes the draft along
+ * or needs the sender to resolve a blocker first. */
+export interface FleetRequest {
+  blocked?: 'starting' | 'hidden' | 'project';
+}
+declare global {
+  interface WindowEventMap {
+    [MANAGE_FLEET_EVENT]: CustomEvent<FleetRequest>;
+  }
+}
 export const OPEN_NEW_CHAT_EVENT = 'station:open-new-chat';
 
 /**
@@ -177,6 +188,7 @@ export type NewChatHandoff =
   | { kind: 'repair'; agentSlug: string; route: NewChatHandoffRoute }
   /** Set up a connection when there is no Agent yet to repair. */
   | { kind: 'connections' }
+  | { kind: 'fleet' }
   | { kind: 'memory' }
   | { kind: 'skills' };
 
@@ -442,9 +454,14 @@ function readBinding(value: unknown): NewChatStartBinding | undefined {
 
 function readHandoff(value: unknown): NewChatHandoff | undefined {
   if (!isRecord(value)) return undefined;
-  if (value.kind === 'memory') return { kind: 'memory' };
-  if (value.kind === 'skills') return { kind: 'skills' };
-  if (value.kind === 'connections') return { kind: 'connections' };
+  const { kind } = value;
+  if (
+    kind === 'memory' ||
+    kind === 'skills' ||
+    kind === 'connections' ||
+    kind === 'fleet'
+  )
+    return { kind };
   const route = NEW_CHAT_HANDOFF_ROUTES.find((entry) => entry === value.route);
   if (
     value.kind === 'repair' &&
