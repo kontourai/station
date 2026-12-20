@@ -108,6 +108,7 @@ import { useOpenPullRequestInRegion } from '../contexts/useOpenInRegion';
 import { useDerivedSessions } from '../hooks/useDerivedSessions';
 import { useDeveloperFeatures } from '../hooks/useDeveloperFeatures';
 import { filesOpener } from '../regions/pane-opener';
+import type { PaneOpener } from '../regions/pane-relations';
 import { BrowserPreviewWorkspacePane } from './BrowserPreviewWorkspacePane';
 import {
   type BuiltinWorkspacePaneRendererName,
@@ -131,6 +132,7 @@ import { TaskRoomEditorPane } from './TaskRoomEditorPane';
 import { useWorkspacePaneBoundIdentity } from './useWorkspacePaneBoundIdentity';
 import { WorkspacePaneBindingUnavailable } from './WorkspacePaneBindingUnavailable';
 import { useWorkspacePaneHostOpenAction } from './WorkspacePaneHostOpenContext';
+import { workspacePaneDirectRoute } from './workspacePaneDirectRoute';
 import { describeWorkspacePaneOpenRefusal } from './workspacePaneHostOpenOutcome';
 
 export {
@@ -350,7 +352,10 @@ function CodingLayoutReadFailure({
   );
 }
 
-function CodingFileBrowserPane({ instance }: BuiltinWorkspacePaneProps) {
+function CodingFileBrowserPane({
+  descriptor,
+  instance,
+}: BuiltinWorkspacePaneProps) {
   const identity = useResolvedPaneIdentity(
     instance,
     codingPaneNeedsLayout(instance),
@@ -368,24 +373,37 @@ function CodingFileBrowserPane({ instance }: BuiltinWorkspacePaneProps) {
     enabled: identity.state === 'resolved',
   });
   const paneHostOpen = useWorkspacePaneHostOpenAction();
-  // A related open: the Files pane owns one reusable preview per Project,
-  // the way a file tree's single click previews and does not pile up tabs.
-  // The opener carries the Project the pane is bound to, so Up returns to
-  // that Project's Files whatever the dock shows later.
   const filesOwner = useContext(UnsavedGuardOwnerContext);
   const projectName =
     identity.state === 'resolved' ? identity.project.name : undefined;
-  const opener = useMemo(
-    () =>
-      projectId && projectSlug
-        ? filesOpener(filesOwner ?? 'coding:file-browser', {
-            projectId,
-            projectSlug,
-            projectName,
-          })
-        : null,
-    [filesOwner, projectId, projectName, projectSlug],
-  );
+  // A direct Files tree lives under the phone layer. Returning to docked
+  // Files instead would open a second tree, possibly in a different folder.
+  const route =
+    layoutSlug && !paneHostOpen
+      ? workspacePaneDirectRoute(projectSlug, descriptor, instance, layoutSlug)
+      : null;
+  const opener = useMemo<PaneOpener | null>(() => {
+    if (!projectId || !projectSlug) return null;
+    const files = filesOpener(filesOwner ?? 'coding:file-browser', {
+      projectId,
+      projectSlug,
+      projectName,
+    });
+    return route
+      ? {
+          occurrenceId: String(instance.instanceId),
+          label: files.label,
+          source: { kind: 'route', pathname: route, search: '' },
+        }
+      : files;
+  }, [
+    filesOwner,
+    instance.instanceId,
+    projectId,
+    projectName,
+    projectSlug,
+    route,
+  ]);
   const openPreviewInRegion = useOpenRelatedFilePreview(opener);
   // Up remounts a docked tree. Restore only its own Project file, never a
   // thread's working tree or a layout that can use a different directory.

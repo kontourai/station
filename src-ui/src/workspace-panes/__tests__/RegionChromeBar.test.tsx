@@ -108,7 +108,9 @@ function renderBar({
   onAddPane,
   addPaneOpen,
   onBackToChat,
+  backLabel,
 }: {
+  backLabel?: string | null;
   onBackToChat?: () => void;
   chrome?: DockShellChrome;
   tabs?: readonly RegionChromeTab[];
@@ -131,6 +133,7 @@ function renderBar({
       onAddPane={onAddPane}
       addPaneOpen={addPaneOpen}
       onBackToChat={onBackToChat}
+      backLabel={backLabel}
       leadingSlotRef={() => {}}
       trailingSlotRef={() => {}}
     />,
@@ -601,6 +604,19 @@ describe('the tab strip writes the model', () => {
       altKey: true,
     });
     expect(handlers.onReorderTab).toHaveBeenCalledWith('workspace-agents', 2);
+  });
+
+  test('Back can leave a replaced phone layer without promising a return to its opener', () => {
+    const back = vi.fn();
+    renderBar({
+      selected: 'workspace-agents',
+      onBackToChat: back,
+      backLabel: null,
+    });
+    const button = screen.getByRole('button', { name: 'Back' });
+    expect(button.textContent).toContain('Back');
+    fireEvent.click(button);
+    expect(back).toHaveBeenCalledTimes(1);
   });
 
   test('over Chat with only Chat and one pane, no strip remains beside "‹ Chat"', () => {

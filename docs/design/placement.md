@@ -749,11 +749,12 @@ The Project pane picker uses the Coding layout when one exists. Without
 one, the built-in Files entry can open the Project's folder in the dock
 after the layout read settles and the Project binding matches. This leaves
 hidden views alone. A direct Files URL still requires its layout identity.
-Docked and direct Files open one [related preview](pane-relationships.md)
-for the Project. When the preview replaces the docked tree, **Up to Files**
-restores the row from that tree's transient preview. A direct route keeps
-the tree mounted. In a layout stack the host owns the preview and restores
-the row when the tree remounts.
+Docked and direct Files each reuse a [related preview](pane-relationships.md).
+When the preview replaces the docked tree, **Up to Files** restores the row
+from that tree's transient preview. A direct route keeps the tree mounted
+and records its canonical pane path. On a phone, Up closes the preview over
+that route without opening a second tree in the dock. In a layout stack the
+host owns the preview and restores the row when the tree remounts.
 
 A project switch re-binds a mounted pane
 through the host's authority fingerprint (the instance's `boundContext` is
@@ -899,8 +900,10 @@ always returns to Chat. Since the pane workspace contract a kept related
 preview is the exception to the minted tab's removal (`retainLayerPane`): Keep,
 or beginning an edit, makes the layer's pane an ordinary tab of Chat's region,
 so Back, "‹ Chat" and a later replacement leave it placed. The control uses
-the verified relation's captured opener label, including conversations,
-Files, routes and plugin panes; without a verified relation it says Chat
+the verified relation's captured opener label for conversations, routes and
+plugin panes. A preview replacing docked Files says **Back** because it
+leaves both layers. **Up to Files** returns to the tree. Without a verified
+relation the control says Chat
 ([pane relationships](pane-relationships.md)). A related pane's Up to its
 conversation leaves the layer through the same guarded close, then selects the
 conversation, so its guard is asked once and Cancel changes nothing. An exact

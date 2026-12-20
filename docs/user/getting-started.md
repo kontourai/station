@@ -166,7 +166,8 @@ To browse a Project folder, open **Files** in the Project, choose **Add a
 pane**, then select **Files**. If the folder is missing, choose **Select
 workspace** and set **Working Directory** in Project settings. Select a file
 to preview it. If the preview replaces the tree, choose **Up to Files** to
-return. If the tree stays visible, you can hide the preview alongside it.
+return to the selected file. On a phone, **Back** leaves the docked file
+browser. If the tree stays visible, you can hide the preview alongside it.
 
 Use **Diff** to inspect changes and **Terminal** for a shell. Check that the
 Agent can both answer a question about a file and run a Station tool before

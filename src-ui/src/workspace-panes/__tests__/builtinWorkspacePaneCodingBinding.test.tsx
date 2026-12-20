@@ -29,6 +29,7 @@ import { afterEach, expect, test, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
   setLayout: vi.fn(),
   transientFor: vi.fn(),
+  opener: vi.fn(),
   preview: vi.fn().mockResolvedValue({ ok: true }),
   open: vi.fn().mockReturnValue({ ok: true }),
   hasHost: false,
@@ -101,7 +102,10 @@ vi.mock('../../contexts/PaneRelationsContext', async (importOriginal) => ({
   usePaneRelations: () => ({ transientFor: mocks.transientFor }),
 }));
 vi.mock('../../contexts/openRelatedFilePreview', () => ({
-  useOpenRelatedFilePreview: () => mocks.preview,
+  useOpenRelatedFilePreview: (opener: unknown) => {
+    mocks.opener(opener);
+    return mocks.preview;
+  },
 }));
 vi.mock('../../components/coding-layout/CodingTerminalPane', () => ({
   CodingTerminalPane: ({ workingDir }: { workingDir: string }) => (
@@ -268,6 +272,18 @@ test.each([false, true])(
       bound ? withLayout(instance) : instance,
     );
     fireEvent.click(screen.getByTestId('files'));
+    expect(mocks.opener).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        source: bound
+          ? {
+              kind: 'route',
+              pathname:
+                '/projects/alpha/layouts/coding/panes/pane%3Abuiltin%3Acoding%3Afile-browser/workspace-coding-file-browser',
+              search: '',
+            }
+          : { kind: 'files', projectId: PROJECT.id, projectSlug: PROJECT.slug },
+      }),
+    );
     expect(mocks.preview).toHaveBeenCalledTimes(1);
     expect(mocks.preview).toHaveBeenCalledWith({
       projectId: 'alpha-id',

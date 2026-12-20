@@ -522,10 +522,14 @@ export function RegionPaneHost({
   const layerRelation = model?.phoneLayer
     ? relations.relationOf(model.phoneLayer.surfaceId)
     : undefined;
+  const layerOpener =
+    layerRelation?.stationId === relations.stationId
+      ? layerRelation?.opener
+      : undefined;
+  // Opening a preview replaces a docked Files layer. Only Up returns
+  // to its tree. Back restores the page or conversation beneath both.
   const layerBackLabel =
-    layerRelation && layerRelation.stationId === relations.stationId
-      ? layerRelation.opener.label
-      : 'Chat';
+    layerOpener?.source.kind === 'files' ? null : layerOpener?.label;
   const region = regionId && model ? model.regions[regionId] : undefined;
   const regionPanes = region?.panes;
   // The panes with a built-in pane entry, in the region's tab order; an id
