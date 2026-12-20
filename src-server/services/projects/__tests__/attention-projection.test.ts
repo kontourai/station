@@ -1187,8 +1187,9 @@ describe('AttentionProjectionService', () => {
       // the PR body's example table (title AND full body) — previously
       // only verified by code trace (review finding #5).
       expect(item.title).toBe('Tool call awaiting approval: http_request');
+      // "Allow http_request" only names the tool the title names.
       expect(item.body).toBe(
-        `Allow http_request — {"apiKey":"[REDACTED]","authorization":"Bearer [REDACTED]","body":"${'x'.repeat(92)}…`,
+        `{"apiKey":"[REDACTED]","authorization":"Bearer [REDACTED]","body":"${'x'.repeat(92)}…`,
       );
     });
 
@@ -1239,7 +1240,7 @@ describe('AttentionProjectionService', () => {
             requestOpened({
               threadId: 'thread-bidi',
               requestType: 'approval',
-              title: `Allow ${RLO}Bash${PDF}`,
+              title: `Allow ${RLO}Bash${PDF} to run`,
               payload: {
                 toolName: `Ba${RLO}sh`,
                 toolInput: {
@@ -1254,7 +1255,7 @@ describe('AttentionProjectionService', () => {
       const item = (await projection.list()).items[0];
 
       expect(item.title).toBe('Tool call awaiting approval: Bash');
-      expect(item.body).toBe('Allow Bash \u2014 echo a \u23ce rm -rf /');
+      expect(item.body).toBe('Allow Bash to run \u2014 echo a \u23ce rm -rf /');
     });
 
     test('a secret used as an object key (not just a value) is bounded per-key, never leaked verbatim (review finding #4)', async () => {
@@ -1489,7 +1490,8 @@ describe('AttentionProjectionService', () => {
       // the one that fails against unconverged `projectApproval` (see the
       // red-output transcript in the PR).
       expect(item?.title).toBe('Tool call awaiting approval: bash');
-      expect(item?.body).toBe('Allow bash — ls -la');
+      // 'Allow bash' only names the tool the title already names.
+      expect(item?.body).toBe('ls -la');
       // Convergence must not regress the existing approval-kind contract:
       // kind, actions, and the approval-notification source shape stay put.
       expect(item?.kind).toBe('approval');

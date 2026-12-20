@@ -379,7 +379,11 @@ describe('oversized event content through the live adapter loop', () => {
       producer: 'server log',
       expected: ['accept', 'acceptForSession', 'decline'],
     },
-    { producer: 'exact inspector', expected: ['accept', 'decline'] },
+    // The inbox offers the session choices too; `cancel` is not a person's.
+    {
+      producer: 'exact inspector',
+      expected: ['accept', 'acceptForSession', 'decline'],
+    },
     {
       producer: 'delegated Claude edit',
       expected: ['accept', 'decline', 'cancel'],

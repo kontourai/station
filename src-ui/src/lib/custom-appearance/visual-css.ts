@@ -3,18 +3,52 @@ import {
   parseCustomAppearance,
 } from '@kontourai/station-contracts/custom-appearance';
 
-/** Validate before interpolating any values into the typed appearance sheet. */
+/**
+ * Every decision surface that can sit over the landscape. The landscape stays
+ * on during a decision, so these draw the theme's opaque panel and keep the
+ * contrast the theme is rated for. `[data-decision-surface]` is the hook for
+ * an owner that is not listed by class.
+ */
+const DECISION_SURFACE_SELECTOR = [
+  '[data-decision-surface]',
+  '.tool-call:has(.approval-review-card, .approval-decision-row)',
+  '.approval-review-row',
+  '.inbox-row:has(.inbox-row__approval)',
+  '.exact-request',
+  '.input-request-card',
+  '.input-reply',
+  '.agent-schedule-card',
+  '.share-answer__pairing',
+  '.toast-card--approval',
+].join(', ');
+
+/**
+ * The typed appearance sheet, split by what a decision may sit over.
+ *
+ * `kept` stays in the cascade during a decision: radius, text size and the
+ * landscape Station draws itself (client artwork, theme-derived colours), with
+ * every decision surface held on an opaque panel. `paused` is switched off
+ * while a decision surface is mounted: an uploaded picture (pixels the person
+ * supplied) and panel opacity, which would make a decision's host translucent.
+ */
+export interface CustomAppearanceVisualSheets {
+  kept: string;
+  paused: string;
+}
+
+/** Validate before interpolating any values into the typed appearance sheets. */
 export function customAppearanceVisualCss(
   appearance: CustomAppearance,
-): string {
+): CustomAppearanceVisualSheets {
   const parsed = parseCustomAppearance(appearance);
-  if (!parsed.ok || !parsed.value.visual) return '';
+  if (!parsed.ok || !parsed.value.visual) return { kept: '', paused: '' };
   const { radius, fontSize, background, landscape, panelOpacity } =
     parsed.value.visual;
-  const rules: string[] = [];
+  const kept: string[] = [];
+  const paused: string[] = [];
   if (radius !== undefined) {
     const size = `${radius}px !important`;
-    rules.push(
+    kept.push(
       `:root {
         --radius-md: ${size};
         --radius-lg: ${size};
@@ -29,7 +63,7 @@ export function customAppearanceVisualCss(
   if (fontSize !== undefined) {
     // The person's own body size, still scaled by the device's Text size.
     const size = `calc(${fontSize}px * var(--st-font-scale, 1)) !important`;
-    rules.push(`
+    kept.push(`
       :root { --st-body: ${size}; --k-text-md: ${size}; }
       [data-surface="transcript"] { font-size: ${size}; }
     `);
@@ -37,8 +71,9 @@ export function customAppearanceVisualCss(
   if (landscape || background) {
     // Only inline columns share the image. Sheets and dialogs stay opaque.
     // Keep an opaque base under the dock even with reduced panel opacity.
+    // A picture alone pauses with the picture; a landscape keeps its columns.
     const tint = landscape ? 30 : 65;
-    rules.push(
+    (landscape ? kept : paused).push(
       '.chat-dock__workspace { background-color: var(--k-bg) !important; }',
       '.chat-dock__workspace > :is(.chat-dock-inbox, .mobile-inbox,',
       '.session-context-card, .chat-inspector:not(.chat-inspector--overlay)) {',
@@ -54,19 +89,24 @@ export function customAppearanceVisualCss(
     );
   }
   if (landscape) {
-    rules.push(
+    kept.push(
       `.workspace-landscape { display: var(--st-decoration-display, block); opacity: ${landscape}; }`,
       '.main-content, .app-toolbar {',
       'background-color: var(--st-decoration-surface, transparent) !important; }',
       ':where(.app) > [data-surface="sidebar"]:not(.sidebar--expanded) {',
       'background-color: var(--st-decoration-surface,',
       'color-mix(in srgb, var(--k-panel) 55%, transparent)) !important; }',
+      // A decision keeps the scene but never shows it through its own surface.
+      `:is(${DECISION_SURFACE_SELECTOR}) { background-color: var(--k-panel) !important; }`,
+      // The approval card keeps its caution wash, laid over the opaque panel.
+      '.tool-call:has(.approval-review-card) {',
+      'background-image: linear-gradient(var(--st-warning-soft), var(--st-warning-soft)) !important; }',
     );
   }
   if (background) {
     const { size, position, dim, dataUrl } = background;
     const overlay = `color-mix(in srgb, var(--k-bg) ${dim * 100}%, transparent)`;
-    rules.push(
+    paused.push(
       '.main-content, .chat-dock__workspace {',
       `background-image: var(--st-decoration-image, linear-gradient(${overlay}, ${overlay}), url("${dataUrl}")) !important;`,
       `background-size: ${size === 'tile' ? 'auto' : size} !important;`,
@@ -93,10 +133,10 @@ export function customAppearanceVisualCss(
     );
   }
   if (panelOpacity !== undefined) {
-    rules.push(
+    paused.push(
       `[data-surface="sidebar"], [data-surface="composer"], [data-surface="chat-header"], [data-region] {`,
       `background-color: color-mix(in srgb, var(--k-panel) ${panelOpacity * 100}%, transparent) !important;}`,
     );
   }
-  return rules.join('');
+  return { kept: kept.join(''), paused: paused.join('') };
 }

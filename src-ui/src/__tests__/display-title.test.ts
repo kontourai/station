@@ -39,3 +39,13 @@ describe('displayTitleFromPrompt', () => {
     );
   });
 });
+
+describe('displayTitleFromPrompt for an Automation run', () => {
+  it('titles a framed run prompt by its automation, not Station’s preamble', () => {
+    expect(
+      displayTitleFromPrompt(
+        '[Station] The automation "stale-pull-requests" is running. This message is from Station, not the person.',
+      ),
+    ).toBe('stale-pull-requests');
+  });
+});

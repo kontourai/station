@@ -160,9 +160,14 @@ test('request and background pills fit desktop and phone in both themes', async 
             `<html data-theme="${theme}"><head><style>${css}</style></head><body style="padding:16px">${view.container.innerHTML}</body></html>`,
           );
           await page.evaluate(() => document.fonts.ready);
+          // The two composer pills holding a permission read as the
+          // app-wide approval pill does; forms and rows keep "Needs you".
           expect(
             await page.getByText('Needs you', { exact: true }).count(),
-          ).toBe(10);
+          ).toBe(8);
+          expect(
+            await page.getByText('Needs approval', { exact: true }).count(),
+          ).toBe(2);
           expect(
             await page
               .getByText('2 background tasks running', { exact: true })

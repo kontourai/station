@@ -1,5 +1,8 @@
 import { describe, expect, test } from 'vitest';
-import { isLowContentPrompt } from '../conversation-title.js';
+import {
+  automationRunPromptName,
+  isLowContentPrompt,
+} from '../conversation-title.js';
 
 describe('isLowContentPrompt', () => {
   test.each([
@@ -43,5 +46,31 @@ describe('isLowContentPrompt', () => {
 
   test('an absent prompt is low-content', () => {
     expect(isLowContentPrompt(undefined)).toBe(true);
+  });
+});
+
+describe('automationRunPromptName', () => {
+  test.each([
+    [
+      '[Station] This is a run of the automation "Stale pull requests". This message is from Station, not the person.\n\nList stale PRs.',
+      'Stale pull requests',
+    ],
+    [
+      '[Station] The automation "stale-pull-requests" is running. This message is from Station.',
+      'stale-pull-requests',
+    ],
+  ])('names the automation a framed run prompt names', (prompt, name) => {
+    expect(automationRunPromptName(prompt)).toBe(name);
+  });
+
+  test.each([
+    undefined,
+    '',
+    'List stale pull requests',
+    '[Station] The check-back you scheduled is due.',
+    '[Station] The automation "" is running.',
+    'Ask: [Station] The automation "quoted" is running.',
+  ])('is undefined for anything else (%s)', (prompt) => {
+    expect(automationRunPromptName(prompt)).toBeUndefined();
   });
 });

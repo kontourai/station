@@ -10,6 +10,8 @@ evidence:
   - kind: doc
     ref: src-ui/src/lib/custom-appearance/controller.ts
   - kind: doc
+    ref: src-ui/src/lib/custom-appearance/visual-css.ts
+  - kind: doc
     ref: src-ui/src/lib/custom-appearance/keep-bar.ts
   - kind: doc
     ref: src-ui/src/lib/custom-appearance/decision-surfaces.ts
@@ -141,6 +143,23 @@ request approved. So while any decision surface is mounted, the CSS sheet is
 disabled; the validated palette stays (it has passed the contrast rules and
 cannot move anything).
 
+The typed visual sheet is split in two (`visual-css.ts`). A decision pauses
+the part a person or agent supplied the pixels or translucency for: an
+uploaded `visual.background` and `visual.panelOpacity`, which could put a
+bright patch behind a label or make a decision's host see-through. The rest
+stays: radius and text size move and disguise nothing, and the landscape is
+Station's own drawing (client artwork in theme-derived colours). Hiding the
+landscape whenever an approval was anywhere on screen made the scene vanish
+for most of a working session, since "Needs you" almost always holds one.
+Instead, while the landscape is drawn, every decision surface sits on the
+theme's opaque panel colour, so its text keeps the contrast the theme is rated
+for. The rule names the decision surfaces that render over the scene (the
+approval card, approval rows, the exact-request and input request cards,
+needs-input replies, check-back and proposal cards, the share-answer pairing
+prompt and the approval toast) and any element marked `data-decision-surface`.
+Forced colours and increased contrast hide the scene through the shared
+decoration tokens, as before.
+
 A decision surface is any component where a person grants authority:
 tool and permission approvals, input requests, the exact-request and
 inspection approvals, the inbox approval row, plugin permission requests, MCP
@@ -164,8 +183,10 @@ Over-suspending costs only convenience, so owners that are always mounted on a
 settings page (the sharing controls, relay operator panel, integration trust
 and editor panels, people, device setup) register whenever they are mounted.
 The cost: while any registered owner is mounted (a pending approval in the
-chat dock, or one of those settings pages), custom CSS is paused and a preview
-cannot be kept (below).
+chat dock, or one of those settings pages), custom CSS, an uploaded background
+and panel opacity are paused, and a preview that holds any of them cannot be
+kept (below). A landscape-only preview can be kept during a decision: nothing
+of it is held back.
 
 The palette stays during a decision. It cannot move or relabel a control, but
 it can recolour one: a palette that swaps the positive and negative tones makes
@@ -304,6 +325,10 @@ the cache; a network failure keeps it.
   boundary's read answers for someone else or refuses. It holds only that
   person's own palette and the CSS text the server accepted, which is checked
   and sanitized again before it applies.
+- The opaque surface under a decision is matched by class name or
+  `data-decision-surface`, not by the registry, because the hook has no
+  element. A new decision owner that renders translucently over the
+  landscape, with neither, shows the scene through its own surface.
 - The registry relies on each decision owner calling the hook. Render tests
   prove registration for 18 of the 41 ids (named in
   `decision-surfaces.test.tsx`: permission request, tool approval, URL input
@@ -339,8 +364,10 @@ The optional `visual.landscape` stores strength from 0.05 to 1. It excludes
 or `dunes`. Omitting the scene selects River valley, preserving the
 original pack format for that scene. The client supplies
 the artwork and derives its colors from the active theme. No user SVG or
-remote image reference enters the document. The visual sheet enables the
-workspace layer, so a decision suspends it synchronously. Older parsers
+remote image reference enters the document. The kept half of the visual
+sheet enables the workspace layer, so the scene stays during a decision while
+decision surfaces draw an opaque panel over it (see Approval surfaces are out
+of reach). Older parsers
 reject this field. To exchange a theme with an older Station, choose Plain
 or an embedded image before exporting.
 
