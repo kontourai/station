@@ -171,6 +171,11 @@ test.describe('Bundled plugin registry lifecycle', () => {
       expect(project.ok()).toBe(true);
 
       const paneUrl = await openMinimalWorkspacePane(page, slug);
+      await page.reload();
+      await expect(page).toHaveURL(paneUrl);
+      await expect(page.getByText('Minimal plugin starter')).toBeVisible({
+        timeout: PANE_READY_TIMEOUT_MS,
+      });
 
       await page.setViewportSize({ width: 390, height: 844 });
       await assertNoHorizontalOverflow(page);
@@ -209,15 +214,25 @@ test.describe('Bundled plugin registry lifecycle', () => {
       expect(removed.ok()).toBe(true);
       await expect(page.getByText(`Removed ${PLUGIN_NAME}`)).toBeVisible();
 
-      // The occurrence the plugin backed is withdrawn, not left rendering a
-      // stale component: the same pane route now reports the host's reason.
+      const expectWithdrawnPane = async () => {
+        await expect(page).toHaveURL(paneUrl);
+        await expect(
+          page.getByText('Workspace pane not found', { exact: true }),
+        ).toBeVisible();
+        await expect(page.getByText('Minimal plugin starter')).toHaveCount(0);
+        await expect(
+          page.getByRole('button', { name: 'Open Chat Dock', exact: true }),
+        ).toHaveCount(0);
+      };
       await page.goto(paneUrl);
+      await expectWithdrawnPane();
+      await page.reload();
+      await expectWithdrawnPane();
+      await page.getByRole('button', { name: 'Back to Project' }).click();
+      await expect(page).toHaveURL(new URL(`/projects/${slug}`, paneUrl).href);
       await expect(
-        page.getByText('Workspace pane not found', { exact: true }),
+        page.getByText('Open workspace', { exact: true }),
       ).toBeVisible();
-      await expect(
-        page.getByRole('button', { name: 'Open Chat Dock', exact: true }),
-      ).toHaveCount(0);
 
       const reinstallCard = await openBundledPluginInDiscover(page);
       await reinstallCard
