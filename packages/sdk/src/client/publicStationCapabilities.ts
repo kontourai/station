@@ -4,7 +4,7 @@ import {
   parsePublicStationHandshake,
 } from '@kontourai/station-contracts/environment-security';
 import { hasCapability } from './capability.js';
-import { getJson, readJsonBody } from './http.js';
+import { getJson } from './http.js';
 
 const capabilityCache = new Map<
   string,
@@ -25,9 +25,7 @@ export async function readPublicStationCapabilities(
       { authentication: 'omit', timeoutMs: 5000 },
     );
     if (!response.ok) return undefined;
-    return (
-      parsePublicStationHandshake(await readJsonBody(response)) ?? undefined
-    );
+    return parsePublicStationHandshake(await response.json()) ?? undefined;
   } catch {
     return undefined;
   }
