@@ -3,12 +3,6 @@
   "description": "Existing laundered casts. Entries may be removed, never added after this introduction. PASS does not qualify these sites.",
   "entries": [
     {
-      "file": "examples/meeting-notes/src/AskPane.tsx",
-      "rule": "as-unknown",
-      "fingerprint": "417cd87d4aecd6688e4a82a4ea28f25f7fea4956492961df907271163ac5bc3f",
-      "reason": "legacy-cast"
-    },
-    {
       "file": "examples/shared-providers/src/providers/ldap-directory.ts",
       "rule": "as-any",
       "fingerprint": "017899b24b4bf0b35ad42be41ba79be12ad815d25d98c26d3a3fff09f98cffcf",
