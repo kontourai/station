@@ -505,7 +505,7 @@ export function createTaskRoutes(
     workChatConversations?: (
       request: Request,
       tasks: readonly TaskRecord[],
-    ) => Promise<ReadonlyMap<string, readonly string[]>>;
+    ) => Promise<ReadonlyMap<string, TaskWorkChatPresentation>>;
     proposalBriefAvailable?: () => boolean;
     seedProposalBrief?: (input: {
       taskId: string;
@@ -992,7 +992,7 @@ export function createTaskRoutes(
       data: workChats
         ? data.map((task) => ({
             ...task,
-            workChatConversationIds: workChats.get(task.id) ?? [],
+            ...(workChats.get(task.id) ?? { workChatConversationIds: [] }),
           }))
         : data,
     });
@@ -1054,7 +1054,7 @@ export function createTaskRoutes(
               ...new Set([
                 ...(task.sessionId ? [task.sessionId] : []),
                 ...(dispatched.get(task.id) ?? []),
-                ...(workChats?.get(task.id) ?? []),
+                ...(workChats?.get(task.id)?.workChatConversationIds ?? []),
               ]),
             ].filter(
               (id) => authority && options.canReadSession?.(id, authority),

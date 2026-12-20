@@ -1946,7 +1946,10 @@ primary Session, dispatched independent Task-room requests, and explicit
 work-chat links. Each association is rechecked against the current Task and
 Project incarnation and the caller's Conversation read authority before
 delivery. It grants no access and does not modify the Task's lead assignment.
-Older servers may omit the field.
+The list includes `hasDispatchedRoomRequest: true` only when the caller can
+read a confirmed independent Agent request's Conversation. A linked chat or
+an unconfirmed request alone leaves the field absent. It gives no indication
+that a turn is running. Older servers may omit both fields.
 
 ### Lessons from a done Task
 

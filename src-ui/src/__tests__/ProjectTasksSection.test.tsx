@@ -87,6 +87,7 @@ let tasks: Array<{
   createdBy: string;
   agentId?: string;
   sessionId?: string;
+  hasDispatchedRoomRequest?: true;
   taskWorktreeUnknown?: true;
   taskWorktree?: {
     path: string;
@@ -665,6 +666,21 @@ describe('ProjectTasksSection', () => {
         }) as HTMLButtonElement
       ).disabled,
     ).toBe(false);
+  });
+
+  test('the board shows room progress without offering a duplicate Start', () => {
+    tasks[0] = {
+      ...tasks[0],
+      status: 'in_progress',
+      hasDispatchedRoomRequest: true,
+    };
+    render(<ProjectTasksSection slug="project-alpha" presentation="board" />);
+    const idle = screen.getByRole('region', { name: /^Idle/ });
+    expect(within(idle).getByText('In progress')).toBeTruthy();
+    expect(
+      within(idle).queryByRole('button', { name: 'Start Existing task' }),
+    ).toBeNull();
+    expect(dispatchTask).not.toHaveBeenCalled();
   });
 
   test('Start on a Not started card dispatches it exactly as Dispatch does', async () => {

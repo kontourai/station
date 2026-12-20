@@ -167,7 +167,7 @@ describe('Task routes', () => {
     writeFileSync(path, JSON.stringify(data));
     const workChats = vi.fn(
       async (_request: Request, _tasks: readonly { id: string }[]) =>
-        new Map<string, string[]>(),
+        new Map<string, { workChatConversationIds: string[] }>(),
     );
     const counts = vi.fn(
       (_tasks: readonly { id: string }[]) => new Map<string, number>(),
