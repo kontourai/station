@@ -1,0 +1,15 @@
+{
+  "revision": "0e36020e964310a05d677d70adda90574ce0e9d8",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"Traced BranchToolbar through useGitCommitMutation to the operator-only coding route and commitRepository. Real Git route tests reproduced the missing rename source and unintended merge success, then passed for staged rename, deletion, conflict refusal and explicit retry. Reviewed the response code, SHA and repository scope. No external push or provider was exercised.","inputs":["docs/reference/sdk.md","src-server/routes/projects/coding.ts","src-server/services/projects/coding-git-actions.ts","src-server/routes/projects/__tests__/coding-git-ops.routes.test.ts"]},
+
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Checked the worktree diff and File Preview statements against the separate coding read handlers. The new Commit refusal only affects writes. The diff still compares against the index and excludes staged-only changes.","inputs":["docs/contexts/workspace-surfaces/CONTEXT.md","src-server/routes/projects/coding.ts"]},
+
+    {"path":"docs/guides/development.md","note":"Reviewed coding route changes against checkout setup, credential and verification guidance. Refusing unresolved conflicts in the operator commit route leaves the contributor Git workflow and hooks unchanged.","inputs":["docs/guides/development.md","src-server/routes/projects/coding.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the client integration table and the SDK reference link. The added Git conflict response belongs in the linked mutation reference. Deployment and storage requirements remain unchanged.","inputs":["docs/guides/integrating-station.md","docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Checked the SDK guidance against the updated Git mutation reference. The operator route now refuses unresolved merges without changing the SDK export map, mutation arguments or success type.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]}
+  ]
+}
