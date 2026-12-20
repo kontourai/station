@@ -216,6 +216,9 @@ export function TranscriptVirtualizer<Row extends VirtualTranscriptRow>({
     estimateSize: (index: number) => estimatedRowHeight(rows[index]),
     getItemKey,
     overscan: 8,
+    // Applying a new row height can synchronously change the visible range.
+    // Let WebKit finish delivering resize entries before that changes the DOM.
+    useAnimationFrameWithResizeObserver: true,
     initialRect: {
       width: scrollElement.current?.clientWidth || 1,
       height: scrollElement.current?.clientHeight || 600,

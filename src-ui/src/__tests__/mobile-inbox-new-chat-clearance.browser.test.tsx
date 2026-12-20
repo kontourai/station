@@ -65,7 +65,8 @@ test('New chat floats over scrolling rows and clears the last control', async ()
     await list.evaluate((element) => {
       element.scrollTop = element.scrollHeight;
     });
-    expect(await newChat.boundingBox()).toEqual(action);
+    // The primary button scales during the press. Compare its resting bounds.
+    await expect.poll(() => newChat.boundingBox()).toEqual(action);
     const toggle = page.getByRole('button', { name: 'Working · 2' });
     const toggleBox = (await toggle.boundingBox())!;
     expect(toggleBox.y + toggleBox.height).toBeLessThan(action.y);
