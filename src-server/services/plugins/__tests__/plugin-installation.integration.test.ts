@@ -622,6 +622,56 @@ test.each(['ready', 'pending'] as const)(
   },
 );
 
+test.each(['before', 'after'])(
+  'uninstall can be retried after failure %s clearing the plugin pointer',
+  async (phase) => {
+    const f = fixture();
+    await installPluginFromSource(f.source, [], f.deps);
+    const capture = () =>
+      captureLocalPluginInstallation(f.plugins, f.journal, 'fixture')!;
+    const original = capture();
+    expect(original.isCurrent()).toBe(true);
+    const data = join(original.root.dataRoot!, 'value');
+    writeFileSync(data, 'keep this');
+
+    const pointers = localPluginMaterializations(f.plugins);
+    const service = new PluginInstallationService(
+      localPluginInstallationState(f.journal),
+      {
+        ...pointers,
+        async select(id, next, expected) {
+          if (next) return pointers.select(id, next, expected);
+          if (phase === 'after') await pointers.select(id, next, expected);
+          throw new Error('pointer removal failed');
+        },
+      },
+      localPluginDataScopes(f.plugins),
+    );
+    await expect(
+      uninstallInstalledPlugin('fixture', {
+        ...f.deps,
+        installationHost: {
+          service: async () => service,
+          reconcile: () =>
+            reconcileLocalPluginInstallations(f.plugins, f.journal),
+        },
+      }),
+    ).rejects.toThrow('pointer removal failed');
+
+    const restored = capture();
+    expect(restored.isCurrent()).toBe(true);
+    expect(original.isCurrent()).toBe(false);
+    expect(restored.root.dataRoot).toBe(original.root.dataRoot);
+    expect(realpathSync(join(f.plugins, 'fixture'))).toBe(
+      original.root.packageRoot,
+    );
+    await uninstallInstalledPlugin('fixture', f.deps);
+    expect(restored.isCurrent()).toBe(false);
+    expect(f.journal.currentInstallation('fixture').state).toBe('not-observed');
+    expect(readFileSync(data, 'utf8')).toBe('keep this');
+  },
+);
+
 test('a captured definition cannot start a child after another runtime withdraws it', async () => {
   const f = fixture();
   writeFileSync(
