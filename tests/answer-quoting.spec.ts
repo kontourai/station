@@ -29,7 +29,6 @@ test.beforeAll(async () => {
       import { useCitationReveal } from './src-ui/src/components/chat/citation-navigation';
       import { composerDisplayValue, parseComposerTokens, reconcileComposerDisplay, insertComposerCitationAnchor } from './src-ui/src/components/chat/composer-mentions';
       import { MarkdownRenderer } from './src-ui/src/components/chat/MarkdownRenderer';
-      import { citationLabel } from './src-ui/src/utils/citation-model';
       import { splitSentCitations } from './src-ui/src/utils/citations';
       import { ToastProvider } from './src-ui/src/contexts/ToastContext';
       import { chatDraftsStore } from './src-ui/src/contexts/chat-drafts-store';
@@ -70,7 +69,7 @@ test.beforeAll(async () => {
         const { body, citations: sentCitations } = splitSentCitations(sent);
         const cite = (citation) => {
           chatDraftsStore.addQuote('reply-a', citation);
-          setInput((value) => insertComposerCitationAnchor(value, composerDisplayValue(value).length, { label: citationLabel(citation.text, new Set()), citationId: citation.id }));
+          setInput((value) => insertComposerCitationAnchor(value, composerDisplayValue(value).length, citation.id));
         };
         return <main data-epoch={epoch} style={{padding:24,position:'relative',zIndex:'var(--layer-dock)'}}>
           <div ref={root} style={{maxHeight:300,overflow:'auto'}}><div className="message" data-citation-scope="answer-a" data-citation-scope-session="session-a" data-citation-scope-turn="turn-a"><div data-citation-source="answer" data-citation-message="answer-a" data-citation-session="session-a" data-citation-turn="turn-a" tabIndex={-1}><MarkdownRenderer>{messages[0].content}</MarkdownRenderer></div></div></div>
@@ -227,7 +226,7 @@ async function selectAndCite(page: Page, keyboard = true) {
     await cite.click();
   }
   await expect(
-    page.getByRole('button', { name: /^Quote “selected words”/u }),
+    page.getByRole('button', { name: /^Quote 1 “selected words”/u }),
   ).toBeVisible();
 }
 
@@ -243,16 +242,16 @@ test('a cited passage becomes a chip with a comment and a sent card that opens i
   await mount(page, () => ({}));
   await selectAndCite(page);
   await expect(page.getByRole('textbox', { name: 'Reply' })).toHaveValue(
-    'Keep existing draft “selected words ',
+    'Keep existing draft “1 ',
   );
   await page
-    .getByRole('button', { name: 'Remove quote “selected words”' })
+    .getByRole('button', { name: 'Remove quote 1 “selected words”' })
     .click();
   await expect(page.getByRole('textbox', { name: 'Reply' })).toHaveValue(
     'Keep existing draft ',
   );
   await selectAndCite(page, false);
-  await page.getByRole('button', { name: /^Quote “selected words”/u }).click();
+  await page.getByRole('button', { name: /^Quote 1 “selected words”/u }).click();
   const editor = page.getByRole('dialog');
   await expect(editor.locator('mark')).toHaveText('selected words');
   await editor.getByLabel('Comment (optional)').fill('Say more about this');
@@ -260,7 +259,7 @@ test('a cited passage becomes a chip with a comment and a sent card that opens i
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(
     page.getByRole('button', {
-      name: 'Quote “selected words”, with a comment. Open',
+      name: 'Quote 1 “selected words”, with a comment. Open',
     }),
   ).toBeVisible();
   await page.getByRole('button', { name: 'Send reply' }).click();
@@ -287,7 +286,7 @@ for (const width of [320, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await mount(page, () => ({}));
     await selectAndCite(page, false);
-    const chip = page.getByRole('button', { name: /^Quote “selected words”/u });
+    const chip = page.getByRole('button', { name: /^Quote 1 “selected words”/u });
     await chip.click();
     const editor = page.getByRole('dialog');
     await editor.getByLabel('Comment (optional)').fill('Say more about this');
@@ -321,7 +320,7 @@ for (const width of [320, 1440]) {
     }
     await selectAndCite(page, false);
     await page
-      .getByRole('button', { name: /^Quote “selected words”/u })
+      .getByRole('button', { name: /^Quote 1 “selected words”/u })
       .click();
     for (const theme of ['light', 'dark'] as const) {
       await page.evaluate(
@@ -382,7 +381,7 @@ test('a phone browser offers Cite selection above the composer, not beside the O
     await expect(pill).toBeVisible();
     await pill.tap();
     await expect(
-      page.getByRole('button', { name: /^Quote “selected words”/u }),
+      page.getByRole('button', { name: /^Quote 1 “selected words”/u }),
     ).toBeVisible();
   } finally {
     await context.close();

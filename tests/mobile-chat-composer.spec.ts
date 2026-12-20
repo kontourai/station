@@ -677,9 +677,11 @@ test('ChatDock sends scoped file and conversation references while preserving a 
   expect(activeDraftId).toBeTruthy();
   const citationChip = page
     .getByRole('list', { name: 'Composer references' })
-    .getByRole('button', { name: `Quote “${quote.excerpt}”. Open` });
+    .getByRole('button', { name: `Quote 1 “${quote.excerpt}”. Open` });
   await expect(citationChip).toBeVisible();
-  await expect(composer).toHaveValue(`“${quote.excerpt} `);
+  // The draft holds a short marker; only the chip carries the words.
+  await expect(composer).toHaveValue('“1 ');
+  await expect(composer).toBeFocused();
   await closeRunSetup(page);
   // Typed after the citation, which keeps its place in the reply.
   await composer.click();
@@ -711,7 +713,7 @@ test('ChatDock sends scoped file and conversation references while preserving a 
   await expect(mentionMenu).toBeHidden();
   await expect(composer).toBeFocused();
   await expect(composer).toHaveValue(
-    `“${quote.excerpt} Review @alpha.ts ↗Earlier work `,
+    '“1 Review @alpha.ts ↗Earlier work ',
   );
   await expect
     .poll(() =>
@@ -765,7 +767,7 @@ test('ChatDock sends scoped file and conversation references while preserving a 
     'textarea[placeholder*="Type a message"]',
   );
   await expect(restoredComposer).toHaveValue(
-    `“${quote.excerpt} Review @alpha.ts ↗Earlier work `,
+    '“1 Review @alpha.ts ↗Earlier work ',
   );
   await expect(citationChip).toBeVisible();
   const evidenceRoot = join(process.cwd(), '.kontourai', 'chat-563');
