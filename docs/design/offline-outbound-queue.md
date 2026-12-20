@@ -326,8 +326,10 @@ hashed, and the fallback's policy, come from
 [ui-document-policy](../../packages/shared/src/ui-document-policy.ts): the
 listener applies the same pattern and policy, with its per-request script nonce,
 and the [build](../../scripts/vite-offline-shell.ts) injects both into the
-worker. The required install set is the entry, `main` and voice chunk graphs,
-each with its own stylesheets. Once the browser confirms a session, it asks
+worker. The required install set is the entry, `main`, voice and
+[saved-copy reader](../../src-ui/src/components/OfflineSavedCopies.tsx) chunk
+graphs, each with its own stylesheets. The worker caches the reader during
+installation so the first offline visit works without loading its code on Home. Once the browser confirms a session, it asks
 the worker to fetch missing Chat dock, transcript and composer chunks in
 batches of four. This best-effort download skips Save-Data connections.
 Other lazy chunks are cached when first opened online. New build workers

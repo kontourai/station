@@ -29,6 +29,7 @@ const temp = trackTempDirs({ base: path.join(ROOT, 'node_modules/.cache') });
 let browser: Awaited<ReturnType<typeof chromium.launch>>;
 let server: ReturnType<typeof createServer>;
 let origin: string;
+let readerAsset: string;
 let navigationFailure: 'disconnect' | 'unavailable' | undefined;
 const requests: { path: string; cookie?: string }[] = [];
 let selectUpdatedBuild: (updated: boolean) => void;
@@ -100,6 +101,13 @@ beforeAll(async () => {
   };
   const result = await build(buildOptions);
   if (!('output' in result)) throw new Error('Expected one build output');
+  const reader = result.output.find(
+    (output) =>
+      output.type === 'chunk' &&
+      output.facadeModuleId?.endsWith('/OfflineSavedCopies.tsx'),
+  );
+  if (!reader) throw new Error('Expected a separate saved-copy reader chunk');
+  readerAsset = '/' + reader.fileName;
   const initialOutputs = new Map(
     result.output.map((output) => [
       output.fileName,
@@ -312,6 +320,19 @@ test('opt-in text survives an offline reload under CSP, stays read-only, and cle
       .waitFor();
     expect(await page.getByRole('main').count()).toBe(1);
     await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+    // A first offline visit needs the reader even with Save-Data. Verify
+    // the worker has it before the page has ever requested its code.
+    expect(
+      await page.evaluate(
+        async (path) => ({
+          cached: !!(await caches.match(path)),
+          requested: performance.getEntriesByName(
+            new URL(path, location.href).href,
+          ).length,
+        }),
+        readerAsset,
+      ),
+    ).toEqual({ cached: true, requested: 0 });
     expect(await page.getByRole('switch').getAttribute('aria-checked')).toBe(
       'false',
     );
