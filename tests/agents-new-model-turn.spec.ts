@@ -207,11 +207,20 @@ async function runModelAgent(
   });
   const transcript = page.getByRole('log', { name: 'Conversation transcript' });
   const reply = transcript.getByText(FIXTURE_REPLY, { exact: true });
-  await expect(reply).toBeVisible({ timeout: 90_000 });
+  // A streaming answer can be in the DOM while the dock header still
+  // clips the text. Check the complete answer in the settled transcript.
+  const expectAnswer = async () => {
+    await expect(reply).toBeVisible({ timeout: 90_000 });
+    await expect(transcript.locator('.streaming-message')).toHaveCount(0);
+    await expect(page.locator('[data-chat-status-pill]')).toHaveCount(0);
+    await expect(reply).toBeInViewport({ ratio: 1 });
+  };
+  await expectAnswer();
   const conversation = new URL(page.url()).searchParams.get('chat');
   if (!conversation) throw new Error('The first turn did not open a chat');
+  await capture(page, 'reply');
   await page.reload();
-  await expect(reply).toBeVisible({ timeout: 30_000 });
+  await expectAnswer();
   expect(new URL(page.url()).searchParams.get('chat')).toBe(conversation);
   await expect(transcript.getByText('ping', { exact: true })).toBeVisible();
   await capture(page, 'history');
@@ -227,6 +236,9 @@ async function runModelAgent(
       .filter(({ event }) => event.method === 'turn.started')
       .map(({ event }) => event.prompt),
   ).toEqual(['ping']);
+  expect(
+    data.events.filter(({ event }) => event.method === 'turn.completed'),
+  ).toHaveLength(1);
   expect(modelRequests).toEqual([
     expect.objectContaining({
       model: FIXTURE_MODEL,
