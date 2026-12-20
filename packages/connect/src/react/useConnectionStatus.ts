@@ -63,7 +63,40 @@ export interface ConnectionStatusResult {
 interface RegistryEntry {
   coordinator: ConnectionHealthCoordinator;
   refs: number;
+  authority?: number;
+  rejectedSession: boolean;
   subscribe: (listener: () => void) => () => void;
+}
+
+function listenForResume(entry: RegistryEntry) {
+  if (typeof window === 'undefined') return;
+  const onOnline = () => entry.coordinator.trigger();
+  let lastResumeProbeAt = Number.NEGATIVE_INFINITY;
+  const resumeSuppressionMs = 250;
+  const scheduleResumeProbe = () => {
+    if (entry.rejectedSession) return;
+    const now = performance.now();
+    if (now - lastResumeProbeAt < resumeSuppressionMs) return;
+    if (entry.coordinator.trigger() !== 'skipped') lastResumeProbeAt = now;
+  };
+  const onVisible = () => {
+    if (document.visibilityState === 'visible') scheduleResumeProbe();
+  };
+  // Tauri mobile WebViews reliably surface foregrounding as a focus or
+  // pageshow event, while browser tabs use visibilitychange. Treat all
+  // three as a supervisor kick so a suspended retry timer never makes a
+  // just-resumed phone wait for its next backoff interval.
+  const onResume = scheduleResumeProbe;
+  window.addEventListener('online', onOnline);
+  window.addEventListener('focus', onResume);
+  window.addEventListener('pageshow', onResume);
+  document.addEventListener('visibilitychange', onVisible);
+  return () => {
+    window.removeEventListener('online', onOnline);
+    window.removeEventListener('focus', onResume);
+    window.removeEventListener('pageshow', onResume);
+    document.removeEventListener('visibilitychange', onVisible);
+  };
 }
 
 const registry = new Map<string, RegistryEntry>();
@@ -78,19 +111,23 @@ function registryEntry(
     return existing;
   }
   const coordinator = new ConnectionHealthCoordinator(options);
+  let stopListening: (() => void) | undefined;
   const entry: RegistryEntry = {
     coordinator,
     refs: 0,
+    rejectedSession: false,
     subscribe: (listener) => {
       // React can replay a subscription while retaining the memoized entry.
       if (!registry.has(key)) registry.set(key, entry);
       entry.refs += 1;
+      if (entry.refs === 1) stopListening = listenForResume(entry);
       const unsubscribe = coordinator.subscribe(listener);
       return () => {
         unsubscribe();
         entry.refs -= 1;
-        if (entry.refs === 0 && registry.get(key) === entry) {
-          registry.delete(key);
+        if (entry.refs === 0) {
+          stopListening?.();
+          if (registry.get(key) === entry) registry.delete(key);
         }
       };
     },
@@ -244,74 +281,30 @@ export function useConnectionStatus({
       entry.coordinator.trigger();
   }, [key, nativeRoutesKey, entry]);
 
+  // A loopback launcher profile can carry a Device cookie while its saved
+  // state is still "not-required". A new unpaired profile displaced nothing.
   const rejectedSession =
     !nativeShell &&
     !activeConnection?.brokerRoute &&
     activeConnection?.credentialState === 'required' &&
-    activeConnection.displacedCredentialState === 'device-session';
-  useEffect(() => {
-    if (rejectedSession) entry.coordinator.blockRejectedSession();
-  }, [entry, rejectedSession]);
-
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const onOnline = () => entry.coordinator.trigger();
-    let lastResumeProbeAt = Number.NEGATIVE_INFINITY;
-    const resumeSuppressionMs = 250;
-    const scheduleResumeProbe = () => {
-      if (rejectedSession) return;
-      const now = performance.now();
-      if (now - lastResumeProbeAt < resumeSuppressionMs) return;
-      if (entry.coordinator.trigger() !== 'skipped') lastResumeProbeAt = now;
-    };
-    const onVisible = () => {
-      if (document.visibilityState === 'visible') scheduleResumeProbe();
-    };
-    // Tauri mobile WebViews reliably surface foregrounding as a focus or
-    // pageshow event, while browser tabs use visibilitychange. Treat all
-    // three as a supervisor kick so a suspended retry timer never makes a
-    // just-resumed phone wait for its next backoff interval.
-    const onResume = scheduleResumeProbe;
-    window.addEventListener('online', onOnline);
-    window.addEventListener('focus', onResume);
-    window.addEventListener('pageshow', onResume);
-    document.addEventListener('visibilitychange', onVisible);
-    return () => {
-      window.removeEventListener('online', onOnline);
-      window.removeEventListener('focus', onResume);
-      window.removeEventListener('pageshow', onResume);
-      document.removeEventListener('visibilitychange', onVisible);
-    };
-  }, [entry, rejectedSession]);
-
-  // station#1094 R3/R4: a credential regaining authority is one of the three
-  // signals allowed to wake a `blocked` (terminal auth failure) coordinator
-  // — without this, re-pairing a device after a 401 would sit blocked until
-  // the user happened to click "Try now" or the browser bounced offline/online.
-  // Only fires for the SAME key: neither the initial mount nor a switch to a
-  // different connection's entry should double up on that entry's own
-  // first-subscribe trigger.
-  //
-  // station#3602: this used to compare the saved credential VALUE, which a
-  // browser device session never changes — it is `undefined` before pairing
-  // and `undefined` after — so exactly the case this exists for (re-pairing
-  // after a 401) was the case it could not see. The authority generation is
-  // the fact "this connection gained a credential able to authenticate it",
-  // which is what a parked supervisor is waiting for.
+    (activeConnection.displacedCredentialState === 'device-session' ||
+      activeConnection.displacedCredentialState === 'not-required');
   const authority = activeConnection
     ? credentialAuthorityGeneration(activeConnection.id)
     : 0;
-  const previousAuthorityRef = useRef<{ key: string; authority: number }>({
-    key,
-    authority,
-  });
+  // The header, recovery shell and workspace share one supervisor. React
+  // effects run per subscriber, so record transitions on that supervisor's
+  // entry. A cookie replacement changes generation without a token value.
   useEffect(() => {
-    const previous = previousAuthorityRef.current;
-    previousAuthorityRef.current = { key, authority };
-    if (previous.key === key && previous.authority !== authority) {
+    const previous = entry.authority;
+    entry.authority = authority;
+    if (rejectedSession && !entry.rejectedSession) {
+      entry.coordinator.blockRejectedSession();
+    } else if (previous !== undefined && previous !== authority) {
       entry.coordinator.trigger();
     }
-  }, [key, authority, entry]);
+    entry.rejectedSession = rejectedSession;
+  }, [entry, rejectedSession, authority]);
 
   const onHealthyProbeRef = useRef(onHealthyProbe);
   onHealthyProbeRef.current = onHealthyProbe;

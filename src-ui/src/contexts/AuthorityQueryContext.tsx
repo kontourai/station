@@ -297,6 +297,11 @@ export function AuthorityQueryProvider({
   const connectionId = activeConnection?.id ?? null;
   const credentialState = activeConnection?.credentialState ?? null;
   const skipBoot = useBrowserAccessRequired();
+  // A protected read already rejected this direct browser's credential.
+  // The follow-up observation can verify a replacement cookie, but a
+  // throttle or outage cannot undo that rejection and restart the workspace.
+  const rejectedBrowser =
+    skipBoot && activeConnection?.displacedCredentialState !== undefined;
   const authorityGeneration = connectionId
     ? credentialAuthorityGeneration(connectionId)
     : 0;
@@ -381,6 +386,7 @@ export function AuthorityQueryProvider({
     // state. Only retry a transient failure, never a refused credential.
     refetchOnReconnect: (query) =>
       query.state.status === 'error' &&
+      !rejectedBrowser &&
       !isUnauthorizedObservationFailure(query.state.error),
   });
   const refetchObservation = observationQuery.refetch;
@@ -438,7 +444,8 @@ export function AuthorityQueryProvider({
     observationKey !== null && observationQuery.status === 'error';
   const unauthorized =
     observationFailed &&
-    isUnauthorizedObservationFailure(observationQuery.error);
+    (rejectedBrowser ||
+      isUnauthorizedObservationFailure(observationQuery.error));
 
   // One live client per verified namespace. Retirement happens the moment
   // this namespace stops being verified (switch starts, credential lapses) —

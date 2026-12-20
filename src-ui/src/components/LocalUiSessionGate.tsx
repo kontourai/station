@@ -99,7 +99,7 @@ export function LocalUiSessionGate(props: LocalUiSessionGateProps) {
   return <BrowserSession {...props} />;
 }
 
-/** Replaces the entire workspace after its authority read confirms refusal. */
+/** Replaces the workspace while a rejected browser credential needs repair. */
 export function BrowserAccessRecovery() {
   return (
     <main id="station-main" className="local-ui-session-recovery">

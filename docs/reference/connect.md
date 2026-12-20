@@ -372,9 +372,12 @@ scheduling automatic retries and reports `blocked: true` on
 request rejects a browser Device session between probes, the hook stops the
 pending check and timer. Returning to the tab leaves polling paused. **Try now**,
 regaining network connectivity or pairing again can start a new health check.
-The separate authority observation retries transient errors on reconnect and
-waits for a new credential after a 401. The coordinator owns multi-endpoint
-polling independently of `ConnectionSupervisor`.
+The separate authority observation retries transient errors on reconnect.
+If a protected request already returned 401, a throttled follow-up check
+keeps the workspace closed and leaves **Review Station** available. Pairing
+again verifies the replacement grant. Shared consumers start one health check
+for the new credential. The coordinator owns multi-endpoint polling
+independently of `ConnectionSupervisor`.
 The hook shares coordinators through a registry, which is separate from the
 proposed reusable supervisor registry (#1096). See the
 [supervisor](../../packages/connect/src/core/ConnectionSupervisor.ts),
