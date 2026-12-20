@@ -269,42 +269,57 @@ describe.skipIf(!chromiumAvailable)(
       },
     );
 
-    test.each([390, 1440])(
-      'keeps a failed stack below maximized Chat at %ipx',
-      async (width) => {
+    test.each([
+      [390, 844, 'page-frame__header', 'is-maximized'],
+      [1440, 900, 'project-frame__bar', 'is-maximized'],
+      [390, 480, 'page-frame__header', 'is-maximized'],
+      [390, 480, 'project-frame__bar', ''],
+      [1440, 540, 'page-frame__header', 'is-maximized'],
+    ] as const)(
+      'clears Chat and the revealed %s×%s %s actions',
+      async (width, height, frame, mode) => {
         const view = render(<LazyNotificationContainer />);
         await screen.findByRole('alert');
         const phone = width === 390;
         const page = await browser.newPage({
-          viewport: { width, height: phone ? 844 : 900 },
+          viewport: { width, height },
           hasTouch: phone,
         });
         try {
+          // The page behind Chat stays mounted. On short phones even the
+          // half dock fills the screen and covers the toolbar.
+          const header = `<div class="chat-workspace-header" ${phone ? 'data-mobile data-touch' : ''}>
+            <button style="margin-inline-start:auto">More</button>
+          </div>`;
           await page.setContent(`<!doctype html><style>${css}</style>
             <div id="root">
-              <header class="app-toolbar"></header>
-              <section class="chat-dock is-maximized"
-                style="height:calc(100dvh - var(--app-toolbar-total-height))">
-                <div class="chat-workspace-header" ${phone ? 'data-mobile data-touch' : ''}>
-                  <button style="margin-inline-start:auto">More</button>
-                </div>
-                <div style="flex:1 1 auto;height:100%;min-height:0"></div>
-              </section>
+              <main class="app__main">
+                <header class="app-toolbar"></header>
+                <div class="${frame}" style="text-align:right"><button>Settings</button></div>
+                <section class="chat-dock chat-dock--bottom ${mode}"
+                  style="--chat-visual-viewport-top:0px;--chat-visual-viewport-height:100dvh;height:calc(100dvh - var(--app-toolbar-total-height))">
+                  ${phone ? header : `<div class="chat-dock__header region-chrome is-maximized">${header}</div>`}
+                  <div style="flex:1 1 auto;height:100%;min-height:0"></div>
+                </section>
+              </main>
               ${view.container.innerHTML}
             </div>`);
-          const bar = page.locator('.chat-workspace-header');
+          const bar = page.locator('.chat-dock > :first-child');
           const alert = page.getByRole('alert');
-          const bottom = await bar.evaluate(
-            (el) => el.getBoundingClientRect().bottom,
-          );
-          expect(
-            await alert.evaluate((el) => el.getBoundingClientRect().top),
-          ).toBeGreaterThanOrEqual(bottom);
-          for (const name of ['More', 'Retry']) {
+          const gap =
+            (await alert.evaluate((el) => el.getBoundingClientRect().top)) -
+            (await bar.evaluate((el) => el.getBoundingClientRect().bottom));
+          expect(gap).toBeGreaterThanOrEqual(0);
+          expect(gap).toBeLessThanOrEqual(12);
+          const activate = async (name: string) => {
             const control = page.getByRole('button', { name });
             if (phone) await control.tap({ timeout: 3000 });
             else await control.click({ timeout: 3000 });
-          }
+          };
+          await activate('More');
+          await activate('Retry');
+          await page.locator('.chat-dock').evaluate((el) => el.remove());
+          await activate('Settings');
         } finally {
           await page.close();
         }
