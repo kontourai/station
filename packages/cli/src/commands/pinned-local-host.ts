@@ -38,20 +38,23 @@ export function homeHasHostIdentity(home: string): boolean {
   }
 }
 
-/** A sentence for a refusal, naming the state the person can act on. */
+const RESTORE_PRIVATE_CONNECTION =
+  'If you turned off Private connection for the Station app, turn it back on in Settings → Advanced → Feature previews. ' +
+  'Signed out? Stop Station. In this home’s config/feature-previews.json, set only the existing pinned-local-host entry’s enabled value to true. ' +
+  'Start Station with the same home and retry. Keep the identity files intact.';
+
+/** A refusal names the state and the recovery available to the caller. */
 export function describePinnedHostFailure(error: unknown): string {
   if (!(error instanceof PinnedHostError)) {
     return error instanceof Error ? error.message : String(error);
   }
   const remedy: Partial<Record<PinnedHostError['state'], string>> = {
-    unreachable:
-      'Start Station, or check that its Private connection for the Station app preview is still on.',
+    unreachable: `Check that Station is running. ${RESTORE_PRIVATE_CONNECTION}`,
     'identity-mismatch':
       'Nothing was sent. Retry after Station restarts; if it persists, find what is listening on its port.',
     'identity-changed':
       'The Station in this home has a new identity key. Authorize the CLI again with `station mcp-clients authorize --station=<name>` only if you replaced it on purpose.',
-    'preview-disabled':
-      'Turn on the Private connection for the Station app preview, or update Station.',
+    'preview-disabled': RESTORE_PRIVATE_CONNECTION,
     'enrollment-limited': 'Wait a minute and try again.',
   };
   return [`${error.message} (${error.state})`, remedy[error.state]]

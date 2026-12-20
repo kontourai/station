@@ -65,7 +65,10 @@ for the limits of that choice.
 
 As of 2026-12-18 the following exists behind the `pinned-local-host` Feature
 Preview. With the preview off, a Station creates no identity key, binds no
-extra port and refuses both enrollment routes.
+extra port and refuses both enrollment routes. Turning it off preserves an
+existing home identity. The CLI continues to require that identity even
+when the private listener is down. The [recovery steps for station open](../reference/cli.md#open)
+restore the listener on the same home without a plain HTTP fallback.
 
 | Part | Where | Tested by |
 | --- | --- | --- |

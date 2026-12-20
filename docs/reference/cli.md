@@ -669,6 +669,29 @@ request for that saved Station goes over the same pinned listener.
 `station mcp-clients authorize --station=<name>` authorizes the CLI there
 again, for example after the home gets a new identity key.
 
+If you turned off **Private connection for the Station app** after the
+home acquired its identity, `station open` can report `unreachable` even
+while the ordinary API is healthy. In a signed-in browser, turn the preview
+back on under **Settings → Advanced → Feature previews** and allow a few
+seconds for the listener to return.
+
+If you are signed out everywhere and own the Station home, recover on that
+computer.
+
+1. Stop that Station using its usual launcher or service manager. Keep the
+   same home and instance name.
+2. Back up `<home>/config/feature-previews.json` privately. In the existing
+   `"pinned-local-host"` entry, change only `"enabled": false` to
+   `"enabled": true`. Preserve the other settings and file permissions.
+   If the entry is missing or already enabled, check the selected home and
+   the listener's startup logs. Leave the identity files in place.
+3. Start Station again with the same home. Run
+   `station open --home=<directory> --instance=<name>` to sign in.
+
+These steps address a disabled preview. An `identity-mismatch` means the
+listener could not prove the expected identity. Investigate what is running
+on that port before trying again.
+
 ```text
 station open [--home=<directory>] [--instance=<name>] [--dev-ui-port=<port>] [--manage] [--print]
 ```
