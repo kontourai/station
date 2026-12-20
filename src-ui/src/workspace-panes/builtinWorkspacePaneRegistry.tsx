@@ -101,6 +101,7 @@ import {
   describeRelatedOpenRefusal,
   useOpenRelatedFilePreview,
 } from '../contexts/openRelatedFilePreview';
+import { usePaneRelations } from '../contexts/PaneRelationsContext';
 import { toastStore } from '../contexts/ToastContext';
 import { UnsavedGuardOwnerContext } from '../contexts/UnsavedGuardOwnerContext';
 import { useOpenPullRequestInRegion } from '../contexts/useOpenInRegion';
@@ -386,6 +387,18 @@ function CodingFileBrowserPane({ instance }: BuiltinWorkspacePaneProps) {
     [filesOwner, projectId, projectName, projectSlug],
   );
   const openPreviewInRegion = useOpenRelatedFilePreview(opener);
+  // Up remounts a docked tree. Restore only its own Project file, never a
+  // thread's working tree or a layout that can use a different directory.
+  const relations = usePaneRelations();
+  const target =
+    !layoutSlug && opener ? relations.transientFor(opener)?.target : undefined;
+  const relatedPath =
+    target?.kind === 'file' &&
+    target.projectId === projectId &&
+    target.projectSlug === projectSlug &&
+    target.thread === null
+      ? target.path
+      : null;
   const { openFilePreviewIntent, setLayout } = useNavigation();
   const [selectedPath, setSelectedPath] = useState<string | null>(null);
   const workingDir = codingWorkingDirectory(
@@ -400,7 +413,7 @@ function CodingFileBrowserPane({ instance }: BuiltinWorkspacePaneProps) {
     (intent: OpenFilePreviewIntent) => {
       setSelectedPath(intent.path);
       // Docked Files and a direct Files route both lack a layout host
-      // for the preview. Keep the tree mounted and the route intact.
+      // for the preview. Keep the current route intact.
       if ((!layoutSlug || !paneHostOpen) && openPreviewInRegion) {
         void openPreviewInRegion({
           projectId,
@@ -489,7 +502,7 @@ function CodingFileBrowserPane({ instance }: BuiltinWorkspacePaneProps) {
     <FileTreePanel
       projectSlug={projectSlug}
       workingDir={workingDir}
-      selectedPath={selectedPath}
+      selectedPath={selectedPath ?? relatedPath}
       onFileSelect={openFile}
     />
   );

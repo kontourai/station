@@ -28,6 +28,7 @@ import { afterEach, expect, test, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   setLayout: vi.fn(),
+  transientFor: vi.fn(),
   preview: vi.fn().mockResolvedValue({ ok: true }),
   open: vi.fn().mockReturnValue({ ok: true }),
   hasHost: false,
@@ -95,6 +96,10 @@ vi.mock('../WorkspacePaneHostOpenContext', () => ({
   useWorkspacePaneHostOpenAction: () =>
     mocks.hasHost ? { open: mocks.open } : null,
 }));
+vi.mock('../../contexts/PaneRelationsContext', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  usePaneRelations: () => ({ transientFor: mocks.transientFor }),
+}));
 vi.mock('../../contexts/openRelatedFilePreview', () => ({
   useOpenRelatedFilePreview: () => mocks.preview,
 }));
@@ -107,10 +112,12 @@ vi.mock('../../components/coding-layout/FileTreePanel', () => ({
   FileTreePanel: ({
     workingDir,
     projectSlug,
+    selectedPath,
     onFileSelect,
   }: {
     workingDir: string;
     projectSlug: string;
+    selectedPath: string | null;
     onFileSelect: (intent: {
       version: '1.0';
       projectSlug: string;
@@ -120,6 +127,7 @@ vi.mock('../../components/coding-layout/FileTreePanel', () => ({
     <button
       type="button"
       data-testid="files"
+      data-selected-path={selectedPath}
       data-working-dir={workingDir}
       onClick={() =>
         onFileSelect({ version: '1.0', projectSlug, path: 'src/a.ts' })
@@ -147,6 +155,7 @@ import { getBuiltinWorkspacePaneRenderer } from '../builtinWorkspacePaneRegistry
 afterEach(() => {
   mocks.setLayout.mockReset();
   mocks.hasHost = false;
+  mocks.transientFor.mockReset();
   mocks.preview.mockClear();
   mocks.open.mockClear();
   mocks.projectWorkingDirectory = '/srv/alpha';
@@ -287,4 +296,39 @@ test('a layout host keeps the selection and opens the preview itself', () => {
     },
     from: 'pane',
   });
+});
+
+test('Up to Files restores only the same Project tree’s related selection without reopening it', () => {
+  const instance = createWorkspaceCodingFileBrowserPaneInstance('alpha-id');
+  if (!instance) throw new Error('fixture must parse');
+  const descriptor = WORKSPACE_CODING_FILE_BROWSER_PANE_DESCRIPTOR;
+  const target = {
+    kind: 'file',
+    projectId: PROJECT.id,
+    projectSlug: PROJECT.slug,
+    thread: null,
+    path: 'src/b.ts',
+  };
+  mocks.transientFor.mockReturnValue({ target });
+  const { unmount } = mount(descriptor, instance);
+  const tree = screen.getByTestId('files');
+  expect(tree.dataset.selectedPath).toBe('src/b.ts');
+  expect(mocks.preview).not.toHaveBeenCalled();
+  fireEvent.click(tree);
+  expect(tree.dataset.selectedPath).toBe('src/a.ts');
+  unmount();
+
+  for (const other of [
+    { thread: 'other' },
+    { projectId: 'other' },
+    { projectSlug: 'other' },
+  ]) {
+    mocks.transientFor.mockReturnValue({ target: { ...target, ...other } });
+    const mounted = mount(descriptor, instance);
+    expect(screen.getByTestId('files').dataset.selectedPath).toBeUndefined();
+    mounted.unmount();
+  }
+  mocks.transientFor.mockReturnValue({ target });
+  mount(descriptor, withLayout(instance));
+  expect(screen.getByTestId('files').dataset.selectedPath).toBeUndefined();
 });

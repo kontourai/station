@@ -749,9 +749,11 @@ The Project pane picker uses the Coding layout when one exists. Without
 one, the built-in Files entry can open the Project's folder in the dock
 after the layout read settles and the Project binding matches. This leaves
 hidden views alone. A direct Files URL still requires its layout identity.
-Docked and direct Files keep the tree mounted and open one
-[related preview](pane-relationships.md) for the Project. In a layout stack
-the host owns the preview and restores the row when the tree remounts.
+Docked and direct Files open one [related preview](pane-relationships.md)
+for the Project. When the preview replaces the docked tree, **Up to Files**
+restores the row from that tree's transient preview. A direct route keeps
+the tree mounted. In a layout stack the host owns the preview and restores
+the row when the tree remounts.
 
 A project switch re-binds a mounted pane
 through the host's authority fingerprint (the instance's `boundContext` is
