@@ -228,6 +228,7 @@ function ProjectOperatorPage({
             : '@overview'
       }
       branch={gitStatus?.isRepo ? gitStatus.branch : undefined}
+      branchPending={git.isLoading}
     >
       <div
         className={`project-page project-page--space${roomScreen ? ' project-page--room-screen' : ''}`}
@@ -242,6 +243,7 @@ function ProjectOperatorPage({
               <ProjectOverviewSection
                 project={project}
                 gitStatus={gitStatus}
+                gitStatusPending={git.isLoading}
                 layouts={layouts}
               />
             )}

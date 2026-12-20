@@ -65,3 +65,24 @@
   min-block-size: 44px;
   padding-inline: var(--k-space-2);
 }
+
+/* Tasks and chats under the composer, one column rhythm apart; nothing to
+   list leaves no gap. */
+.project-overview__lists {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-6);
+}
+
+.project-overview__lists > * {
+  margin-block: 0;
+}
+
+.project-overview__lists:empty {
+  display: none;
+}
+
+/* A fact still being read: its line is held in the muted tone. */
+.project-overview__pending {
+  color: var(--st-text-muted);
+}

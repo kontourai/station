@@ -21,6 +21,7 @@ import {
   sessionBoardPosition,
   visibleProjectViews,
 } from '../../lib/project-views';
+import { settledHeight, useSettledHeightRef } from '../../lib/settled-height';
 import { ProjectAddLayoutModal } from './ProjectLayoutsSection';
 import { ProjectSearch } from './ProjectSearch';
 import { useProjectSearch } from './project-room-navigation';
@@ -63,6 +64,8 @@ interface ProjectFrameProps {
     Partial<ProjectConfig>;
   selected?: string;
   branch?: string;
+  /** The branch is still being read: its tag's last width is held. */
+  branchPending?: boolean;
   member?: boolean;
   canManageMembers?: boolean;
   children: ReactNode;
@@ -136,6 +139,7 @@ function ProjectFrameContent({
   project,
   selected,
   branch,
+  branchPending = false,
   member,
   canManageMembers = false,
   children,
@@ -173,6 +177,16 @@ function ProjectFrameContent({
   const activeKey =
     selected && items.some(({ key }) => key === selected) ? selected : '';
   const id = `project-${slug}`;
+  // The branch tag arrives with the git read and pushed the views right. While
+  // that read is out its slot holds the width it last settled at on this
+  // device (lib/settled-height.ts).
+  const branchWidthId = `project-branch-width:${slug}`;
+  const branchReserve =
+    !branch && branchPending ? settledHeight(branchWidthId) : undefined;
+  const recordBranchWidth = useSettledHeightRef(
+    branch ? branchWidthId : undefined,
+    'inline',
+  );
   function select(key: string) {
     if (key === '@overview') setProject(slug);
     else if (key === '@files') setProject(slug, { page: 'files' });
@@ -192,7 +206,22 @@ function ProjectFrameContent({
               <div className="project-frame__identity">
                 <ProjectIcon project={project} size={20} fallback="initials" />
                 <strong>{project.name}</strong>
-                {branch && <Tag>{branch}</Tag>}
+                {branch ? (
+                  <span
+                    ref={recordBranchWidth}
+                    className="project-frame__branch"
+                  >
+                    <Tag>{branch}</Tag>
+                  </span>
+                ) : (
+                  branchReserve !== undefined && (
+                    <span
+                      aria-hidden="true"
+                      className="project-frame__branch"
+                      style={{ inlineSize: branchReserve }}
+                    />
+                  )
+                )}
               </div>
             )}
             <Tabs

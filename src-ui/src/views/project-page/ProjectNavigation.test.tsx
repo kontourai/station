@@ -12,6 +12,10 @@ import {
   useNavigation,
 } from '../../contexts/NavigationContext';
 import { navigationStore } from '../../contexts/navigation-store';
+import {
+  rememberSettledHeight,
+  resetSettledHeightsForTest,
+} from '../../lib/settled-height';
 import { ProjectFrame } from './ProjectFrame';
 import { ProjectViewsCard } from './ProjectViewsCard';
 
@@ -36,7 +40,15 @@ afterEach(() => {
   cleanup();
 });
 
-function Frame({ member }: { member: boolean }) {
+function Frame({
+  member,
+  branch,
+  branchPending,
+}: {
+  member: boolean;
+  branch?: string;
+  branchPending?: boolean;
+}) {
   const pathname = useNavigation((state) => state.pathname);
   const selected = pathname.endsWith('/files')
     ? '@files'
@@ -50,6 +62,8 @@ function Frame({ member }: { member: boolean }) {
       project={{ id: 'project-a', slug: 'demo', name: 'Docs Site' }}
       selected={selected}
       member={member}
+      branch={branch}
+      branchPending={branchPending}
     >
       {member ? (
         'Shared project body'
@@ -137,4 +151,32 @@ test('the Views card opens the same Add view dialog at desktop and phone widths'
   expect(screen.queryByRole('button', { name: 'Add a view' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Add view' }));
   expect(screen.getByRole('dialog', { name: 'Add layout' })).toBeTruthy();
+});
+
+test('while git status is read the branch slot keeps the width its tag last had', () => {
+  resetSettledHeightsForTest();
+  navigationStore.navigate('/projects/demo');
+  const frame = (branch?: string, branchPending?: boolean) => (
+    <NavigationProvider>
+      <Frame member={false} branch={branch} branchPending={branchPending} />
+    </NavigationProvider>
+  );
+  try {
+    // No memory yet: nothing is held, as before.
+    const view = render(frame(undefined, true));
+    const slot = () =>
+      view.container.querySelector<HTMLElement>('.project-frame__branch');
+    expect(slot()).toBeNull();
+    rememberSettledHeight('project-branch-width:demo', 176);
+    view.rerender(frame(undefined, true));
+    expect(slot()?.style.inlineSize).toBe('176px');
+    expect(slot()?.getAttribute('aria-hidden')).toBe('true');
+    view.rerender(frame('main', false));
+    expect(slot()?.textContent).toBe('main');
+    // A project that answered with no branch holds nothing.
+    view.rerender(frame(undefined, false));
+    expect(slot()).toBeNull();
+  } finally {
+    resetSettledHeightsForTest();
+  }
 });
