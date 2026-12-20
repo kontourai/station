@@ -4,6 +4,7 @@ import { useContext, useEffect, useMemo, useSyncExternalStore } from 'react';
 import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview';
 import { stationPartitionKey } from '../../connections/station-state';
 import { childWorkGlobalStore } from '../../contexts/child-work-global-store';
+import { useToolNameWordsReady } from '../../utils/tool-name-words';
 import { withReportedChildWork } from '../../workspace-panes/agents/reportedChildWork';
 import { useOptionalConversationConnection } from '../conversation/ConversationConnectionContext';
 import { ChatStatusPill } from './ChatStatusPill';
@@ -65,6 +66,11 @@ export function ChatStatusPillView({
     );
   }, [connection, observation, sessionSummary]);
   const { enabled: showRunningTool } = useChatWorkspacePreview();
+  // Re-render once the running tool's words load; they load only while a
+  // tool is running.
+  useToolNameWordsReady(
+    showRunningTool && (input.activity?.runningTools?.length ?? 0) > 0,
+  );
   const status = deriveChatStatus(
     agents?.length && !input.backgroundWork
       ? {

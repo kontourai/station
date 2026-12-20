@@ -289,8 +289,6 @@ function renderDock({
           onRetryConversationOpen={retryHandler}
           chatFontSize={14}
           dockHeight={400}
-          showReasoning={false}
-          showToolDetails={false}
           modelSupportsAttachments={false}
           fileAttachmentsSupported={false}
           availableModels={[]}

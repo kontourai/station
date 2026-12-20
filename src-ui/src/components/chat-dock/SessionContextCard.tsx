@@ -103,8 +103,6 @@ export interface SessionContextCardProps {
     runningWork?: ReactNode;
     goalSessionId?: string;
     switchAgent?: { onSelect: () => void; disabledReason?: string };
-    reasoning?: { shown: boolean; onToggle: () => void };
-    toolDetails?: { shown: boolean; onToggle: () => void };
     onOpenSettings?: () => void;
   };
 }
@@ -500,28 +498,6 @@ export function SessionContextRows({
       {details?.goalSessionId && (
         <li>
           <SessionGoalControl sessionId={details.goalSessionId} />
-        </li>
-      )}
-      {details?.reasoning && (
-        <li>
-          <Button
-            variant="ghost"
-            aria-pressed={details.reasoning.shown}
-            onClick={details.reasoning.onToggle}
-          >
-            Show reasoning
-          </Button>
-        </li>
-      )}
-      {details?.toolDetails && (
-        <li>
-          <Button
-            variant="ghost"
-            aria-pressed={details.toolDetails.shown}
-            onClick={details.toolDetails.onToggle}
-          >
-            Show tool details
-          </Button>
         </li>
       )}
       {details?.onOpenSettings && (

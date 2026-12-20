@@ -1,3 +1,4 @@
+import type { EngineToolActivity } from '@kontourai/station-contracts/engine-tool-phrases';
 import { runtimeEventContentForDisplay } from '@kontourai/station-contracts/runtime-event-content';
 import {
   parseStationControlRefusal,
@@ -7,19 +8,27 @@ import { useMemo } from 'react';
 import { useRevealOnce } from '../../hooks/useRevealOnce';
 import { attentionWord } from '../../views/home/work-status';
 import {
+  AgentGlyph,
   ArrowDownGlyph,
   ArrowRightGlyph,
+  CameraGlyph,
+  ChecklistGlyph,
   DiscardGlyph,
   DocumentGlyph,
   EditGlyph,
+  GlobeGlyph,
   PauseGlyph,
   PlugGlyph,
+  QuestionGlyph,
   SearchGlyph,
+  SparkleGlyph,
   TerminalGlyph,
+  TimeGlyph,
 } from '../icons/Glyph';
 import { StationMarkGlyph } from '../icons/StationMarkGlyph';
 import { LazyBoundary } from '../LazyBoundary';
 import { StatusChip } from '../StatusChip';
+import { Tag } from '../Tag';
 import { LoadFullContent } from './LoadFullContent';
 import { transcriptMcpToolRef } from './mcp-app-tool-ref';
 import { useStationSessionTitle } from './station-session-titles';
@@ -33,11 +42,14 @@ import { ToolCallElapsed } from './ToolCallElapsed';
 import {
   callLabel,
   classifyToolCall,
+  describedCommandParts,
+  engineToolActivityOf,
   isToolCallActive,
   isToolCallAwaitingApproval,
   type ToolCallKind,
   toolCallOutcomes,
   toolCallPhase,
+  toolCallServerLabel,
 } from './tool-call-labels';
 import { toolDisplayView } from './tool-display-view';
 import { useApprovalContent } from './useApprovalContent';
@@ -59,15 +71,39 @@ const KIND_GLYPH: Record<
   other: PlugGlyph,
 };
 
+/** An engine built-in's own glyph, in place of the generic plug. */
+const ACTIVITY_GLYPH: Record<
+  EngineToolActivity,
+  React.ComponentType<{ className?: string }>
+> = {
+  plan: ChecklistGlyph,
+  'plan-mode': ChecklistGlyph,
+  'web-fetch': GlobeGlyph,
+  'web-search': GlobeGlyph,
+  skill: SparkleGlyph,
+  'tool-load': SparkleGlyph,
+  subagent: AgentGlyph,
+  question: QuestionGlyph,
+  background: TerminalGlyph,
+  input: TerminalGlyph,
+  resource: DocumentGlyph,
+  image: CameraGlyph,
+  time: TimeGlyph,
+};
+
 /** The row's kind glyph: decorative, except Station's mark, named "Station". */
 export function ToolCallGlyph({
   kind,
+  activity,
   className,
 }: {
   kind: ToolCallKind;
+  /** An engine built-in's activity, for `other` calls. */
+  activity?: EngineToolActivity;
   className?: string;
 }) {
-  const Glyph = KIND_GLYPH[kind];
+  const Glyph =
+    kind === 'other' && activity ? ACTIVITY_GLYPH[activity] : KIND_GLYPH[kind];
   return kind === 'station' ? (
     <span
       className={`${className} tool-call__glyph--station`}
@@ -188,10 +224,25 @@ export function ToolCallRow({
   // The flags beside the label (Failed, Cancelled, No result recorded, User
   // denied, Blocked by Station) come from `toolCallOutcomes`: one derivation.
   const outcomes = toolCallOutcomes({ ...toolCall, outputTruncated });
+  const toolTitle = toolCall.toolTitle;
   const label = useMemo(
-    () => callLabel(kind, toolName, args, phase, { server, sessionTitle }),
-    [kind, toolName, args, phase, server, sessionTitle],
+    () =>
+      callLabel(kind, toolName, args, phase, {
+        server,
+        sessionTitle,
+        title: toolTitle,
+      }),
+    [kind, toolName, args, phase, server, sessionTitle, toolTitle],
   );
+  const describedCommand = describedCommandParts(kind, args, label);
+  // The server tag needs a name that cannot be a path: Claude's `mcp__`
+  // form, an ACP `Tool:` title, a reported `server`, or a call no file,
+  // command or search verb describes. A bare `a/b` title on a read is a path.
+  const serverLabel =
+    kind === 'other' || server || /^(?:mcp__|Tool: )/u.test(toolName)
+      ? toolCallServerLabel(toolName, server, toolCall.toolServerTitle)
+      : undefined;
+  const activity = engineToolActivityOf(toolName, server, args);
 
   const hasArgs =
     typeof args === 'string'
@@ -215,7 +266,14 @@ export function ToolCallRow({
 
   const lineContent = (
     <>
-      <ToolCallGlyph kind={kind} className="tool-call__glyph" />
+      <ToolCallGlyph
+        kind={kind}
+        activity={activity}
+        className="tool-call__glyph"
+      />
+      {/* Another server's tool names its server first: "GitHub · Created
+          pull request". */}
+      {serverLabel && <Tag className="tool-call__server">{serverLabel}</Tag>}
       {/* Right-to-left words isolated, as in the details, so the label and
           the details show the same word order. */}
       <span
@@ -225,7 +283,17 @@ export function ToolCallRow({
             : 'tool-call__label'
         }
       >
-        {isolateRightToLeft(label, 0)}
+        {describedCommand ? (
+          <>
+            {isolateRightToLeft(describedCommand.description, 0)}
+            <span className="tool-call__command">
+              {' · '}
+              {isolateRightToLeft(describedCommand.command, 1)}
+            </span>
+          </>
+        ) : (
+          isolateRightToLeft(label, 0)
+        )}
       </span>
       {purpose && <span className="tool-call__purpose">Why: {purpose}</span>}
       {outcomes.map((outcome) => (

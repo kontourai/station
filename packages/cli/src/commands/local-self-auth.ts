@@ -1,13 +1,26 @@
-import { randomUUID } from 'node:crypto';
+import { createPrivateKey, randomUUID } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { hostname } from 'node:os';
 import { isAbsolute, join } from 'node:path';
 import type { StationProfile } from '@kontourai/station-contracts';
 import { PUBLIC_DEVICE_PAIRING_LOCAL_GRANT_PATH } from '@kontourai/station-contracts/environment-security';
 import {
+  enrollWithPinnedHost,
+  resolvePinnedHost,
+} from '@kontourai/station-shared/pinned-host-client';
+import {
+  describePinnedHostFailure,
+  homeHasHostIdentity,
+} from './pinned-local-host.js';
+import {
+  type CliHostCredential,
   getProfileCredentialStore,
+  isCliHostCredentialRef,
+  newCliHostCredentialRef,
   newLocalGrantCredentialRef,
   type ProfileCredentialStore,
+  readCliHostCredential,
+  writeCliHostCredential,
 } from './profile-credentials.js';
 import {
   findProfile,
@@ -48,6 +61,14 @@ import {
  * binds the profile's home to the answering server here is the server's own
  * timing-safe comparison of the presented secret — a different home's server
  * refuses the exchange outright.
+ *
+ * #6019: a home with a host identity key (its Station has had the
+ * `pinned-local-host` Feature Preview on) never takes the per-boot secret path.
+ * The CLI enrolls over the pinned TLS listener instead, with purpose `cli`,
+ * and keeps the credential with its identity pin under a
+ * `host-enrolled:cli:` reference; `pinned-local-host.ts` sends every later
+ * request there. A home with no key is exactly the case before: the preview
+ * was never on, or the Station predates it.
  */
 
 export type LocalSelfAuthOutcome =
@@ -55,6 +76,11 @@ export type LocalSelfAuthOutcome =
       status: 'authorized';
       profile: StationProfile;
       credential: string;
+      /**
+       * Present when the credential was issued by the pinned listener: it
+       * may be sent only through `cliHostTransport` with this binding.
+       */
+      pinned?: CliHostCredential;
       /** Disclosed, non-fatal aftermath (e.g. unconfirmed ref retirement). */
       warning?: string;
     }
@@ -153,6 +179,9 @@ export async function selfAuthorizeLocalProfile(
       reason: `this saved Station's local service names an invalid base directory (${JSON.stringify(baseDir)})`,
     };
   }
+  if (homeHasHostIdentity(baseDir)) {
+    return selfAuthorizePinnedLocalProfile(profile, baseDir, dependencies);
+  }
   const secretPath = localGrantSecretPath(baseDir);
   let secret: string;
   try {
@@ -237,6 +266,41 @@ export async function selfAuthorizeLocalProfile(
     };
   }
 
+  const credentialStore =
+    dependencies.credentialStore ?? getProfileCredentialStore();
+  const credentialRef = newLocalGrantCredentialRef();
+  const { credential } = exchange;
+  return commitSelfAuthorization(profile, {
+    environmentId: exchange.environmentId,
+    credential,
+    credentialRef,
+    clientInstanceId,
+    store: () => credentialStore.set(credentialRef, credential),
+    rollback: () => credentialStore.delete(credentialRef),
+    retire: (ref) => credentialStore.delete(ref),
+  });
+}
+
+/**
+ * Persists a self-authorization exactly the way pairing does: immutable
+ * keyring entry first, then one profile-metadata commit, with the keyring
+ * entry rolled back if the metadata write fails and the displaced ref
+ * retired only after the commit is durable.
+ */
+function commitSelfAuthorization(
+  profile: StationProfile,
+  issued: {
+    environmentId: string;
+    credential: string;
+    credentialRef: NonNullable<StationProfile['credentialRef']>;
+    clientInstanceId: string;
+    pinned?: CliHostCredential;
+    store: () => void;
+    rollback: () => void;
+    retire: (ref: NonNullable<StationProfile['credentialRef']>) => void;
+  },
+): LocalSelfAuthOutcome {
+  const { credentialRef, clientInstanceId } = issued;
   // Snapshot the exact named binding BEFORE the keyring write (which can
   // block on an OS keyring prompt for minutes). This is only the fast-path
   // check; the binding is enforced again AT COMMIT TIME below, the way
@@ -250,11 +314,8 @@ export async function selfAuthorizeLocalProfile(
     };
   }
 
-  const credentialStore =
-    dependencies.credentialStore ?? getProfileCredentialStore();
-  const credentialRef = newLocalGrantCredentialRef();
   try {
-    credentialStore.set(credentialRef, exchange.credential);
+    issued.store();
   } catch (error) {
     return {
       status: 'failed',
@@ -268,7 +329,7 @@ export async function selfAuthorizeLocalProfile(
     // stale-approval guard `pairSavedStation` relies on.
     registration = registerPairedProfile(current.endpoint, {
       name: current.name,
-      environmentId: exchange.environmentId,
+      environmentId: issued.environmentId,
       credentialRef,
       clientInstanceId,
       expectedProfile: current,
@@ -276,7 +337,7 @@ export async function selfAuthorizeLocalProfile(
     });
   } catch (error) {
     try {
-      credentialStore.delete(credentialRef);
+      issued.rollback();
     } catch (rollbackError) {
       return {
         status: 'failed',
@@ -296,7 +357,7 @@ export async function selfAuthorizeLocalProfile(
       previousRef.id !== credentialRef.id &&
       !isCredentialRefReferenced(previousRef)
     ) {
-      credentialStore.delete(previousRef);
+      issued.retire(previousRef);
     }
   } catch {
     // The metadata commit is durable and the new keyring ref is live; a
@@ -308,9 +369,109 @@ export async function selfAuthorizeLocalProfile(
   return {
     status: 'authorized',
     profile: registration.profile,
-    credential: exchange.credential,
+    credential: issued.credential,
+    ...(issued.pinned ? { pinned: issued.pinned } : {}),
     ...(warning ? { warning } : {}),
   };
+}
+
+/**
+ * #6019: self-authorization for a home whose Station has an identity key.
+ * Enrolls over the pinned listener with purpose `cli`, so the Station
+ * issues a `cli-host` credential that works only on that listener, and
+ * stores it with the identity pin and home beside it in the keychain. Any
+ * failure is reported; none falls back to the per-boot secret exchange.
+ *
+ * The device key of an earlier enrollment of this profile, under the same
+ * home and identity, is reused with the profile's `clientInstanceId`, so
+ * the Station replaces that device rather than adding another. Without it
+ * (a first enrollment, a lost keychain entry, or a home with a new
+ * identity) a new key needs a new client id: a client id belongs to the key
+ * it enrolled with, and the earlier device stays listed until revoked.
+ */
+async function selfAuthorizePinnedLocalProfile(
+  profile: StationProfile,
+  home: string,
+  dependencies: LocalSelfAuthDependencies,
+): Promise<LocalSelfAuthOutcome> {
+  const resolveHostname = dependencies.resolveHostname ?? hostname;
+  const rawStore = dependencies.credentialStore;
+  const previousRef = profile.credentialRef;
+  const previouslyPinned =
+    previousRef !== undefined && isCliHostCredentialRef(previousRef);
+  let enrolled: Awaited<ReturnType<typeof enrollWithPinnedHost>>;
+  let clientInstanceId: string;
+  try {
+    const { pin } = resolvePinnedHost(home);
+    let previous: CliHostCredential | undefined;
+    if (previouslyPinned && previousRef) {
+      try {
+        previous = readCliHostCredential(previousRef, rawStore);
+      } catch {
+        previous = undefined;
+      }
+    }
+    const reuse =
+      previous?.home === home &&
+      previous.pin === pin &&
+      profile.clientInstanceId !== undefined;
+    clientInstanceId =
+      reuse || !previouslyPinned
+        ? (profile.clientInstanceId ?? randomUUID())
+        : randomUUID();
+    enrolled = await enrollWithPinnedHost({
+      home,
+      purpose: 'cli',
+      clientId: clientInstanceId,
+      deviceName: defaultDeviceName(resolveHostname),
+      expectedPin: pin,
+      ...(reuse && previous
+        ? {
+            deviceKey: createPrivateKey({
+              key: Buffer.from(previous.deviceKey, 'base64url'),
+              format: 'der',
+              type: 'pkcs8',
+            }),
+          }
+        : {}),
+    });
+  } catch (error) {
+    return {
+      status: 'failed',
+      reason: `could not authorize this CLI over the Station's private connection: ${describePinnedHostFailure(error)}`,
+    };
+  }
+  if (
+    enrolled.environmentId.length === 0 ||
+    enrolled.environmentId.length > 512 ||
+    enrolled.credential.length > 16 * 1024
+  ) {
+    return {
+      status: 'failed',
+      reason:
+        'the Station answered the enrollment with an invalid credential payload',
+    };
+  }
+  const pinned: CliHostCredential = {
+    credential: enrolled.credential,
+    pin: enrolled.pin,
+    home,
+    deviceKey: enrolled.deviceKey
+      .export({ format: 'der', type: 'pkcs8' })
+      .toString('base64url'),
+  };
+  const credentialRef = newCliHostCredentialRef();
+  const store = rawStore ?? getProfileCredentialStore();
+  return commitSelfAuthorization(profile, {
+    environmentId: enrolled.environmentId,
+    credential: enrolled.credential,
+    credentialRef,
+    clientInstanceId,
+    pinned,
+    store: () => writeCliHostCredential(credentialRef, pinned, rawStore),
+    rollback: () => store.delete(credentialRef),
+    retire: (ref) => store.delete(ref),
+  });
 }
 
 /**
@@ -336,24 +497,41 @@ export function createLocalSelfHealCredentialResolver(
   origin: string,
   dependencies: LocalSelfAuthDependencies = {},
 ):
-  | (() => Promise<{ credential: string; origin: string } | undefined>)
+  | (() => Promise<
+      | { credential: string; origin: string; pinned?: CliHostCredential }
+      | undefined
+    >)
   | undefined {
   const profile = findProfile(stationName);
   if (!profile || new URL(profile.endpoint).origin !== origin) return undefined;
   if (profile.setupSource !== 'local') return undefined;
   if (!isLocalSelfAuthCandidate(profile)) return undefined;
-  if (!existsSync(localGrantSecretPath(profile.localService.baseDir))) {
+  const home = profile.localService.baseDir;
+  if (!homeHasHostIdentity(home) && !existsSync(localGrantSecretPath(home))) {
     return undefined;
   }
   let attempt:
-    | Promise<{ credential: string; origin: string } | undefined>
+    | Promise<
+        | { credential: string; origin: string; pinned?: CliHostCredential }
+        | undefined
+      >
     | undefined;
   return () => {
     attempt ??= selfAuthorizeLocalProfile(profile, dependencies).then(
       (outcome) => {
-        if (outcome.status !== 'authorized') return undefined;
+        if (outcome.status !== 'authorized') {
+          // A pinned refusal is the person's to act on: say why, since the
+          // request then goes unauthenticated and fails.
+          if (outcome.status === 'failed' && homeHasHostIdentity(home))
+            console.error(`Station CLI: ${outcome.reason}`);
+          return undefined;
+        }
         if (outcome.warning) console.error(outcome.warning);
-        return { credential: outcome.credential, origin };
+        return {
+          credential: outcome.credential,
+          origin,
+          ...(outcome.pinned ? { pinned: outcome.pinned } : {}),
+        };
       },
       () => undefined,
     );

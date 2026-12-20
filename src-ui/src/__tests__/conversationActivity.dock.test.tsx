@@ -176,7 +176,6 @@ function Thread({
         activeSession={buildTranscriptSession(CONVERSATION, 'dev-agent', chat)}
         fontSize={14}
         showReasoning
-        showToolDetails
         progressSilenceShownElsewhere={silenceShownElsewhere}
       />
       <ChatInputArea

@@ -123,7 +123,6 @@ function renderList(
         liveStatusUnavailable={liveStatusUnavailable}
         fontSize={14}
         showReasoning
-        showToolDetails
       />
     </QueryClientProvider>,
   );

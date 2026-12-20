@@ -90,7 +90,6 @@ function listFor(messages: typeof MESSAGES) {
       }
       fontSize={14}
       showReasoning={false}
-      showToolDetails={false}
     />
   );
 }

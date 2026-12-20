@@ -1,0 +1,7 @@
+{
+  "revision": "881e054ab060d28a4e158087c3f6e712dd2f44f6",
+
+  "notes": [
+    {"path":"docs/design/harness-conduit-alignment.md","note":"Re-checked Claude adapter mapping claims: tool.started gains optional engine display names from tool_use_meta; no harness or conduit contract changes.","inputs":["docs/design/harness-conduit-alignment.md","src-server/providers/adapters/claude-adapter-events.ts"]}
+  ]
+}

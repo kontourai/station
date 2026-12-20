@@ -159,8 +159,6 @@ function DerivedDock() {
       activeOrchestrationSession={summary as never}
       chatFontSize={14}
       dockHeight={400}
-      showReasoning={false}
-      showToolDetails={false}
       modelSupportsAttachments={false}
       fileAttachmentsSupported={false}
       availableModels={[]}

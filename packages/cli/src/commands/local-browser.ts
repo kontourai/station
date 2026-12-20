@@ -10,19 +10,62 @@ import {
   entryOwnedByLiveProcess,
   readInstanceRegistry,
 } from '@kontourai/station-shared/instance-registry';
+import { requestPinnedBrowserSignIn } from '@kontourai/station-shared/pinned-host-client';
 import { admitStationRuntimeHome } from '@kontourai/station-shared/runtime-path-resolver';
 import { parseCoreArgs } from './core-api.js';
 import { PROJECT_HOME } from './helpers.js';
 import { openBrowser } from './open-browser.js';
+import {
+  describePinnedHostFailure,
+  homeHasHostIdentity,
+} from './pinned-local-host.js';
 
-/** Shared by the launcher and explicit packaged-client browser open. */
+/** A device name the host accepts: printable, trimmed, at most 64. */
+function browserDeviceName(deviceName: string): string {
+  const printable = Array.from(deviceName.replace(/\p{Cc}/gu, ' ').trim())
+    .slice(0, 64)
+    .join('')
+    .trim();
+  return printable || 'Station CLI';
+}
+
+/**
+ * Shared by the launcher and explicit packaged-client browser open. Any
+ * failure is `null`: the launcher then opens the browser without a link.
+ */
 export async function mintLocalBrowserToken(
   serverPort: number,
   home: string | undefined,
   deviceName: string,
 ): Promise<string | null> {
   try {
-    const root = admitStationRuntimeHome(home ?? PROJECT_HOME);
+    return await mintBrowserToken(serverPort, home, deviceName);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * #6019: a home with a host identity gets its link only from the pinned
+ * listener, through host enrollment's `browser` purpose, never from the
+ * per-boot secret over plain HTTP. A refusal there throws with its
+ * reason and is not retried another way.
+ */
+async function mintBrowserToken(
+  serverPort: number,
+  home: string | undefined,
+  deviceName: string,
+): Promise<string | null> {
+  const root = admitStationRuntimeHome(home ?? PROJECT_HOME);
+  if (homeHasHostIdentity(root)) {
+    return (
+      await requestPinnedBrowserSignIn({
+        home: root,
+        deviceName: browserDeviceName(deviceName),
+      })
+    ).token;
+  }
+  try {
     const secret = readFileSync(
       join(root, 'runtime', 'local-grant.secret'),
       'utf8',
@@ -182,11 +225,19 @@ export async function runOpenCommand(
     visibleUrl = `${origin}/`;
   }
   if (manage) visibleUrl += 'station?stationTarget=local';
-  const token = await (dependencies.mintToken ?? mintLocalBrowserToken)(
-    target.port,
-    home,
-    `Station CLI (${hostname()})`,
-  );
+  let token: string | null;
+  try {
+    token = await (dependencies.mintToken ?? mintBrowserToken)(
+      target.port,
+      home,
+      `Station CLI (${hostname()})`,
+    );
+  } catch (error) {
+    throw new Error(
+      `This Station could not authorize the browser over its private connection: ${describePinnedHostFailure(error)}`,
+      { cause: error },
+    );
+  }
   if (!token)
     throw new Error(
       'This Station could not authorize the browser. Verify that the selected home belongs to the running instance.',

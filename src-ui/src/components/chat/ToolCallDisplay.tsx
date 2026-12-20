@@ -56,6 +56,9 @@ export interface ToolCallData {
   toolName?: string;
   /** The engine's own category (ACP `ToolKind`), when it reported one. */
   toolKind?: string;
+  /** The engine's own display names for the tool and its server. */
+  toolTitle?: string;
+  toolServerTitle?: string;
   server?: string;
   originalName?: string;
   purpose?: string;

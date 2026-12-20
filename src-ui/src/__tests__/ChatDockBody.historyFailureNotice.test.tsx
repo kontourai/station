@@ -234,8 +234,6 @@ function renderDock(
         onRetryOrchestrationSessions={recordRead.retry}
         chatFontSize={14}
         dockHeight={400}
-        showReasoning={false}
-        showToolDetails={false}
         modelSupportsAttachments={false}
         fileAttachmentsSupported={false}
         availableModels={[]}

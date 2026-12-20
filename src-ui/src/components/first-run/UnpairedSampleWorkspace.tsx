@@ -137,7 +137,6 @@ export function UnpairedSampleWorkspace({
                 textContent=""
                 chatFontSize={15}
                 showReasoning={false}
-                showToolDetails={true}
                 isStreamingMessage={false}
                 contentParts={reply.parts.flatMap(
                   conversationPartToContentParts,

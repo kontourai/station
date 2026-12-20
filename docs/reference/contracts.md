@@ -1287,6 +1287,28 @@ from the call's arguments. Transcript rows, the live progress line and the
 Session digest's `label` all read it. A server test fails when a registered
 tool has no phrase.
 
+`@kontourai/station-contracts/engine-tool-phrases` words every other tool call
+the same way on every engine. `engineToolPhrase` covers engine built-ins that
+name no file, command or query (Claude's `TodoWrite`, Codex's `update_plan` and
+OpenCode's `todowrite` all read "Updated the plan · 3 of 6 done"; also web
+fetch and search, skills, tool loading, questions, subagents and background
+commands). It claims only a bare name with no `server`. `externalToolOf` reads
+another MCP server's tool from any engine's spelling (`mcp__server__tool`,
+`server/tool`, or a bare name plus `server`), never a Station tool;
+`externalServerLabel` names the server ("GitHub", "Linear") and
+`externalToolPhrase` turns the tool's leading verb into the phase's form
+("Created pull request · Fix labels"). `toolNamePhrase` serves status lines
+that carry only a name. Phrases read only the call's own arguments, in their
+`displayText` form, and show a URL's host, never its path or query. Transcript
+rows, batch summaries (`ENGINE_ACTIVITY_SUMMARY`), the live progress line,
+the chat status pill and the Session digest's `label` read it. Claude Code's own
+display names for a claude.ai connector's call (`tool_use_meta`) ride
+`ToolStartedEvent` as optional `toolTitle` and `toolServerTitle`: bounded,
+display-only engine text. The row's server tag prefers `toolServerTitle`, and a
+tool whose name has no known verb reads "Used <toolTitle>". Claude Code's
+ToolSearch calls take no transcript row or summary place unless they failed or
+wait on a person.
+
 `@kontourai/station-contracts/claude-artifact` owns `ClaudeArtifactLink`
 (the claude.ai page a Claude Code `Artifact` publish produced, and its
 title), `parseClaudeArtifactPublish`, which reads it only from a publish's
