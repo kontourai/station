@@ -39,13 +39,14 @@ function task(id: string, title: string): HomeWorkItem {
   return {
     id,
     kind: 'task',
-    kindLabel: 'Task',
+    kindLabel: 'Durable Task',
     title,
     projectSlug: 'billing',
     projectLabel: 'Billing platform',
     agentLabel: 'Claude Code',
+    modelLabel: 'Sonnet',
     updatedAt: NOW - 60_000,
-    lifecycleLabel: 'Waiting on you',
+    lifecycleLabel: 'Needs attention',
     taskSessionId: `${id}-session`,
   };
 }
@@ -73,13 +74,20 @@ test('an Inbox Task row is named by its visible words after Open task, pinned or
         <InboxTaskRow
           item={task('task:plain', 'Choose the invoice numbering scheme')}
           now={NOW}
+          isSnoozed={false}
           onActivate={vi.fn()}
         />
-        <InboxTaskRow item={pinned} now={NOW} onActivate={vi.fn()} />
+        <InboxTaskRow
+          item={pinned}
+          now={NOW}
+          isSnoozed={false}
+          onActivate={vi.fn()}
+        />
         <InboxTaskRow
           preview
           item={task('task:preview', 'Ship the release notes')}
           now={NOW}
+          isSnoozed={false}
           onActivate={vi.fn()}
         />
       </div>
