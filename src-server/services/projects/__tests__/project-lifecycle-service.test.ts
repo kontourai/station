@@ -138,9 +138,12 @@ describe('Pause', () => {
   });
 
   test('a pending interrupt cannot delay the deadline or the next sweep', async () => {
-    const pending = Promise.withResolvers<void>();
+    let finishInterrupt!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      finishInterrupt = resolve;
+    });
     const { service, interrupted } = harness({
-      pending: pending.promise,
+      pending,
       lateTurn: 'a4',
     });
     try {
@@ -157,7 +160,7 @@ describe('Pause', () => {
       expect(interrupted).toEqual(['a1', 'a2', 'a3', 'a4']);
       expect(service.runningThreadIds('atlas')).toEqual(['a2']);
     } finally {
-      pending.resolve();
+      finishInterrupt();
     }
   });
 

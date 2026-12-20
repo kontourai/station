@@ -63,7 +63,7 @@ const PROJECT = 'id-atlas';
 
 function harness(
   root = makeTempDir('station-project-schedules-'),
-  projectExists = (id: string) => id === PROJECT,
+  projectExists: (id: string) => boolean = (id) => id === PROJECT,
 ) {
   const held = new Set<string>();
   const preview = { on: true };
