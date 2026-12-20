@@ -1387,6 +1387,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
           </label>
           <Select
             id="settings-project-scope"
+            disabled={isSplitSaving}
             className="editor-select"
             value={selectedProjectSlug ?? ''}
             onChange={(event) => selectProject(event.target.value || null)}
@@ -2136,6 +2137,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
           <button
             type="button"
             className="settings__save-pill-discard"
+            disabled={isSplitSaving}
             onClick={() => {
               setConfig(savedConfig);
               setTelemetryFeedback({});

@@ -5087,13 +5087,19 @@ describe('settings catalog completeness', () => {
       fireEvent.change(workspace, { target: { value: 'worktree' } });
       fireEvent.click(screen.getByRole('button', { name: 'Save' }));
       await waitFor(() => expect(updateProjectAsync).toHaveBeenCalledTimes(1));
+      const scope = screen.getByLabelText('Defaults for');
+      const discard = () => screen.getByRole('button', { name: 'Discard' });
+      expect(scope.matches(':disabled')).toBe(true);
+      expect(discard().matches(':disabled')).toBe(true);
       fireEvent.change(workspace, { target: { value: 'shared' } });
       await act(async () => {
         finishSave();
         await save;
       });
       expect(workspace.value).toBe('shared');
-      fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+      expect(scope.matches(':disabled')).toBe(false);
+      expect(discard().matches(':disabled')).toBe(false);
+      fireEvent.click(discard());
       expect(workspace.value).toBe('worktree');
     });
 

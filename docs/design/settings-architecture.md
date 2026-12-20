@@ -700,8 +700,8 @@ across Station and Project documents.
 The Project update returns the saved record. Settings uses its overrides while
 the Project read still holds the snapshot that was edited. If the refresh fails
 or stalls, the saved value stays visible. The next successful read takes over.
-An edit made during Save stays in the draft. Discard returns to the confirmed
-value.
+An edit made during Save stays in the draft. The Project selector and Discard
+are disabled until Save settles. Discard then returns to the confirmed value.
 
 Registry URL, default skill registries, the device helper address, layout sources,
 and workspace checkpoints are read when their runtime owners are constructed.
