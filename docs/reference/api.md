@@ -8378,8 +8378,9 @@ POST /api/runs/output
 Send the **RunOutputRef returned by the run**, with `source`, `providerId`,
 `runId`, `artifactId`, and `kind`; do not send a filesystem path.
 [RunService](../../src-server/services/orchestration/run-service.ts) currently
-reads scheduled output on this path. SchedulerService resolves the reference
-back to the recorded run/artifact and asks that provider to read it. Hosted
+reads scheduled output on this path. The provider, job name and log ID in a
+scheduled run ID must identify the same attempt. A mismatched output reference
+returns 404, even if the log ID exists. Hosted
 scheduled output is unavailable. A readable result is
 `{success: true, data: {content}}`; a missing supported result returns 404,
 while typed storage failure returns 503. Other malformed/unresolvable references

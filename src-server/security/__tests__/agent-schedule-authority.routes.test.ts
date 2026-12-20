@@ -2936,6 +2936,34 @@ describe('acting on an automation is admitted against its stored target', () => 
         world.at.baseUrl,
       );
       expect(personAllowed.status).toBe(200);
+      const otherJob = run.runId.replace(':victim-job:', ':other-job:');
+      for (const runId of [
+        otherJob,
+        run.runId.replace(':built-in:', ':unknown:'),
+        run.runId.replace(':victim-job:', ':%:'),
+      ]) {
+        const detail = await personRequest(
+          'GET',
+          `/api/runs/${encodeURIComponent(runId)}`,
+          undefined,
+          world.at.baseUrl,
+        );
+        expect.soft(detail.status, runId).toBe(404);
+      }
+      for (const change of [
+        { runId: otherJob },
+        { artifactId: 'another-output' },
+        { providerId: 'unknown' },
+        { kind: 'log' },
+      ]) {
+        const mismatch = await personRequest(
+          'POST',
+          '/api/runs/output',
+          { ...run.outputRef, ...change },
+          world.at.baseUrl,
+        );
+        expect.soft(mismatch.status, JSON.stringify(change)).toBe(404);
+      }
       facts.mayNotRead.add('conv-victim');
       expect(
         (
