@@ -1,9 +1,6 @@
 import { PAIRING_SCOPE_ORCHESTRATION_OPERATE } from '@kontourai/station-contracts/environment-security';
 import type { PeerCredentialSummary } from '@kontourai/station-sdk';
 
-export const AMBIGUOUS_SSH_NOTICE =
-  'Multiple SSH folders for this Station. Keep one in Computers to run Tasks.';
-
 /**
  * A dispatch names a Station, not a folder. SSH takes precedence over a
  * direct peer, even when several saved folders make the SSH route unusable.

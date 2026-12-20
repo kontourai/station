@@ -20,10 +20,8 @@ import type {
   SshEnvironmentState,
   SshEnvironmentView,
 } from '@kontourai/station-sdk';
-import {
-  AMBIGUOUS_SSH_NOTICE,
-  executionRoutes,
-} from '../../utils/executionPlacement';
+import { executionRoutes } from '../../utils/executionPlacement';
+import { AMBIGUOUS_SSH_NOTICE } from '../../utils/executionPlacementNotices';
 
 /** What kind of relationship this Station has with the computer in the row. */
 type ComputerKind = 'Paired device' | 'Station' | 'SSH';

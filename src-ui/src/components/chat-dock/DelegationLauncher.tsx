@@ -24,20 +24,20 @@ import {
   openConnectionsModal,
 } from '../../lib/connectionModalEvents';
 import {
-  AMBIGUOUS_SSH_NOTICE,
   executionRoutes,
   peerPlacementRefusals,
   peerStationLabel,
   sshPlacementRefusals,
 } from '../../utils/executionPlacement';
+import {
+  AMBIGUOUS_SSH_NOTICE,
+  ENVIRONMENTS_UNAVAILABLE_NOTICE,
+  MISSING_ENVIRONMENT_NOTICE,
+} from '../../utils/executionPlacementNotices';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { STATION_FLEET_PREVIEW } from '../../views/station/station-sections';
 import { Button } from '../Button';
 import { Dialog } from '../Dialog';
-import {
-  ENVIRONMENTS_UNAVAILABLE_NOTICE,
-  MISSING_ENVIRONMENT_NOTICE,
-} from '../EnvironmentPicker';
 import { ErrorState } from '../state';
 import { FleetPlacement } from './FleetPlacement';
 import { PortableProjectNotices } from './PortableProjectNotices';

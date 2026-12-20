@@ -7,15 +7,13 @@ import {
   useSshEnvironmentsQuery,
 } from '@kontourai/station-sdk';
 import { useMemo } from 'react';
+import { executionRoutes } from '../utils/executionPlacement';
 import {
   AMBIGUOUS_SSH_NOTICE,
-  executionRoutes,
-} from '../utils/executionPlacement';
+  ENVIRONMENTS_UNAVAILABLE_NOTICE,
+  MISSING_ENVIRONMENT_NOTICE,
+} from '../utils/executionPlacementNotices';
 
-export const MISSING_ENVIRONMENT_NOTICE =
-  "This project's saved environment is not available in the current list. Its selection is preserved; choose another environment or repair the connection.";
-export const ENVIRONMENTS_UNAVAILABLE_NOTICE =
-  'Saved environments are unavailable right now. The configured environment is preserved until the inventory can be loaded.';
 const PEER_ENVIRONMENTS_UNAVAILABLE_NOTICE =
   'Paired Stations are unavailable right now. A saved paired default is preserved until the inventory can be loaded.';
 /**
