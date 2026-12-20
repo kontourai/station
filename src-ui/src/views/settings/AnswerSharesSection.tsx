@@ -6,7 +6,7 @@ import {
   useAnswerSharesQuery,
   useRevokeAnswerShareMutation,
 } from '@kontourai/station-sdk';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
 import { StatusChip } from '../../components/StatusChip';
@@ -45,6 +45,7 @@ function formatDate(value: string): string {
 }
 
 function ShareRow({ share }: { share: AnswerShareSummary }) {
+  const consequenceId = useId();
   const [confirming, setConfirming] = useState(false);
   const revokeControl = useRef<HTMLButtonElement>(null);
   const cancelControl = useRef<HTMLButtonElement>(null);
@@ -86,6 +87,11 @@ function ShareRow({ share }: { share: AnswerShareSummary }) {
             <div>Original expiry {formatDate(share.expiresAt)}</div>
           )}
         </details>
+        {live && confirming && (
+          <div id={consequenceId} className="answer-shares__meta">
+            Revoking this link won’t erase existing copies.
+          </div>
+        )}
         {revoke.isError && (
           <ErrorState
             variant="compact"
@@ -104,6 +110,7 @@ function ShareRow({ share }: { share: AnswerShareSummary }) {
               <Button
                 ref={cancelControl}
                 aria-label={`Cancel revoking ${link}`}
+                aria-describedby={consequenceId}
                 variant="ghost"
                 onClick={() => {
                   restoreRevokeFocus.current = true;
@@ -117,6 +124,7 @@ function ShareRow({ share }: { share: AnswerShareSummary }) {
           primary={
             confirming ? (
               <Button
+                aria-describedby={consequenceId}
                 variant="danger"
                 aria-label={`Revoke ${link} now`}
                 onClick={() => {
@@ -172,8 +180,7 @@ export function AnswerSharesSection() {
     <SettingsSection icon="⚯" title="Shared answers" id="section-answer-shares">
       <div {...settingsRow('shared-answers')} tabIndex={-1}>
         <p className="answer-shares__intro">
-          Anyone with a live link can read the answer. Revoking the link won’t
-          erase existing copies.
+          Anyone with a live link can read the answer.
         </p>
 
         {shares.isLoading && <Skeleton variant="line" />}

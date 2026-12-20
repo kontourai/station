@@ -245,7 +245,7 @@ describe('AnswerSharesSection', () => {
     const { container } = render(<AnswerSharesSection />);
     expect(screen.getByRole('status').textContent).toBe('Live');
     expect(container.textContent).toContain(
-      'Anyone with a live link can read the answer. Revoking the link won’t erase existing copies.',
+      'Anyone with a live link can read the answer.',
     );
   });
 
@@ -281,7 +281,10 @@ describe('AnswerSharesSection', () => {
       screen.getByRole('button', { name: 'Revoke Link 9876abcd' }),
     );
     fireEvent.click(
-      screen.getByRole('button', { name: 'Revoke Link 9876abcd now' }),
+      screen.getByRole('button', {
+        name: 'Revoke Link 9876abcd now',
+        description: 'Revoking this link won’t erase existing copies.',
+      }),
     );
     expect(revokeMutate.mock.calls).toEqual([['two-9876abcd']]);
     expect(
@@ -312,7 +315,10 @@ describe('AnswerSharesSection', () => {
       screen.getByRole('button', { name: 'Revoke Link share-1' }),
     );
     expect(document.activeElement).toBe(
-      screen.getByRole('button', { name: 'Cancel revoking Link share-1' }),
+      screen.getByRole('button', {
+        name: 'Cancel revoking Link share-1',
+        description: 'Revoking this link won’t erase existing copies.',
+      }),
     );
     fireEvent.click(
       screen.getByRole('button', { name: 'Cancel revoking Link share-1' }),
@@ -321,6 +327,7 @@ describe('AnswerSharesSection', () => {
       screen.getByRole('button', { name: /Revoke Link/ }),
     );
     expect(revokeMutate).not.toHaveBeenCalled();
+    expect(screen.queryByText(/erase existing copies/)).toBeNull();
     expect(
       screen.getByRole('button', { name: 'Revoke Link share-1' }),
     ).toBeTruthy();
