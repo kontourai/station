@@ -1298,9 +1298,11 @@ three tabs: **Capture**, **Library**, and **Ask**.
 
 ### Capture: transcript → raw record → compiled note
 
-The **Capture** tab has a root picker (your personal knowledge store, plus the active project's, if
-any — manual choice only, nothing is auto-selected), a transcript textarea
-for pasted text or an uploaded `.txt` file, and two actions. Live recording is
+In **Capture**, choose a registered personal or active Project Kit store and
+paste a transcript or upload a `.txt` file. Read-only folders and stores
+without a registration ID are excluded. Both writes check the selected
+registration. If a store is removed or replaced, your draft stays in the
+open tab. Choose the destination again and save before compiling. Live recording is
 currently unavailable through the public SDK: the optional recording component
 requires `useSTT`, which this checkout does not export. Browser speech support
 alone cannot enable it.
@@ -1335,7 +1337,9 @@ The **Library** tab renders the selected knowledge store's records as a wikilink
 per Kit record (grouped in rings by type: raw, compiled, concept, snapshot, person), one edge per
 forward link. Click a node to see its title, type, category, a body excerpt, and its own outgoing
 links; clicking a linked node re-selects it, so you can walk a provenance chain (compiled note →
-its raw transcript, and onward) without leaving the pane.
+its raw transcript, and onward) without leaving the pane. Narrow panes show
+the records as a list with connection counts. Select a record to follow the
+same links. When the store registration changes, select a store again.
 
 **Files vs. Neo4j: which graph you're looking at.** Every knowledge store root has a file-based
 graph view for free — `GET /api/knowledge/roots/:rootId/graph` derives it directly from the store's

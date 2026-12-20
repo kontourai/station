@@ -19,10 +19,9 @@ Use a separate development Station. This example and the
 share a plugin ID. The example uses text capture and has different graph controls.
 
 Use a configured Station and explicitly select a writable personal or active-
-Project root backed by `kit-default-store` or `kit-obsidian-store`. The picker
-filters roots by relevance, not write capability: the read-only
-`root:conversations` can be listed but refuses record creation. Root selection
-is a UI filter, not an authorization boundary.
+Project root backed by `kit-default-store` or `kit-obsidian-store`. Capture offers these
+two adapters only when Station supplies a registration ID. Library and Ask
+also show relevant read-only sources. Station checks access on each request.
 
 Compiling requires the installed `compile` Agent and a usable model connection.
 Semantic search separately needs an embedding-capable connection and an index
@@ -61,7 +60,8 @@ Agent/model. See the [plugin guide](../../docs/guides/plugins.md).
    Review the generated text; schema-shaped output is not proof of accuracy.
 3. **Library:** select the root again. The
    [graph pane](src/GraphPane.tsx) reads its file-based record graph and opens
-   canonical record details and source links through the public SDK. It does
+   canonical record details and source links through the public SDK. Narrow
+   panes list the same records with their connection counts. It does
    not require the semantic index. Capture calls the plain record client, so
    it does not perform the graph-query invalidation offered by the SDK's
    `useCreateKnowledgeRecordMutation`; reload/refetch before concluding that
@@ -97,7 +97,10 @@ Agent/model. See the [plugin guide](../../docs/guides/plugins.md).
 The transcript is text input, not an authenticated meeting recording. The
 record route accepts the submitted provenance label; that label does not prove
 who spoke or captured the material. Save and Compile retain the submitted
-root and text; Compile also retains its source ID. Editing or switching roots
+text and store registration. Compile also retains its source ID. A replacement
+store cannot receive either write under the old selection, even if it reuses
+the same root ID. After a change, review the draft, choose a store and save
+again before compiling. Editing or switching roots
 clears the saved IDs, and late results cannot label the changed draft or enable
 Compile for it. A pending compile can still write its originally submitted
 note. Upload read failures preserve the typed draft and show an error; a late

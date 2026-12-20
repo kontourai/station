@@ -8,7 +8,10 @@
 import type { LayoutComponentProps } from '@kontourai/station-sdk';
 import * as StationSDK from '@kontourai/station-sdk';
 import { useApiBase } from '@kontourai/station-sdk';
-import { createKnowledgeRecord } from '@kontourai/station-sdk/client';
+import {
+  createKnowledgeRecord,
+  StationHttpError,
+} from '@kontourai/station-sdk/client';
 import { useMutation } from '@tanstack/react-query';
 import { type ChangeEvent, useCallback, useRef, useState } from 'react';
 import {
@@ -16,7 +19,7 @@ import {
   buildRawRecordInput,
   invokeCompileAgent,
 } from './compile';
-import { RootPicker } from './RootPicker';
+import { useRootPicker } from './RootPicker';
 import { ErrorState } from './state';
 
 interface UseSTTResult {
@@ -46,6 +49,7 @@ interface Notice {
 
 interface CaptureRequest {
   rootId: string;
+  expectedRegistrationId: string;
   transcript: string;
   revision: number;
 }
@@ -123,7 +127,6 @@ function LiveCaptureSection({
 
 export function CaptureModal(_props: LayoutComponentProps) {
   const { apiBase } = useApiBase();
-  const [rootId, setRootId] = useState<string | null>(null);
   const [transcript, setTranscript] = useState('');
   const [rawRecordId, setRawRecordId] = useState<string | null>(null);
   const [compiledRecord, setCompiledRecord] = useState<{
@@ -133,13 +136,36 @@ export function CaptureModal(_props: LayoutComponentProps) {
   const [notice, setNotice] = useState<Notice | null>(null);
   const draftRevision = useRef(0);
 
+  const { root, picker, refresh } = useRootPicker(() => {
+    draftRevision.current += 1;
+    setRawRecordId(null);
+    setCompiledRecord(null);
+    setNotice(null);
+  }, true);
+  const destination = root?.registrationId
+    ? { rootId: root.id, expectedRegistrationId: root.registrationId }
+    : null;
+
+  function reportFailure(
+    action: 'save' | 'compile',
+    error: unknown,
+    request: CaptureRequest,
+  ) {
+    if (request.revision !== draftRevision.current) return;
+    if (error instanceof StationHttpError && [404, 409].includes(error.status))
+      refresh();
+    setNotice({
+      kind: 'error',
+      text: `Could not ${action} transcript: ${error instanceof Error ? error.message : String(error)}`,
+    });
+  }
+
   const saveMutation = useMutation({
     mutationFn: async (request: CaptureRequest) => {
-      const record = await createKnowledgeRecord(
-        apiBase,
-        request.rootId,
-        buildRawRecordInput(request.transcript),
-      );
+      const record = await createKnowledgeRecord(apiBase, request.rootId, {
+        ...buildRawRecordInput(request.transcript),
+        expectedRegistrationId: request.expectedRegistrationId,
+      });
       return record.id;
     },
     onSuccess: (id, request) => {
@@ -151,23 +177,16 @@ export function CaptureModal(_props: LayoutComponentProps) {
         text: `Saved raw transcript record ${id}.`,
       });
     },
-    onError: (error: unknown, request) => {
-      if (request.revision !== draftRevision.current) return;
-      setNotice({
-        kind: 'error',
-        text: `Could not save transcript: ${error instanceof Error ? error.message : String(error)}`,
-      });
-    },
+    onError: (error, request) => reportFailure('save', error, request),
   });
 
   const compileMutation = useMutation({
     mutationFn: async (request: CompileRequest) => {
       const result = await invokeCompileAgent(request.transcript);
-      const record = await createKnowledgeRecord(
-        apiBase,
-        request.rootId,
-        buildCompiledRecordInput(request.rawRecordId, result),
-      );
+      const record = await createKnowledgeRecord(apiBase, request.rootId, {
+        ...buildCompiledRecordInput(request.rawRecordId, result),
+        expectedRegistrationId: request.expectedRegistrationId,
+      });
       return record.id;
     },
     onSuccess: (id, request) => {
@@ -178,22 +197,8 @@ export function CaptureModal(_props: LayoutComponentProps) {
         text: `Compiled note ${id}, linked to raw transcript ${request.rawRecordId}.`,
       });
     },
-    onError: (error: unknown, request) => {
-      if (request.revision !== draftRevision.current) return;
-      setNotice({
-        kind: 'error',
-        text: `Could not compile transcript: ${error instanceof Error ? error.message : String(error)}`,
-      });
-    },
+    onError: (error, request) => reportFailure('compile', error, request),
   });
-
-  const handleRootChange = useCallback((newRootId: string) => {
-    draftRevision.current += 1;
-    setRootId(newRootId);
-    setRawRecordId(null);
-    setCompiledRecord(null);
-    setNotice(null);
-  }, []);
 
   const replaceTranscript = useCallback((text: string) => {
     draftRevision.current += 1;
@@ -238,9 +243,7 @@ export function CaptureModal(_props: LayoutComponentProps) {
 
   return (
     <div className="mn-shell" data-testid="mn-capture-pane">
-      <div className="mn-toolbar">
-        <RootPicker value={rootId} onChange={handleRootChange} />
-      </div>
+      <div className="mn-toolbar">{picker}</div>
 
       {LIVE_CAPTURE_SUPPORTED && (
         <LiveCaptureSection
@@ -276,11 +279,13 @@ export function CaptureModal(_props: LayoutComponentProps) {
           type="button"
           className="button button--secondary"
           data-testid="mn-save-transcript"
-          disabled={!rootId || !transcript.trim() || saveMutation.isPending}
+          disabled={
+            !destination || !transcript.trim() || saveMutation.isPending
+          }
           onClick={() => {
-            if (rootId)
+            if (destination)
               saveMutation.mutate({
-                rootId,
+                ...destination,
                 transcript: transcript.trim(),
                 revision: draftRevision.current,
               });
@@ -292,11 +297,11 @@ export function CaptureModal(_props: LayoutComponentProps) {
           type="button"
           className="button button--primary"
           data-testid="mn-compile"
-          disabled={!rawRecordId || compileMutation.isPending}
+          disabled={!destination || !rawRecordId || compileMutation.isPending}
           onClick={() => {
-            if (rootId && rawRecordId)
+            if (destination && rawRecordId)
               compileMutation.mutate({
-                rootId,
+                ...destination,
                 rawRecordId,
                 transcript: transcript.trim(),
                 revision: draftRevision.current,
@@ -307,7 +312,7 @@ export function CaptureModal(_props: LayoutComponentProps) {
         </button>
       </div>
 
-      {notice && (
+      {notice && (destination || notice.kind !== 'success') && (
         <div
           className={`mn-notice mn-notice-${notice.kind}`}
           data-testid="mn-notice"
@@ -317,12 +322,12 @@ export function CaptureModal(_props: LayoutComponentProps) {
         </div>
       )}
 
-      {rawRecordId && (
+      {destination && rawRecordId && (
         <p className="mn-record-link" data-testid="mn-raw-record">
           Raw transcript record: <code>{rawRecordId}</code>
         </p>
       )}
-      {compiledRecord && (
+      {destination && compiledRecord && (
         <p className="mn-record-link" data-testid="mn-compiled-record">
           Compiled note record: <code>{compiledRecord.id}</code> — links to{' '}
           <code>{compiledRecord.rawRecordId}</code> (<code>kind: "source"</code>

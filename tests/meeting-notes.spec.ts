@@ -61,6 +61,7 @@ async function deletePlugin(): Promise<void> {
 
 const PERSONAL_ROOT = {
   id: 'root:personal',
+  registrationId: '89d1fd43-d28c-4a46-bb7a-39232210b91e',
   scope: { kind: 'personal' },
   adapterId: 'kit-default-store',
   storeRoot: '/mock/knowledge/personal',
@@ -342,11 +343,13 @@ test.describe('Meeting Notes plugin', () => {
     // ...and in the actual request bodies sent to the record-CRUD route.
     expect(recordPosts).toHaveLength(2);
     expect(recordPosts[0]).toMatchObject({
+      expectedRegistrationId: PERSONAL_ROOT.registrationId,
       type: 'raw',
       body: 'Alice: we should ship K5 this week.\nBob: agreed, roadmap first.',
       provenance: { agent: 'station.meeting-notes.capture' },
     });
     expect(recordPosts[1]).toMatchObject({
+      expectedRegistrationId: PERSONAL_ROOT.registrationId,
       type: 'compiled',
       title: 'Weekly sync',
       links: [{ target_id: 'rec_raw_1', kind: 'source' }],
@@ -387,6 +390,19 @@ test.describe('Meeting Notes plugin', () => {
     await expect(
       page.getByTestId('mn-graph-detail-link-rec_raw_1'),
     ).toBeVisible();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(page.getByTestId('mn-graph-svg')).toBeHidden();
+    const raw = page.getByTestId('knowledge-recall-node-rec_raw_1');
+    await expect(raw).toBeVisible();
+    expect((await raw.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    await raw.focus();
+    await raw.press('Enter');
+    await expect(page.getByTestId('mn-graph-detail-title')).toHaveText(
+      RAW_RECORD.title,
+    );
+    await expect(page.getByTestId('mn-graph-detail-body')).toContainText(
+      RAW_RECORD.body,
+    );
   });
 
   test('ask: a query returns provenance-linked answer cards, and a second query shows the honest NO_EMBEDDER state', async ({

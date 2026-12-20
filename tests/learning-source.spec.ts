@@ -19,6 +19,7 @@ import {
   expect,
   test,
 } from './helpers/authenticated-request';
+import { contrastRatio } from './helpers/color-contrast';
 import {
   type DeviceClassContext,
   openDeviceClassContext,
@@ -137,8 +138,24 @@ for (const viewport of [
         height: viewport.height,
       });
       const page = local.page;
+      const colorScheme = viewport.label === 'desktop' ? 'light' : 'dark';
+      await page.emulateMedia({ colorScheme });
       await page.goto(`${baseURL}/developer/memory`);
       await selectSourceRecord(page);
+      await expect(page.locator('html')).toHaveAttribute(
+        'data-theme',
+        colorScheme,
+      );
+      await page.mouse.move(0, 0);
+      const node = page.getByTestId(`knowledge-recall-node-${RECORD_ID}`);
+      for (const text of [
+        node.getByText(TITLE, { exact: true }),
+        node.getByText(/feedback/),
+      ]) {
+        await expect
+          .poll(() => contrastRatio(text))
+          .toBeGreaterThanOrEqual(4.5);
+      }
       const action = page.getByRole('button', {
         name: 'Inspect learning source',
         exact: true,

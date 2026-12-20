@@ -9,24 +9,35 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react';
-import { afterEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { CaptureModal } from '../CaptureModal';
 
 const invokeAgentMock = vi.fn();
 
-vi.mock('@kontourai/station-sdk', () => ({
-  isRelevantKnowledgeRoot: (
-    root: { scope: { kind: string; projectSlug?: string } },
-    project: string | null,
-  ) => root.scope.kind === 'personal' || root.scope.projectSlug === project,
+const registration = '89d1fd43-d28c-4a46-bb7a-39232210b91e';
+const replacement = 'ea96f763-34c7-4484-87fa-25fe7b6fc288';
+const refetch = vi.fn();
+let personalRegistration: string | undefined;
+
+vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@kontourai/station-sdk')>()),
   useApiBase: () => ({ apiBase: 'http://localhost:3141' }),
   useNavigation: () => ({ selectedProject: null }),
   useKnowledgeRootsQuery: () => ({
-    isLoading: false,
+    isFetchedAfterMount: true,
+    refetch,
     isError: false,
     data: [
       {
+        id: 'root:folder',
+        scope: { kind: 'personal' },
+        registrationId: replacement,
+        adapterId: 'markdown-folder',
+        displayName: 'Folder',
+      },
+      {
         id: 'root:personal',
+        registrationId: personalRegistration,
         scope: { kind: 'personal' },
         adapterId: 'kit-default-store',
         storeRoot: '/tmp/personal',
@@ -35,6 +46,7 @@ vi.mock('@kontourai/station-sdk', () => ({
       },
       {
         id: 'root:other',
+        registrationId: '91fb0716-63a3-4a68-93a7-ece314cc656f',
         scope: { kind: 'personal' },
         adapterId: 'kit-default-store',
         storeRoot: '/tmp/other',
@@ -51,7 +63,8 @@ vi.mock('@kontourai/station-sdk', () => ({
 }));
 
 const createKnowledgeRecordMock = vi.fn();
-vi.mock('@kontourai/station-sdk/client', () => ({
+vi.mock('@kontourai/station-sdk/client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@kontourai/station-sdk/client')>()),
   createKnowledgeRecord: (...args: unknown[]) =>
     createKnowledgeRecordMock(...args),
   getKnowledgeRecord: vi.fn(),
@@ -61,14 +74,18 @@ function renderCaptureModal() {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
-  return render(
-    <QueryClientProvider client={queryClient}>
-      <CaptureModal />
-    </QueryClientProvider>,
-  );
+  return render(<CaptureModal />, {
+    wrapper: ({ children }) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    ),
+  });
 }
 
 describe('CaptureModal', () => {
+  beforeEach(() => {
+    personalRegistration = registration;
+  });
+
   afterEach(() => {
     vi.resetAllMocks();
   });
@@ -94,6 +111,62 @@ describe('CaptureModal', () => {
       target: { value: '   ' },
     });
     expect(saveButton.disabled).toBe(true);
+  });
+
+  test('a replacement store requires a fresh choice and save before compilation', async () => {
+    createKnowledgeRecordMock
+      .mockResolvedValueOnce({ id: 'first-raw' })
+      .mockResolvedValueOnce({ id: 'second-raw' });
+    const view = renderCaptureModal();
+    const choose = () =>
+      fireEvent.change(screen.getByLabelText('Knowledge root'), {
+        target: { value: 'root:personal' },
+      });
+    const save = screen.getByTestId('mn-save-transcript');
+    expect(screen.queryByRole('option', { name: /Folder/ })).toBeNull();
+    choose();
+    fireEvent.change(screen.getByLabelText('Transcript'), {
+      target: { value: 'Keep my draft' },
+    });
+    fireEvent.click(save);
+    await screen.findByTestId('mn-raw-record');
+    expect(screen.getByTestId('mn-compile')).toHaveProperty('disabled', false);
+    personalRegistration = replacement;
+    view.rerender(<CaptureModal />);
+    expect(screen.getByLabelText('Knowledge root')).toHaveProperty('value', '');
+    expect(screen.getByLabelText('Transcript')).toHaveProperty(
+      'value',
+      'Keep my draft',
+    );
+    expect(screen.queryByTestId('mn-raw-record')).toBeNull();
+    expect(save).toHaveProperty('disabled', true);
+    expect(screen.getByTestId('mn-compile')).toHaveProperty('disabled', true);
+    choose();
+    expect(screen.getByTestId('mn-compile')).toHaveProperty('disabled', true);
+    fireEvent.click(save);
+    await waitFor(() =>
+      expect(screen.getByTestId('mn-raw-record').textContent).toContain(
+        'second-raw',
+      ),
+    );
+    expect(createKnowledgeRecordMock).toHaveBeenLastCalledWith(
+      expect.any(String),
+      'root:personal',
+      expect.objectContaining({
+        expectedRegistrationId: replacement,
+        body: 'Keep my draft',
+      }),
+    );
+    expect(invokeAgentMock).not.toHaveBeenCalled();
+  });
+
+  test('never offers an unverified registration for saving', () => {
+    personalRegistration = undefined;
+    renderCaptureModal();
+    expect(
+      screen.queryByRole('option', { name: /Personal \(default store\)/ }),
+    ).toBeNull();
+    expect(screen.getByRole('option', { name: /Other store/ })).toBeTruthy();
   });
 
   test('captures a raw record, then compiles a linked record with provenance', async () => {
@@ -134,6 +207,7 @@ describe('CaptureModal', () => {
       'http://localhost:3141',
       'root:personal',
       expect.objectContaining({
+        expectedRegistrationId: registration,
         type: 'raw',
         body: 'Alice: hi\nBob: hi',
         provenance: { agent: 'station.meeting-notes.capture' },
@@ -159,6 +233,7 @@ describe('CaptureModal', () => {
       'http://localhost:3141',
       'root:personal',
       expect.objectContaining({
+        expectedRegistrationId: registration,
         type: 'compiled',
         title: 'Weekly sync',
         links: [{ target_id: 'rec_raw_1', kind: 'source' }],
@@ -297,6 +372,7 @@ describe('CaptureModal', () => {
       'http://localhost:3141',
       'root:personal',
       expect.objectContaining({
+        expectedRegistrationId: registration,
         links: [{ target_id: 'raw-original', kind: 'source' }],
       }),
     );
@@ -424,6 +500,7 @@ describe('CaptureModal', () => {
       'http://localhost:3141',
       'root:personal',
       expect.objectContaining({
+        expectedRegistrationId: registration,
         links: [{ target_id: 'raw-original', kind: 'source' }],
       }),
     );

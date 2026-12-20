@@ -10,15 +10,19 @@
   gap: 1rem;
   padding: 1rem;
   max-width: 720px;
+  overflow-wrap: anywhere;
+  container-type: inline-size;
 }
 
 .mn-toolbar {
+  flex-wrap: wrap;
   display: flex;
   align-items: flex-end;
   gap: 0.75rem;
 }
 
 .mn-field {
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 0.35rem;
@@ -192,52 +196,50 @@
 }
 
 .mn-graph-node__label {
-  font-size: 9px;
+  font-size: 13px;
   fill: var(--text-secondary, #999);
   text-anchor: middle;
 }
 
 .mn-graph-detail {
   flex: 1 1 40%;
-  min-width: 220px;
+  min-width: 0;
   padding: 0.75rem;
   border: 1px solid var(--border-primary, #333);
   border-radius: 8px;
 }
 
-.mn-graph-detail__title {
-  margin: 0 0 0.25rem;
-  font-size: 1rem;
+.mn-graph-body .knowledge-recall-node-list {
+  display: none;
 }
 
-.mn-graph-detail__meta {
-  margin: 0 0 0.5rem;
-  font-size: 0.8rem;
-  color: var(--text-secondary, #999);
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
-}
+/* A scaled-down SVG would shrink both labels and keyboard/touch targets. */
+@container (max-width: 42rem) {
+  .mn-graph-svg {
+    display: none;
+  }
 
-.mn-graph-detail__excerpt {
-  font-size: 0.85rem;
-  line-height: 1.5;
-  white-space: pre-wrap;
-}
+  .mn-graph-body .knowledge-recall-node-list {
+    display: grid;
+    margin: 0;
+    max-height: 36dvh;
+    overflow: auto;
+    padding: 0.25rem;
+  }
 
-.mn-graph-detail__links {
-  display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
-  margin-top: 0.75rem;
-}
+  .mn-graph-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: stretch;
+  }
 
-.mn-graph-detail__link-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
+  .mn-graph-view-toggle button,
+  .mn-actions button,
+  .mn-select,
+  .mn-ask-card__source-link,
+  .mn-file-input::file-selector-button {
+    min-height: 44px;
+  }
 }
 
 .mn-graph-view-toggle {
