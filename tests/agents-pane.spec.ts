@@ -650,6 +650,37 @@ test.describe('Agents pane child work (#2459)', () => {
           const sheet = page.getByRole('dialog', { name: 'Agents' });
           await expect(sheet).toBeVisible();
           await expect(sheet.getByText('Investigate flaky test')).toBeVisible();
+          const stop = sheet.getByRole('button', {
+            name: 'Stop Investigate flaky test',
+            exact: true,
+          });
+          await expect(stop).toBeEnabled();
+          // Both widths emulate touch. Check the circular target without
+          // sending a Stop to the task we still need to inspect.
+          await expect
+            .poll(() =>
+              stop.evaluate((button) => {
+                const { x, y, width, height } = button.getBoundingClientRect();
+                return (
+                  width >= 44 &&
+                  height >= 44 &&
+                  [
+                    [-20, 0],
+                    [20, 0],
+                    [0, -20],
+                    [0, 20],
+                  ].every(([dx, dy]) =>
+                    button.contains(
+                      document.elementFromPoint(
+                        x + width / 2 + dx,
+                        y + height / 2 + dy,
+                      ),
+                    ),
+                  )
+                );
+              }),
+            )
+            .toBe(true);
           await expect(
             sheet.getByRole('tab', { name: 'This chat', exact: true }),
           ).toHaveAttribute('aria-selected', 'true');
