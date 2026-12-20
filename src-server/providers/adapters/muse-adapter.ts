@@ -36,6 +36,7 @@ import {
 } from '@kontourai/station-contracts/provider';
 import type {
   ProviderRuntimeEvent as CanonicalRuntimeEvent,
+  EngineMcpServerStatus,
   ProviderRuntimeErrorEvent,
 } from '@kontourai/station-contracts/runtime-events';
 import {
@@ -77,6 +78,7 @@ import { withWorkloadSession } from '../../services/infra/workload-resources.js'
 import {
   adapterSessionStartDuration,
   adapterTurnDuration,
+  agentCapabilityUndelivered,
   providerOps,
 } from '../../telemetry/metrics.js';
 import { childProcessEnvironment } from '../../utils/child-process-environment.js';
@@ -128,6 +130,10 @@ import {
   rejectFileAttachments,
 } from '../sessions/chat-attachments.js';
 import { projectBoundedToolOutput } from '../tool-output-projection.js';
+import {
+  assertExecutionOverrideDelivery,
+  mergeCapabilityDeliveryMetadata,
+} from './capability-delivery-metadata.js';
 import {
   adapterActionFor,
   engineCommandOutcomeText,
@@ -190,8 +196,17 @@ import {
   MuseServeResumeRefusedError,
   type MuseServeSandboxReport,
   MuseServeSession,
+  type MuseServeSessionMcpRequest,
   museSandboxLabel,
 } from './muse-serve-session.js';
+import {
+  mintStationDefaultToolsServer,
+  STATION_DEFAULT_TOOLS_SERVER_NAME,
+  type StationDefaultToolsMcpOptions,
+  type StationDefaultToolsRequest,
+  stationDefaultToolsAbsent,
+  stationDefaultToolsRequest,
+} from './station-default-tools-mcp.js';
 import { UNRESOLVED_TURN_TOOL_OUTPUT } from './unresolved-tool-output.js';
 
 /**
@@ -309,7 +324,37 @@ export interface MuseAdapterOptions {
    * always runs exec (`--provider echo` is not honoured under serve).
    */
   serve?: MuseServeAdapterOptions;
+  /**
+   * #6067: mints the session credential for a chat's default Station tools,
+   * held to the list given, for a `muse serve` host that granted
+   * `sessionMcp` (`station-default-tools-mcp.ts`). Absent: no Muse session
+   * gets Station tools. Never called for a `muse exec` session or a host
+   * without the grant.
+   */
+  mintStationControlMcpAuth?: StationDefaultToolsMcpOptions['mintStationControlMcpAuth'];
+  /** Revokes it: on stop, a failed start, and when the server is not attached. */
+  revokeStationControlMcpAuth?: StationDefaultToolsMcpOptions['revokeStationControlMcpAuth'];
 }
+
+/** One start's default Station tools, from request to outcome. */
+interface MuseStationToolsStart {
+  request: StationDefaultToolsRequest | undefined;
+  /** Why the default set was not delivered, when it was asked for. */
+  undelivered: StationDefaultToolsRequest['undelivered'];
+  /** A credential exists for this start and has not been revoked. */
+  minted: boolean;
+}
+
+const MUSE_ENGINE_LABEL = 'Muse Code';
+/** What `engine-mcp.status` says when a chat's Station tools are not attached. */
+const MUSE_STATION_TOOLS_NOT_GRANTED =
+  'This version of Muse Code does not take session MCP servers, so this chat has no Station tools. Update Muse Code, then start a new chat.';
+const MUSE_STATION_TOOLS_EXEC =
+  'This chat runs through `muse exec`, which takes no MCP servers, so it has no Station tools. Update Muse Code, then start a new chat.';
+const MUSE_STATION_TOOLS_UNPREPARED =
+  'Station could not prepare its tools for this chat. Start a new chat to try again.';
+const MUSE_STATION_TOOLS_LOST =
+  'Muse Code restarted without session MCP servers, so this chat lost its Station tools. Update Muse Code, then start a new chat.';
 
 export interface MuseServeAdapterOptions {
   /** Spawns one `muse serve` host. Injected by tests (no real process). */
@@ -1732,6 +1777,32 @@ export class MuseAdapter implements ProviderAdapterShape {
   async startSession(
     input: ProviderSessionStartInput,
   ): Promise<ProviderSession> {
+    const stationTools: MuseStationToolsStart = {
+      request: stationDefaultToolsRequest(input, MUSE_ENGINE_LABEL),
+      undelivered: [],
+      minted: false,
+    };
+    // An execution override refuses a start it cannot deliver in full:
+    // before anything is spawned, as the resolver did while this engine
+    // had no tool server cell at all.
+    assertExecutionOverrideDelivery(
+      input.metadata,
+      stationTools.request?.undelivered ?? [],
+    );
+    try {
+      return await this.startSessionWith(input, stationTools);
+    } catch (error) {
+      // A start that failed after its credential was minted leaves none.
+      if (stationTools.minted)
+        this.options.revokeStationControlMcpAuth?.(input.threadId);
+      throw error;
+    }
+  }
+
+  private async startSessionWith(
+    input: ProviderSessionStartInput,
+    stationTools: MuseStationToolsStart,
+  ): Promise<ProviderSession> {
     if (this.sessions.has(input.threadId)) {
       throw new Error(`Muse session already exists: ${input.threadId}`);
     }
@@ -1782,6 +1853,31 @@ export class MuseAdapter implements ProviderAdapterShape {
       | Awaited<ReturnType<MuseServeSession['start']>>
       | undefined;
     let serveUnavailable: string | undefined;
+    // #6067: the chat's default Station tools, as one session MCP server. The
+    // credential is minted by `provide`, which the serve session calls only
+    // once its own host granted `sessionMcp`.
+    const stationToolList = stationTools.request?.tools;
+    const sessionMcp: MuseServeSessionMcpRequest | undefined = stationToolList
+      ? {
+          name: STATION_DEFAULT_TOOLS_SERVER_NAME,
+          provide: () => {
+            const minted = mintStationDefaultToolsServer(
+              input.threadId,
+              stationToolList,
+              this.options,
+            );
+            if ('undelivered' in minted) {
+              stationTools.undelivered.push(minted.undelivered);
+              return undefined;
+            }
+            stationTools.minted = true;
+            return {
+              url: minted.server.url,
+              headers: { Authorization: minted.server.authorization },
+            };
+          },
+        }
+      : undefined;
     if (this.options.serve && this.providerOverride !== 'echo') {
       const candidate = this.createServeSession(
         input.threadId,
@@ -1796,6 +1892,7 @@ export class MuseAdapter implements ProviderAdapterShape {
           ...(input.modelId ? { modelId: input.modelId } : {}),
           approvalMode: requestedApprovalMode,
           ...(resume ? { resumeSessionId: resume.museSessionId } : {}),
+          ...(sessionMcp ? { sessionMcp } : {}),
         });
         serve = candidate;
         this.learnSandbox(candidate);
@@ -1849,6 +1946,52 @@ export class MuseAdapter implements ProviderAdapterShape {
           : 'Muse Code runs here through `muse exec`, which runs tools without approval prompts (Auto).',
       );
     }
+    // #6067: the default Station tools are delivered only when the serve
+    // session says its server went out with the session. Anything else (an
+    // exec session, a host without the grant, a refused mint) leaves no live
+    // credential and a receipt, and the instructions are then withheld.
+    const stationToolsDelivered = serveStarted?.sessionMcp === 'attached';
+    let stationToolsNote: string | undefined;
+    if (stationToolList && !stationToolsDelivered) {
+      if (stationTools.minted) {
+        this.options.revokeStationControlMcpAuth?.(input.threadId);
+        stationTools.minted = false;
+      }
+      if (!serveStarted) {
+        stationToolsNote = MUSE_STATION_TOOLS_EXEC;
+        stationTools.undelivered.length = 0;
+        stationTools.undelivered.push(
+          stationDefaultToolsAbsent(
+            'this session runs through `muse exec`, which takes no MCP servers',
+          ),
+        );
+      } else if (serveStarted.sessionMcp === 'not-granted') {
+        stationToolsNote = MUSE_STATION_TOOLS_NOT_GRANTED;
+        stationTools.undelivered.push(
+          stationDefaultToolsAbsent(
+            'this Muse Code host did not grant session MCP servers (`sessionMcp`) at initialize',
+          ),
+        );
+      } else {
+        stationToolsNote = MUSE_STATION_TOOLS_UNPREPARED;
+      }
+    }
+    const stationToolsStatus: EngineMcpServerStatus | undefined =
+      stationToolList
+        ? stationToolsDelivered
+          ? {
+              name: STATION_DEFAULT_TOOLS_SERVER_NAME,
+              // Muse reports no connection state for a session server.
+              state: 'configured',
+              scope: 'session',
+            }
+          : {
+              name: STATION_DEFAULT_TOOLS_SERVER_NAME,
+              state: 'failed',
+              scope: 'session',
+              error: stationToolsNote ?? MUSE_STATION_TOOLS_UNPREPARED,
+            }
+        : undefined;
     const museSessionId = serveStarted?.museSessionId ?? this.newSessionId();
     const nowIso = this.now().toISOString();
     // What the session REPORTS is what a turn will actually apply, which under
@@ -1888,7 +2031,13 @@ export class MuseAdapter implements ProviderAdapterShape {
       ...(sessionTmpDir ? { tmpDir: sessionTmpDir } : {}),
       ...(appHomeEnv ? { appHomeEnv } : {}),
       ...(binaryPath === undefined ? {} : { binaryPath }),
+      ...(stationToolsStatus ? { stationTools: stationToolsStatus } : {}),
+      ...(stationToolsDelivered
+        ? { stationToolsCredential: true as const }
+        : {}),
     };
+    // The record owns the credential from here: `stopSession` revokes it.
+    stationTools.minted = false;
     this.sessions.set(input.threadId, record);
     // chat-host-images: the folder prepared at the start is recorded now that
     // this record is the thread's session. An exec session spawns per turn,
@@ -1956,11 +2105,26 @@ export class MuseAdapter implements ProviderAdapterShape {
       ...(appliedModelId ? { model: appliedModelId } : {}),
       ...(input.cwd ? { cwd: input.cwd } : {}),
       metadata: {
-        ...input.metadata,
+        ...this.toolServersReceipt(
+          input.metadata,
+          stationTools,
+          stationToolsDelivered,
+        ),
         museSessionId,
         ...transportMetadata,
       },
     });
+    if (record.stationTools) {
+      this.publish({
+        eventId: crypto.randomUUID(),
+        provider: this.provider,
+        threadId: input.threadId,
+        createdAt: nowIso,
+        method: 'engine-mcp.status',
+        servers: [record.stationTools],
+        complete: false,
+      });
+    }
     // Only an adapter configured for serve (the Station runtime) says what
     // its exec sessions cannot report: that is the configuration the muse
     // matrix cell's `declared` claim describes.
@@ -2005,6 +2169,61 @@ export class MuseAdapter implements ProviderAdapterShape {
   }
 
   /**
+   * #6067: the channel-stage tool server receipt for `session.configured`,
+   * and its metric. Station delivers one server to Muse at most (the default
+   * Station tools); every other server the start's Agent resolved is
+   * receipted as not delivered. A start that named none is returned as is.
+   */
+  private toolServersReceipt(
+    metadata: Record<string, unknown> | undefined,
+    stationTools: MuseStationToolsStart,
+    delivered: boolean,
+  ): Record<string, unknown> | undefined {
+    const request = stationTools.request;
+    if (!request) return metadata;
+    const undelivered = [...request.undelivered, ...stationTools.undelivered];
+    for (const entry of undelivered) {
+      agentCapabilityUndelivered.add(1, {
+        provider: this.provider,
+        capability: entry.capability,
+        reason: entry.reason,
+      });
+    }
+    return mergeCapabilityDeliveryMetadata(metadata, 'toolServers', {
+      source: 'agent',
+      requested: request.requested,
+      delivered: delivered ? [STATION_DEFAULT_TOOLS_SERVER_NAME] : [],
+      undelivered,
+    });
+  }
+
+  /**
+   * A later host of a session did not grant `sessionMcp`: its Station tools
+   * are gone. The credential is revoked and the status says so.
+   */
+  private stationToolsLost(threadId: string): void {
+    const record = this.sessions.get(threadId);
+    if (!record?.stationToolsCredential) return;
+    delete record.stationToolsCredential;
+    this.options.revokeStationControlMcpAuth?.(threadId);
+    record.stationTools = {
+      name: STATION_DEFAULT_TOOLS_SERVER_NAME,
+      state: 'failed',
+      scope: 'session',
+      error: MUSE_STATION_TOOLS_LOST,
+    };
+    this.publish({
+      eventId: crypto.randomUUID(),
+      provider: this.provider,
+      threadId,
+      createdAt: this.now().toISOString(),
+      method: 'engine-mcp.status',
+      servers: [record.stationTools],
+      complete: false,
+    });
+  }
+
+  /**
    * The MCP servers muse's own config enables for this session's folder,
    * read under the session's own profile env (so a credential profile's
    * `settings.json` is the one listed) and the unattended launcher switches.
@@ -2028,11 +2247,21 @@ export class MuseAdapter implements ProviderAdapterShape {
           : {}),
       });
       if (result?.code !== 0) return;
-      const servers = museMcpStatusFromList(result.stdout);
-      if (!servers) return;
+      const listed = museMcpStatusFromList(result.stdout);
+      if (!listed) return;
       // The session may have ended, or been replaced, while muse answered.
       if (this.sessions.get(record.externalThreadId) !== record) return;
       if (record.stopped) return;
+      // A complete list replaces what was known, so the session's own
+      // Station tools entry is restated first, ahead of any server of the
+      // same name in muse's config.
+      const stationTools = record.stationTools;
+      const servers: EngineMcpServerStatus[] = stationTools
+        ? [
+            stationTools,
+            ...listed.filter((server) => server.name !== stationTools.name),
+          ]
+        : listed;
       this.publish({
         eventId: crypto.randomUUID(),
         provider: this.provider,
@@ -2161,6 +2390,7 @@ export class MuseAdapter implements ProviderAdapterShape {
       now: this.now,
       publish: (event) => this.publish(event),
       ...(this.options.logger ? { logger: this.options.logger } : {}),
+      onSessionMcpLost: () => this.stationToolsLost(threadId),
       // A re-host (after a host exit) runs under the same profile.
       spawnHost: (posture) =>
         appHomeEnv
@@ -2830,6 +3060,11 @@ export class MuseAdapter implements ProviderAdapterShape {
     const record = this.sessions.get(threadId);
     if (!record) return;
     record.stopped = true;
+    // #6067: a stopping session's Station tools stop working at once.
+    if (record.stationToolsCredential) {
+      delete record.stationToolsCredential;
+      this.options.revokeStationControlMcpAuth?.(threadId);
+    }
     const serveStop = await record.serve?.stop();
     if (serveStop && !serveStop.terminationConfirmed) {
       this.publish({

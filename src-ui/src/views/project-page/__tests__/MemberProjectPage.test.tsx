@@ -211,6 +211,19 @@ function installSharedTaskTransport() {
             ],
           },
         });
+      if (url.pathname.endsWith('/access/enablement'))
+        return Response.json({
+          success: true,
+          data: { enable: 'unavailable' },
+        });
+      if (url.pathname.endsWith('/access'))
+        return Response.json(
+          {
+            error: { code: 'project_access_forbidden' },
+            details: { sharing: 'off', canEnable: true },
+          },
+          { status: 403 },
+        );
       if (url.pathname.endsWith('/shared-work'))
         return Response.json({
           success: true,
@@ -366,7 +379,7 @@ test('member Overview has no Folder or coding request and its Tasks tab opens sh
   expect(sdk.operatorHook).not.toHaveBeenCalled();
 });
 
-test('reads publication, human history and document through the captured member scope', async () => {
+test('reads publication, human history and document through the member scope without mounting Share', async () => {
   sdk.memberView = project;
   sharedWork.read.mockResolvedValue([summary]);
   sharedDetails.publication.mockResolvedValue({
@@ -407,6 +420,11 @@ test('reads publication, human history and document through the captured member 
     }),
   );
   await screen.findByText(/Shared on/);
+  // The fixture would render a disabled Share if the operator control mounted.
+  expect(
+    screen.queryByRole('button', { name: /^Share(?: Task)?$/ }),
+  ).toBeNull();
+  expect(screen.queryByText('Share', { selector: 'summary' })).toBeNull();
   await waitFor(() =>
     expect(sharedDetails.calls.map((call) => call.kind).sort()).toEqual([
       'document',
@@ -435,6 +453,21 @@ test('reads publication, human history and document through the captured member 
     });
     expect(args[3]).toHaveProperty('signal');
   }
+  expect(
+    screen.queryByRole('region', { name: 'Approvals waiting on you' }),
+  ).toBeNull();
+  expect(
+    apiReads.filter(
+      (path) =>
+        path.startsWith('/api/orchestration') ||
+        path.endsWith('/room/agent-requests') ||
+        /\/access(?:\/enablement)?$/.test(path),
+    ),
+  ).toEqual([]);
+  // The existing member reader still needs its one publication read.
+  expect(
+    sharedDetails.calls.filter((call) => call.kind === 'publication'),
+  ).toHaveLength(1);
   expect(sdk.operatorHook).not.toHaveBeenCalled();
 });
 

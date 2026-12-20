@@ -213,9 +213,18 @@ function relevantChatStateFieldsEqual(
  * a chat still called "New chat". A low-content prompt keeps the previous
  * title, and for an orchestration chat a low-content title reads as untitled
  * so the server's title can take its place.
+ *
+ * A chat with no conversation yet is the exception: its first send has not
+ * been answered, so every local message is this client's own and the first
+ * one is the conversation's beginning. The engine's `session.started` reaches
+ * the chat before that answer does, and the title read "New chat" under the
+ * sent message until the answer (or the server's title) arrived.
  */
 function deriveSessionTitle(
-  chatState: Pick<ChatUIState, 'title' | 'orchestrationSessionStarted'>,
+  chatState: Pick<
+    ChatUIState,
+    'title' | 'orchestrationSessionStarted' | 'conversationId'
+  >,
   conversationMeta: { title?: string } | undefined,
   messages: readonly { role?: string; content?: unknown }[],
 ): string {
@@ -229,7 +238,7 @@ function deriveSessionTitle(
     !isLowContentPrompt(savedTitle)
   )
     return savedTitle;
-  if (!chatState.orchestrationSessionStarted) {
+  if (!chatState.orchestrationSessionStarted || !chatState.conversationId) {
     for (const message of messages) {
       if (message.role !== 'user' || typeof message.content !== 'string')
         continue;

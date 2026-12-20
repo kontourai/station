@@ -1,0 +1,7 @@
+{
+  "revision": "88523a4915beb1f3dbc673e5966c0d960e4cd1e2",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"HomeView tests now wait for Recent work after the composer paints; the module map's Home composition claims are unchanged.","inputs":["docs/architecture/module-map.md","src-ui/src/__tests__/HomeView.test.tsx"]}
+  ]
+}

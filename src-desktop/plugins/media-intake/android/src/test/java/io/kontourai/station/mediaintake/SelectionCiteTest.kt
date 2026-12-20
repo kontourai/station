@@ -45,17 +45,53 @@ class SelectionCiteTest {
     override fun getMenuInflater() = android.view.MenuInflater(null)
   }
 
-  /** Stands in for Chromium's callback: fills the menu with the given framework actions. */
-  private class Chromium(private val actions: List<Int>) : ActionMode.Callback {
+  /**
+   * Stands in for Chromium's callback: fills the menu with the given framework
+   * actions and, once [classified], the text classifier's smart action, which
+   * Chromium adds at order 0 under `android.R.id.textAssist` in its own group.
+   * With [rebuild], every prepare removes its groups and adds them again, as
+   * Chromium does when a classification arrives.
+   */
+  private class Chromium(
+    private val actions: List<Int>,
+    var classified: Boolean = false,
+    private val rebuild: Boolean = false,
+  ) : ActionMode.Callback {
     val clicked = mutableListOf<Int>()
+    val clickedItems = mutableListOf<MenuItem>()
     var destroyed = false
-    override fun onCreateActionMode(mode: ActionMode, menu: Menu): Boolean {
-      actions.forEachIndexed { index, id -> menu.add(Menu.NONE, id, index + 1, "action $id") }
+    val smartIntent = android.content.Intent("android.intent.action.TRANSLATE").putExtra("text", "selected")
+    val smartIcon = android.graphics.drawable.ColorDrawable(0xff336699.toInt())
+
+    private fun fill(menu: Menu) {
+      if (classified) {
+        menu.add(SMART_GROUP, android.R.id.textAssist, 0, "Translate").apply {
+          icon = smartIcon
+          intent = smartIntent
+          setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS or MenuItem.SHOW_AS_ACTION_WITH_TEXT)
+        }
+      }
+      actions.forEachIndexed { index, id -> menu.add(DEFAULT_GROUP, id, index + 1, "action $id") }
+    }
+    override fun onCreateActionMode(mode: ActionMode, menu: Menu): Boolean { fill(menu); return true }
+    override fun onPrepareActionMode(mode: ActionMode, menu: Menu): Boolean {
+      if (!rebuild) return false
+      menu.removeGroup(SMART_GROUP)
+      menu.removeGroup(DEFAULT_GROUP)
+      fill(menu)
       return true
     }
-    override fun onPrepareActionMode(mode: ActionMode, menu: Menu) = false
     override fun onDestroyActionMode(mode: ActionMode) { destroyed = true }
-    override fun onActionItemClicked(mode: ActionMode, item: MenuItem): Boolean { clicked += item.itemId; return true }
+    override fun onActionItemClicked(mode: ActionMode, item: MenuItem): Boolean {
+      clicked += item.itemId
+      clickedItems += item
+      return true
+    }
+
+    companion object {
+      const val SMART_GROUP = 0x7f0a0001
+      const val DEFAULT_GROUP = 0x7f0a0002
+    }
   }
 
   private val views = mutableListOf<PageView>()
@@ -68,6 +104,7 @@ class SelectionCiteTest {
   private fun menuFor(view: WebView): Menu = android.widget.PopupMenu(view.context, view).menu
 
   private fun Menu.titles() = (0 until size()).map { getItem(it).title.toString() }
+  private fun Menu.ids() = (0 until size()).map { getItem(it).itemId }
 
   @After fun forgetViews() { views.forEach(SelectionCite::reset) }
 
@@ -191,5 +228,114 @@ class SelectionCiteTest {
     assertTrue(SelectionCite.isAvailable(view))
     KeyboardImageIntake.detached(view) // the generated override's lifecycle seam
     assertFalse(SelectionCite.isAvailable(view))
+  }
+
+  @Test fun citeLeadsAheadOfTheSmartActionWhichStillWorksAndReturnsWhenCiteGoes() {
+    val view = pageView()
+    val menu = menuFor(view)
+    val mode = Mode(menu)
+    val chromium = Chromium(listOf(android.R.id.copy, android.R.id.shareText), classified = true)
+    val callback = KeyboardImageIntake.actionMode(view, chromium)
+    callback.onCreateActionMode(mode, menu)
+    assertEquals("Chromium's own order before the page reports", "Translate", menu.getItem(0).title.toString())
+    val original = menu.findItem(android.R.id.textAssist)
+
+    SelectionCite.setAvailable(view, true, "Cite")
+    assertTrue(callback.onPrepareActionMode(mode, menu))
+    assertEquals(listOf("Cite", "Translate", "action ${android.R.id.copy}", "action ${android.R.id.shareText}"), menu.titles())
+    // The floating toolbar sorts a textAssist item ahead of everything; none is left to outrank Cite.
+    assertNull(menu.findItem(android.R.id.textAssist))
+    val standIn = menu.getItem(1)
+    assertEquals(Chromium.SMART_GROUP, standIn.groupId)
+    assertEquals(0, standIn.order)
+    assertSame(chromium.smartIcon, standIn.icon)
+    assertSame(chromium.smartIntent, standIn.intent)
+    assertTrue(standIn.isEnabled && standIn.isVisible)
+    assertFalse("a second prepare changes nothing", callback.onPrepareActionMode(mode, menu))
+
+    assertTrue(callback.onActionItemClicked(mode, standIn))
+    assertEquals("Chromium acts on its own smart action", listOf(android.R.id.textAssist), chromium.clicked)
+    assertSame(original, chromium.clickedItems.single())
+    assertTrue("no page dispatch for the smart action", view.scripts.none { it.contains(SelectionCite.EVENT) })
+
+    SelectionCite.setAvailable(view, false, "Cite")
+    assertTrue(callback.onPrepareActionMode(mode, menu))
+    assertEquals(listOf("Translate", "action ${android.R.id.copy}", "action ${android.R.id.shareText}"), menu.titles())
+    val restored = menu.findItem(android.R.id.textAssist)
+    assertNotNull("the smart action is back under its own id", restored)
+    assertEquals(Chromium.SMART_GROUP, restored.groupId)
+    assertSame(chromium.smartIntent, restored.intent)
+    assertTrue(callback.onActionItemClicked(mode, restored))
+    assertEquals(listOf(android.R.id.textAssist, android.R.id.textAssist), chromium.clicked)
+  }
+
+  @Test fun aLateClassificationAndChromiumsRebuildsKeepCiteFirst() {
+    val view = pageView()
+    SelectionCite.setAvailable(view, true, "Cite")
+    val menu = menuFor(view)
+    val mode = Mode(menu)
+    val chromium = Chromium(listOf(android.R.id.copy, android.R.id.shareText), rebuild = true)
+    val callback = SelectionCite.actionMode(view, chromium)
+    callback.onCreateActionMode(mode, menu)
+    assertEquals(listOf("Cite", "action ${android.R.id.copy}", "action ${android.R.id.shareText}"), menu.titles())
+
+    chromium.classified = true // the classifier answers after the toolbar opened
+    repeat(3) {
+      assertTrue(callback.onPrepareActionMode(mode, menu))
+      assertEquals(listOf("Cite", "Translate", "action ${android.R.id.copy}", "action ${android.R.id.shareText}"), menu.titles())
+      assertFalse(menu.ids().contains(android.R.id.textAssist))
+    }
+    assertTrue(callback.onActionItemClicked(mode, menu.getItem(1)))
+    assertEquals(listOf(android.R.id.textAssist), chromium.clicked)
+    assertEquals("the item Chromium clicked is the one it added last", chromium.smartIntent, chromium.clickedItems.single().intent)
+
+    SelectionCite.setAvailable(view, false, "Cite")
+    assertTrue(callback.onPrepareActionMode(mode, menu))
+    assertEquals("Chromium's re-added action is not duplicated", 1, menu.ids().count { it == android.R.id.textAssist })
+    assertEquals("Translate", menu.getItem(0).title.toString())
+    assertFalse(menu.titles().contains("Cite"))
+  }
+
+  @Test fun theItemShowsThePagesLabelAndFollowsItWhileOpen() {
+    val view = pageView()
+    val menu = menuFor(view)
+    val mode = Mode(menu)
+    val callback = SelectionCite.actionMode(view, Chromium(listOf(android.R.id.copy)))
+    SelectionCite.setAvailable(view, true, "Citar")
+    callback.onCreateActionMode(mode, menu)
+    assertEquals("Citar", menu.getItem(0).title.toString())
+
+    SelectionCite.setAvailable(view, true, "Zitieren")
+    assertEquals("a new label alone rebuilds an open toolbar", 1, mode.invalidated)
+    assertTrue(callback.onPrepareActionMode(mode, menu))
+    assertEquals(listOf("Zitieren", "action ${android.R.id.copy}"), menu.titles())
+    SelectionCite.setAvailable(view, true, "Zitieren")
+    assertEquals(1, mode.invalidated)
+
+    SelectionCite.setAvailable(view, true, null)
+    assertTrue(callback.onPrepareActionMode(mode, menu))
+    assertEquals("a page that sends no label gets the fallback", SelectionCite.TITLE, menu.getItem(0).title.toString())
+  }
+
+  @Test fun onlyAShortSingleLineLabelIsUsed() {
+    assertEquals("Citar", SelectionCite.label("Citar"))
+    assertEquals("Citar", SelectionCite.label("  Citar "))
+    assertEquals("引用", SelectionCite.label("引用"))
+    val longest = "x".repeat(SelectionCite.LABEL_MAX)
+    assertEquals(longest, SelectionCite.label(longest))
+    // 40 astral code points are 80 UTF-16 units; the bound is code points.
+    val emoji = "\uD83D\uDCDD".repeat(SelectionCite.LABEL_MAX)
+    assertEquals(emoji, SelectionCite.label(emoji))
+    for (bad in listOf(null, "", "   ", "x".repeat(SelectionCite.LABEL_MAX + 1), "Cite\nnow", "Cite\rnow", "Cite\tnow", "Cite\u2028now", "Cite\u2029now", "Cite\u0085now", "Cite\u0000")) {
+      assertEquals("label ${bad?.let { "\"$it\"" }}", SelectionCite.TITLE, SelectionCite.label(bad))
+    }
+  }
+
+  @Test fun aDetachedViewForgetsThePagesLabel() {
+    val view = pageView()
+    SelectionCite.setAvailable(view, true, "Citar")
+    assertEquals("Citar", SelectionCite.title(view))
+    KeyboardImageIntake.detached(view)
+    assertEquals(SelectionCite.TITLE, SelectionCite.title(view))
   }
 }

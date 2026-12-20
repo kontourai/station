@@ -737,10 +737,9 @@ describe('useChatInput send-failure toast visibility (station#1294 review SHOULD
     expect(capturedOnError).toBeDefined();
     capturedOnError?.(new Error('Agent not found'));
 
-    expect(showToastMock).toHaveBeenCalledWith(
-      'Try again in a moment.',
-      'error',
-    );
+    // The toast is the only notice of this failure, so it names it. The
+    // generic retry line used to be all it said.
+    expect(showToastMock).toHaveBeenCalledWith('Message not sent.', 'error');
   });
 
   test('does not suppress the toast when there is no session context at all, regardless of visibility', () => {
@@ -761,10 +760,9 @@ describe('useChatInput send-failure toast visibility (station#1294 review SHOULD
     expect(capturedOnError).toBeDefined();
     capturedOnError?.(new Error('Agent not found'));
 
-    expect(showToastMock).toHaveBeenCalledWith(
-      'Try again in a moment.',
-      'error',
-    );
+    // The toast is the only notice of this failure, so it names it. The
+    // generic retry line used to be all it said.
+    expect(showToastMock).toHaveBeenCalledWith('Message not sent.', 'error');
   });
 
   test('defaulting isChatVisible (omitted) preserves the pre-existing suppression behavior for single-tab callers', () => {

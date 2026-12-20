@@ -32,14 +32,16 @@ function ReadFolder() {
     <ProjectFolderCard
       project={project}
       status={read.isError ? undefined : read.data}
+      statusPending={read.isLoading}
       onChange={() => {}}
     />
   );
 }
 
-function mount(status: number, body: object) {
+function mount(status: number, body: object, gate?: Promise<void>) {
   _setApiBase('https://station.example.test');
   const request = vi.fn(async (input: RequestInfo | URL) => {
+    await gate;
     const url = new URL(
       input instanceof Request ? input.url : input.toString(),
     );
@@ -88,3 +90,24 @@ test.each([403, 409])(
     expect(screen.queryByText('0 files changed')).toBeNull();
   },
 );
+
+test('while git status is read, Branch and Changes hold their lines and then show what it answered', async () => {
+  let answer = () => {};
+  const gate = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  mount(
+    200,
+    { success: true, data: { isRepo: true, branch: 'main', changes: ['a'] } },
+    gate,
+  );
+  // The rows the answer fills are already there, so Chats use and the cards
+  // below it do not move when it lands.
+  expect(screen.getByText('Branch', { exact: true })).toBeTruthy();
+  expect(screen.getByText('Changes', { exact: true })).toBeTruthy();
+  expect(screen.getAllByText('Checking')).toHaveLength(2);
+  answer();
+  expect(await screen.findByText('1 file changed')).toBeTruthy();
+  expect(screen.getByText('main')).toBeTruthy();
+  expect(screen.queryByText('Checking')).toBeNull();
+});

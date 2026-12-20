@@ -53,6 +53,50 @@ describe('resolveClaudeMcpServers', () => {
     expect(JSON.stringify(result.servers)).not.toContain('secret');
   });
 
+  test('the default orchestration set is served in-process or not at all, never as a stdio child', () => {
+    const control = toolServer({
+      id: 'station-control',
+      command: 'node',
+      args: [builtinStationControlServerPath()],
+      stationDefault: true,
+      allowedTools: ['delegate_task'],
+    });
+    const instance = {
+      connect: async () => undefined,
+      close: async () => undefined,
+    };
+    // Wired: the session-bound server, with nothing in the CLI's config.
+    const bound = resolveClaudeMcpServers(
+      [control],
+      { INTERNAL_API_TOKEN: 'secret' },
+      { inProcess: () => instance },
+    );
+    expect(bound.servers['station-control']).toEqual({
+      type: 'sdk',
+      name: 'station-control',
+      instance,
+    });
+    // Unwired: a stdio child would register every tool and carry Station's
+    // internal credential, so nothing is delivered.
+    const unbound = resolveClaudeMcpServers([control], {
+      INTERNAL_API_TOKEN: 'secret',
+    });
+    expect(unbound.servers).toEqual({});
+    expect(unbound.skipped).toEqual([
+      expect.objectContaining({
+        id: 'station-control',
+        reason: 'delivery-failed',
+      }),
+    ]);
+    expect(JSON.stringify(unbound)).not.toContain('secret');
+    // The same server without the default mark keeps its stdio fallback.
+    const { stationDefault: _mark, ...authored } = control;
+    expect(
+      resolveClaudeMcpServers([authored], { INTERNAL_API_TOKEN: 'secret' })
+        .servers['station-control'],
+    ).toMatchObject({ type: 'stdio' });
+  });
+
   test('maps a stdio tool server to an SDK stdio McpServerConfig with no env by default', () => {
     const result = resolveClaudeMcpServers([toolServer()]);
     expect(result.skipped).toEqual([]);

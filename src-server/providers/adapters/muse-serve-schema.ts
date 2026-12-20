@@ -556,6 +556,44 @@ export const MUSE_SERVE_REQUIRED_SURFACE: MuseServeRequiredSurface = {
   },
 };
 
+/**
+ * #6067: what attaching a session MCP server uses, kept out of
+ * {@link MUSE_SERVE_REQUIRED_SURFACE} on purpose. Station sends these members
+ * only to a host that granted `sessionMcp`, and a host without them still
+ * runs every session; it just gets no server. Checked against the 1.4.20
+ * stable export (`muse-msp-1.4.20-stable.schema.json`) and a 1.5.1 export.
+ */
+export const MUSE_SERVE_SESSION_MCP_SURFACE: MuseServeRequiredSurface = {
+  methods: {},
+  notifications: {},
+  requests: {},
+  defs: {
+    ClientCapabilities: { sends: ['requestedCapabilities'] },
+    InitializeResult: {
+      reads: ['grantedCapabilities'],
+      refs: { grantedCapabilities: 'CapabilityName' },
+    },
+    CapabilityName: { members: ['sessionMcp'] },
+    SessionStartParams: {
+      sends: ['config'],
+      refs: { config: 'SessionConfig' },
+    },
+    SessionResumeParams: {
+      sends: ['config'],
+      refs: { config: 'SessionConfig' },
+    },
+    SessionConfig: {
+      sends: ['mcpServers'],
+      refs: { mcpServers: 'SessionMcpServerConfig' },
+    },
+    SessionMcpServerMode: { members: ['optional'] },
+  },
+};
+
+/** The `SessionMcpServerConfig` arm Station fills, and the members it writes. */
+const MUSE_SESSION_MCP_HTTP_TRANSPORT = 'streamableHttp';
+const MUSE_SESSION_MCP_HTTP_MEMBERS = ['transport', 'url', 'headers', 'mode'];
+
 function refName(value: unknown): string | undefined {
   if (!isRecord(value) || typeof value.$ref !== 'string') return undefined;
   const prefix = '#/$defs/';
@@ -659,11 +697,54 @@ export function museServeSchemaSurfaceGaps(
   return [...new Set(gaps)];
 }
 
+/**
+ * The session MCP members an exported MSP schema lacks
+ * ({@link MUSE_SERVE_SESSION_MCP_SURFACE}, and the `streamableHttp` arm of
+ * the `SessionMcpServerConfig` union with the members Station writes); empty
+ * when Station's server entry is one this schema declares.
+ */
+export function museServeSchemaSessionMcpGaps(schema: unknown): string[] {
+  const gaps = museServeSchemaSurfaceGaps(
+    schema,
+    MUSE_SERVE_SESSION_MCP_SURFACE,
+  );
+  const defs = isRecord(schema) ? ownRecord(schema, '$defs') : undefined;
+  const union = defs ? ownRecord(defs, 'SessionMcpServerConfig') : undefined;
+  const arm = (Array.isArray(union?.oneOf) ? union.oneOf : []).find(
+    (candidate): candidate is Record<string, unknown> =>
+      isRecord(candidate) &&
+      isRecord(candidate.properties) &&
+      isRecord(candidate.properties.transport) &&
+      candidate.properties.transport.const === MUSE_SESSION_MCP_HTTP_TRANSPORT,
+  );
+  if (!arm)
+    return [
+      ...gaps,
+      `SessionMcpServerConfig ${MUSE_SESSION_MCP_HTTP_TRANSPORT}`,
+    ];
+  const properties = arm.properties as Record<string, unknown>;
+  for (const member of MUSE_SESSION_MCP_HTTP_MEMBERS) {
+    if (!Object.hasOwn(properties, member))
+      gaps.push(`SessionMcpServerConfig.${member}`);
+  }
+  return gaps;
+}
+
 /** How a host's reported schema was judged. */
 export type MuseServeSchemaVerdict =
   | { kind: 'verified'; fingerprint: string }
   /** An unverified fingerprint whose exported schema has every member Station uses. */
-  | { kind: 'compatible'; fingerprint: string; museVersion: string }
+  | {
+      kind: 'compatible';
+      fingerprint: string;
+      museVersion: string;
+      /**
+       * `false` when the export does not declare the session MCP members
+       * Station would send: such a host is never sent a server, whatever it
+       * grants.
+       */
+      sessionMcp?: false;
+    }
   | { kind: 'refused'; reason: string };
 
 /** Judges one `initialize` result; never rejects. */
@@ -911,9 +992,8 @@ export class MuseServeSchemaVerifier {
           'the export is not the stable version 1 schema',
         );
       }
-      const gaps = museServeSchemaSurfaceGaps(
-        await readExportJson(join(dir, 'msp.schema.json')),
-      );
+      const schema = await readExportJson(join(dir, 'msp.schema.json'));
+      const gaps = museServeSchemaSurfaceGaps(schema);
       if (gaps.length > 0) {
         const named = gaps.slice(0, MUSE_SCHEMA_GAPS_NAMED_MAX).join(', ');
         const more = gaps.length - MUSE_SCHEMA_GAPS_NAMED_MAX;
@@ -925,7 +1005,14 @@ export class MuseServeSchemaVerifier {
           } (unverified fingerprint ${fingerprintLabel(fingerprint)})`,
         };
       }
-      return { kind: 'compatible', fingerprint, museVersion };
+      return {
+        kind: 'compatible',
+        fingerprint,
+        museVersion,
+        ...(museServeSchemaSessionMcpGaps(schema).length > 0
+          ? { sessionMcp: false as const }
+          : {}),
+      };
     } finally {
       await rm(dir, { recursive: true, force: true }).catch(() => {});
     }

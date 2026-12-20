@@ -25,6 +25,7 @@ For full field reference see [docs/reference/config.md](../reference/config.md).
 | `execution.sharedTurns` | Exact models approved for the [Shared Task agents preview](#inspect-shared-task-models) |
 | `tools` | MCP server IDs, allow-list, auto-approve list |
 | `tools.stationInstructions` | Include Station-written guidance on supported engines with Station Control. Defaults to on. See [orchestration instructions](self-configuring-agent.md#orchestration-instructions). |
+| `tools.stationDefaults` | Whether this Agent has the **Station tools** server, [Station's default tools](self-configuring-agent.md#station-tools-in-your-own-chats). Absent means Station's default, which is attached; `false` removes it; `true` adds it back. Its tool selection is `station-orchestration_<tool>` entries in `tools.available`. It never grants anything beyond that set. |
 | Step cap | Top-level `maxSteps` for VoltAgent, 1–100 |
 | `guardrails` | `maxTokens`, `temperature` |
 | `audience` | Who besides the operator may list, read and use the Agent; absent means operator only ([reference](../reference/config.md#audience)) |
@@ -196,14 +197,67 @@ Individual tool decisions and Station's permission checks still apply.
 Autopilot can still run a tool without asking. Other engines use their own
 approval rules.
 
-Station Control is provided to Station Assistant and explicitly designated
-coordinator sessions through their authorized delivery paths. Ordinary Agents
-and Project tool defaults cannot attach it. If changing the engine or owning
+Station Control is provided by Station, never attached: in full to Station
+Assistant and explicitly designated coordinator sessions, and, with the
+**Station tools in chats** Feature Preview on (off by default), as a small set
+(find, read, fork and settle chats, and delegate work) to each chat a person
+starts, on any Agent. Ordinary Agents and Project tool defaults cannot attach
+it. The reason was not recorded with the rule; the
+[decision record](../decisions/html-replies.md#review-findings-and-the-default)
+gives the inferred one: it is the whole admin catalog, so attaching it like
+any tool server would let "Run without asking" or a Project's tool defaults
+grant every admin tool. See [Station tools in your own chats](self-configuring-agent.md#station-tools-in-your-own-chats)
+for the set, its limits and how to turn it on. Muse Code and the GitHub
+Copilot SDK engine receive that small set and no other tool server from
+Station: the tool servers an Agent lists are still not delivered to them. If changing the engine or owning
 Project makes a tool setting unavailable, Save explains what must be reviewed
 before applying the change. The check includes the destination Project's
 inherited tools. For Board authoring, use an authorized chat and review the
 private proposal before applying it in the Board. See
 [Personal Boards](../user/personal-boards.md).
+
+That small set is a row in the Agent's **Tools** tab, **Station tools**, beside
+the Agent's other tool servers. Station adds it to every Agent and marks it
+**Added by Station**. **Remove** takes it off this Agent, and **Add tool
+server** puts it back; both wait for Save, and Discard undoes them. **Choose
+tools** narrows it to any of its eleven tools, each with a line saying what it
+does and, for the two that start work elsewhere, what happens outside the
+chat's own Project on this Agent's engine: Claude Code asks you first, and
+every other engine works only in the chat's own Project or folder. It has no
+other tools to choose. **Details** says
+how the tools reach this Agent's engine and shows the exact guidance Station
+adds for the tools chosen, which changes as you choose. When a new chat on
+this Agent would not get the tools, the row stays, and its status and one line
+give the reason: **Off** when **Station tools in chats** is off for this
+Station (with a link to Feature previews), **Needs update** when the engine
+needs an update, **No tools** when no tool is chosen, and **Unavailable** when
+the engine cannot take them or the Station is hosted. Station Assistant's row
+reads **Already included**: it already has every Station tool. A chat another
+agent starts or delegates
+never gets the set, and tools that manage Agents, Connections, Projects and
+plugins are not part of it.
+
+The row is the Agent's own configuration, read the same way everywhere:
+`tools.stationDefaults` says whether the Agent has the server, and
+`station-orchestration_<tool>` entries in `tools.available` are its tool
+selection, as for any server. The id `station-orchestration` is reserved. It
+is never stored in `tools.mcpServers` and never reviewed as an installed
+source, and it can never name a tool outside the set or the whole
+`station-control` server. A tool list that names none of its tools leaves it
+with none, as it would any server: the row then reads **No tools**. The
+[Agent tool routes](../reference/api.md#add-tool-to-agent) and the
+`update_agent` tool accept the id; `GET /api/agents/:slug` and `get_agent`
+show the state the Agent's own configuration gives it as `stationTools`
+(`attachment` is `default`, `attached` or `removed`, with the tools it
+names), Station's default included. That is the Agent's setting, not whether
+a chat gets the tools: with **Station tools in chats** off, on a hosted
+Station or on an engine that cannot take them, `get_agent` still reads
+`default` with the eleven tools; the row and
+`GET /api/agents/:slug/station-tools` give the reason a chat would get none.
+Only a person adds the server or widens its tools. `update_agent`, from any
+agent, can remove it or narrow it; a save that names only this switch, or
+only `stationInstructions`, keeps the Agent's servers, tool selection and
+approval rules.
 
 New chats use saved tool settings. Withdrawing a server or approval can also
 affect running chats. Copying an Agent preserves its portable configuration

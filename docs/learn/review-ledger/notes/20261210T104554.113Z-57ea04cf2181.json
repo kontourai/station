@@ -1,0 +1,7 @@
+{
+  "revision": "c56a24416ca788bb1be9dc830c690d8e41d2098f",
+
+  "notes": [
+    {"path":"docs/architecture/abstraction-review.md","note":"Checked the walkthrough citation that retains observed historical appearance and fixture context. The Projects and Tasks wording explicitly identifies the older Tasks layout. The referenced capture and its limit to saved work before a run are preserved.","inputs":["docs/architecture/abstraction-review.md","docs/learn/walkthroughs.md"]}
+  ]
+}

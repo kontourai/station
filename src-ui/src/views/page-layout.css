@@ -154,11 +154,14 @@
   text-transform: uppercase;
 }
 
+/* The section title's type is set here only: a page that frames a section
+   (Settings, a Project's settings, the account pages) does not restate it. */
 .page-section__title {
   margin: 0;
   color: var(--text-primary);
   font-size: var(--st-heading);
-  font-weight: 650;
+  font-weight: var(--st-w-strong);
+  line-height: var(--st-leading-tight);
 }
 
 .page-section__description {
@@ -268,7 +271,9 @@
 .page-row__label {
   color: var(--text-primary);
   font-size: var(--k-text-md);
-  font-weight: 500;
+  font-weight: var(--st-w-medium);
+  /* The description's leading, so a row reads the same in every page. */
+  line-height: var(--k-leading-normal);
 }
 
 .page-row__description {

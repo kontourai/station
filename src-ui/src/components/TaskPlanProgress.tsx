@@ -114,18 +114,6 @@ export function TaskPlanProgressLine({
   );
 }
 
-/** For a surface whose accessible name comes from its content (a link). */
-export function TaskPlanProgressForTask({
-  sessionId,
-  running,
-}: {
-  sessionId: string | undefined;
-  running: boolean;
-}) {
-  const progress = useTaskPlanProgress(sessionId, { running });
-  return progress ? <TaskPlanProgressLine progress={progress} /> : null;
-}
-
 /**
  * A Session row on Home or in Activity. The row's status-ladder status (the
  * one its status line already shows) decides the read: none for a Draft (no

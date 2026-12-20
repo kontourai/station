@@ -1,0 +1,165 @@
+{
+  "revision": "b45f5beed0a776497a4b6e7b9e46a77057270948",
+
+  "notes": [
+    {"path":"docs/reference/contracts.md","note":"Checked the turnObservationLost shape and the shared run union against both live service reads and the event-page projection. Corrected the contention retry budget and separated a warning for the adapter from an exact receipt.","inputs":["docs/reference/contracts.md","packages/contracts/src/orchestration.ts","packages/contracts/src/runtime-events.ts","src-server/services/orchestration/orchestration-service.ts","src-server/services/orchestration/orchestration-session-state.ts","src-server/services/orchestration/session-lifecycle-service.ts","src-server/services/orchestration/turn-progress-tracker.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Traced the read authority and joined the Session and history event-page summaries across delegated dispatch, failed terminal write and store reopen. A receipt preserves prior output and has no approval or retry effect.","inputs":["docs/reference/session-api.md","src-server/services/orchestration/orchestration-service.ts","src-server/services/orchestration/orchestration-session-state.ts"]},
+
+    {"path":"docs/architecture/modules/orchestration.md","note":"Checked the separate receipt append, host sequence and invocation checks, recovery exclusion, retained possible-effect boundary and the later terminal path against the SQLite service and restart tests.","inputs":["docs/architecture/modules/orchestration.md","src-server/services/orchestration/session-listing-facts.ts","src-server/services/orchestration/session-summary-facts.ts"]},
+
+    {"path":"docs/adr/0012-decorate-session-summaries-with-read-time-answerability.md","note":"The optional summary receipt is current until a later terminal or new own start. Reviewed the cited eligibility, control, approval, placement and composer claims. No change to their read scopes or dispatch inputs.","inputs":["packages/contracts/src/orchestration.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"The optional summary receipt is current until a later terminal or new own start. Reviewed the cited eligibility, control, approval, placement and composer claims. No change to their read scopes or dispatch inputs.","inputs":["packages/contracts/src/orchestration.ts"]},
+
+    {"path":"docs/design/placement.md","note":"The optional summary receipt is current until a later terminal or new own start. Reviewed the cited eligibility, control, approval, placement and composer claims. No change to their read scopes or dispatch inputs.","inputs":["packages/contracts/src/orchestration.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"The optional summary receipt is current until a later terminal or new own start. Reviewed the cited eligibility, control, approval, placement and composer claims. No change to their read scopes or dispatch inputs.","inputs":["packages/contracts/src/orchestration.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"The optional summary receipt is current until a later terminal or new own start. Reviewed the cited eligibility, control, approval, placement and composer claims. No change to their read scopes or dispatch inputs.","inputs":["packages/contracts/src/orchestration.ts"]},
+
+    {"path":"docs/adr/0011-enforce-the-trusted-producer-pin-station-side.md","note":"The state change receipt is Station-owned and has no terminal classification. Checked references to API replay, adapters, Flow, Task and event content. No new event method, external producer or tool output.","inputs":["packages/contracts/src/runtime-events.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"The state change receipt is Station-owned and has no terminal classification. Checked references to API replay, adapters, Flow, Task and event content. No new event method, external producer or tool output.","inputs":["packages/contracts/src/runtime-events.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"The state change receipt is Station-owned and has no terminal classification. Checked references to API replay, adapters, Flow, Task and event content. No new event method, external producer or tool output.","inputs":["packages/contracts/src/runtime-events.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The state change receipt is Station-owned and has no terminal classification. Checked references to API replay, adapters, Flow, Task and event content. No new event method, external producer or tool output.","inputs":["packages/contracts/src/runtime-events.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"The state change receipt is Station-owned and has no terminal classification. Checked references to API replay, adapters, Flow, Task and event content. No new event method, external producer or tool output.","inputs":["packages/contracts/src/runtime-events.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed consumers and the API and integration references for outcome_unknown. Only orchestration emits the status. Scheduled work and its source guard are unchanged.","inputs":["packages/contracts/src/runs.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The shared status switch handles a run with an unknown outcome as attention. The schedule reader filters to schedule rows and the documented schedule output and retry path remain unchanged.","inputs":["src-ui/src/components/scheduler/JobDetail.tsx"]},
+
+    {"path":"docs/glossary.md","note":"Checked the cited integration, Task and glossary claims. The change adds fields on existing subpaths and corrects the observed-event retry timing. It introduces no new deployment step, producer authority or Task identity.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the cited integration, Task and glossary claims. The change adds fields on existing subpaths and corrects the observed-event retry timing. It introduces no new deployment step, producer authority or Task identity.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Checked the cited integration, Task and glossary claims. The change adds fields on existing subpaths and corrects the observed-event retry timing. It introduces no new deployment step, producer authority or Task identity.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"The receipt documents a failure case on existing reads. Checked the managed chat routing and spill references. No change to routes, event content digests or authorization.","inputs":["docs/reference/session-api.md"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"The receipt documents a failure case on existing reads. Checked the managed chat routing and spill references. No change to routes, event content digests or authorization.","inputs":["docs/reference/session-api.md"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Reviewed the event spill design's use of the module description. The new receipt is a small event on the existing append path. Content projection and out-of-line storage are unchanged.","inputs":["docs/architecture/modules/orchestration.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Inspected terminal append, sequence ordering and recovery queries against storage, persistence, history, monitoring, terminal and integration references. The new read uses existing columns and the latest positive start. No schema, retention, blob, export or read-scope changes.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Inspected terminal append, sequence ordering and recovery queries against storage, persistence, history, monitoring, terminal and integration references. The new read uses existing columns and the latest positive start. No schema, retention, blob, export or read-scope changes.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Inspected terminal append, sequence ordering and recovery queries against storage, persistence, history, monitoring, terminal and integration references. The new read uses existing columns and the latest positive start. No schema, retention, blob, export or read-scope changes.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Inspected terminal append, sequence ordering and recovery queries against storage, persistence, history, monitoring, terminal and integration references. The new read uses existing columns and the latest positive start. No schema, retention, blob, export or read-scope changes.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/event-store-ledger-migration.md","note":"Inspected terminal append, sequence ordering and recovery queries against storage, persistence, history, monitoring, terminal and integration references. The new read uses existing columns and the latest positive start. No schema, retention, blob, export or read-scope changes.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Inspected terminal append, sequence ordering and recovery queries against storage, persistence, history, monitoring, terminal and integration references. The new read uses existing columns and the latest positive start. No schema, retention, blob, export or read-scope changes.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Inspected terminal append, sequence ordering and recovery queries against storage, persistence, history, monitoring, terminal and integration references. The new read uses existing columns and the latest positive start. No schema, retention, blob, export or read-scope changes.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/project-task-room-history.md","note":"Inspected terminal append, sequence ordering and recovery queries against storage, persistence, history, monitoring, terminal and integration references. The new read uses existing columns and the latest positive start. No schema, retention, blob, export or read-scope changes.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/revision-bound-evidence.md","note":"Inspected terminal append, sequence ordering and recovery queries against storage, persistence, history, monitoring, terminal and integration references. The new read uses existing columns and the latest positive start. No schema, retention, blob, export or read-scope changes.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Inspected terminal append, sequence ordering and recovery queries against storage, persistence, history, monitoring, terminal and integration references. The new read uses existing columns and the latest positive start. No schema, retention, blob, export or read-scope changes.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Inspected terminal append, sequence ordering and recovery queries against storage, persistence, history, monitoring, terminal and integration references. The new read uses existing columns and the latest positive start. No schema, retention, blob, export or read-scope changes.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Inspected terminal append, sequence ordering and recovery queries against storage, persistence, history, monitoring, terminal and integration references. The new read uses existing columns and the latest positive start. No schema, retention, blob, export or read-scope changes.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"Inspected terminal append, sequence ordering and recovery queries against storage, persistence, history, monitoring, terminal and integration references. The new read uses existing columns and the latest positive start. No schema, retention, blob, export or read-scope changes.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Inspected terminal append, sequence ordering and recovery queries against storage, persistence, history, monitoring, terminal and integration references. The new read uses existing columns and the latest positive start. No schema, retention, blob, export or read-scope changes.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/adr/0012-decorate-session-summaries-with-read-time-answerability.md","note":"The new publication runs after a failed observed terminal append for the one accepted turn only. Checked service composition and the cited caller claims for Session ownership, placement, tools, connections, approvals, deployment, worker supervision and telemetry. No new route or adapter operation, retry or authority grant.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture.md","note":"The new publication runs after a failed observed terminal append for the one accepted turn only. Checked service composition and the cited caller claims for Session ownership, placement, tools, connections, approvals, deployment, worker supervision and telemetry. No new route or adapter operation, retry or authority grant.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"The new publication runs after a failed observed terminal append for the one accepted turn only. Checked service composition and the cited caller claims for Session ownership, placement, tools, connections, approvals, deployment, worker supervision and telemetry. No new route or adapter operation, retry or authority grant.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The new publication runs after a failed observed terminal append for the one accepted turn only. Checked service composition and the cited caller claims for Session ownership, placement, tools, connections, approvals, deployment, worker supervision and telemetry. No new route or adapter operation, retry or authority grant.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"The new publication runs after a failed observed terminal append for the one accepted turn only. Checked service composition and the cited caller claims for Session ownership, placement, tools, connections, approvals, deployment, worker supervision and telemetry. No new route or adapter operation, retry or authority grant.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"The new publication runs after a failed observed terminal append for the one accepted turn only. Checked service composition and the cited caller claims for Session ownership, placement, tools, connections, approvals, deployment, worker supervision and telemetry. No new route or adapter operation, retry or authority grant.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/decisions/engine-workload-memory-on-macos.md","note":"The new publication runs after a failed observed terminal append for the one accepted turn only. Checked service composition and the cited caller claims for Session ownership, placement, tools, connections, approvals, deployment, worker supervision and telemetry. No new route or adapter operation, retry or authority grant.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/approval-posture-server-ordered.md","note":"The new publication runs after a failed observed terminal append for the one accepted turn only. Checked service composition and the cited caller claims for Session ownership, placement, tools, connections, approvals, deployment, worker supervision and telemetry. No new route or adapter operation, retry or authority grant.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"The new publication runs after a failed observed terminal append for the one accepted turn only. Checked service composition and the cited caller claims for Session ownership, placement, tools, connections, approvals, deployment, worker supervision and telemetry. No new route or adapter operation, retry or authority grant.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"The new publication runs after a failed observed terminal append for the one accepted turn only. Checked service composition and the cited caller claims for Session ownership, placement, tools, connections, approvals, deployment, worker supervision and telemetry. No new route or adapter operation, retry or authority grant.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"The new publication runs after a failed observed terminal append for the one accepted turn only. Checked service composition and the cited caller claims for Session ownership, placement, tools, connections, approvals, deployment, worker supervision and telemetry. No new route or adapter operation, retry or authority grant.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/harness-conduit-alignment.md","note":"The new publication runs after a failed observed terminal append for the one accepted turn only. Checked service composition and the cited caller claims for Session ownership, placement, tools, connections, approvals, deployment, worker supervision and telemetry. No new route or adapter operation, retry or authority grant.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"The new publication runs after a failed observed terminal append for the one accepted turn only. Checked service composition and the cited caller claims for Session ownership, placement, tools, connections, approvals, deployment, worker supervision and telemetry. No new route or adapter operation, retry or authority grant.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/orchestration-decomposition-map.md","note":"The new publication runs after a failed observed terminal append for the one accepted turn only. Checked service composition and the cited caller claims for Session ownership, placement, tools, connections, approvals, deployment, worker supervision and telemetry. No new route or adapter operation, retry or authority grant.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/portable-project-identity.md","note":"The new publication runs after a failed observed terminal append for the one accepted turn only. Checked service composition and the cited caller claims for Session ownership, placement, tools, connections, approvals, deployment, worker supervision and telemetry. No new route or adapter operation, retry or authority grant.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"The new publication runs after a failed observed terminal append for the one accepted turn only. Checked service composition and the cited caller claims for Session ownership, placement, tools, connections, approvals, deployment, worker supervision and telemetry. No new route or adapter operation, retry or authority grant.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"The new publication runs after a failed observed terminal append for the one accepted turn only. Checked service composition and the cited caller claims for Session ownership, placement, tools, connections, approvals, deployment, worker supervision and telemetry. No new route or adapter operation, retry or authority grant.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"The new publication runs after a failed observed terminal append for the one accepted turn only. Checked service composition and the cited caller claims for Session ownership, placement, tools, connections, approvals, deployment, worker supervision and telemetry. No new route or adapter operation, retry or authority grant.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"The new publication runs after a failed observed terminal append for the one accepted turn only. Checked service composition and the cited caller claims for Session ownership, placement, tools, connections, approvals, deployment, worker supervision and telemetry. No new route or adapter operation, retry or authority grant.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"The new publication runs after a failed observed terminal append for the one accepted turn only. Checked service composition and the cited caller claims for Session ownership, placement, tools, connections, approvals, deployment, worker supervision and telemetry. No new route or adapter operation, retry or authority grant.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"The new publication runs after a failed observed terminal append for the one accepted turn only. Checked service composition and the cited caller claims for Session ownership, placement, tools, connections, approvals, deployment, worker supervision and telemetry. No new route or adapter operation, retry or authority grant.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"The new publication runs after a failed observed terminal append for the one accepted turn only. Checked service composition and the cited caller claims for Session ownership, placement, tools, connections, approvals, deployment, worker supervision and telemetry. No new route or adapter operation, retry or authority grant.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The new publication runs after a failed observed terminal append for the one accepted turn only. Checked service composition and the cited caller claims for Session ownership, placement, tools, connections, approvals, deployment, worker supervision and telemetry. No new route or adapter operation, retry or authority grant.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/config.md","note":"The new publication runs after a failed observed terminal append for the one accepted turn only. Checked service composition and the cited caller claims for Session ownership, placement, tools, connections, approvals, deployment, worker supervision and telemetry. No new route or adapter operation, retry or authority grant.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"The new publication runs after a failed observed terminal append for the one accepted turn only. Checked service composition and the cited caller claims for Session ownership, placement, tools, connections, approvals, deployment, worker supervision and telemetry. No new route or adapter operation, retry or authority grant.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"The new publication runs after a failed observed terminal append for the one accepted turn only. Checked service composition and the cited caller claims for Session ownership, placement, tools, connections, approvals, deployment, worker supervision and telemetry. No new route or adapter operation, retry or authority grant.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"The new publication runs after a failed observed terminal append for the one accepted turn only. Checked service composition and the cited caller claims for Session ownership, placement, tools, connections, approvals, deployment, worker supervision and telemetry. No new route or adapter operation, retry or authority grant.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"The new publication runs after a failed observed terminal append for the one accepted turn only. Checked service composition and the cited caller claims for Session ownership, placement, tools, connections, approvals, deployment, worker supervision and telemetry. No new route or adapter operation, retry or authority grant.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"The new publication runs after a failed observed terminal append for the one accepted turn only. Checked service composition and the cited caller claims for Session ownership, placement, tools, connections, approvals, deployment, worker supervision and telemetry. No new route or adapter operation, retry or authority grant.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"The new publication runs after a failed observed terminal append for the one accepted turn only. Checked service composition and the cited caller claims for Session ownership, placement, tools, connections, approvals, deployment, worker supervision and telemetry. No new route or adapter operation, retry or authority grant.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"The new publication runs after a failed observed terminal append for the one accepted turn only. Checked service composition and the cited caller claims for Session ownership, placement, tools, connections, approvals, deployment, worker supervision and telemetry. No new route or adapter operation, retry or authority grant.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"The new publication runs after a failed observed terminal append for the one accepted turn only. Checked service composition and the cited caller claims for Session ownership, placement, tools, connections, approvals, deployment, worker supervision and telemetry. No new route or adapter operation, retry or authority grant.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked Session identity, bounded facts and the run fold against cited model, Task, SDK, usage and connection claims. The current receipt suppresses reported activity and has no completion time. No change to child delivery, recorded usage or engine selection.","inputs":["src-server/services/orchestration/orchestration-session-state.ts"]},
+
+    {"path":"docs/guides/development.md","note":"Checked Session identity, bounded facts and the run fold against cited model, Task, SDK, usage and connection claims. The current receipt suppresses reported activity and has no completion time. No change to child delivery, recorded usage or engine selection.","inputs":["src-server/services/orchestration/orchestration-session-state.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Checked Session identity, bounded facts and the run fold against cited model, Task, SDK, usage and connection claims. The current receipt suppresses reported activity and has no completion time. No change to child delivery, recorded usage or engine selection.","inputs":["src-server/services/orchestration/orchestration-session-state.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked Session identity, bounded facts and the run fold against cited model, Task, SDK, usage and connection claims. The current receipt suppresses reported activity and has no completion time. No change to child delivery, recorded usage or engine selection.","inputs":["src-server/services/orchestration/orchestration-session-state.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked Session identity, bounded facts and the run fold against cited model, Task, SDK, usage and connection claims. The current receipt suppresses reported activity and has no completion time. No change to child delivery, recorded usage or engine selection.","inputs":["src-server/services/orchestration/orchestration-session-state.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked Session identity, bounded facts and the run fold against cited model, Task, SDK, usage and connection claims. The current receipt suppresses reported activity and has no completion time. No change to child delivery, recorded usage or engine selection.","inputs":["src-server/services/orchestration/orchestration-session-state.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked Session identity, bounded facts and the run fold against cited model, Task, SDK, usage and connection claims. The current receipt suppresses reported activity and has no completion time. No change to child delivery, recorded usage or engine selection.","inputs":["src-server/services/orchestration/orchestration-session-state.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Checked Session identity, bounded facts and the run fold against cited model, Task, SDK, usage and connection claims. The current receipt suppresses reported activity and has no completion time. No change to child delivery, recorded usage or engine selection.","inputs":["src-server/services/orchestration/orchestration-session-state.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the retained activity and lifecycle distinction against the glossary, integration, tracker and control references. A receipt blocks visible activity. Existing cancellation, terminal attribution and authorization boundaries remain.","inputs":["src-server/services/orchestration/session-lifecycle-service.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"The receipt disarms a stall watch and clears its marker after commit. The watchdog window, monitoring data and dispatch semantics are unchanged.","inputs":["src-server/services/orchestration/turn-progress-tracker.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the module map and shared Task channel design. The live projection and bounded seeds agree after the receipt. Conversation lineage, channel scope and child work ownership are unchanged.","inputs":["src-server/services/orchestration/conversation-turn-activity.ts"]},
+
+    {"path":"docs/architecture/modules/orchestration.md","note":"Verified the batched seed uses the same visible activity rule. Retention, owner reads, event content and input eligibility still use their own existing facts.","inputs":["src-server/services/orchestration/session-listing-facts.ts"]},
+
+    {"path":"docs/architecture/modules/orchestration.md","note":"Checked the shared Session summary projection against the orchestration map and event spill reference. A current receipt prevents active-turn presentation without changing content or read authorization.","inputs":["src-server/services/orchestration/session-summary-facts.ts"]}
+  ]
+}

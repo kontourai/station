@@ -25,7 +25,7 @@ export const DECISION_SURFACES = [
   'attention-approval-actions', // AttentionCard: ApprovalActions
   'permission-request-modal', // PermissionRequestModal
   'mcp-tool-call-approval', // MCPToolUIFrame: pending call confirm
-  'approval-toast', // NotificationContainer: any notification with actions
+  'approval-toast', // NotificationContainer: approvals, pairing requests, any notification with a command
   // Task and agent requests
   'peer-request-decision', // AttentionCard: PeerRequestDecisionActions
   'needs-input-reply', // NeedsInputReply

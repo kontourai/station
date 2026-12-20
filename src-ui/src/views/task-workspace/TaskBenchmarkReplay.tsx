@@ -1,3 +1,4 @@
+import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import type {
   TaskBenchmarkInspectView,
   TaskBenchmarkIssue,
@@ -53,8 +54,9 @@ const UNAVAILABLE_WORDS: Record<
 };
 
 const PLAN_WARNING_WORDS: Record<TaskBenchmarkReplayPlanWarning, string> = {
-  'engine-user-settings':
-    'Engines may read their own settings and instructions on this computer.',
+  get 'engine-user-settings'() {
+    return `Engines may read their own settings and instructions ${currentDeviceNoun().onStationComputer}.`;
+  },
   'task-history-visible':
     'Arms share this repository’s Git history, which holds later commits such as this Task’s work.',
   'starting-ref-not-seen-on-remote':
