@@ -44,10 +44,7 @@ import './LocalUiSessionGate.css';
 
 const loadManagement = () => import('./LocalManagementLaunch');
 
-const loadGuidedConnect = () =>
-  import('./GuidedConnect').then((module) => ({
-    default: module.GuidedConnect,
-  }));
+const loadGuidedConnect = () => import('./GuidedConnect');
 
 /** Whether an identity read's address is other than this page's own. */
 function readsAnotherOrigin(apiBase: string): boolean {

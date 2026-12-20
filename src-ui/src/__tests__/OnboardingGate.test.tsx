@@ -387,7 +387,7 @@ const approvalHandoff = vi.hoisted(() => ({
 const realPairingReconciler = vi.hoisted(() => ({
   component: undefined as
     | undefined
-    | typeof import('../components/PendingPairingReconciler').PendingPairingReconciler,
+    | typeof import('../components/PendingPairingReconciler').default,
 }));
 const compatibilityOverride = vi.hoisted(() => ({
   check: undefined as undefined | (() => Promise<unknown>),
@@ -454,9 +454,9 @@ vi.mock('../components/PendingPairingReconciler', async () => {
     return null;
   };
   return {
-    PendingPairingReconciler: (
+    default: (
       props: Parameters<
-        typeof import('../components/PendingPairingReconciler').PendingPairingReconciler
+        typeof import('../components/PendingPairingReconciler').default
       >[0],
     ) =>
       realPairingReconciler.component
@@ -2950,7 +2950,7 @@ describe('OnboardingGate', () => {
           await vi.importActual<
             typeof import('../components/PendingPairingReconciler')
           >('../components/PendingPairingReconciler')
-        ).PendingPairingReconciler;
+        ).default;
         compatibilityOverride.check = async () => ({ blocking: false });
         platformProfile = {
           isTauri: false,

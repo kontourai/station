@@ -81,7 +81,7 @@ function accessNotice(notice: LocalUiAccessNotice): string {
   return `Station refused this sign-in link. ${freshLink} (${status})`;
 }
 
-export function GuidedConnect({
+export default function GuidedConnect({
   onSessionEstablished,
   onRelayOnboardingChange,
   notice: access,

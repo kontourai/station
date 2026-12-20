@@ -126,14 +126,8 @@ export function pairingAppChannel(
  * can produce by rebuilding `dist-ui` under an open tab — blanks the whole
  * app shell from here (archive#2773).
  */
-const loadPendingPairingReconciler = () =>
-  import('./PendingPairingReconciler').then((module) => ({
-    default: module.PendingPairingReconciler,
-  }));
-const loadBundledServiceBanner = () =>
-  import('./BundledServiceBanner').then((module) => ({
-    default: module.BundledServiceBanner,
-  }));
+const loadPendingPairingReconciler = () => import('./PendingPairingReconciler');
+const loadBundledServiceBanner = () => import('./BundledServiceBanner');
 
 export function OnboardingGate({ children }: { children: ReactNode }) {
   const { apiBase, activeConnection, connections } = useConnections();
