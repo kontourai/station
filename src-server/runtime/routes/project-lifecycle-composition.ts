@@ -74,14 +74,17 @@ export function composeProjectLifecycle(context: {
   });
   service.registerTurnAdmission((input) => lifecycle.admitTurn(input));
   const projectHold: ScheduledProjectHold = {
-    heldProjectIds: () => lifecycle.heldProjectIds(),
-    heldProjectSlugs: () =>
-      new Set(
-        context.projectService
-          .listProjects()
-          .filter((project) => lifecycle.heldProjectIds().has(project.id))
-          .map((project) => project.slug),
-      ),
+    snapshot: () => {
+      const projects = context.projectService.listProjects();
+      const heldIds = lifecycle.heldProjectIds(projects);
+      const ids = new Set<string>();
+      const heldSlugs = new Set<string>();
+      for (const project of projects) {
+        ids.add(project.id);
+        if (heldIds.has(project.id)) heldSlugs.add(project.slug);
+      }
+      return { ids, heldIds, heldSlugs };
+    },
     projectExists: (projectId) =>
       context.projectService
         .listProjects()

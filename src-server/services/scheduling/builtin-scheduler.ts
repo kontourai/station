@@ -319,10 +319,12 @@ export interface ScheduledProjectRunner {
 
 /** #5069: one read per claim of which Projects hold their schedules. */
 export interface ScheduledProjectHold {
-  /** Ids of Projects whose jobs must not be claimed now. */
-  heldProjectIds(): ReadonlySet<string>;
-  /** Slugs of the same Projects, for automations that start a chat in one. */
-  heldProjectSlugs(): ReadonlySet<string>;
+  /** One catalog read per claim or list, including chat workspace holds. */
+  snapshot(): {
+    ids: ReadonlySet<string>;
+    heldIds: ReadonlySet<string>;
+    heldSlugs: ReadonlySet<string>;
+  };
   /** Whether a Project with this id exists on this Station. */
   projectExists(projectId: string): boolean;
   /**
@@ -334,13 +336,21 @@ export interface ScheduledProjectHold {
 
 /** Project schedules use the same decision for claiming work and displaying it. */
 function projectScheduleHolds(hold: ScheduledProjectHold) {
-  const ids = hold.heldProjectIds();
-  const enabled = hold.projectRunsEnabled?.() ?? true;
-  return (id: string): SchedulerJob['projectHold'] => {
-    if (!hold.projectExists(id)) return 'unavailable';
-    if (!enabled) return 'preview-off';
-    return ids.has(id) ? 'paused-or-archived' : undefined;
-  };
+  try {
+    const { ids, heldIds, heldSlugs } = hold.snapshot();
+    const enabled = hold.projectRunsEnabled?.() ?? true;
+    return {
+      reason(id: string): SchedulerJob['projectHold'] {
+        if (!ids.has(id)) return 'unavailable';
+        if (!enabled) return 'preview-off';
+        return heldIds.has(id) ? 'paused-or-archived' : undefined;
+      },
+      holdsWorkspace: (slug: string) => heldSlugs.has(slug),
+    };
+  } catch {
+    // An unreadable catalog holds Project work. Other jobs remain usable.
+    return { reason: () => 'unavailable' as const, holdsWorkspace: () => true };
+  }
 }
 
 export interface BuiltinSchedulerOptions {
@@ -1166,25 +1176,14 @@ export class BuiltinScheduler implements ISchedulerProvider {
     const hold = this.options.projectHold;
     const refused = this.options.jobRefusal;
     if (!hold) return refused && ((job) => refused(job) !== undefined);
-    let projectHold: ReturnType<typeof projectScheduleHolds>;
-    let slugs: ReadonlySet<string>;
-    try {
-      projectHold = projectScheduleHolds(hold);
-      slugs = hold.heldProjectSlugs();
-    } catch {
-      // Unknown Project state holds Project work rather than running it.
-      return (job) =>
-        refused?.(job) !== undefined ||
-        Boolean(job.projectId) ||
-        (job.target?.kind === 'dedicated' && Boolean(job.target.workspace));
-    }
+    const projects = projectScheduleHolds(hold);
     return (job) => {
       if (refused?.(job) !== undefined) return true;
-      if (job.projectId) return projectHold(job.projectId) !== undefined;
+      if (job.projectId) return projects.reason(job.projectId) !== undefined;
       return (
         job.target?.kind === 'dedicated' &&
         job.target.workspace?.kind === 'project' &&
-        slugs.has(job.target.workspace.projectSlug)
+        projects.holdsWorkspace(job.target.workspace.projectSlug)
       );
     };
   }
@@ -2081,7 +2080,7 @@ export class BuiltinScheduler implements ISchedulerProvider {
     return this.requireRead(this.ledger.listViews()).map((job) => {
       if (job.projectId && hold) {
         projectHolds ??= projectScheduleHolds(hold);
-        const projectHold = projectHolds(job.projectId);
+        const projectHold = projectHolds.reason(job.projectId);
         if (projectHold) return { ...job, projectHold, nextRun: undefined };
       }
       if (!job.monitor || !job.unattendedPrincipal) return job;

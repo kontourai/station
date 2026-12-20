@@ -3808,8 +3808,11 @@ describe('acting on an untargeted job is admitted against its owner', () => {
                 },
               },
               projectHold: {
-                heldProjectIds: () => new Set<string>(),
-                heldProjectSlugs: () => new Set<string>(),
+                snapshot: () => ({
+                  ids: new Set([extra.projectId!]),
+                  heldIds: new Set<string>(),
+                  heldSlugs: new Set<string>(),
+                }),
                 projectExists: (id: string) => id === extra.projectId,
               },
             }
@@ -4319,8 +4322,11 @@ describe('Project schedule membership', () => {
           invoke: async () => ({ kind: 'completed', output: '' }),
         },
         projectHold: {
-          heldProjectIds: () => new Set(),
-          heldProjectSlugs: () => new Set(),
+          snapshot: () => ({
+            ids: new Set(projects.listProjects().map((p) => p.id)),
+            heldIds: new Set(),
+            heldSlugs: new Set(),
+          }),
           projectExists,
         },
       },

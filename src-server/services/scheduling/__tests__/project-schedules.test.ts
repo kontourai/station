@@ -22,8 +22,12 @@ import {
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { FileStorageAdapter } from '../../../domain/file-storage-adapter.js';
-import { composeScheduledProjectRuns } from '../../../runtime/routes/project-lifecycle-composition.js';
-import type { Logger } from '../../../utils/logger.js';
+import {
+  composeProjectLifecycle,
+  composeScheduledProjectRuns,
+} from '../../../runtime/routes/project-lifecycle-composition.js';
+import { createLogger, type Logger } from '../../../utils/logger.js';
+import { FeaturePreviewRegistry } from '../../feature-previews/feature-preview-registry.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../identity/principal-resolver.js';
 import { ProjectManifestStore } from '../../projects/project-manifest-store.js';
 import {
@@ -78,8 +82,13 @@ function harness() {
       },
     },
     projectHold: {
-      heldProjectIds: () => held,
-      heldProjectSlugs: () => new Set(),
+      snapshot() {
+        return {
+          ids: new Set(this.projectExists(PROJECT) ? [PROJECT] : []),
+          heldIds: held,
+          heldSlugs: new Set(),
+        };
+      },
       projectExists: (id) => id === PROJECT,
       projectRunsEnabled: () => preview.on,
     },
@@ -155,6 +164,66 @@ describe('a Project job', () => {
     expect((await scheduler.listJobs())[0]?.projectHold).toBeUndefined();
     await scheduler.runJob('due-now');
     expect(invocations).toHaveLength(1);
+  });
+
+  test('one catalog read covers all Project jobs and a failed read holds only Project work', async () => {
+    const home = makeTempDir('station-scheduler-project-catalog-');
+    const storage = new FileStorageAdapter(home);
+    const projects = new ProjectService(
+      storage,
+      new ProjectManifestStore(home, storage),
+    );
+    const atlas = await projects.createProject({
+      name: 'Atlas',
+      slug: 'atlas',
+    });
+    const featurePreviews = new FeaturePreviewRegistry(
+      home,
+      createLogger({ name: 'project-schedules', level: 'error' }),
+    );
+    const { projectHold } = composeProjectLifecycle({
+      projectService: projects,
+      featurePreviews,
+      orchestrationService: {
+        registerTurnAdmission: () => () => {},
+        listActiveTurnThreadIds: () => [],
+        resolveSessionProjectSlug: () => undefined,
+        interruptTurn: async () => {},
+      },
+    });
+    const scheduler = new BuiltinScheduler({
+      ledger: createSchedulerLedger({ directory: join(home, 'scheduler') }),
+      turnAdapter: { invoke: vi.fn() },
+      projectRuns: { invoke: vi.fn() },
+      projectHold,
+    });
+    schedulers.push(scheduler);
+    const job = { cron: '0 9 * * 1', prompt: 'Brief' };
+    await scheduler.addJob({ ...job, name: 'other' });
+    const catalog = vi.spyOn(projects, 'listProjects');
+    await scheduler.listJobs();
+    expect(catalog).not.toHaveBeenCalled();
+    for (const name of ['one', 'two'])
+      await scheduler.addJob({ ...job, name, projectId: atlas.id });
+    catalog.mockClear();
+    const held = await scheduler.listJobs();
+    expect(catalog).toHaveBeenCalledTimes(1);
+    expect(held.filter((j) => j.projectHold === 'preview-off')).toHaveLength(2);
+    catalog.mockImplementationOnce(() => {
+      throw new Error('catalog offline');
+    });
+    const degraded = await scheduler.listJobs();
+    expect(catalog).toHaveBeenCalledTimes(2);
+    expect(
+      degraded.filter((j) => j.projectHold === 'unavailable' && !j.nextRun),
+    ).toHaveLength(2);
+    expect(degraded.find((j) => j.name === 'other')?.nextRun).toBeTruthy();
+    await featurePreviews.setEnabled('project-schedules', true);
+    const recovered = await scheduler.listJobs();
+    expect(recovered).toHaveLength(3);
+    expect(recovered.every((job) => job.nextRun && !job.projectHold)).toBe(
+      true,
+    );
   });
 
   test('with the Project schedules preview off, no Project job is claimed or run', async () => {
@@ -536,8 +605,11 @@ describe("a Project job's run acts as its creator (#5126)", () => {
       turnAdapter: { invoke: vi.fn() },
       projectRuns: runs,
       projectHold: {
-        heldProjectIds: () => new Set(),
-        heldProjectSlugs: () => new Set(),
+        snapshot: () => ({
+          ids: new Set([projectId]),
+          heldIds: new Set(),
+          heldSlugs: new Set(),
+        }),
         projectExists: (id) => id === projectId,
       },
     });
