@@ -8,7 +8,7 @@ import { DEFAULT_REGION_ARRANGEMENT_RECORD } from '@kontourai/station-contracts/
  * Uses page.route to mock API responses for isolation from backend state.
  */
 import { expect, type Page, test } from '@playwright/test';
-import { CODING_STARTER_CATALOG } from './fixtures/project-layout-catalog';
+import { PLANNING_BOARD_CATALOG } from './fixtures/project-layout-catalog';
 import {
   chatDockShell,
   documentFitsViewportWidth,
@@ -468,7 +468,7 @@ test.describe('Project Sidebar', () => {
             contentType: 'application/json',
             body: JSON.stringify({
               success: true,
-              data: CODING_STARTER_CATALOG,
+              data: PLANNING_BOARD_CATALOG,
             }),
           })
         : route.fulfill({ status: 503, body: 'catalog unavailable' });
@@ -481,9 +481,9 @@ test.describe('Project Sidebar', () => {
         await addView(page).click();
       }
       const dialog = page.getByRole('dialog', { name: 'Add layout' });
-      await expect(dialog.getByRole('button', { name: /Coding/ })).toHaveCount(
-        0,
-      );
+      await expect(
+        dialog.getByRole('button', { name: /Planning board/ }),
+      ).toHaveCount(0);
       await expect(dialog.getByRole('alert')).toContainText(
         "Couldn't load layouts",
         { timeout: 10_000 },
@@ -503,7 +503,9 @@ test.describe('Project Sidebar', () => {
     expect(catalogRequests).toBe(4);
     catalogAvailable = true;
     await dialog.getByRole('button', { name: 'Retry now' }).click();
-    await expect(dialog.getByRole('button', { name: /Coding/ })).toBeVisible({
+    await expect(
+      dialog.getByRole('button', { name: /Planning board/ }),
+    ).toBeVisible({
       timeout: 5_000,
     });
     await dialog
@@ -518,7 +520,7 @@ test.describe('Project Sidebar', () => {
     expect(catalogRequests).toBe(requestsAfterClose);
   });
 
-  test('standard catalog applies the shared Coding starter in one tap', async ({
+  test('the view picker applies a contributed board in one tap', async ({
     page,
   }) => {
     let appliedLayoutBody: Record<string, unknown> | null = null;
@@ -528,7 +530,7 @@ test.describe('Project Sidebar', () => {
         contentType: 'application/json',
         body: JSON.stringify({
           success: true,
-          data: CODING_STARTER_CATALOG,
+          data: PLANNING_BOARD_CATALOG,
         }),
       }),
     );
@@ -540,7 +542,7 @@ test.describe('Project Sidebar', () => {
           contentType: 'application/json',
           body: JSON.stringify({
             success: true,
-            data: { slug: 'coding', type: 'coding' },
+            data: { slug: 'planning-board', type: 'board' },
           }),
         });
       }
@@ -555,12 +557,12 @@ test.describe('Project Sidebar', () => {
     await addView(page).click();
     await page
       .getByRole('dialog', { name: 'Add layout' })
-      .getByRole('button', { name: /Coding/ })
+      .getByRole('button', { name: /Planning board/ })
       .click();
 
     await expect
       .poll(() => appliedLayoutBody)
-      .toMatchObject({ layoutId: 'builtin:coding' });
+      .toMatchObject({ layoutId: 'plugin:planning-board' });
     await expect(page.getByRole('dialog', { name: 'Add layout' })).toHaveCount(
       0,
     );

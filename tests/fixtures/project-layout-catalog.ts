@@ -54,8 +54,8 @@ export const STARTER_CATALOG = [
   },
 ] satisfies LayoutCatalogItem[];
 
-export const CODING_STARTER_CATALOG = [
-  STARTER_CATALOG[0],
+export const PLANNING_BOARD_CATALOG = [
+  STARTER_CATALOG[1],
 ] satisfies LayoutCatalogItem[];
 
 /** A remotely sourced plugin preserves organization policy using valid catalog fields. */
