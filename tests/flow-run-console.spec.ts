@@ -1,6 +1,8 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 import { seedDeveloperPreview } from './helpers/developer-previews';
+import { test } from './helpers/fixture-audit';
 import { seedOrchestrationRoutes } from './helpers/orchestration';
+import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
 
 // The Flow run console is a builtin layout component
 // ({ kind: 'builtin-component', name: 'flow-run-console' }) — this spec
@@ -271,6 +273,32 @@ test.describe('Flow run console layout', () => {
     ).toBeVisible();
   });
 
+  test('a phone can read the gate and select a report without horizontal scrolling', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/projects/dev/layouts/flow-console');
+    const gate = page.getByRole('region', { name: 'Gate implement-gate' });
+    await expect(gate).toBeVisible();
+    const inspect = gate.getByRole('button', { name: 'Inspect evaluation' });
+    expect((await inspect.boundingBox())?.height).toBeGreaterThanOrEqual(
+      MIN_TOUCH_TARGET_PX,
+    );
+    const detail = page.locator('.flow-run-console__detail');
+    expect(await detail.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(
+      0,
+    );
+    await page
+      .getByRole('button', { name: /dogfood-004-survey-workbench-plugin/ })
+      .click();
+    const copy = page.getByRole('button', { name: 'Copy report path' });
+    await copy.scrollIntoViewIfNeeded();
+    await expect(copy).toBeInViewport({ ratio: 1 });
+    expect(await detail.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(
+      0,
+    );
+  });
+
   test('inspects and keeps an exact Flow receipt without requiring existing Tasks', async ({
     page,
   }) => {
@@ -316,8 +344,11 @@ test.describe('Flow run console layout', () => {
     });
     await page.goto('/projects/dev/layouts/flow-console');
     await projectTaskList;
+    const inspect = page.getByRole('button', { name: 'Inspect evaluation' });
+    // The Project shell can read Tasks before the console mounts.
+    await expect(inspect).toBeVisible();
     const taskReadsBeforeInspect = taskReads;
-    await page.getByRole('button', { name: 'Inspect evaluation' }).click();
+    await inspect.click();
     await expect(page.getByText(/Original verdict: wait/)).toBeVisible();
     expect(taskReads).toBe(taskReadsBeforeInspect);
 

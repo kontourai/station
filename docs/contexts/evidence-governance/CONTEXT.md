@@ -96,6 +96,16 @@ _Avoid_: compliance folder
   evidence record whose run ID matches the CLI summary. If the record is
   missing or mismatched, automatic attachment leaves the gate's missing
   evidence verdict in place and reports the error.
+- [Merge readiness](../../../src-ui/src/components/readiness/ReadinessPanel.tsx)
+  marks a previous Project's result during a switch and disables setup and
+  refresh on that result. After a failed refresh, retry before relying on a
+  verdict. [Trust bundles](../../../src-ui/src/components/trust/TrustPanel.tsx)
+  show claims for a selected artifact. A verified claim alone does not
+  authorize an action or satisfy a gate.
+- The [Flow console](../../../src-ui/src/components/flow/FlowRunConsole.tsx)
+  separates the original gate verdict from its current standing. Keeping
+  an evaluation in a Task retains that specific run, gate and evaluation.
+  Changing the Project, evaluation or authority closes an open Task picker.
 - [Independent review](../../../src-server/services/evidence/review-evidence-module.ts)
   validates finding structure and exact Git locations. Reviewer confidence and
   reproduction labels remain declarations unless separate execution evidence

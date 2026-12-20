@@ -39,7 +39,7 @@ import {
   type TaskPickerTask,
 } from '../chat/TaskPicker';
 import { flowRunStatusTone } from '../kontour/station-tones';
-import { Empty, Skeleton, SkeletonList } from '../state';
+import { Empty, ErrorState, Skeleton, SkeletonList } from '../state';
 import { FlowGateDiagnostics } from './FlowGateDiagnostics';
 import './flow-events.css';
 import './FlowRunConsole.css';
@@ -227,6 +227,7 @@ function GateCard({
   const ref = gate.evaluation_ref
     ? parseGateEvaluationRef(gate.evaluation_ref)
     : null;
+  const hasAuthority = isApiRequestScope(requestScope);
   const [inspect, setInspect] = useState(false);
   const [capture, setCapture] = useState<GateEvaluationCapture | null>(null);
   const [notice, setNotice] = useState<GateEvaluationNotice | null>(null);
@@ -314,12 +315,15 @@ function GateCard({
           <button
             type="button"
             className="flow-gate-card__copy-btn"
-            onClick={() => setInspect(true)}
+            disabled={!hasAuthority}
+            aria-expanded={inspect && hasAuthority}
+            onClick={() => setInspect((open) => !open)}
           >
             Inspect evaluation
           </button>
           <button
             ref={keepButtonRef}
+            disabled={!hasAuthority}
             type="button"
             className="task-picker__trigger"
             aria-label={`Keep gate evaluation ${ref.evaluationId} in a Task`}
@@ -367,7 +371,7 @@ function GateCard({
           )}
         </div>
       )}
-      {inspect && ref && (
+      {inspect && ref && hasAuthority && (
         <div className="flow-gate-card__meta" aria-live="polite">
           {evaluation.isLoading
             ? 'Loading immutable evaluation…'
@@ -389,7 +393,8 @@ function RunDetail({
   projectSlug: string;
   runId: string;
 }) {
-  const { data, isLoading, error } = useFlowRunConsoleQuery(projectSlug, runId);
+  const { data, isLoading, error, refetch, isFetching } =
+    useFlowRunConsoleQuery(projectSlug, runId);
 
   if (isLoading) {
     // A run projection can legitimately sit loading for a while (gate/verify
@@ -409,9 +414,13 @@ function RunDetail({
   }
   if (error) {
     return (
-      <p className="flow-run-console__error" role="alert">
-        Run unavailable: {describeStationFailure(error).body}
-      </p>
+      <ErrorState
+        variant="compact"
+        title="Couldn't load run"
+        description={describeStationFailure(error).body}
+        onRetry={() => void refetch()}
+        retrying={isFetching}
+      />
     );
   }
   if (!data) return null;
@@ -496,7 +505,11 @@ function RunDetailBody({
           />
         )}
         {data.gates.map((gate) => (
-          <GateCard key={gate.id} gate={gate} projectSlug={projectSlug} />
+          <GateCard
+            key={JSON.stringify([gate.id, gate.evaluation_ref?.evaluationId])}
+            gate={gate}
+            projectSlug={projectSlug}
+          />
         ))}
       </section>
 
@@ -658,7 +671,12 @@ export function FlowRunConsole(props: FlowRunConsoleProps = {}) {
         description="Enable Flow delivery preview in Settings → Advanced → Developer tools."
       />
     );
-  return <EnabledFlowRunConsole {...props} />;
+  return (
+    <EnabledFlowRunConsole
+      key={JSON.stringify([props.projectSlug, props.initialRunId])}
+      {...props}
+    />
+  );
 }
 
 function EnabledFlowRunConsole({
@@ -675,14 +693,16 @@ function EnabledFlowRunConsole({
     data: runs,
     isLoading,
     error,
+    refetch,
+    isFetching,
   } = useFlowRunsQuery(projectSlug ?? undefined);
 
   const sortedRuns = useMemo(
     () =>
-      [...(runs ?? [])].sort((a, b) =>
+      (error ? [] : [...(runs ?? [])]).sort((a, b) =>
         (b.updated_at ?? '').localeCompare(a.updated_at ?? ''),
       ),
-    [runs],
+    [runs, error],
   );
   const activeRunId =
     selectedRunId && sortedRuns.some((run) => run.run_id === selectedRunId)
@@ -710,9 +730,13 @@ function EnabledFlowRunConsole({
           </div>
         )}
         {!isLoading && error && (
-          <p className="flow-run-console__error" role="alert">
-            Flow runs unavailable: {describeStationFailure(error).body}
-          </p>
+          <ErrorState
+            variant="compact"
+            title="Couldn't load Flow runs"
+            description={describeStationFailure(error).body}
+            onRetry={() => void refetch()}
+            retrying={isFetching}
+          />
         )}
         {!isLoading && !error && sortedRuns.length === 0 && (
           <p className="flow-run-console__hint">
@@ -735,12 +759,11 @@ function EnabledFlowRunConsole({
           landmark, and a nested second `main` makes the landmark list
           ambiguous. */}
       <section className="flow-run-console__detail">
-        {activeRunId ? (
-          <RunDetail projectSlug={projectSlug} runId={activeRunId} />
-        ) : (
-          <Empty
-            label="Select a run to inspect."
-            className="flow-run-console__hint"
+        {activeRunId && (
+          <RunDetail
+            key={JSON.stringify([projectSlug, activeRunId])}
+            projectSlug={projectSlug}
+            runId={activeRunId}
           />
         )}
       </section>
