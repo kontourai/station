@@ -166,31 +166,40 @@ export class ProjectLifecycleService {
     }
   }
 
+  /** Delete needs the stored hold before waiting for chats to stop. */
+  async hold(
+    slug: string,
+    state: ProjectLifecycleState,
+  ): Promise<ProjectConfig> {
+    const current = this.deps.readProject(slug).lifecycle;
+    // A repeated Pause (including Delete's stop step) must not unarchive.
+    const nextState = current?.state === 'archived' ? 'archived' : state;
+    const lifecycle: ProjectLifecycle =
+      current?.state === nextState
+        ? current
+        : { state: nextState, changedAt: new Date().toISOString() };
+    const stored = await this.deps.writeLifecycle(slug, lifecycle);
+    this.heldBySlug().set(stored.slug, lifecycle.state);
+    return stored;
+  }
+
   async apply(
     slug: string,
     action: ProjectLifecycleAction,
   ): Promise<ProjectLifecycleResult> {
-    const current = this.deps.readProject(slug).lifecycle;
-    // A repeated Pause (including Delete's stop step) must not unarchive.
-    const nextState =
-      action === 'pause' && current?.state === 'archived'
-        ? 'archived'
-        : projectLifecycleStateAfter(action);
-    const lifecycle: ProjectLifecycle | undefined = nextState
-      ? current?.state === nextState
-        ? current
-        : { state: nextState, changedAt: new Date().toISOString() }
-      : undefined;
+    const state = projectLifecycleStateAfter(action);
+    if (state) {
+      const stored = await this.hold(slug, state);
+      const stop = await this.stopProjectTurns(stored.slug);
+      return { lifecycle: stored.lifecycle, ...stop };
+    }
     // Resume lifts a pause, not an archive; Unarchive lifts either.
+    const current = this.deps.readProject(slug).lifecycle;
     if (action === 'resume' && current?.state === 'archived')
       return { lifecycle: current, interrupted: 0, stillRunning: 0, failed: 0 };
-    const stored = await this.deps.writeLifecycle(slug, lifecycle);
-    const held = this.heldBySlug();
-    if (lifecycle) held.set(stored.slug, lifecycle.state);
-    else held.delete(stored.slug);
-    if (!lifecycle) return { interrupted: 0, stillRunning: 0, failed: 0 };
-    const stop = await this.stopProjectTurns(stored.slug);
-    return { lifecycle, ...stop };
+    await this.deps.writeLifecycle(slug, undefined);
+    this.heldBySlug().delete(slug);
+    return { interrupted: 0, stillRunning: 0, failed: 0 };
   }
 
   /** Called after a Project is deleted, so its slug can be reused unheld. */

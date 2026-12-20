@@ -19,6 +19,7 @@ async function harness(
     previewOn?: boolean;
     member?: boolean;
     stuck?: string;
+    duringStop?: (storage: FileStorageAdapter) => Promise<void>;
     duringScheduleRead?: (storage: FileStorageAdapter) => Promise<void>;
     failedRemoval?: string;
   } = {},
@@ -45,6 +46,8 @@ async function harness(
     interruptTurn: async (threadId) => {
       interrupted.push(threadId);
       if (threadId === options.stuck) throw new Error('Engine unavailable');
+      if (threadId === 'a1' && options.duringStop)
+        await options.duringStop(storage);
       running.delete(threadId);
     },
     stopWaitMs: 50,
@@ -71,7 +74,7 @@ async function harness(
           .map(([name]) => ({
             name,
             provider: 'built-in',
-            unattendedPrincipal: { kind: 'scheduled-job', jobId: name + '-id' },
+            unattendedPrincipal: { kind: 'scheduled-job', jobId: `${name}-id` },
           }));
       },
       remove: async (job) => {
@@ -246,6 +249,20 @@ describe('Delete', () => {
     expect((await app.request('/atlas')).status).toBe(404);
     expect(interrupted).toEqual(['a1', 'a2', 'a3']);
     expect([...jobs.keys()]).toEqual(['elsewhere']);
+  });
+
+  test('an edit while chats stop preserves the edited Project and all schedules', async () => {
+    const { app, storage, jobs, running } = await harness({
+      duringStop: async (store) => {
+        const revision = store.projectRevision('atlas');
+        await revision.replace({ ...revision.value, name: 'Edited Atlas' });
+      },
+    });
+    const response = await app.request('/atlas', { method: 'DELETE' });
+    expect(running.size).toBe(0);
+    expect(response.status).toBe(409);
+    expect(storage.getProject('atlas').name).toBe('Edited Atlas');
+    expect([...jobs.keys()]).toEqual(['digest', 'report', 'elsewhere']);
   });
 
   test('a delayed Delete cannot remove a replacement Project using the same slug', async () => {

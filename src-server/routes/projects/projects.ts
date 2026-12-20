@@ -5,6 +5,7 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync, lstatSync, readFileSync, realpathSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import { agentId } from '@kontourai/station-contracts/agent-identity';
 import {
   PAIRING_SCOPE_ORCHESTRATION_OPERATE,
@@ -1706,9 +1707,14 @@ export function createProjectRoutes(
       const slug = param(c, 'slug');
       if ((await deps.memberProjectAdmission?.(c, slug)) !== undefined)
         return c.json({ success: false, error: 'Project not found' }, 404);
-      const initial = storageAdapter.projectRevision(slug);
-      const projectId = initial.value.id;
-      const stop = await deps.projectLifecycle?.apply(slug, 'pause');
+      const held = deps.projectLifecycle
+        ? await deps.projectLifecycle.hold(slug, 'paused')
+        : undefined;
+      const revision = storageAdapter.projectRevision(slug);
+      if (held && !isDeepStrictEqual(revision.value, held))
+        throw new FileStorageConflictError('Project changed while pausing');
+      const projectId = revision.value.id;
+      const stop = await deps.projectLifecycle?.stopProjectTurns(slug);
       if (stop?.stillRunning)
         return c.json(
           {
@@ -1717,17 +1723,6 @@ export function createProjectRoutes(
               'Some chats are still running. The Project is on hold. Try deleting it again when they stop.',
           },
           409,
-        );
-      const revision = stop ? storageAdapter.projectRevision(slug) : initial;
-      const held = revision.value.lifecycle;
-      if (
-        revision.value.id !== projectId ||
-        (stop &&
-          (held?.changedAt !== stop.lifecycle?.changedAt ||
-            held?.state !== stop.lifecycle?.state))
-      )
-        throw new FileStorageConflictError(
-          'Project changed while stopping chats',
         );
       const schedules = await deps.projectSchedules?.list(projectId);
       await projectService.deleteProject(revision);
