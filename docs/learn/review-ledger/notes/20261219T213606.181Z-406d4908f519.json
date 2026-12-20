@@ -1,0 +1,7 @@
+{
+  "revision": "800546dc934bf07481878fb7402b1454b690f075",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the label change: the composer status pill and the app-wide approval pill now read 'Needs approval' (the status vocabulary retired 'Approval needed'); tests and docs quoting the label were updated. This document's other claims are unaffected.","inputs":["docs/architecture/module-map.md","tests/inline-browser-activity.spec.ts"]}
+  ]
+}

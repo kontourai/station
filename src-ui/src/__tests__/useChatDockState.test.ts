@@ -104,62 +104,7 @@ describe('useChatDockState', () => {
     });
   });
 
-  describe('device-settings persistence: showReasoning/showToolDetails/chatFontSize (station#settings-revamp slice 4)', () => {
-    test('showReasoning/showToolDetails default to true with no prior device setting', async () => {
-      const useChatDockState = await freshUseChatDockState();
-      const { result } = renderHook(() => useChatDockState(defaultOptions));
-
-      expect(result.current.showReasoning).toBe(true);
-      expect(result.current.showToolDetails).toBe(true);
-    });
-
-    test('setShowReasoning(false) persists through the device-settings store', async () => {
-      const useChatDockState = await freshUseChatDockState();
-      const { result } = renderHook(() => useChatDockState(defaultOptions));
-
-      act(() => {
-        result.current.setShowReasoning(false);
-      });
-
-      expect(result.current.showReasoning).toBe(false);
-      const envelope = JSON.parse(
-        localStorage.getItem('station-device-settings-v1') || '{}',
-      );
-      expect(envelope.values.chatShowReasoning).toBe(false);
-    });
-
-    test('setShowToolDetails(false) persists through the device-settings store', async () => {
-      const useChatDockState = await freshUseChatDockState();
-      const { result } = renderHook(() => useChatDockState(defaultOptions));
-
-      act(() => {
-        result.current.setShowToolDetails(false);
-      });
-
-      expect(result.current.showToolDetails).toBe(false);
-      const envelope = JSON.parse(
-        localStorage.getItem('station-device-settings-v1') || '{}',
-      );
-      expect(envelope.values.chatShowToolDetails).toBe(false);
-    });
-
-    test('showReasoning/showToolDetails persist across a simulated reload (fresh store read)', async () => {
-      const firstMount = await freshUseChatDockState();
-      const first = renderHook(() => firstMount(defaultOptions));
-      act(() => {
-        first.result.current.setShowReasoning(false);
-        first.result.current.setShowToolDetails(false);
-      });
-      first.unmount();
-
-      // Simulate a reload: fresh hook import, fresh render, same localStorage.
-      const secondMount = await freshUseChatDockState();
-      const second = renderHook(() => secondMount(defaultOptions));
-
-      expect(second.result.current.showReasoning).toBe(false);
-      expect(second.result.current.showToolDetails).toBe(false);
-    });
-
+  describe('device-settings persistence: chatFontSize (station#settings-revamp slice 4)', () => {
     test('chatFontSize precedence: no URL param, no device setting → the Station-configured default', async () => {
       window.history.replaceState({}, '', '/');
       const useChatDockState = await freshUseChatDockState();
@@ -227,7 +172,7 @@ describe('useChatDockState', () => {
   });
 
   describe('mounted-hook live-read (slice 4 review finding 1: a one-time useState seed misses an external store change while the hook stays mounted)', () => {
-    test('showReasoning/showToolDetails/chatFontSize update live when the device store changes while the hook stays mounted (e.g. Settings → Import)', async () => {
+    test('autoHideEnabled/chatFontSize update live when the device store changes while the hook stays mounted (e.g. Settings → Import)', async () => {
       window.history.replaceState({}, '', '/');
       const useChatDockState = await freshUseChatDockState();
       const { deviceSettingsStore } = await import(
@@ -235,24 +180,21 @@ describe('useChatDockState', () => {
       );
       const { result } = renderHook(() => useChatDockState(defaultOptions));
 
-      expect(result.current.showReasoning).toBe(true);
-      expect(result.current.showToolDetails).toBe(true);
+      expect(result.current.autoHideEnabled).toBe(false);
       expect(result.current.chatFontSize).toBe(defaultOptions.defaultFontSize);
 
       act(() => {
         // Simulates importEnvelope/merge — a write this hook instance
         // never triggered itself.
-        deviceSettingsStore.set('chatShowReasoning', false);
-        deviceSettingsStore.set('chatShowToolDetails', false);
+        deviceSettingsStore.set('chatDockAutoHide', true);
         deviceSettingsStore.set('chatFontSize', 22);
       });
 
-      expect(result.current.showReasoning).toBe(false);
-      expect(result.current.showToolDetails).toBe(false);
+      expect(result.current.autoHideEnabled).toBe(true);
       expect(result.current.chatFontSize).toBe(22);
     });
 
-    test('a cross-tab storage event for the device envelope updates the rendered reasoning/tool-details/font-size', async () => {
+    test('a cross-tab storage event for the device envelope updates the rendered auto-hide/font-size', async () => {
       window.history.replaceState({}, '', '/');
       const useChatDockState = await freshUseChatDockState();
       const { result } = renderHook(() => useChatDockState(defaultOptions));
@@ -260,8 +202,7 @@ describe('useChatDockState', () => {
       const externalEnvelope = {
         version: 2,
         values: {
-          chatShowReasoning: false,
-          chatShowToolDetails: false,
+          chatDockAutoHide: true,
           chatFontSize: 22,
         },
       };
@@ -279,8 +220,7 @@ describe('useChatDockState', () => {
         );
       });
 
-      expect(result.current.showReasoning).toBe(false);
-      expect(result.current.showToolDetails).toBe(false);
+      expect(result.current.autoHideEnabled).toBe(true);
       expect(result.current.chatFontSize).toBe(22);
     });
 
@@ -293,21 +233,21 @@ describe('useChatDockState', () => {
       const { result } = renderHook(() => useChatDockState(defaultOptions));
 
       act(() => {
-        deviceSettingsStore.set('chatShowReasoning', false); // external, while mounted
+        deviceSettingsStore.set('chatDockAutoHide', true); // external, while mounted
       });
-      expect(result.current.showReasoning).toBe(false);
+      expect(result.current.autoHideEnabled).toBe(true);
 
       act(() => {
         // The panel toggles off the CURRENTLY DISPLAYED value — must flip
-        // false → true, never re-derive from a stale pre-import snapshot.
-        result.current.setShowReasoning(!result.current.showReasoning);
+        // true → false, never re-derive from a stale pre-import snapshot.
+        result.current.setAutoHideEnabled(!result.current.autoHideEnabled);
       });
 
-      expect(result.current.showReasoning).toBe(true);
+      expect(result.current.autoHideEnabled).toBe(false);
       const envelope = JSON.parse(
         localStorage.getItem('station-device-settings-v1') || '{}',
       );
-      expect(envelope.values.chatShowReasoning).toBe(true);
+      expect(envelope.values.chatDockAutoHide).toBe(false);
     });
 
     test('an explicit in-session font-size change keeps winning over a LATER external store change (session override pins for the rest of the session)', async () => {

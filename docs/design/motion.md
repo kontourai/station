@@ -49,7 +49,8 @@ history is the same: a transcript row the conversation already had
 an arriving turn enters. Revealed action icons have one bounded arrival. These effects
 communicate placement, not command success. No stagger delays or repeated motion
 are added, and reduced motion keeps the final row and action states visible.
-Needs you stays still in Home, Inbox and the chat pill. Working uses the same
+Needs you stays still in Home, Inbox and the chat pill, including the pill's
+**Needs approval · Review**. Working uses the same
 orbit mark across surfaces, and the orbit moves wherever it is drawn: the live
 chat pill, Task board, Workflow plan, Inbox and Home rows, status chips,
 delegated work cards and Automation runs. A still ring with a dot reads as a
@@ -169,12 +170,17 @@ before. With the Chat workspace preview on (App marks the shell
 `data-chat-workspace`), the dock bar's title cluster also holds the 44px
 minimum of the Chat workspace header that arrives with the chunk, so the bar
 does not grow when Chat loads (#5771). Without the preview that header does
-not render and the title is not held.
+not render and the title is not held. Until Chat's code arrives the region
+bar shows its own controls, and its Expand button takes the 28px height of
+the icon buttons beside it (44px at touch widths), so swapping them for
+Chat's does not change the header's height or move the open dock below it.
 [ChatDockLoadingHeight.test.tsx](../../src-ui/src/app-shell/__tests__/ChatDockLoadingHeight.test.tsx)
 compares the collapsed dock's loading and settled heights under the preview.
 The phone reopen case in
 [boot-stability.spec.ts](../../tests/boot-stability.spec.ts) bounds the
-layout shift of the dock, its chat workspace, the transcript and the composer.
+layout shift of the dock, its chat workspace, the transcript and the composer,
+and a desktop case delays Chat's code to bound the dock's shift when the
+region bar's controls are replaced.
 
 The global `prefers-reduced-motion: reduce` rule makes state changes effectively
 instant, disables repeated animation, and preserves the final visible status.

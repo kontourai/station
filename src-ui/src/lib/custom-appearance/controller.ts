@@ -1,11 +1,14 @@
 /**
  * Applies a person's custom appearance (docs/decisions/custom-appearance.md).
  *
- * Three constructed sheets are adopted after every document sheet, so they
- * follow Station's own styles in the cascade: the palette, typed visuals and sanitized
- * CSS. Both visual and CSS sheets are disabled while a decision surface is mounted
- * (`decision-surfaces.ts`); the palette stays. All are off in a tab opened
- * with `?appearance=safe`.
+ * Constructed sheets are adopted after every document sheet, so they follow
+ * Station's own styles in the cascade: the palette, the typed visuals (split in
+ * two by `visual-css.ts`) and sanitized CSS. While a decision surface is mounted
+ * (`decision-surfaces.ts`) the CSS sheet and the paused visual sheet (an
+ * uploaded picture, panel opacity) are disabled. The palette and the kept
+ * visual sheet stay: radius, text size and the landscape Station draws itself,
+ * which holds every decision surface on an opaque panel. All are off in a tab
+ * opened with `?appearance=safe`.
  *
  * What is shown is the preview when one is running, otherwise the active
  * appearance. The last active appearance this browser applied is cached in
@@ -50,7 +53,10 @@ interface State {
   safe: boolean;
   palette: CSSStyleSheet | null;
   css: CSSStyleSheet | null;
+  /** Typed visuals that stay during a decision. */
   visual: CSSStyleSheet | null;
+  /** Typed visuals a decision pauses. */
+  visualPaused: CSSStyleSheet | null;
 }
 
 const state: State = {
@@ -60,6 +66,7 @@ const state: State = {
   palette: null,
   css: null,
   visual: null,
+  visualPaused: null,
 };
 let bound = false;
 
@@ -86,22 +93,28 @@ function render(): void {
   if (typeof document === 'undefined' || !constructedSheetsSupported()) return;
   const shown = state.preview ?? state.active;
   const ours = new Set(
-    [state.palette, state.css, state.visual].filter(Boolean),
+    [state.palette, state.css, state.visual, state.visualPaused].filter(
+      Boolean,
+    ),
   );
   const others = document.adoptedStyleSheets.filter((s) => !ours.has(s));
   state.palette = null;
   state.css = null;
   state.visual = null;
+  state.visualPaused = null;
   if (shown && !state.safe) {
     const palette = new CSSStyleSheet();
     palette.replaceSync(customPaletteCss(shown.appearance.palette));
     const css = sanitizeCustomCss(shown.appearance.css).sheet;
-    const visualText = customAppearanceVisualCss(shown.appearance);
-    if (visualText) {
-      const visual = new CSSStyleSheet();
-      visual.replaceSync(visualText);
-      visual.disabled = decisionSurfaceMounted();
-      state.visual = visual;
+    const { kept, paused } = customAppearanceVisualCss(shown.appearance);
+    if (kept) {
+      state.visual = new CSSStyleSheet();
+      state.visual.replaceSync(kept);
+    }
+    if (paused) {
+      state.visualPaused = new CSSStyleSheet();
+      state.visualPaused.replaceSync(paused);
+      state.visualPaused.disabled = decisionSurfaceMounted();
     }
     state.palette = palette;
     state.css = css;
@@ -109,7 +122,7 @@ function render(): void {
   }
   document.adoptedStyleSheets = [
     ...others,
-    ...[state.palette, state.visual, state.css].filter(
+    ...[state.palette, state.visual, state.visualPaused, state.css].filter(
       (s): s is CSSStyleSheet => !!s,
     ),
   ];
@@ -118,7 +131,8 @@ function render(): void {
 
 function suspendForDecisions(): void {
   if (state.css) state.css.disabled = decisionSurfaceMounted();
-  if (state.visual) state.visual.disabled = decisionSurfaceMounted();
+  if (state.visualPaused)
+    state.visualPaused.disabled = decisionSurfaceMounted();
   notify();
 }
 
@@ -201,7 +215,11 @@ function notify() {
     previewing: state.preview?.appearance ?? null,
     safe: state.safe,
     cssApplied: !!state.css && !state.css.disabled,
-    suspendedForDecision: !!state.css?.disabled || !!state.visual?.disabled,
+    // Something this appearance draws is held back by a decision: CSS rules
+    // or its paused visuals. The kept visuals (the landscape) never are.
+    suspendedForDecision:
+      (!!state.css?.disabled && state.css.cssRules.length > 0) ||
+      !!state.visualPaused?.disabled,
   });
 }
 
@@ -216,14 +234,15 @@ export function subscribeCustomAppearance(listener: () => void): () => void {
  * page content. Synchronous: no frame is painted in between.
  */
 export function withoutCustomCss<T>(read: () => T): T {
-  const sheets = [state.css, state.visual].filter(
+  const sheets = [state.css, state.visual, state.visualPaused].filter(
     (sheet): sheet is CSSStyleSheet => !!sheet && !sheet.disabled,
   );
   for (const sheet of sheets) sheet.disabled = true;
   try {
     return read();
   } finally {
-    for (const sheet of sheets) sheet.disabled = decisionSurfaceMounted();
+    for (const sheet of sheets)
+      sheet.disabled = sheet !== state.visual && decisionSurfaceMounted();
   }
 }
 

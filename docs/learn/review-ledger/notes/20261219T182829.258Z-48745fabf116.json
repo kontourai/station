@@ -1,0 +1,7 @@
+{
+  "revision": "62819302708ab49f74197ffe6ffe4071895e6b33",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked approvalReveal.ts: openApprovalChat now returns early when there is no window (a toast built outside a browser). The pill wording and approval reveal claims in this document are unchanged.","inputs":["docs/design/chat-composer.md","src-ui/src/components/status/approvalReveal.ts"]}
+  ]
+}

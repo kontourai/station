@@ -1402,8 +1402,15 @@ acts on a Session is [`RestartContinuation`](../../../src-server/services/orches
 `task-dispatch` or `delegation` turn interrupted-turn recovery settled
 (`whenInterruptedTurnsRecovered`), once, through the conversation inbox under
 the chat's Continue key, oldest Task first, skipping restart continuations,
-moved-on Sessions and done/canceled/blocked Tasks. A turn that recovery
-settles only on its once-a-minute retry, after `whenInterruptedTurnsRecovered`
+moved-on Sessions and done/canceled/blocked Tasks. The inbox pins the
+interrupted Session with `expectedInboxSessionId`. Before starting a queued
+continuation, including after another boot, it checks the preview, recorded
+owner and Task again. A Task resume record retires the former lead's
+conversation from automatic recovery. The latest state change must still
+identify the same interruption and follow the newest turn start. A steer
+belongs to its open turn. The check uses `latestOwnTurnStarted` to read
+that turn's origin. A turn that recovery settles only on its once-a-minute
+retry, after `whenInterruptedTurnsRecovered`
 has answered, is not continued. An Automation's run is never continued or
 replayed: the scheduler records a run whose owner died after invocation as
 `indeterminate` (`reconcileDeadClaims` in

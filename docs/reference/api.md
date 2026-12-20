@@ -357,8 +357,8 @@ Preview adds `GET /api/conversations/work-state` and
 transport admission and require a current person/owner-device identity.
 The GET returns `{success:true,data:{settled:{[conversationId]:timestamp}}}`
 with private, no-store caching. The PUT accepts `{settled:boolean}`,
-rechecks conversation read admission and current authority before persisting,
-and returns `{success:true}`. Invalid input returns 400; missing person or stale
+rechecks conversation read admission, current authority and the preview before
+persisting, and returns `{success:true}`. Invalid input returns 400; missing person or stale
 authority returns 403; an unreadable conversation returns 404. A disabled
 preview returns 404 with `code:feature_preview_disabled` and a Settings link.
 
@@ -10993,8 +10993,8 @@ the Node client.
 - `POST /.well-known/station/v1/host-enrollment/requests` with
   `{ id, clientId, environmentId, purpose, deviceKey, deviceName, mac }`.
   `id` names a request file the caller created under
-  `<STATION_HOME>/runtime/host-enrollment/requests`; `purpose` is `desktop`
-  or `cli`; `mac` proves the file's nonce over the other fields and the
+  `<STATION_HOME>/runtime/host-enrollment/requests`; `purpose` is `desktop`,
+  `cli` or `browser`; `mac` proves the file's nonce over the other fields and the
   identity pin. The Station takes the file, whatever the outcome, and
   answers `{ challenge, expiresAt }`.
 - `POST /.well-known/station/v1/host-enrollment/requests/:id/complete` with
@@ -11002,6 +11002,11 @@ the Node client.
   device key's signature of it. Success answers
   `{ environmentId, device, credential }`. The Device carries the
   `desktop-host` or `cli-host` mint kind and appears under paired Devices.
+  The `browser` purpose issues no credential and records no Device: success
+  answers `{ environmentId, token, path }`, a single-use browser sign-in
+  token that replaces any unspent launcher token, which the browser redeems
+  at `path`, the ordinary `pairing/ui-bootstrap` route. `station open` uses
+  it for a home with an identity key.
 
 Refusals are `{ error }` with one of `invalid_request` (400),
 `enrollment_refused` (403), `home_unsafe` (409), `enrollment_expired` (410)
@@ -11849,7 +11854,9 @@ requires the current operator in person and rejects agent/MCP and hosted calls.
 An operator read may inspect retained audit state after disabling the preview.
 Disabling, revoking, canceling, resolving and archiving remain maintenance;
 creation, enabling, review, grants and publication require the preview again
-inside their mutation authority. Responses are private/no-store.
+inside their mutation authority. A grant given before the preview was last
+turned off is refused, and the next scheduler tick revokes it. Responses are
+private/no-store.
 
 | Method | Suffix under `/api/isolated-repairs` | Behavior |
 | --- | --- | --- |

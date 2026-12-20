@@ -235,8 +235,6 @@ function renderDock(
         chatFontSize={14}
         dockHeight={400}
         showStatsPanel={false}
-        showReasoning={false}
-        showToolDetails={false}
         modelSupportsAttachments={false}
         fileAttachmentsSupported={false}
         availableModels={[]}
@@ -470,7 +468,9 @@ describe('ChatDockBody history-failure notice (station#3427)', () => {
               : 'Status unavailable — resync this conversation',
         }),
       ).toBeTruthy();
-      expect(screen.queryByRole('button', { name: /Needs you/ })).toBeNull();
+      expect(
+        screen.queryByRole('button', { name: /Needs approval/ }),
+      ).toBeNull();
     },
   );
 
@@ -632,7 +632,7 @@ describe('ChatDockBody history-failure notice (station#3427)', () => {
             setStreamConnectionState('http://localhost:3242', 'caught-up'),
           );
           if (scenario === 'approval-focus')
-            await screen.findByRole('button', { name: /Needs you/ });
+            await screen.findByRole('button', { name: /Needs approval/ });
           else await screen.findByText('Connected');
         }
         await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());

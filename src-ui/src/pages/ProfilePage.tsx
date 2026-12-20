@@ -27,6 +27,10 @@ import {
   SkeletonBlock,
 } from '../components/state';
 import {
+  DelegatedRuns,
+  useDelegatedRunsEnabled,
+} from '../components/usage-stats/DelegatedRuns';
+import {
   buildTrendDays,
   describeDailyHistoryGap,
 } from '../components/usage-stats/period';
@@ -157,6 +161,7 @@ export function ProfilePage() {
   return useAccountPreview() ? <AccountWorkspace /> : <LegacyProfile />;
 }
 function LegacyProfile() {
+  const fleet = useDelegatedRunsEnabled();
   const { usageStats, loading, error, retryUsage, rescan } = useAnalytics();
   const { user, status, provider } = useAuth();
   const authority = useHostRequestAuthorityScope();
@@ -469,6 +474,14 @@ function LegacyProfile() {
           )}
         </section>
 
+        {fleet && (
+          <ProfileDisclosure
+            title="Delegated runs"
+            hint="By Station, outcome or day"
+          >
+            <DelegatedRuns />
+          </ProfileDisclosure>
+        )}
         <ProfileDisclosure
           title="Paired people"
           hint="Approved profiles & devices"

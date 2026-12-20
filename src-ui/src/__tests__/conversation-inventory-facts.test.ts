@@ -39,6 +39,17 @@ function conversation(
   };
 }
 
+describe('withConversationInventory: the owning automation', () => {
+  it('leaves the owning automation off the work item, which is Home’s consented projection', () => {
+    const owner = { name: 'stale-pull-requests', label: 'Stale pull requests' };
+    const [owned] = withConversationInventory(
+      [item({ id: 'owned' })],
+      new Map([['owned', conversation({ id: 'owned', automation: owner })]]),
+    );
+    expect(owned).not.toHaveProperty('automation');
+  });
+});
+
 describe('withConversationInventory (#4266)', () => {
   it('layers the last view, the recorded finish time and the engines that ran', () => {
     const [mapped] = withConversationInventory(

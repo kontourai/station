@@ -294,6 +294,10 @@ export function handleToolStartedEvent(
     {
       toolName: event.toolName,
       ...(event.toolKind !== undefined ? { toolKind: event.toolKind } : {}),
+      ...(event.toolTitle !== undefined ? { toolTitle: event.toolTitle } : {}),
+      ...(event.toolServerTitle !== undefined
+        ? { toolServerTitle: event.toolServerTitle }
+        : {}),
       purpose: toolPurposeView(event),
       args: event.arguments || {},
       // docs/design/event-content-spill.md: lets the row load spilled values.

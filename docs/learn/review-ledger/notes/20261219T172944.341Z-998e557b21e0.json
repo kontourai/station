@@ -1,0 +1,11 @@
+{
+  "revision": "a83bceaa75a4251c9e964c3e44767c82f51349af",
+
+  "notes": [
+    {"path":"docs/design/shared-task-channels.md","note":"api.md changed only in the host-enrollment section: browser added to the purposes and its success body. Citing pages link api.md for other routes (tasks, terminal, settings, integrations); none of their claims touch host enrollment.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/design/terminal.md","note":"api.md changed only in the host-enrollment section: browser added to the purposes and its success body. Citing pages link api.md for other routes (tasks, terminal, settings, integrations); none of their claims touch host enrollment.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"api.md changed only in the host-enrollment section: browser added to the purposes and its success body. Citing pages link api.md for other routes (tasks, terminal, settings, integrations); none of their claims touch host enrollment.","inputs":["docs/reference/api.md"]}
+  ]
+}

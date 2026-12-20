@@ -114,3 +114,12 @@ describe('derivedConversationTitle', () => {
     expect(Array.from(title ?? '')).toHaveLength(80);
   });
 });
+
+describe('derivedConversationTitle for an Automation run', () => {
+  test.each([
+    '[Station] The automation "stale-pull-requests" is running. This message is from Station, not the person.',
+    '[Station] This is a run of the automation "stale-pull-requests". This message is from Station, not the person. No earlier run has succeeded.\n\nList stale PRs.',
+  ])('titles a framed run prompt by its automation', (prompt) => {
+    expect(derivedConversationTitle(prompt)).toBe('stale-pull-requests');
+  });
+});

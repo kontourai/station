@@ -278,7 +278,7 @@ export async function tailFixture(
       },[]);
       return <QueryClientProvider client={client}>
         <div className="chat-dock__body" style={{height:${dockHeight ? `${dockHeight}` : "'100vh'"},flex:'none',display:'flex',flexDirection:'column'}}>
-          <ChatMessageList activeSession={session} fontSize={14} showReasoning={false} showToolDetails scrollControlsTarget={activity} onReaderPlaceChange={place=>{window.__readerPlace=place;}}
+          <ChatMessageList activeSession={session} fontSize={14} showReasoning={false} scrollControlsTarget={activity} onReaderPlaceChange={place=>{window.__readerPlace=place;}}
             approvalEvents={request?requestEvents(request):[]} approvalEventsSettled/>
           <Notice kind={notice}/>
           <ChatInputArea agentSlug="dev-agent" sessionId="tail-session" input="" textareaRef={textareaRef} attachments={[]} disabled={false} turnInFlight={false} modelSupportsAttachments={true} fontSize={14} dockHeight={${dockHeight ?? viewport.height}} apiBase="http://station.test" canModelSelect={true}

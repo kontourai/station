@@ -1,3 +1,4 @@
+import { approvalDecisions } from '@kontourai/station-shared/input-request';
 import { expect, test } from '@playwright/test';
 import { agentConnectionFixture } from './helpers/connection-fixtures';
 import { foregroundMessageReceiptEnvelope } from './helpers/execution-receipt';
@@ -892,6 +893,85 @@ test.describe('Built-in runtime chat workflows', () => {
     await expect(page.locator('body')).toContainText('model timeout');
   });
 
+  test('on a phone, the app-wide approval queue shows while the Chats list covers the chat, and its card opens that chat', async ({
+    page,
+  }, testInfo) => {
+    const commandBodies: any[] = [];
+    await installMockOrchestrationSse(page);
+    await seedRuntimeRoutes(page, commandBodies);
+    await openRuntimeSession(page, 'Claude Runtime', 'delete a file');
+    await waitForMockOrchestrationSse(page);
+    const threadId = await waitForExecutionThread(
+      commandBodies,
+      'delete a file',
+    );
+    await page.setViewportSize({ width: 390, height: 844 });
+    for (const event of [
+      { method: 'session.started', sessionId: threadId },
+      {
+        method: 'tool.started',
+        turnId: 'turn-1',
+        itemId: 'item-1',
+        toolCallId: 'call-1',
+        toolName: 'delete_file',
+        arguments: { path: 'secret.txt' },
+      },
+      {
+        method: 'request.opened',
+        requestId: 'req-phone',
+        requestType: 'permission',
+        title: 'Approve tool use',
+        payload: { toolName: 'delete_file' },
+        allowedDecisions: approvalDecisions(),
+      },
+    ])
+      await emitMockOrchestrationEvent(page, 'orchestration:event', {
+        event: {
+          provider: 'claude',
+          threadId,
+          createdAt: '2026-04-12T00:00:01.000Z',
+          ...event,
+        },
+      });
+
+    // In the chat, the composer pill presents the approval, so the app-wide
+    // queue does not float a second copy over it.
+    const pill = page.getByRole('button', { name: 'Needs approval · Review' });
+    await expect(pill).toBeVisible({ timeout: 10_000 });
+    const queue = page.locator('.notification-approval-queue__trigger');
+    await expect(queue).toHaveCount(0);
+    const pillBox = await pill.boundingBox();
+    expect(pillBox?.height).toBeGreaterThanOrEqual(44);
+    await page.screenshot({
+      path: testInfo.outputPath('phone-approval-pill.png'),
+      animations: 'disabled',
+    });
+
+    // The Chats list covers the chat: the request is no longer on screen, so
+    // the queue shows it.
+    await page.getByRole('button', { name: 'Chats', exact: true }).click();
+    await expect(queue).toBeVisible();
+    await page.screenshot({
+      path: testInfo.outputPath('phone-approval-queue-over-chats.png'),
+      animations: 'disabled',
+    });
+    await queue.click();
+    const panel = page.getByTestId('approval-queue-panel');
+    await expect(
+      panel.getByRole('button', { name: 'Allow once' }),
+    ).toBeVisible();
+    await page.screenshot({
+      path: testInfo.outputPath('phone-approval-queue-card.png'),
+      animations: 'disabled',
+    });
+    // The card's body opens the chat that asked; nothing is answered.
+    await panel.getByRole('button', { name: /^Open chat/ }).click();
+    await expect(pill).toBeVisible();
+    expect(commandBodies.some((body) => body.type === 'respondToRequest')).toBe(
+      false,
+    );
+  });
+
   test('renders the tool-approval prompt and resolves it for a Claude runtime turn', async ({
     page,
   }) => {
@@ -939,6 +1019,9 @@ test.describe('Built-in runtime chat workflows', () => {
         requestType: 'tool-approval',
         title: 'Approve tool use',
         payload: { toolName: 'delete_file' },
+        // Station stamps the published choices on every approval it
+        // publishes; the queue offers only those (#6104).
+        allowedDecisions: approvalDecisions(),
       },
     });
 
@@ -951,7 +1034,7 @@ test.describe('Built-in runtime chat workflows', () => {
       page.getByRole('log', { name: 'Conversation transcript' }),
     ).toContainText('secret.txt');
     const approvalQueue = page.getByRole('button', {
-      name: 'Needs you — show the request',
+      name: 'Needs approval · Review',
     });
     await expect(approvalQueue).toBeVisible({ timeout: 10_000 });
     const approvalPanel = page.getByTestId('approval-queue-panel');

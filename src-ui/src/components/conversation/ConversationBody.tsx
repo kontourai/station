@@ -288,6 +288,7 @@ const ALL_CITATION_SOURCES: readonly CitationSource[] = [
   'answer',
   'message',
   'tool',
+  'html',
 ];
 
 const loadSourceQuoteDrafts = () =>
@@ -373,8 +374,6 @@ export interface ConversationBodyProps {
   showStatsPanel?: boolean;
   /** Whether the composer shows this chat's context meter. */
   showContextMeter?: boolean;
-  showReasoning: boolean;
-  showToolDetails: boolean;
   modelSupportsAttachments: boolean;
   fileAttachmentsSupported: boolean;
   modelProviderLabel?: string;
@@ -664,8 +663,6 @@ function LiveConversationBody({
   dockHeight,
   showStatsPanel,
   showContextMeter = false,
-  showReasoning,
-  showToolDetails,
   modelSupportsAttachments,
   fileAttachmentsSupported,
   modelProviderLabel,
@@ -2510,8 +2507,6 @@ function LiveConversationBody({
               scrollControlsTarget,
               composerLayoutReservationRef,
               pendingSteerRef: setPendingSteerTarget,
-              showReasoning,
-              showToolDetails,
               renderOverride,
               renderAfterMessage,
               emptyState: historyFailureNotice,
@@ -3775,6 +3770,13 @@ function LiveConversationBody({
               stagedSelection?.options ??
               activeSession.requestedProviderOptions ??
               activeSession.providerOptions
+            }
+            // The dock's menu props wait on the same open read, so a
+            // resolving host chat holds the slot the menu almost always takes.
+            secondaryActionsPending={
+              resolvingOpen &&
+              !recoveryOpen &&
+              (!station || station.routeKind === 'host')
             }
             secondaryActions={
               recoveryOpen || resolvingOpen || busyOpen

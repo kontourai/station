@@ -102,3 +102,46 @@ describe('finalizeAssistantTurn settles open tool calls (#4400)', () => {
     expect(chat.status).toBe('idle');
   });
 });
+
+describe('live tool.started carries the engine display names', () => {
+  beforeEach(() => {
+    activeChatsStore.removeChat(THREAD_ID);
+    activeChatsStore.initChat(THREAD_ID, {
+      agentSlug: 'claude',
+      agentName: 'Claude',
+      title: 'Claude Chat',
+    });
+    activeChatsStore.updateChat(THREAD_ID, {
+      status: 'sending',
+      orchestrationStatus: 'running',
+      orchestrationTurnOpen: true,
+      openTurnId: TURN_ID,
+      streamingMessage: { role: 'assistant', content: '', contentParts: [] },
+    });
+  });
+
+  test('the live part keeps toolTitle and toolServerTitle for its row', () => {
+    handleToolStartedEvent({
+      provider: 'claude',
+      threadId: THREAD_ID,
+      method: 'tool.started',
+      turnId: TURN_ID,
+      itemId: 'item-fc',
+      toolCallId: 'fc',
+      toolName: 'mcp__claude_ai_Firecrawl__firecrawl_scrape',
+      toolTitle: 'Firecrawl scrape',
+      toolServerTitle: 'Firecrawl',
+      arguments: {},
+      createdAt: '2026-10-31T12:00:00.000Z',
+    } as OrchestrationEventOf<'tool.started'>);
+    const part = activeChatsStore
+      .getSnapshot()
+      [THREAD_ID]?.streamingMessage?.contentParts?.find(
+        (candidate) => candidate.toolCallId === 'fc',
+      );
+    expect(part).toMatchObject({
+      toolTitle: 'Firecrawl scrape',
+      toolServerTitle: 'Firecrawl',
+    });
+  });
+});

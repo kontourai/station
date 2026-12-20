@@ -22,6 +22,10 @@ import {
 } from '../components/icons/Glyph';
 import { InsightsDashboard } from '../components/monitoring/InsightsDashboard';
 import { Empty, ErrorState, SkeletonBlock } from '../components/state';
+import {
+  DelegatedRuns,
+  useDelegatedRunsEnabled,
+} from '../components/usage-stats/DelegatedRuns';
 import { describeDailyHistoryGap } from '../components/usage-stats/period';
 import { StationUsagePanel } from '../components/usage-stats/StationUsagePanel';
 import { UsageRollupPanel } from '../components/usage-stats/UsageRollupPanel';
@@ -334,9 +338,11 @@ export function UsageExplorer({
   operator: boolean;
 }) {
   const { user } = useAuth();
+  const fleet = useDelegatedRunsEnabled();
   const [view, setView] = useState('Overview');
   const views = [
     'Overview',
+    ...(fleet ? ['Delegated runs'] : []),
     'History',
     'Milestones',
     ...(operator ? ['Breakdown', 'Across Stations', 'Diagnostics'] : []),
@@ -375,6 +381,7 @@ export function UsageExplorer({
             {
               {
                 Overview: <DashboardGlyph />,
+                'Delegated runs': <MonitorGlyph />,
                 History: <TimeGlyph />,
                 Milestones: <SparkleGlyph />,
                 Breakdown: <ChartGlyph />,
@@ -393,6 +400,7 @@ export function UsageExplorer({
           <StationUsagePanel initiallyExpanded explorer />
         </>
       )}
+      {current === 'Delegated runs' && <DelegatedRuns />}
       {current === 'History' && <ActivityTimeline />}
       {current === 'Milestones' && (
         <AchievementsBadge links={pluginRegistry.getLinks('achievements')} />

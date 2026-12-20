@@ -42,7 +42,13 @@ const LONG_TITLE =
 
 /** `.chat-dock__header`'s real contents, whatever they are, at a given width. */
 function dockFixtureHtml(headerMarkup: string, width: number): string {
-  const css = resolveCssImports(INDEX_CSS_PATH);
+  const css = [
+    INDEX_CSS_PATH,
+    resolve(HERE, '../components/chat-dock/ChatDockHeader.css'),
+    resolve(HERE, '../components/StationRunLabel.css'),
+  ]
+    .map((path) => resolveCssImports(path))
+    .join('\n');
   assertNoImportsSurvive(css);
   return `<!doctype html>
 <html>
@@ -61,7 +67,7 @@ function dockFixtureHtml(headerMarkup: string, width: number): string {
  * cluster; `ChatDockHeader.identityGeometry.test.tsx` measures the two side by
  * side.)
  */
-function titleClusterMarkup(title = 'New chat'): string {
+function titleClusterMarkup(title = 'New chat', stationName?: string): string {
   const { container, unmount } = render(
     <div className="chat-dock__title">
       <div className="chat-dock__header-identity">
@@ -83,6 +89,7 @@ function titleClusterMarkup(title = 'New chat'): string {
             } as unknown as AgentData
           }
           modelLabel="Opus 5"
+          stationName={stationName}
           onClose={() => {}}
         />
       </div>
@@ -108,6 +115,41 @@ describe.skipIf(!chromiumAvailable)(
       await browser?.close();
     });
     afterEach(() => cleanup());
+
+    test.each([280, 390, 850])(
+      'a long Station name stays beside the title and clear of Close at %ipx',
+      async (width) => {
+        const page = await browser.newPage();
+        try {
+          const stationName =
+            'Workshop production workstation · main office'.repeat(3);
+          await page.setContent(
+            dockFixtureHtml(titleClusterMarkup(LONG_TITLE, stationName), width),
+          );
+          const { title, name, close, header } = await page.evaluate(() => {
+            const box = (selector: string) =>
+              document
+                .querySelector(selector)!
+                .getBoundingClientRect()
+                .toJSON();
+            return {
+              title: box('.chat-dock__active-identity-title'),
+              name: box('.station-run-label bdi'),
+              close: box('.chat-dock__active-identity-close'),
+              header: box('.chat-dock__header'),
+            };
+          });
+          expect(title.width).toBeGreaterThan(36);
+          expect(name.width).toBeGreaterThan(32);
+          expect(name.left).toBeGreaterThan(title.right);
+          expect(name.right).toBeLessThan(close.left);
+          expect(name.top).toBeGreaterThanOrEqual(header.top);
+          expect(name.bottom).toBeLessThanOrEqual(header.bottom);
+        } finally {
+          await page.close();
+        }
+      },
+    );
 
     test.each([850, 700, 520, 420, 320, 280])(
       'title, assistant, model and project remain readable without overprinting at %ipx',

@@ -19,6 +19,7 @@ import {
   toolRequestPreviewFromPayload,
 } from '@kontourai/station-shared/tool-request-preview';
 import { toolPurposeView } from '../../components/chat/tool-display-view';
+import { openApprovalChat } from '../../components/status/approvalReveal';
 import type { StationStateScope } from '../../connections/station-state';
 import {
   activeChatsStore,
@@ -27,7 +28,6 @@ import {
 import { navigationStore } from '../../contexts/NavigationContext';
 import { toastStore } from '../../contexts/ToastContext';
 import { describeStationFailure } from '../../utils/stationFailure';
-import { isChatInForeground } from './chatForeground';
 import { contentRefreshVersion } from './contentRefresh';
 import { isReplayThread } from './replay/replay-registry';
 import {
@@ -233,23 +233,26 @@ function showApprovalToast(
   // content of the call it gates, such as a Codex file change's diff) was
   // stored out of line is allowed only from its card, once loaded.
   const needsContentLoad = requestNeedsContentLoad(event, station);
+  // The chat that asked: the card's body and its Review action go there.
+  const openChat = () => {
+    const chat = chatStore.getChatForExecutionSession(event.threadId);
+    navigationStore.navigate('/', {
+      chat: chat?.conversationId ?? event.threadId,
+      dock: 'open',
+    });
+    // The chat may already be the dock's, covered by the phone's Chats list:
+    // uncover it and bring the request's card into view.
+    void openApprovalChat({
+      requestId: event.requestId,
+      threadId: event.threadId,
+    });
+  };
+  // A decision answers in place: the person stays where they are, and the
+  // request settles in its chat without taking them there.
   const answer = (
     decision: 'accept' | 'acceptForSession' | 'decline',
     sessionGrantScope?: 'server' | 'rule' | 'all',
   ) => {
-    const chat = chatStore.getChatForExecutionSession(event.threadId);
-    if (
-      !isChatInForeground({
-        chatKey: chatStore.getChatKeyForExecutionSession(event.threadId),
-        threadId: event.threadId,
-        conversationId: chat?.conversationId,
-      })
-    ) {
-      navigationStore.navigate('/', {
-        chat: chat?.conversationId ?? event.threadId,
-        dock: 'open',
-      });
-    }
     void answerFromToast(
       apiBase,
       event,
@@ -302,15 +305,8 @@ function showApprovalToast(
             {
               label: event.allowedDecisions ? 'Review' : 'Open',
               variant: 'primary' as const,
-              onClick: () => {
-                const chat = chatStore.getChatForExecutionSession(
-                  event.threadId,
-                );
-                navigationStore.navigate('/', {
-                  chat: chat?.conversationId ?? event.threadId,
-                  dock: 'open',
-                });
-              },
+              opensDestination: true,
+              onClick: openChat,
             },
           ]
         : [
@@ -323,6 +319,7 @@ function showApprovalToast(
               inMenu: true,
             })),
           ],
+    onNavigate: openChat,
   });
 
   const chat = chatStore.getChatForExecutionSession(event.threadId);

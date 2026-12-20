@@ -1,0 +1,21 @@
+{
+  "revision": "38b8108026f6de866d46aef9658c193927da9f31",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed 38b8108026: ConversationBody passes secondaryActionsPending while a host chat's open read is resolving (and not in recovery), so the composer holds the actions menu's slot. Open phases, refusals, recovery, visual assistance and Station routing are unchanged; the citing pages describe none of this.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed 38b8108026: ConversationBody passes secondaryActionsPending while a host chat's open read is resolving (and not in recovery), so the composer holds the actions menu's slot. Open phases, refusals, recovery, visual assistance and Station routing are unchanged; the citing pages describe none of this.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Reviewed 38b8108026: ConversationBody passes secondaryActionsPending while a host chat's open read is resolving (and not in recovery), so the composer holds the actions menu's slot. Open phases, refusals, recovery, visual assistance and Station routing are unchanged; the citing pages describe none of this.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Reviewed 38b8108026: ConversationBody passes secondaryActionsPending while a host chat's open read is resolving (and not in recovery), so the composer holds the actions menu's slot. Open phases, refusals, recovery, visual assistance and Station routing are unchanged; the citing pages describe none of this.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/troubleshoot-in-app.md","note":"Reviewed 38b8108026: ConversationBody passes secondaryActionsPending while a host chat's open read is resolving (and not in recovery), so the composer holds the actions menu's slot. Open phases, refusals, recovery, visual assistance and Station routing are unchanged; the citing pages describe none of this.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"Reviewed 38b8108026: ConversationBody passes secondaryActionsPending while a host chat's open read is resolving (and not in recovery), so the composer holds the actions menu's slot. Open phases, refusals, recovery, visual assistance and Station routing are unchanged; the citing pages describe none of this.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/user/html-replies.md","note":"Reviewed 38b8108026: ConversationBody passes secondaryActionsPending while a host chat's open read is resolving (and not in recovery), so the composer holds the actions menu's slot. Open phases, refusals, recovery, visual assistance and Station routing are unchanged; the citing pages describe none of this.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Reviewed 38b8108026: ConversationBody passes secondaryActionsPending while a host chat's open read is resolving (and not in recovery), so the composer holds the actions menu's slot. Open phases, refusals, recovery, visual assistance and Station routing are unchanged; the citing pages describe none of this.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]}
+  ]
+}

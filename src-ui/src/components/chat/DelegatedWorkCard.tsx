@@ -33,6 +33,7 @@ import {
   TerminalGlyph,
   WarningGlyph,
 } from '../icons/Glyph';
+import { StationRunLabel } from '../StationRunLabel';
 import { LiveStatusGlyph, workStatusGlyph } from '../status/LiveStatusGlyph';
 import { ChildWorkActivity } from './ChildWorkActivity';
 import { ChildWorkIdentity } from './ChildWorkIdentity';
@@ -206,6 +207,12 @@ export function DelegatedWorkCard({
                 {statusLabel}
               </span>
             </span>
+            {stationName && (
+              <StationRunLabel
+                className="subagent-card__meta"
+                label={stationName}
+              />
+            )}
             {expanded && !isAgent && (
               <span className="subagent-card__meta">
                 {workKind === 'monitor'
@@ -299,9 +306,6 @@ export function DelegatedWorkCard({
       </div>
       {expanded && (
         <div className="subagent-card__detail" id={detailId}>
-          {stationName && (
-            <p className="subagent-card__note">Via {stationName}</p>
-          )}
           {!isAgent && command && (
             <pre className="subagent-card__command">
               <code>{command}</code>

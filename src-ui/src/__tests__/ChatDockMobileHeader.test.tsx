@@ -141,6 +141,7 @@ function renderHeader(
     unreadCount?: number;
     extentToggle?: ChatDockMobileExtentToggle | null;
     hasConversation?: boolean;
+    taskStation?: string;
     inboxActive?: boolean;
     childTrail?: string;
     /** The subagent on screen under the trail, as `ChildChatNavigation` sets it. */
@@ -149,6 +150,7 @@ function renderHeader(
     /** Side chats preview: the chat this side chat was asked from. */
     sideChatParent?: { title: string; onOpen: () => void };
     sentFromApp?: string;
+    automationLabel?: string;
   } = {},
 ) {
   const onClear = overrides.onClear ?? vi.fn<() => void>();
@@ -170,7 +172,9 @@ function renderHeader(
       }
     >
       <ChatDockMobileHeader
+        taskStation={overrides.taskStation}
         sentFromApp={overrides.sentFromApp}
+        automationLabel={overrides.automationLabel}
         inboxActive={overrides.inboxActive}
         hasConversation={overrides.hasConversation}
         extentToggle={overrides.extentToggle}
@@ -545,6 +549,28 @@ describe('a chat sent from an app (#5463)', () => {
   });
 });
 
+describe('a chat an Automation owns', () => {
+  test('the phone header names it an Automation chat before the agent', () => {
+    renderHeader({
+      automationLabel: 'Stale pull requests',
+      agentIdentity: { name: 'Station Assistant', slug: 'station-assistant' },
+    });
+    const eyebrow = document.querySelector('.chat-dock__mobile-eyebrow');
+    expect(eyebrow?.textContent).toContain(
+      'Automation: Stale pull requests · Station Assistant',
+    );
+    expect(
+      screen.getByTitle('Automation: Stale pull requests').textContent,
+    ).toContain('Automation');
+  });
+  test('a chat no Automation owns says nothing about one', () => {
+    renderHeader({
+      agentIdentity: { name: 'Station Assistant', slug: 'station-assistant' },
+    });
+    expect(screen.queryByTitle(/^Automation:/)).toBeNull();
+  });
+});
+
 describe('the mobile dock bar control set (#928 C2b)', () => {
   test('an open bar exposes navigation, primary context actions, and secondary actions', () => {
     renderHeader();
@@ -792,6 +818,20 @@ test('opens Chat inventory from the actions sheet, not a third bar control', asy
 });
 
 describe('full-screen and peek control (#4391)', () => {
+  test('a collapsed task names its Station and reopens the reader', () => {
+    const onExpand = vi.fn();
+    renderHeader({
+      taskStation: 'Studio',
+      hasConversation: true,
+      dockToggle: { state: 'collapsed', onExpand, onCollapse: vi.fn() },
+    });
+    fireEvent.click(
+      screen.getByRole('button', { name: /Open read-only task on Studio/ }),
+    );
+    expect(screen.getByText('Studio')).toBeTruthy();
+    expect(onExpand).toHaveBeenCalledOnce();
+  });
+
   test('a collapsed conversation keeps its title and opens before showing Chat actions', async () => {
     const onExpand = vi.fn();
     const onToggleInbox = vi.fn();

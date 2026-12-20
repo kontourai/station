@@ -1,0 +1,29 @@
+{
+  "revision": "4caa9731ad246d38e482da5085b248cb6bade9a9",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Only the pairedStationName import path changed (helper moved into StationRunLabel.tsx to keep one first-paint chunk); no behavior, label text, or documented claim changed.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Only the pairedStationName import path changed (helper moved into StationRunLabel.tsx to keep one first-paint chunk); no behavior, label text, or documented claim changed.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Only the pairedStationName import path changed (helper moved into StationRunLabel.tsx to keep one first-paint chunk); no behavior, label text, or documented claim changed.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Only the pairedStationName import path changed (helper moved into StationRunLabel.tsx to keep one first-paint chunk); no behavior, label text, or documented claim changed.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Only the pairedStationName import path changed (helper moved into StationRunLabel.tsx to keep one first-paint chunk); no behavior, label text, or documented claim changed.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Only the pairedStationName import path changed (helper moved into StationRunLabel.tsx to keep one first-paint chunk); no behavior, label text, or documented claim changed.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Only the pairedStationName import path changed (helper moved into StationRunLabel.tsx to keep one first-paint chunk); no behavior, label text, or documented claim changed.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Only the pairedStationName import path changed (helper moved into StationRunLabel.tsx to keep one first-paint chunk); no behavior, label text, or documented claim changed.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Only the pairedStationName import path changed (helper moved into StationRunLabel.tsx to keep one first-paint chunk); no behavior, label text, or documented claim changed.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Only the pairedStationName import path changed (helper moved into StationRunLabel.tsx to keep one first-paint chunk); no behavior, label text, or documented claim changed.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Only the pairedStationName import path changed (helper moved into StationRunLabel.tsx to keep one first-paint chunk); no behavior, label text, or documented claim changed.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Only the pairedStationName import path changed (helper moved into StationRunLabel.tsx to keep one first-paint chunk); no behavior, label text, or documented claim changed.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]}
+  ]
+}

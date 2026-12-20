@@ -271,7 +271,7 @@ test('a published page responds to clicks before and after a fresh read on reloa
         <ConnectionsProvider defaultUrl={location.origin} seedDefault={false}>
           <QueryClientProvider client={new QueryClient()}>
             <MessageContent contentParts={parts} textContent="" chatFontSize={14}
-              showReasoning={false} showToolDetails={false} isStreamingMessage={!replay} foldWork={replay} />
+              showReasoning={false} isStreamingMessage={!replay} foldWork={replay} />
           </QueryClientProvider>
         </ConnectionsProvider>
       );

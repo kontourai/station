@@ -230,8 +230,6 @@ function renderDock(session: ChatSession) {
         chatFontSize={14}
         dockHeight={400}
         showStatsPanel={false}
-        showReasoning={false}
-        showToolDetails={false}
         modelSupportsAttachments={false}
         fileAttachmentsSupported={false}
         availableModels={[]}
@@ -376,8 +374,6 @@ describe('ChatDockBody Continue after a restart', () => {
           chatFontSize={14}
           dockHeight={400}
           showStatsPanel={false}
-          showReasoning={false}
-          showToolDetails={false}
           modelSupportsAttachments={false}
           fileAttachmentsSupported={false}
           availableModels={[]}

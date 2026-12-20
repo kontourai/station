@@ -151,29 +151,8 @@ export function ChatInspectorSetup({
             inInspector
           />
         )}
-      <section>
-        <h3>Display · All chats</h3>
-        {configuration?.reasoning && (
-          <label>
-            <input
-              type="checkbox"
-              checked={configuration.reasoning.shown}
-              onChange={configuration.reasoning.onToggle}
-            />{' '}
-            Show reasoning
-          </label>
-        )}
-        {configuration?.toolDetails && (
-          <label>
-            <input
-              type="checkbox"
-              checked={configuration.toolDetails.shown}
-              onChange={configuration.toolDetails.onToggle}
-            />{' '}
-            Show tool details
-          </label>
-        )}
-        {configuration?.onOpenSettings && (
+      {configuration?.onOpenSettings && (
+        <section>
           <Button
             variant="ghost"
             size="sm"
@@ -181,8 +160,8 @@ export function ChatInspectorSetup({
           >
             Chat and voice settings
           </Button>
-        )}
-      </section>
+        </section>
+      )}
     </div>
   );
 }

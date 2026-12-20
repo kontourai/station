@@ -592,7 +592,10 @@ profile revisions, run/source/result custody, reviews, grants and publication
 checkpoints with file-lock CAS. The [publisher](../../../src-server/services/automation/repair-publisher.ts)
 uses GitHub REST APIs, including Git Data APIs for blobs/trees/commits/refs, after
 separate reviewed-grant consumption and
-worker-stop checks; App keys never enter the worker. Only draft PR publication
+worker-stop checks; App keys never enter the worker. A grant is usable only
+under the preview choice it was given in: turning the preview off and on
+again refuses it, and each tick revokes an unconsumed grant the current
+choice no longer covers, returning the run to review. Only draft PR publication
 is authorized. Operation ids/process identities fence concurrent and late
 callbacks. Unknown effects never replay. Explicit operator resolution releases
 ledger admission before recording its release receipt, preserving the unknown

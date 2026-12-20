@@ -21,6 +21,7 @@ import {
   addDirectReceiver,
   captureConnectionState,
   ensureConnectionInboxOpen,
+  expectChatStation,
   startConnectionChat,
   stationJson,
   test,
@@ -80,7 +81,7 @@ test('host and peer dock adopt the same writable conversation controls', async (
     'Receiver uses the shared conversation body.',
   );
   await expect(page.getByPlaceholder(/^Type a message/)).toBeEditable();
-  await expect(page.getByText('Via Receiver', { exact: true })).toBeVisible();
+  await expectChatStation(page, 'Receiver');
   const paired = await addDirectReceiver(page, stations.receiver);
   const composer = page.getByPlaceholder(/^Type a message/);
   const stillRelayed = page.waitForRequest(
@@ -118,9 +119,7 @@ test('host and peer dock adopt the same writable conversation controls', async (
   await expect(transcript).toContainText(
     'The new chat uses the direct receiver Device.',
   );
-  await expect(
-    page.getByText('Via Direct Receiver', { exact: true }),
-  ).toBeVisible();
+  await expectChatStation(page, 'Direct Receiver');
   await captureConnectionState(page, testInfo, 'direct-streaming');
   streams[4]!.stream.finish();
   await expect(composer).toBeEditable();

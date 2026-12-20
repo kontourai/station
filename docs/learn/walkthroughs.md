@@ -77,17 +77,19 @@ owns runtime observations.
 ## Inspect an approval
 
 The Inbox can show an exact pending approval. Read the full command or tool
-arguments before choosing **Approve once** or **Deny**. Expand a clipped command
-with **Show all**. **Details** shows who asked and when. When the row needs
-more information, **Open chat** takes you to the request's review path.
+arguments before choosing **Allow once**, an **Allow for this session** grant
+or **Deny**. Expand a clipped command with **Show all**. **Details** shows who
+asked and when. When the row needs more information, **Open chat** takes you to
+the request's review path.
 
-The capture shows the request inspector from an earlier version. **Open chat** now sits beside **Close**.
-**Request identity** still shows the inspected identifiers.
+The capture shows a pending file read in the Inbox with its arguments, who
+asked and when, and the decision controls; **⋯** holds **Allow for this
+session**.
 
-![An archived capture of the exact-request inspector.](media/inspect-request.png)
+![An exact approval in the Inbox, read before answering it.](media/inspect-request.png)
 
 This example uses a controlled provider behind real request routes and an event
-store. It inspects a synthetic file-read request without deciding it or contacting
+store. It reads a synthetic file-read request without deciding it or contacting
 an external provider. In ordinary work, read the request before choosing a response;
 a changed or unavailable request needs a fresh inspection.
 
@@ -95,12 +97,11 @@ Continue with [approval and receipt inspection](../guides/starter-work.md#inspec
 and the [Session API](../reference/session-api.md). A request decision authorizes
 an action; it is not a review of the resulting work or a passed gate.
 
-The silent clip follows those steps: open **Inspect request**, expand
-**Request identity**, then close the inspector. Neither decision button is used.
+The silent clip follows those steps: read the request in the Inbox, open
+**Details**, point at the session choices and hide **Details** again. No
+decision is made.
 
-![Inspect a pending request without approving or denying it.](media/inspect-request.webm)
-
-The clip predates the shared dialog layout too: its footer link and type are the earlier ones.
+![Read a pending request in the Inbox without approving or denying it.](media/inspect-request.webm)
 
 ## Explore repository knowledge
 

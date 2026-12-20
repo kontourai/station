@@ -49,6 +49,9 @@ export interface MessagePart {
    * title — often a whole shell command.
    */
   toolKind?: EngineToolKind;
+  /** See `ToolStartedEvent.toolTitle` and `toolServerTitle`. */
+  toolTitle?: string;
+  toolServerTitle?: string;
   purpose?: string;
   /**
    * Strands persistence writer shape; see

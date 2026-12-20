@@ -52,6 +52,7 @@ import { RefreshGlyph } from '../icons/Glyph';
 import { refreshListQueries, useListRefresh } from '../refresh/ListRefresh';
 import { createUpdatingSource } from '../refresh/updatingSource';
 import { WorkListsUpdatingProbe } from '../refresh/WorkListsUpdatingProbe';
+import { pairedStationName } from '../StationRunLabel';
 import { ChildChatNavigation } from './ChildChatNavigation';
 import type {
   ChildChatController,
@@ -291,8 +292,13 @@ import { WorkspaceStationState } from '../notifications/StationConditions';
 import { SkillShortcutRegistrar } from '../SkillShortcutRegistrar';
 import { SplitPaneCompanion } from '../SplitPaneCompanion';
 import { ErrorState, SkeletonBlock } from '../state';
+import {
+  OPEN_APPROVAL_CHAT_EVENT,
+  type RevealApprovalDetail,
+} from '../status/approvalReveal';
 import { ActiveWorkBackground } from './ActiveWorkBackground';
 import type { ActiveWorkPanel } from './ActiveWorkContextFrame';
+import { OwningAutomations } from './AutomationOwnerTag';
 import {
   BackgroundDraftStart,
   type BackgroundDraftStartRequest,
@@ -1234,6 +1240,19 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       ),
     [inventory.data],
   );
+  // Which Automation owns each listed chat, for the inbox rows' Automation
+  // tag (kept off the work items: see `OwningAutomations`).
+  const owningAutomations = useMemo(
+    () =>
+      new Map(
+        [...inventoryById].flatMap(([id, conversation]) =>
+          conversation.automation
+            ? [[id, conversation.automation] as const]
+            : [],
+        ),
+      ),
+    [inventoryById],
+  );
   // #3159: publish which conversations a message may reference (the
   // inventory's `referenceEligibility`) for this Station, so Activity and
   // inbox rows can offer themselves as drag sources onto a composer.
@@ -1324,10 +1343,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const {
     chatFontSize,
     setChatFontSize,
-    showReasoning,
-    setShowReasoning,
-    showToolDetails,
-    setShowToolDetails,
     showChatSettings,
     setShowChatSettings,
     showNewChatModal,
@@ -1719,6 +1734,26 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     conversationConnection,
     conversationAgents,
   } = chatView;
+  // The person asked to go to an approval's chat (the queue card): when it
+  // is this dock's chat, covered by the phone's Chats list, uncover it.
+  useEffect(() => {
+    if (!mobileInboxShown || !activeSession) return;
+    const threads = new Set(
+      [
+        activeSession.id,
+        activeSession.conversationId,
+        activeSession.currentSessionId,
+        activeSession.conversationActivity?.openTurn?.threadId,
+      ].filter((id): id is string => Boolean(id)),
+    );
+    const onOpen = (event: Event) => {
+      const threadId = (event as CustomEvent<RevealApprovalDetail>).detail
+        ?.threadId;
+      if (threadId && threads.has(threadId)) closeMobileInbox();
+    };
+    window.addEventListener(OPEN_APPROVAL_CHAT_EVENT, onOpen);
+    return () => window.removeEventListener(OPEN_APPROVAL_CHAT_EVENT, onOpen);
+  }, [mobileInboxShown, activeSession, closeMobileInbox]);
   // station#1301 slice 1: the active session's running-background-task count,
   // for the tab bar's badge and the Background tasks rows' labels.
   const backgroundTasksRunningCount = useChatBackgroundTasksRunningCount(
@@ -1817,6 +1852,12 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     },
   );
   const automationChatHeld = Boolean(automationHeldReason);
+  // The Automation whose dedicated runs land in this chat, from the
+  // inventory row this chat is listed by.
+  const activeOwningAutomation =
+    hostConversation && activeSession?.conversationId
+      ? inventoryById.get(activeSession.conversationId)?.automation
+      : undefined;
   const conversationBoundaryDialogs = useConversationBoundaryDialogs({
     ...(automationHeldReason
       ? { successorBlockedReason: automationHeldReason }
@@ -2581,9 +2622,15 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     : 'Chat';
   const [importedActionSlot, setImportedActionSlot] =
     useState<HTMLElement | null>(null);
-  const importedOrigin = importedSession
-    ? `Started in ${displayProvider(importedSession)}`
-    : 'Started in another app';
+  const taskStation =
+    importedSession?.delegation?.environmentKind === 'peer'
+      ? pairedStationName(importedSession.delegation.environmentName)
+      : undefined;
+  const importedOrigin = taskStation
+    ? `Task on ${taskStation}`
+    : importedSession
+      ? `Started in ${displayProvider(importedSession)}`
+      : 'Started in another app';
   // The same title the header leads with, published to a host that shows it
   // elsewhere (the Coding stack's breadcrumb).
   const presentationTitle = importedSessionId
@@ -4474,6 +4521,18 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     !showNewChatModal &&
     !importedSessionId;
   const openingLabel = openingConversationLabel(requestedChat);
+  const binding = activeSession?.stationBinding;
+  const chatStationName =
+    showNewChatModal ||
+    coveringStaleChat ||
+    importedSessionId ||
+    !binding ||
+    activeSession?.stationBindingInvalid ||
+    binding.affinity.kind === 'host'
+      ? undefined
+      : pairedStationName(
+          conversationConnection?.stationName ?? binding.stationName,
+        );
   const showChatContent =
     workspaceShown && !conversationOpenRecovery && !importedSessionId;
   // #5592: an open chat pane with no chat in it shows the New chat draft,
@@ -5592,14 +5651,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
             ? activeSession.currentSessionId
             : undefined,
           switchAgent,
-          reasoning: {
-            shown: showReasoning,
-            onToggle: () => setShowReasoning(!showReasoning),
-          },
-          toolDetails: {
-            shown: showToolDetails,
-            onToggle: () => setShowToolDetails(!showToolDetails),
-          },
           onOpenSettings: () => navigate('/settings', { view: 'chat' }),
           usage: activeSession.conversationId && <ChatDetailsUsage />,
         }
@@ -6825,12 +6876,19 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                               ? activeOrchestrationSession.displayTitle
                               : (activeSession?.title ?? 'Chat')
                     }
+                    stationName={chatStationName}
                     showMeta={activeComparison !== undefined}
                     automationHeld={
                       automationChatHeld &&
                       !showNewChatModal &&
                       !showOpeningIdentity
                     }
+                    {...(activeOwningAutomation &&
+                    !showNewChatModal &&
+                    !showOpeningIdentity &&
+                    !importedSessionId
+                      ? { automation: activeOwningAutomation }
+                      : {})}
                     meta={
                       !showNewChatModal && !showOpeningIdentity && activeSession
                         ? [
@@ -6896,6 +6954,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                   />
                 ) : isMobile ? (
                   <ChatDockMobileHeader
+                    taskStation={showNewChatModal ? undefined : taskStation}
                     inboxActive={mobileInboxShown}
                     isCollapsedDragPreview={isCollapsedDragPreview}
                     codingLayout={
@@ -6911,14 +6970,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                     // While a draft is open the header names the draft only: the
                     // covered chat's route and the dock's destination controls would
                     // disagree with the draft's own project chip (the one destination).
-                    stationName={
-                      showNewChatModal || showOpeningIdentity
-                        ? undefined
-                        : activeSession?.stationBinding?.affinity.kind !==
-                            'host'
-                          ? activeSession?.stationBinding?.stationName
-                          : undefined
-                    }
+                    stationName={chatStationName}
                     routeLabel={
                       showNewChatModal || showOpeningIdentity
                         ? undefined
@@ -6934,6 +6986,12 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                         ? automationHeldReason
                         : undefined
                     }
+                    {...(activeOwningAutomation &&
+                    !showNewChatModal &&
+                    !showOpeningIdentity &&
+                    !importedSessionId
+                      ? { automationLabel: activeOwningAutomation.label }
+                      : {})}
                     inboxToolsHostRef={setMobileInboxToolsHost}
                     notice={
                       workspaceShown && chatWorkspace ? (
@@ -7200,12 +7258,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                           acpConnections={acpConnections}
                           executionAgent={activeExecutionAgent}
                           modelLabel={visibleModelLabel}
-                          stationName={
-                            activeSession.stationBinding?.affinity.kind !==
-                            'host'
-                              ? activeSession.stationBinding?.stationName
-                              : undefined
-                          }
+                          stationName={chatStationName}
                           routeLabel={
                             activeOrchestrationSession?.modelRoute?.label
                           }
@@ -7220,6 +7273,9 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                             chatWorkspace ? undefined : sideChatParentLink
                           }
                           automationHeld={automationChatHeld}
+                          {...(activeOwningAutomation
+                            ? { automation: activeOwningAutomation }
+                            : {})}
                           onClose={removeSession}
                         />
                       ) : null
@@ -7857,8 +7913,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                     chatFontSize={chatFontSize}
                                     dockHeight={dockHeight}
                                     showContextMeter={contextMeterShown}
-                                    showReasoning={showReasoning}
-                                    showToolDetails={showToolDetails}
                                     modelSupportsAttachments={
                                       modelSupportsAttachments
                                     }
@@ -8308,8 +8362,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                   sideChatsEnabled,
                   chatFontSize,
                   defaultFontSize,
-                  showReasoning,
-                  showToolDetails,
                   autoHideEnabled,
                   onReplayConversation:
                     chatWorkspace || activeSession?.replay || !hostConversation
@@ -8356,8 +8408,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                   // controller resolves, opens, and binds this row as one command.
                   onSessionPickerSelect: openConversationForDock,
                   onChatFontSizeChange: setChatFontSize,
-                  onShowReasoningChange: setShowReasoning,
-                  onShowToolDetailsChange: setShowToolDetails,
                   onAutoHideChange: setAutoHideEnabled,
                 }}
                 pending={null}
@@ -8424,12 +8474,14 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     </ModelComparisonPreview.Provider>
   );
   return (
-    <SharedChatUsage
-      source={usageSource}
-      readTarget={conversationConnection ?? null}
-    >
-      {comparisonPane}
-    </SharedChatUsage>
+    <OwningAutomations.Provider value={owningAutomations}>
+      <SharedChatUsage
+        source={usageSource}
+        readTarget={conversationConnection ?? null}
+      >
+        {comparisonPane}
+      </SharedChatUsage>
+    </OwningAutomations.Provider>
   );
 }
 

@@ -2185,6 +2185,7 @@ describe('restart continuation and the person’s Continue (#4512)', () => {
     world.inboxStartGate.wait = capacity;
     const entry = restartContinuationEntry({
       conversationId: CONVERSATION,
+      threadId: world.service.currentConversationSessionId(CONVERSATION),
       boundaryId: BOUNDARY,
       owner: OWNER,
       origin: 'task-dispatch',
@@ -2195,6 +2196,37 @@ describe('restart continuation and the person’s Continue (#4512)', () => {
 
     return { world, entry };
   }
+
+  test('a waiting restart continuation cannot follow a replacement Session', async () => {
+    const world = station();
+    await world.busy();
+    const threadId = world.service.currentConversationSessionId(CONVERSATION);
+    const entry = restartContinuationEntry({
+      conversationId: CONVERSATION,
+      threadId,
+      boundaryId: BOUNDARY,
+      owner: OWNER,
+      origin: 'delegation',
+    });
+    expect(world.inbox.submit(entry).outcome).toBe('queued');
+    await world.inbox.idle();
+    world.store.reserveNextConversationSession({
+      conversationId: CONVERSATION,
+      predecessorSessionId: threadId,
+      proposedSessionId: 'replacement',
+      createdAt: new Date().toISOString(),
+    });
+    expect(world.service.currentConversationSessionId(CONVERSATION)).toBe(
+      'replacement',
+    );
+    world.inbox.nudge(CONVERSATION);
+    await world.inbox.idle();
+    expect(world.inbox.entry(CONVERSATION, entry.clientTurnId)).toMatchObject({
+      state: 'refused',
+      reasonCode: 'conversation_binding_changed',
+    });
+    expect(world.prompts()).toEqual(['read the file']);
+  });
 
   test('a queued restart continuation and a live Continue tap start one turn', async () => {
     const { world, entry } = await queuedContinuation();

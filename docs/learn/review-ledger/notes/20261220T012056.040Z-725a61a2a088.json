@@ -1,0 +1,7 @@
+{
+  "revision": "4caa9731ad246d38e482da5085b248cb6bade9a9",
+
+  "notes": [
+    {"path":"docs/design/notification-delivery.md","note":"Only the pairedStationName import path changed (helper moved into StationRunLabel.tsx to keep one first-paint chunk); no behavior, label text, or documented claim changed.","inputs":["src-ui/src/components/notifications/inboxContext.tsx"]}
+  ]
+}
