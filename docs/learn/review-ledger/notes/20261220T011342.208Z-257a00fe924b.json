@@ -1,0 +1,93 @@
+{
+  "revision": "ca219ff48ab180412dab5a387f9cd3c2f85ba33b",
+
+  "notes": [
+    {"path":"docs/architecture/abstraction-review.md","note":"The Knowledge list uses a projected registration and reserves the host-path field for operator responses. The component remains a read consumer.","inputs":["docs/architecture/abstraction-review.md","src-ui/src/views/settings/KnowledgeStoreSection.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Knowledge root registration still belongs to the Knowledge routes. The Settings consumer accepts a public registration and requires the host-path field before offering folder management.","inputs":["docs/architecture/module-map.md","src-ui/src/views/settings/KnowledgeStoreSection.tsx"]},
+
+    {"path":"docs/architecture/modules/knowledge.md","note":"The runtime retains main’s Knowledge routes and verification for changed shared folders. Root listings strip host paths from non-operators. Project settings own standing instructions and the saved decision about legacy rules.","inputs":["docs/architecture/modules/knowledge.md","src-server/runtime/routes/runtime-routes.ts","src-server/domain/file-storage-adapter.ts"]},
+
+    {"path":"docs/architecture/modules/plugins.md","note":"Discover accepts a project-view filter from the shared picker. Plugin install and removal stay on main’s lifecycle, and applying a view reuses the Project route.","inputs":["docs/architecture/modules/plugins.md","src-ui/src/views/apps/DiscoverView.tsx","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"The runtime composition still owns personal versus hosted admission. The Library mounts retain the principal preparation, and Project settings and Setup Bundles keep their existing runtime owners.","inputs":["docs/architecture/modules/runtime-and-infra.md","src-server/runtime/routes/runtime-routes.ts","packages/contracts/src/environment-security.ts","src-server/domain/file-storage-adapter.ts","src-server/runtime/bootstrap/station-runtime.ts","src-server/services/projects/project-session-context-source.ts"]},
+
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"Traced Project setting and Bundle writes, Library read admission, and upload publication and recovery to their route and service owners. Library staging and cleanup run through the checked parent.","inputs":["docs/architecture/modules/work-and-projects.md","src-server/domain/project-file-transactions.ts","src-server/domain/file-storage-adapter.ts","src-server/routes/projects/projects.ts","src-server/routes/projects/project-library-routes.ts","src-server/runtime/routes/runtime-project-library.ts","src-server/runtime/bootstrap/station-runtime.ts","src-server/services/setup-bundle/setup-bundle-service.ts","src-server/runtime/routes/__tests__/setup-bundle.routes.test.ts"]},
+
+    {"path":"docs/decisions/desktop-host-lifecycle.md","note":"The desktop staging helper retains the native filesystem dependency on macOS and Windows. Host lifecycle ownership and installed-product release decisions remain as documented.","inputs":["docs/decisions/desktop-host-lifecycle.md","docs/guides/desktop-build.md"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"The runtime change mounts Project Library and settings routes. It leaves the MCP transcript and preview routing unchanged.","inputs":["docs/decisions/mcp-app-transcript-previews.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"The Project Library read scopes and settings fields leave AI SDK engine and pairing selection intact. The config reference now explains Project instructions and existing defaults.","inputs":["docs/design/ai-sdk-engine-consolidation.md","src-server/security/pairing-route-scopes.ts","docs/reference/config.md"]},
+
+    {"path":"docs/design/ai-sdk-engine.md","note":"The runtime receives the Project brief at first delivery and holds the recorded session context. The engine adapter split and provider routing remain in the accepted design.","inputs":["docs/design/ai-sdk-engine.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/ended-task-resume.md","note":"Project Library and settings capability changes leave ended-Task resume routes and event admission unchanged.","inputs":["docs/design/ended-task-resume.md","src-server/runtime/routes/runtime-routes.ts","src-server/capabilities/station-capability-flags.ts","src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"The added Library authority checks and root projection do not change how events or spill content are read.","inputs":["docs/design/event-content-spill.md","src-server/runtime/routes/runtime-routes.ts","src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/extensibility-audit.md","note":"Apps and Projects share the view picker. Release plugin manifests, discovery, and runtime plugin ownership stay on the existing extension contracts.","inputs":["docs/design/extensibility-audit.md","docs/guides/plugins.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/first-release-apps.md","note":"The Add view entry opens app results filtered to Project views and the installed app route shares the reverse picker.","inputs":["docs/design/first-release-apps.md"]},
+
+    {"path":"docs/design/first-release-projects.md","note":"Compared the five settings groups, shared Save, Chat defaults, view visibility and Files against the reconciled implementation.","inputs":["docs/design/first-release-projects.md"]},
+
+    {"path":"docs/design/first-release.md","note":"The Project and Apps design records reflect the same shared view picker and the Files and Settings destinations.","inputs":["docs/design/first-release.md","docs/design/first-release-apps.md","docs/design/first-release-projects.md"]},
+
+    {"path":"docs/design/knowledge-foundation.md","note":"Personal note actions still require their authorized scope. Read-only knowledge root metadata no longer requires a host path.","inputs":["docs/design/knowledge-foundation.md","src-ui/src/views/project-page/ProjectKnowledgeSection.tsx","src-ui/src/views/settings/KnowledgeStoreSection.tsx"]},
+
+    {"path":"docs/design/local-host-trust.md","note":"The Library and Project settings continue using operator grants. The member model receives neither Library write access nor the host folder path.","inputs":["docs/design/local-host-trust.md","src-server/runtime/routes/runtime-routes.ts","packages/contracts/src/environment-security.ts"]},
+
+    {"path":"docs/design/mcp-subregistry-curation.md","note":"The legacy Project URL rewrite only handles Project sections. Tool and subregistry navigation remain on main’s routes.","inputs":["docs/design/mcp-subregistry-curation.md","src-ui/src/app-shell/routing.ts","docs/guides/connections.md"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Files replaces the legacy Resources and Knowledge addresses. Chat inspector files and existing Project pane routes keep their owning workspace.","inputs":["docs/design/pane-relationships.md","src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/design/portable-project-identity.md","note":"Task connections keeps its Fleet preview and owner decisions in a separate lazy section. Its Sources action opens the Project Files route.","inputs":["docs/design/portable-project-identity.md","src-ui/src/views/project-settings/TaskConnectionsSection.tsx"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"The shared Task agent setup remains under the existing preview. Member Library requests still use independent admission and cannot access Library writes.","inputs":["docs/design/shared-task-channels.md","src-server/capabilities/station-capability-flags.ts","docs/reference/api.md","docs/user/settings.md"]},
+
+    {"path":"docs/design/tracker-backed-tasks.md","note":"The Project terms for Library and Files leave tracker-owned Task records and their external links as described.","inputs":["docs/design/tracker-backed-tasks.md","docs/glossary.md"]},
+
+    {"path":"docs/design/troubleshoot-in-app.md","note":"Project Library and settings route scopes do not alter the troubleshooting surfaces, report transport or its capability.","inputs":["docs/design/troubleshoot-in-app.md","src-server/security/pairing-route-scopes.ts","src-server/capabilities/station-capability-flags.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"The settings fixture verifies the app picker and frame with isolated Station data. It does not change sign-in or step-up rules.","inputs":["docs/guides/deployment-authentication.md","src-ui/src/__tests__/project-settings.browser.test.tsx"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"The native Library helper holds plain ancestor handles on Windows. Data-home transfer continues to use its own filesystem custody and runtime contract.","inputs":["docs/guides/home-transfer-controller.md","packages/shared/src/windows-file-security.ts"]},
+
+    {"path":"docs/guides/knowledge.md","note":"The Files tab holds Library management and the document import workflow. Shared-folder registration still requires a verified folder identity and read-only members receive public metadata.","inputs":["docs/guides/knowledge.md","src-ui/src/views/settings/KnowledgeStoreSection.tsx","src-ui/src/components/KnowledgeSourceSearch.tsx","src-ui/src/views/project-page/ProjectKnowledgeSection.tsx","src-ui/src/views/project-settings/KnowledgeSection.tsx"]},
+
+    {"path":"docs/plans/feature-preview-review.md","note":"The project-library catalog entry reads as graduated for earlier clients. Its toggle is refused. Main’s other graduated entries remain visible to earlier clients.","inputs":["docs/plans/feature-preview-review.md","src-server/routes/system/feature-previews.ts","src-server/routes/system/__tests__/feature-previews.routes.test.ts"]},
+
+    {"path":"docs/plans/first-release-ui.md","note":"The Project settings, Chat defaults, view picker and Files slices match their design records. The Project Description stays display text.","inputs":["docs/plans/first-release-ui.md","docs/design/first-release-apps.md","docs/design/first-release-projects.md"]},
+
+    {"path":"docs/plans/memory-and-sources.md","note":"Project memory remains scoped to its preview. A saved operator choice controls legacy rules, and public source browsing uses registration metadata.","inputs":["docs/plans/memory-and-sources.md","docs/guides/knowledge.md","src-ui/src/components/KnowledgeSourceSearch.tsx","src-server/services/projects/__tests__/project-session-context-seam.test.ts"]},
+
+    {"path":"docs/plans/task-tracker-sync-upstream-gaps.md","note":"The improved Files and Library terminology does not change Task sync or the role of its tracker.","inputs":["docs/plans/task-tracker-sync-upstream-gaps.md","docs/glossary.md"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the Project settings capabilities, brief-only operator updates, Library admission and path-redacted root listing against the route tests.","inputs":["docs/reference/api.md","src-server/capabilities/__tests__/consumed-capability-flags.test.ts"]},
+
+    {"path":"docs/reference/cedar-policy.md","note":"Desktop staging retains the native Library dependency. It leaves the Cedar policy engine’s packaging and admission rules unchanged.","inputs":["docs/reference/cedar-policy.md","scripts/lib/desktop-server-runtime.mjs"]},
+
+    {"path":"docs/reference/contracts.md","note":"Project views store validated order and hidden slugs. Knowledge root reads use the projected view, and Library routes advertise availability through the scoped flags.","inputs":["docs/reference/contracts.md","src-server/capabilities/__tests__/consumed-capability-flag-names.ts"]},
+
+    {"path":"docs/reference/local-v1-gateway.md","note":"The runtime Project Library mount does not change the Local v1 gateway or its session and capability checks.","inputs":["docs/reference/local-v1-gateway.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"The browser fixture covers the Project settings and Files frames. The collaboration acceptance criteria and room admission remain unchanged.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-ui/src/__tests__/project-settings.browser.test.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Project Library appears on Files and keeps both uploaded files and Task outputs. Knowledge libraries are separately managed registrations.","inputs":["docs/user/concepts.md","src-ui/src/views/project-page/ProjectKnowledgeSection.tsx","src-ui/src/views/project-settings/KnowledgeSection.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Browse files opens the matching Chats inspector via a Project link. Uploads go to Project Library and indexed documents stay in Knowledge.","inputs":["docs/user/getting-started.md","src-ui/src/components/coding-layout/ChatCodingInspectorPanel.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"The Project settings page groups edits around one Save. System’s sharing highlight addresses the existing Accounts and sign-in controls throughout loading and ready states.","inputs":["docs/user/settings.md","src-ui/src/hooks/useSurfaceVisibilityFlags.ts","src-ui/src/views/settings/AccountSharingSection.tsx"]},
+
+    {"path":"examples/knowledge-library/README.md","note":"The example browses the public listing and graph by registration. It needs no host path for read-only selection.","inputs":["examples/knowledge-library/README.md","src-ui/src/views/settings/KnowledgeStoreSection.tsx"]},
+
+    {"path":"examples/related-reports/README.md","note":"The example still opens through Project navigation. Files and the shared add-view picker do not change its record or pane bindings.","inputs":["examples/related-reports/README.md","src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"examples/related-terminal/README.md","note":"The example still uses its own terminal pane and scoped authority. Browse files opens another tool without changing terminal session ownership.","inputs":["examples/related-terminal/README.md","src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"examples/rich-skill-experience/README.md","note":"The example’s preview remains owned by the existing route. Project Library graduation adds only the old-client catalog entry.","inputs":["examples/rich-skill-experience/README.md","src-server/routes/system/feature-previews.ts"]},
+
+    {"path":"packages/monument/README.md","note":"The runtime Project Library composition leaves Monument’s extension and workflow contracts untouched.","inputs":["packages/monument/README.md","src-server/runtime/routes/runtime-routes.ts"]}
+  ]
+}
