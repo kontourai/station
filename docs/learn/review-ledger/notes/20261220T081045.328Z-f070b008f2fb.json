@@ -1,0 +1,9 @@
+{
+  "revision": "b3654426a0ccee4f369da026aa93150614e2d933",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Rechecked JobDetail, useRunOutput and the schedule run output route. Wrapping the same six history cells on narrow screens leaves the run ID, output reference, disabled conditions and read permissions unchanged. The shared forecast skeleton issues no request for a held Project.","inputs":["docs/reference/api.md","src-ui/src/components/scheduler/JobDetail.tsx"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the Automations row against schedule-runs at desktop and phone widths. The existing path still opens Output through the run API and now checks that all six cells remain exposed and the whole attempt and run type fit. This is a Chromium fixture, with no new native or live provider claim.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/schedule-runs.spec.ts"]}
+  ]
+}
