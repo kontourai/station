@@ -656,10 +656,11 @@ native host. Completing reauthorization still requires Station approval.
 A row with an open access request reads **Waiting for approval** rather than
 **Can't connect**, shows the request's number and countdown, and offers **Stop waiting**;
 the request keeps polling while the manager is open and connects on approval.
-The manager uses the current Station's live status; inactive rows show
-**Not checked** until checked there. Connections with valid saved access do
-not prompt for another access request. A rejected or missing credential still
-offers the appropriate access remedy.
+The page checks saved Stations when it opens and keeps the current Station's
+status up to date. In the dialog, inactive rows show **Not checked** until
+you choose **Check reachability**. Connections with valid saved access do
+not prompt for another access request. A rejected or missing credential
+still offers the appropriate access remedy.
 
 Use an HTTPS address when connecting another device. An HTTP address requires
 **Allow an unencrypted connection** before requesting access, including a
