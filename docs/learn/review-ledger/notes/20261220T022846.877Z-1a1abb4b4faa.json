@@ -1,0 +1,7 @@
+{
+  "revision": "68455bfd31f50cf020c7f063c405f299ca52e885",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"The Connections captures remain this branch's recapture of a scripted local provider and an empty Engines overview. Restoring the media manifest after the merge keeps those digests aligned with the files. No connection-state claim changes.","inputs":["docs/guides/connections.md","docs/learn/media.json#/captures/2","docs/learn/media.json#/captures/5"]}
+  ]
+}

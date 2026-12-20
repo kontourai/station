@@ -1,0 +1,7 @@
+{
+  "revision": "68455bfd31f50cf020c7f063c405f299ca52e885",
+
+  "notes": [
+    {"path":"docs/guides/starter-work.md","note":"The learning captures this guide cites still show a saved Project Task, the Plan Brief, and the Inbox approval inspection. The inspect-request frames are main's Inbox capture; the other frames remain this branch's recaptures. No starter-work claim changes.","inputs":["docs/guides/starter-work.md","docs/learn/media.json","docs/learn/media.json#/captures/0","docs/learn/media.json#/captures/1"]}
+  ]
+}
