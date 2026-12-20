@@ -483,9 +483,7 @@ describe('ScheduledProjectRuns', () => {
         projectId: PROJECT,
         taskId: 'task-1',
         sessionId: 'session-1',
-        text: expect.stringContaining(
-          'Scheduled run of "monday-digest" finished',
-        ),
+        text: 'Scheduled run of "monday-digest" finished at 2026-11-16T09:05:00.000Z. To read the answer, open the run’s chat under the Project in the sidebar.',
       }),
     ]);
     expect(outcome).toMatchObject({ kind: 'completed' });

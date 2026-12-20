@@ -185,9 +185,11 @@ from Project settings →
 Project for the Agent you pick, on that Agent's engine. The Task's first
 message is the schedule's instructions, so the Session starts with the Task
 brief like any Task. The Task belongs to whoever created the schedule and
-acts for them, with their role in the Project. When the run ends, Station
-writes a one-line run summary as the Task's summary; the answer itself is in
-the Task's chat.
+acts for them, with their role in the Project. After a successful run, choose
+**Open task**, then **Plan** → **Task memory** to read the run summary.
+To read the answer, open the run’s chat under the Project in the sidebar.
+Only people with access to that chat can read it. A scheduled run does
+not automatically link the chat in **Work chats**.
 
 Creating a schedule, including approving an agent's proposal, requires permission
 to start work in the Project. People who can view the Project can see its
