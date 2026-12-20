@@ -2750,7 +2750,7 @@ describe('Notification inbox preview', () => {
     expect(screen.queryByTestId('attention-item')).toBeNull();
     expect(screen.getByText("Couldn't load activity")).toBeTruthy();
     fireEvent.click(screen.getByRole('tab', { name: 'All' }));
-    const search = screen.getByPlaceholderText('Search notifications…');
+    const search = screen.getByPlaceholderText('Search the inbox…');
     search.focus();
     fireEvent.change(search, { target: { value: 'unmatched' } });
     expect(document.activeElement).toBe(search);

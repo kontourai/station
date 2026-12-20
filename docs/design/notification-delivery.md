@@ -81,6 +81,11 @@ the record stays in history without a toast or chime. After the reader clears
 the silence check, a failure to load the alert renderer falls back to plain
 text. A Station change cancels pending feedback for the previous Station.
 
+A [stored Inbox read](../../src-ui/src/hooks/useAttentionInbox.ts) that starts
+before the event stream connects refreshes once after the first connection
+catches up. This brings in updates saved during startup without replaying
+their alerts or sounds.
+
 The bell shows up to three **Needs you** rows and five **Updates**.
 **Open inbox** opens the full list, where the person can filter by Project or
 search. The bell and the Inbox use the same viewer-scoped count and context

@@ -348,8 +348,8 @@ export function NotificationInbox({
         className="notification-inbox__panel"
       >
         <SplitPaneLayout
-          label="Notifications"
-          title="Notifications"
+          label="Inbox"
+          title="Inbox"
           subtitle=""
           compact
           items={items}
@@ -359,7 +359,7 @@ export function NotificationInbox({
               change(() => setView({ tab, selection: key }));
           }}
           onDeselect={() => change(() => setView({ tab, selection: null }))}
-          searchPlaceholder="Search notifications…"
+          searchPlaceholder="Search the inbox…"
           searchValue={filters.query}
           onSearch={(query) => changeFilters({ ...filters, query })}
           listEmptyTitle={

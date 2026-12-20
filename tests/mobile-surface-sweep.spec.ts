@@ -40,7 +40,7 @@ const DESTINATIONS = {
   '/developer': ['heading', 'Logs'],
   '/developer/telemetry': ['heading', 'Monitoring'],
   '/skills': ['heading', 'Skills'],
-  '/notifications': ['heading', 'Notifications'],
+  '/inbox': ['heading', 'Inbox'],
   '/apps': ['heading', 'Apps'],
   '/profile': ['heading', 'My account'],
   '/automations': ['heading', 'Automations'],

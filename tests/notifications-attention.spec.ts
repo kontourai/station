@@ -274,6 +274,9 @@ test.describe('Inbox with persisted Station updates', () => {
             theme,
           );
           await expect(needs).toHaveAttribute('aria-selected', 'true');
+          await expect(
+            page.getByRole('heading', { level: 1, name: 'Inbox', exact: true }),
+          ).toBeVisible();
           await expect(row).toBeVisible();
           if (width === 390) {
             const tabs = views.getByRole('tab');
@@ -290,7 +293,7 @@ test.describe('Inbox with persisted Station updates', () => {
           });
           await filters.click();
           await expect(page.getByLabel('From', { exact: true })).toBeVisible();
-          const search = page.getByPlaceholder('Search notifications…');
+          const search = page.getByPlaceholder('Search the inbox…');
           await search.fill('unmatched');
           await expect(row).toHaveCount(0);
           await expect(search).toBeFocused();
@@ -361,6 +364,51 @@ test.describe('Inbox with persisted Station updates', () => {
     await page.goto('/inbox');
     await expect(attentionRegion(page).getByText(APPROVAL_TITLE)).toBeVisible();
     await expect(updatesRegion(page).getByText(UPDATE_TITLE)).toBeVisible();
+  });
+
+  test('the Inbox reconciles a stored update delivered before the live stream opens', async ({
+    page,
+    authenticatedRequest,
+  }) => {
+    await seedOneOfEach(authenticatedRequest);
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let waiting = false;
+    await page.route('**/api/orchestration/events?*', async (route) => {
+      waiting = true;
+      await gate;
+      await route.continue();
+    });
+    const title = 'Report completed during startup';
+    try {
+      await page.goto('/inbox');
+      await expect(updatesRegion(page).getByText(UPDATE_TITLE)).toBeVisible();
+      await expect.poll(() => waiting).toBe(true);
+      const created = await authenticatedRequest.post(`${API}/notifications`, {
+        data: { category: 'info', title, priority: 'high' },
+      });
+      expect(created.status()).toBe(201);
+      const { id } = (await created.json()).data;
+      await expect
+        .poll(async () => {
+          const read = await authenticatedRequest.get(
+            `${API}/notifications?inbox=1`,
+          );
+          expect(read.ok()).toBe(true);
+          return (await read.json()).data.find(
+            (row: { id: string }) => row.id === id,
+          )?.status;
+        })
+        .toBe('delivered');
+    } finally {
+      release();
+    }
+    await expect(updatesRegion(page).getByText(title)).toBeVisible();
+    await expect(
+      page.getByTestId('toast-card').filter({ hasText: title }),
+    ).toHaveCount(0);
   });
 
   test('Mark all done leaves server-side approval state and the bell count intact', async ({
