@@ -72,7 +72,19 @@
 
     "src-ui/src/views/station/__tests__/StationDevices.test.tsx",
 
-    "src-ui/src/components/attention/AccessRequestReview.tsx"
+    "src-ui/src/components/attention/AccessRequestReview.tsx",
+
+    "src-ui/src/contexts/BrowserSessionContext.ts",
+
+    "src-ui/src/components/LocalUiSessionGate.tsx",
+
+    "src-ui/src/__tests__/LocalUiSessionGate.test.tsx",
+
+    "src-ui/src/lib/local-ui-bootstrap.ts",
+
+    "src-ui/src/main.tsx",
+
+    "tests/connection-lost-access-request.spec.ts"
   ],
 
   "checks": [
