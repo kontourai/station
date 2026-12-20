@@ -47,7 +47,7 @@
 
 .conversation-usage__comparison meter::-webkit-meter-optimum-value {
   background: var(--st-accent);
-  border-radius: var(--radius-pill);
+  border-radius: var(--k-radius-sm);
 }
 
 .conversation-usage__comparison meter::-moz-meter-bar {
