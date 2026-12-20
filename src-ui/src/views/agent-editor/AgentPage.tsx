@@ -199,8 +199,8 @@ export function AgentPage({
       Chat
     </Button>
   );
-  const nativeActions = [
-    ...(onDuplicate
+  const overflowActions = [
+    ...(!mobile && onDuplicate
       ? [{ key: 'duplicate', label: 'Duplicate', onSelect: onDuplicate }]
       : []),
     ...(onDelete
@@ -214,6 +214,12 @@ export function AgentPage({
         ]
       : []),
   ];
+  const moreActions = overflowActions.length > 0 && (
+    <ActionOverflowMenu
+      actions={overflowActions}
+      label={mobile ? 'More agent actions' : 'More actions'}
+    />
+  );
   const route = agentRunsOn(agent, engines, providers, {
     providerId: config?.defaultLLMProvider,
     model: config?.defaultModel,
@@ -242,9 +248,7 @@ export function AgentPage({
       {!mobile && (
         <PageFrameActions>
           {chat}
-          {nativeActions.length > 0 && (
-            <ActionOverflowMenu actions={nativeActions} label="More actions" />
-          )}
+          {moreActions}
           {outcome}
           {save}
         </PageFrameActions>
@@ -322,6 +326,7 @@ export function AgentPage({
             save
           ) : (
             <>
+              {moreActions}
               {onDuplicate && <Button onClick={onDuplicate}>Duplicate</Button>}
               {chat}
             </>

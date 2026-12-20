@@ -369,6 +369,10 @@ test.describe('Agent editor at 390x844', () => {
     const save = footer.getByRole('button', { name: /Save(?: changes)?$/ });
     await expect(save).toBeVisible();
     await expect(
+      footer.getByRole('button', { name: 'More agent actions' }),
+    ).toHaveCount(0);
+    await expect(footer.getByRole('button', { name: 'Discard' })).toBeVisible();
+    await expect(
       page.getByRole('button', { name: /Save(?: changes)?$/ }),
     ).toHaveCount(1);
     await expect(save).toBeInViewport({ ratio: 1 });

@@ -768,7 +768,7 @@ export const e2eManifest = [
     tierTarget: 'full',
     primary: true,
     rationale:
-      'UX audit E4 (DESIGN §4 "Copy an existing agent"): the clone is named "<original> copy" and carries the authored fields, and — the load-bearing half — carries NO execution.credentialProfileRef, proven by reading the persisted record through GET /api/agents/:slug after the create rather than by reading the form. The source is re-read afterwards so a copy that MOVED the binding cannot pass. Desktop plus a 390x844 variant.',
+      'The desktop and phone journeys read back the saved copy to verify that the source keeps its credential binding and the copy has none. At 390×844 the author cancels Delete, regains focus, then confirms removal of just the copy. The built-in Station Agent has no delete action.',
     exceptions: [],
   },
   {

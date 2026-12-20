@@ -4,6 +4,7 @@ import {
   readAgent,
   seedAgent,
   seedAgentEditorProvider,
+  waitForAgentRemoved,
   waitForSeededAgent,
 } from './helpers/agents-journey';
 import {
@@ -141,7 +142,7 @@ test.describe('New agent — Copy an existing agent at 390x844', () => {
     fixtureProvider = undefined;
   });
 
-  test('on a phone New agent is a full-screen step with Create pinned', async ({
+  test('a phone pins Create and lets the author cancel or confirm deleting just the copy', async ({
     page,
     authenticatedRequest,
   }) => {
@@ -174,5 +175,40 @@ test.describe('New agent — Copy an existing agent at 390x844', () => {
     const clone = await readAgent(authenticatedRequest, COPY_SLUG);
     expect(clone.name).toBe(`${SOURCE_NAME} copy`);
     expect(clone.execution?.credentialProfileRef).toBeUndefined();
+
+    const footer = page.locator('.detail-header__mobile-footer');
+    const more = footer.getByRole('button', { name: 'More agent actions' });
+    const confirm = page.getByRole('alertdialog', { name: 'Delete agent' });
+    const openDelete = async () => {
+      await more.tap();
+      await page.getByRole('menuitem', { name: 'Delete' }).tap();
+      await expect(confirm).toContainText(`"${SOURCE_NAME} copy"`);
+    };
+    await expect(more).toBeInViewport({ ratio: 1 });
+    await openDelete();
+    const cancel = confirm.getByRole('button', { name: 'Cancel' });
+    await expect(cancel).toBeFocused();
+    await cancel.tap();
+    await expect(more).toBeFocused();
+    expect(await readAgent(authenticatedRequest, COPY_SLUG)).toMatchObject({
+      name: clone.name,
+      prompt: SOURCE_PROMPT,
+    });
+
+    await openDelete();
+    await confirm.getByRole('button', { name: 'Delete', exact: true }).tap();
+    await expect(page).toHaveURL(/\/agents$/);
+    await waitForAgentRemoved(authenticatedRequest, COPY_SLUG);
+    const removed = await authenticatedRequest.get(`/api/agents/${COPY_SLUG}`);
+    expect(removed.status()).toBe(404);
+    const source = await readAgent(authenticatedRequest, SOURCE_SLUG);
+    expect(source.prompt).toBe(SOURCE_PROMPT);
+    expect(source.execution?.credentialProfileRef).toBe(CREDENTIAL_REF);
+
+    await page.goto('/agents/station');
+    await expect(
+      footer.getByRole('button', { name: 'Duplicate' }),
+    ).toBeVisible();
+    await expect(more).toHaveCount(0);
   });
 });
