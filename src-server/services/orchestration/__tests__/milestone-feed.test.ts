@@ -772,8 +772,8 @@ describe('bounded work', () => {
     const prepare = vi.spyOn(database, 'prepare');
     // A fresh statement cache: the milestone statements are prepared now.
     (
-      w.store as unknown as { readStatements: Map<string, unknown> }
-    ).readStatements.clear();
+      w.store as unknown as { cachedStatements: Map<string, unknown> }
+    ).cachedStatements.clear();
     w.read(start);
     const statements = prepare.mock.calls
       .map(([sql]) => String(sql))

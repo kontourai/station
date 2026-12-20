@@ -60,6 +60,15 @@ of telling the user what happened.
    - Good: "A scheduled job records the same evidence as work you start."
 7. **Don't anthropomorphize system behavior.** A label for reported model
    reasoning ("Thinking…") is fine.
+8. **Name the device through the helper.** Copy about the device the person
+   is using reads `currentDeviceNoun()`
+   ([`currentDevice.ts`](../../packages/connect/src/core/currentDevice.ts)):
+   "this device" in the iOS and Android apps, "this computer" in the desktop
+   app and "this browser" in a browser tab. Copy about the Station's own
+   machine reads its `stationComputer` forms: "this computer" in the desktop
+   app and a browser, and "the computer Station runs on" in the phone apps,
+   as `hostLabel` already says for a paired device. Never write either noun
+   directly unless the copy renders on one platform only.
 
 ### One phrase per read state
 
@@ -115,6 +124,7 @@ and the pre-push static gates.
 | `npm run ui-css-slop:ratchet` ([script](../../scripts/ui-css-slop.mjs)) | a gradient, backdrop blur, infinite animation, literal `z-index` other than -1, 0 or 1, or a hex color outside a custom-property definition or a legacy-token `var()` fallback, which `lint:component-style` already counts (masks are exempt from the gradient and hex kinds); also a `font-weight` of 650 or more or bold, a literal `border-radius` (even beside a token) and a literal `box-shadow`, each also when it is the fallback of a `var()`, which move to the `--st-*` roles (counts start at today's and only fall). Type is stricter and has no baseline: a `px`, `rem` or viewport `font-size`, a size keyword (`x-large`, `larger`), viewport-only math (`calc(2vw + 1vh)`) and a `font-family` that is not a family token fail outright, in CSS, in a `font` shorthand, and in `.ts`/`.tsx` style objects, CSS strings, `el.style.*` assignments and `setProperty`, and `--update` cannot record them; `em` and `%` sizes are baselined and only fall ([theming](theming.md#station-roles)) |
 | `npm run lint:component-style` ([script](../../scripts/component-style-hygiene.mjs)) | a reference to a pre-`--k-*` token (`legacy-token`, now including `--health-*` and `--status-error`), the kit's `Badge`/`StatusBadge` in the shell (`state-badge`: use `StatusChip`, `Tag` or `Count`), a retired Button variant or size (`retired-button`), a native `<select>` (`raw-select`: use `Select`, or a `.choice-trigger` for a menu) and a solid fill that reads the kit action token instead of `--st-accent` (`kit-accent-fill`: a custom accent never reached it) and a callout whose action is a primary button or holds a second control (`callout-action`: one link), among its other kinds |
 | `npm run noun-consistency:gate` ([script](../../scripts/noun-consistency-gate.mjs)) | zero tolerance: a retired noun in UI copy |
+| [`current-device-noun-copy.test.ts`](../../scripts/__tests__/current-device-noun-copy.test.ts) (unit tests) | a hardcoded "this computer", "this browser", "this Mac" or "this PC" not listed in [`current-device-noun-allowlist.json`](../../scripts/current-device-noun-allowlist.json), whose entries each name why the noun is right there (desktop-only, web-only, host or not a device); an entry whose copy changed or is gone fails too |
 
 `ui-copy-length` and `ui-copy-style` read the same copy from the TypeScript
 AST: JSX text, copy-bearing attributes and properties, and other string
@@ -126,6 +136,9 @@ text, log calls and test files are not copy. Known gap: a single-word string
 outside those slots, such as `const label = 'Legacy'`, is not read, because
 there it is usually an identifier.
 The title-case check also covers Basis, Board, Connect and SDK UI source.
+`ui-css-slop` also counts `owner-type-override`, a caller's rule that sets the
+type of a shared owner's element; see
+[one role, one type](theming.md#one-role-one-type).
 `ui-css-slop` skips the token sheet, font faces and generated theme CSS. In
 stylesheets and literal inline styles it counts uppercase and capitalize
 transforms, small-caps variants, and enabled OpenType `smcp` and `c2sc`

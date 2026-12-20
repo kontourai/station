@@ -247,7 +247,13 @@ async function bundle() {
     root: resolve(ROOT, 'src-ui'),
     publicDir: resolve(ROOT, 'src-ui/public'),
     plugins: [
-      ...(loaded.config.plugins ?? []),
+      // This component build substitutes its own entry for the Station shell.
+      ...(loaded.config.plugins ?? []).filter(
+        (plugin) =>
+          !plugin ||
+          !('name' in plugin) ||
+          plugin.name !== 'station-startup-work-projection',
+      ),
       {
         name: 'account-entry-render',
         enforce: 'pre',

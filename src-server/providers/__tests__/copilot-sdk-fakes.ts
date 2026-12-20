@@ -21,6 +21,7 @@ import type {
 import type { ProviderRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import { CopilotSdkAdapter } from '../adapters/copilot-sdk-adapter.js';
 import type {
+  CopilotConfiguredMcpServer,
   CopilotHistoryRewindRequest,
   CopilotHistoryRewindResult,
   CopilotPermissionModeResult,
@@ -107,6 +108,23 @@ export class FakeCopilotSession implements CopilotSdkSessionPort {
   }
   async restartMcpServer(serverName: string): Promise<void> {
     this.restarted.push(serverName);
+  }
+  /**
+   * What `session.mcp.listConfigured` answers. Unset: the servers the session
+   * was configured with, as a runtime that takes `mcpServers` lists them. An
+   * `Error` is a runtime that does not serve the listing.
+   */
+  configuredMcpServers?: CopilotConfiguredMcpServer[] | Error;
+  async listConfiguredMcpServers(): Promise<CopilotConfiguredMcpServer[]> {
+    if (this.configuredMcpServers instanceof Error)
+      throw this.configuredMcpServers;
+    return (
+      this.configuredMcpServers ??
+      Object.keys(this.config.mcpServers ?? {}).map((name) => ({
+        name,
+        enabled: true,
+      }))
+    );
   }
 }
 

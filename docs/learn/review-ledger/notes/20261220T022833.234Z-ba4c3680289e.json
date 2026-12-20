@@ -1,0 +1,7 @@
+{
+  "revision": "68455bfd31f50cf020c7f063c405f299ca52e885",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Getting started still points at the Project Task and Inbox approval captures. Those frames match the restored media manifest: this branch's Project capture and main's inspect-request capture.","inputs":["docs/user/getting-started.md","docs/learn/media.json#/captures/0"]}
+  ]
+}

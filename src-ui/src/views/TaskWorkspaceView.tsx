@@ -20,7 +20,6 @@ import {
   usePluginsQuery,
   useQueryClient,
   useTaskGraphQuery,
-  useTaskPullRequestFactsQuery,
   useTaskWorkItemQuery,
 } from '@kontourai/station-sdk';
 import { useProjectTaskRoomDiscoveryQuery } from '@kontourai/station-sdk/project-task-rooms';
@@ -57,6 +56,7 @@ import {
   SkeletonBlock,
   SkeletonList,
 } from '../components/state';
+import { useAgents } from '../contexts/AgentsContext';
 import {
   useApiBase,
   useHostRequestAuthorityScope,
@@ -87,7 +87,12 @@ import { WorkspacePaneHostRuntime } from '../workspace-panes/workspacePaneHostRu
 import { PublishedLessons } from './learning-review/PublishedLessons';
 import { IssueTrackerButton } from './project-page/IssueTrackerButton';
 import { TaskPullRequestRollup } from './project-page/TaskPullRequestRollup';
+import { currentExecution } from './project-page/task-run-session';
+import { useTaskBoardModel } from './project-page/useTaskBoardModel';
 import { automationApprovalWords } from './settings/automationReasons';
+import { TaskActivityList } from './task-workspace/TaskActivityList';
+import { TaskPendingApproval } from './task-workspace/TaskPendingApproval';
+import './project-page/ProjectFrame.css';
 import {
   observeTaskExperienceAvailability,
   type ResolvedTaskExperience,
@@ -123,11 +128,10 @@ import './TaskWorkspaceView.css';
 
 const TASK_VIEWS = {
   overview: 'Overview',
-  conversation: 'Conversation',
-  review: 'Review',
-  'work-chats': 'Work chats',
+  chat: 'Chat',
   plan: 'Plan',
   details: 'Details',
+  review: 'Review',
 } as const;
 
 type ReferenceKind = 'artifact' | 'receipt' | 'file' | 'external';
@@ -328,10 +332,10 @@ export function TaskWorkspaceView({ taskId }: { taskId: string }) {
       />
     );
   }
+  const aliasedView = requestedView === 'conversation' ? 'chat' : requestedView;
   const tab =
     Object.entries(TASK_VIEWS).find(
-      ([view]) =>
-        view === requestedView && (view !== 'review' || reviewEnabled),
+      ([view]) => view === aliasedView && (view !== 'review' || reviewEnabled),
     )?.[1] ?? 'Overview';
   const taskProject = projectsQuery.data.find(
     (project) =>
@@ -364,12 +368,13 @@ export function TaskWorkspaceView({ taskId }: { taskId: string }) {
           reviewEnabled={reviewEnabled}
           collaborationEnabled={previews.has('task-collaboration')}
           tab={tab}
+          linkedChatAddress={requestedView === 'work-chats'}
           setTab={setTab}
           threadAddress={{
-            id: tab === 'Conversation' ? (threadId ?? undefined) : undefined,
+            id: tab === 'Chat' ? (threadId ?? undefined) : undefined,
             open: (id) =>
               navigate(window.location.pathname, {
-                taskView: 'conversation',
+                taskView: 'chat',
                 thread: id ?? null,
               }),
           }}
@@ -591,6 +596,7 @@ function TaskWorkspaceContent({
   collaborationEnabled,
   question,
   tab,
+  linkedChatAddress,
   setTab,
   threadAddress,
 }: {
@@ -602,10 +608,11 @@ function TaskWorkspaceContent({
   collaborationEnabled: boolean;
   question: string | null;
   tab: string;
+  linkedChatAddress: boolean;
   setTab: (tab: string) => void;
   threadAddress: { id: string | undefined; open(id: string | undefined): void };
 }) {
-  const supervisionAuthority = useHostRequestAuthorityScope();
+  const requestScope = useHostRequestAuthorityScope();
   const { updateParams } = useNavigationActions();
   const references = useMemo(() => taskReferences(graph), [graph]);
   // AW-4: the list is derived from what this Station has actually
@@ -699,7 +706,45 @@ function TaskWorkspaceContent({
     flags.has('github-task-updates') &&
     graph.task.workItemProvenance === 'project-board' &&
     !!graph.task.workItemRef?.startsWith('github:');
-  const showPullRequestRollup = flags.has('pull-request-agent-feedback');
+  const supervisionAuthority = requestScope;
+  const agents = useAgents();
+  const task = graph.task;
+  const dispatchSessionId = graph.links
+    .filter(
+      (link) =>
+        link.source === 'dispatch' &&
+        link.relationType === 'spawned_session' &&
+        link.sourceType === 'task' &&
+        link.sourceId === task.id &&
+        link.targetType === 'session',
+    )
+    .at(-1)?.targetId;
+  const effectiveTask = useMemo(
+    () =>
+      task.sessionId || !dispatchSessionId
+        ? task
+        : { ...task, sessionId: dispatchSessionId },
+    [task, dispatchSessionId],
+  );
+  const tasks = useMemo(() => [effectiveTask], [effectiveTask]);
+  const model = useTaskBoardModel({
+    projectSlug,
+    tasks,
+    tasksSettled: true,
+    agents,
+    readPullRequests: true,
+    taskId,
+  });
+  const derivation = model.derivations.get(taskId);
+  const execution = effectiveTask.sessionId
+    ? currentExecution(model.sessionsById, effectiveTask.sessionId)
+    : undefined;
+  const engine = agents.find((agent) => agent.slug === task.agentId)?.name;
+  const linkedChats = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (linkedChatAddress && tab === 'Overview')
+      linkedChats.current?.scrollIntoView?.({ block: 'start' });
+  }, [linkedChatAddress, tab]);
   const tabStripRef = useRef<HTMLDivElement>(null);
   const revealTab = useCallback((button: HTMLElement) => {
     const strip = tabStripRef.current;
@@ -736,17 +781,13 @@ function TaskWorkspaceContent({
         collaborationEnabled={collaborationEnabled}
         projectSlug={projectSlug}
         projectId={projectId}
+        derivation={derivation}
+        presentation={model.presentations.get(taskId)}
+        engine={engine}
         onDetails={() => setTab('Details')}
       />
-      {showPullRequestRollup && (
-        <TaskHeaderPullRequests
-          task={graph.task}
-          projectSlug={projectSlug}
-          projectId={projectId}
-        />
-      )}
       <div
-        className="task-room-tabs page__tabs"
+        className="task-room-tabs page__tabs project-frame__tabs"
         ref={tabStripRef}
         role="tablist"
         aria-label="Task views"
@@ -804,16 +845,17 @@ function TaskWorkspaceContent({
       )}
       <div
         className="task-room-main"
-        hidden={tab !== 'Conversation'}
+        hidden={tab !== 'Chat'}
         role="tabpanel"
-        id="task-panel-Conversation"
-        aria-labelledby="task-tab-Conversation"
+        id="task-panel-Chat"
+        aria-labelledby="task-tab-Chat"
       >
         <ProjectTaskRoomConversation
           taskId={taskId}
           projectSlug={projectSlug}
           taskCreatedAt={graph.task.createdAt}
           threadAddress={threadAddress}
+          active={tab === 'Chat'}
         />
       </div>
       <div
@@ -883,7 +925,7 @@ function TaskWorkspaceContent({
             projectId={projectId}
             projectSlug={projectSlug}
             taskCreatedAt={graph.task.createdAt}
-            authority={supervisionAuthority ?? undefined}
+            authority={requestScope ?? undefined}
           />
         ) : null}
         {graph.task.status === 'done' &&
@@ -894,126 +936,98 @@ function TaskWorkspaceContent({
         ) : null}
       </div>
       <div
-        className="task-room-panel task-overview"
+        className="task-room-panel task-overview page-columns"
         hidden={tab !== 'Overview'}
         role="tabpanel"
         id="task-panel-Overview"
         aria-labelledby="task-tab-Overview"
       >
-        {/* #5869: a Needs you row opens here, so a stepped automation's
-            open question is answerable first. */}
-        {graph.task.automation?.steps?.question ? (
-          <WhenAutomationSteps>
-            <section
-              className="task-workspace__section"
-              aria-labelledby="task-automation-question"
-            >
-              <h3
-                id="task-automation-question"
-                className="task-workspace__section-title"
-              >
-                Needs your answer
-              </h3>
-              <AutomationStepChoices
-                steps={graph.task.automation.steps}
-                showQuestion
-              />
-            </section>
-          </WhenAutomationSteps>
-        ) : null}
-        <TaskRoomRail task={graph.task} onBrief={() => setTab('Plan')} />
-        {/* Keep cancellation available on rehearsal Tasks even with the preview off. */}
-        {graph.task.createdBy === 'open-factory' && (
-          <LazyBoundary
-            key={`${graph.task.id}:${graph.task.createdAt}`}
-            load={loadFactoryRunPanel}
-            surface={{ id: 'task-factory-run', label: 'the factory run' }}
-            pending={<SkeletonBlock label="Loading factory run" />}
-            componentProps={{
-              projectId,
-              task: graph.task,
-              visible: tab === 'Overview',
-            }}
-          />
-        )}
-        {tab === 'Overview' && (
-          <TaskCapabilityPath
-            taskId={graph.task.id}
-            taskCreatedAt={graph.task.createdAt}
-            projectId={projectId}
-            projectSlug={projectSlug}
-            onView={(view) => {
-              if (view === 'Details') setActiveExperienceId('direct');
-              setTab(view);
-              document
-                .getElementById(`task-tab-${view.replaceAll(' ', '-')}`)
-                ?.focus();
-            }}
-          />
-        )}
-        {reviewEnabled && supervisionAuthority && (
-          <TaskRoomVerification
-            key={`${supervisionAuthority.apiBase}:${supervisionAuthority.authorityKey}:${projectId}:${graph.task.id}:${graph.task.createdAt}`}
-            authority={supervisionAuthority}
-            projectId={projectId}
-            projectSlug={projectSlug}
-            graph={graph}
-            visible={tab === 'Overview'}
-          />
-        )}
-        {supervisionAuthority && (
-          <TaskSupervisionPanel
-            projectSlug={projectSlug}
-            taskId={graph.task.id}
-            taskCreatedAt={graph.task.createdAt}
-            projectId={graph.task.projectId}
-            authority={supervisionAuthority}
-          />
-        )}
-        {reviewEnabled && (
-          <Suspense fallback={<SkeletonBlock label="Loading Timeline" />}>
-            <LazyTaskOverviewTimeline
-              taskId={graph.task.id}
-              taskCreatedAt={graph.task.createdAt}
-              visible={tab === 'Overview'}
-              onOpenCapture={(id) =>
-                updateParams({
-                  taskView: 'review',
-                  reviewKind: 'capture',
-                  reviewItem: id,
-                  reviewThread: null,
-                })
-              }
+        <div className="page-columns__main">
+          {tab === 'Overview' && execution && execution !== 'unreadable' && (
+            <TaskPendingApproval
+              session={execution}
+              scope={requestScope ?? undefined}
             />
-          </Suspense>
-        )}
-        {tab === 'Overview' && (
-          <TaskRemoteDelegationSection task={graph.task} />
-        )}
-        <TaskResumeSection task={graph.task} />
-        <AutomationRunHistory links={graph.links} />
-        <TaskRelationships task={graph.task} kind="children" />
-        <div id="task-deliverables">
-          <TaskRoomResults task={graph.task} />
-          {flags.has('work-follow-up') && tab === 'Overview' && (
-            <LazyWorkMap
-              task={{
-                taskId: graph.task.id,
-                taskCreatedAt: graph.task.createdAt,
+          )}
+          {/* #5869: a Needs you row opens here, so a stepped automation's
+              open question is answerable first. */}
+          {graph.task.automation?.steps?.question ? (
+            <WhenAutomationSteps>
+              <section
+                className="task-workspace__section"
+                aria-labelledby="task-automation-question"
+              >
+                <h3
+                  id="task-automation-question"
+                  className="task-workspace__section-title"
+                >
+                  Needs your answer
+                </h3>
+                <AutomationStepChoices
+                  steps={graph.task.automation.steps}
+                  showQuestion
+                />
+              </section>
+            </WhenAutomationSteps>
+          ) : null}
+          <TaskRoomRail task={graph.task} onBrief={() => setTab('Plan')} />
+          {/* Keep cancellation available on rehearsal Tasks even with the preview off. */}
+          {graph.task.createdBy === 'open-factory' && (
+            <LazyBoundary
+              key={`${graph.task.id}:${graph.task.createdAt}`}
+              load={loadFactoryRunPanel}
+              surface={{ id: 'task-factory-run', label: 'the factory run' }}
+              pending={<SkeletonBlock label="Loading factory run" />}
+              componentProps={{
+                projectId,
+                task: graph.task,
+                visible: tab === 'Overview',
               }}
             />
           )}
-          <TaskPullRequestWatchPanel task={graph.task} />
+          <TaskActivityList graph={graph} sessions={model.sessionsById} />
+          {tab === 'Overview' && (
+            <div id="task-deliverables">
+              <TaskRoomResults task={task} />
+              {flags.has('work-follow-up') && (
+                <LazyWorkMap task={{ taskId, taskCreatedAt: task.createdAt }} />
+              )}
+            </div>
+          )}
+          {tab === 'Overview' && <TaskRemoteDelegationSection task={task} />}
+          <div ref={linkedChats}>
+            <TaskRelationships
+              task={task}
+              kind="work-chats"
+              sessions={model.sessionsById}
+              agents={agents}
+            />
+          </div>
+          {tab === 'Overview' && (
+            <TaskRelationships task={task} kind="children" existingOnly />
+          )}
+          {derivation?.evidence.pullRequests.length ? (
+            <TaskPullRequestWatchPanel task={task} />
+          ) : null}
+          <TaskResumeSection task={task} />
+          {reviewEnabled && (
+            <Suspense fallback={<SkeletonBlock label="Loading Timeline" />}>
+              <LazyTaskOverviewTimeline
+                taskId={graph.task.id}
+                taskCreatedAt={graph.task.createdAt}
+                visible={tab === 'Overview'}
+                onOpenCapture={(id) =>
+                  updateParams({
+                    taskView: 'review',
+                    reviewKind: 'capture',
+                    reviewItem: id,
+                    reviewThread: null,
+                  })
+                }
+              />
+            </Suspense>
+          )}
         </div>
-      </div>
-      <div
-        className="task-room-panel"
-        hidden={tab !== 'Work chats'}
-        role="tabpanel"
-        id="task-panel-Work-chats"
-        aria-labelledby="task-tab-Work-chats"
-      >
-        <TaskRelationships task={graph.task} kind="work-chats" />
       </div>
       <div
         className="task-workspace__body"
@@ -1022,8 +1036,54 @@ function TaskWorkspaceContent({
         id="task-panel-Details"
         aria-labelledby="task-tab-Details"
       >
+        {tab === 'Details' && (
+          <TaskCapabilityPath
+            taskId={graph.task.id}
+            taskCreatedAt={graph.task.createdAt}
+            projectId={projectId}
+            projectSlug={projectSlug}
+            onView={(view) => {
+              if (view === 'Details') setActiveExperienceId('direct');
+              if (view === 'Work chats') {
+                updateParams({ taskView: 'work-chats' });
+                return;
+              }
+              setTab(view);
+              document
+                .getElementById(`task-tab-${view.replaceAll(' ', '-')}`)
+                ?.focus();
+            }}
+          />
+        )}
+        {reviewEnabled && requestScope && (
+          <TaskRoomVerification
+            key={`${requestScope.apiBase}:${requestScope.authorityKey}:${projectId}:${graph.task.id}:${graph.task.createdAt}`}
+            authority={requestScope}
+            projectId={projectId}
+            projectSlug={projectSlug}
+            graph={graph}
+            visible={tab === 'Details'}
+          />
+        )}
+        {requestScope && (
+          <TaskSupervisionPanel
+            projectSlug={projectSlug}
+            taskId={graph.task.id}
+            taskCreatedAt={graph.task.createdAt}
+            projectId={graph.task.projectId}
+            authority={requestScope}
+          />
+        )}
+        <AutomationRunHistory links={graph.links} />
+        {flags.has('pull-request-agent-feedback') && tab === 'Details' && (
+          <TaskPullRequestRollup
+            entry={model.pullRequests.entries?.[taskId]}
+            projectId={projectId}
+          />
+        )}
+        {tab === 'Details' && <TaskRelationships task={task} kind="children" />}
         {(canSendGitHubUpdate ||
-          (flags.has('tracker-issues') && graph.task.workItemNativeId)) &&
+          (flags.has('tracker-issues') && task.workItemNativeId)) &&
           tab === 'Details' && (
             <TaskWriteBackSection
               canSend={canSendGitHubUpdate}
@@ -1112,10 +1172,7 @@ function TaskWorkspaceContent({
         ) : (
           <TaskExperienceBoundary experience={activeExperience} />
         )}
-        <TaskRoomHistoryDetails
-          taskId={taskId}
-          requestScope={supervisionAuthority}
-        />
+        <TaskRoomHistoryDetails taskId={taskId} requestScope={requestScope} />
       </div>
     </div>
   );
@@ -1434,28 +1491,6 @@ function TaskExperienceBoundary({
   );
 }
 
-function TaskHeaderPullRequests({
-  task,
-  projectSlug,
-  projectId,
-}: {
-  task: TaskRecord;
-  projectSlug: string;
-  projectId: string;
-}) {
-  const { data } = useTaskPullRequestFactsQuery(projectSlug, {
-    taskId: task.id,
-  });
-  const entry = data?.tasks[task.id];
-  return entry?.taskCreatedAt === task.createdAt &&
-    entry.linkedPullRequests !== undefined &&
-    (entry.pullRequests.length > 0 || entry.linkedPullRequests.length > 0) ? (
-    <div className="task-room-header__pr-rollup">
-      <TaskPullRequestRollup entry={entry} projectId={projectId} />
-    </div>
-  ) : null;
-}
-
 function TaskHeader({ task }: { task: TaskRecord }) {
   usePageHeader({ title: task.title, subtitle: `Task ${task.id}` });
   return null;
@@ -1737,6 +1772,20 @@ function AutomationMandateSection({
   );
 }
 
+const KEPT_REASON_TEXT: Record<
+  NonNullable<NonNullable<TaskRecord['taskWorktree']>['kept']>['reason'],
+  string
+> = {
+  policy: 'the Project keeps Task worktrees',
+  uncommitted: 'it has uncommitted changes',
+  unpushed: 'it has unpushed commits',
+  'branch-recreated': 'its branch was recreated during cleanup',
+  'session-running': 'a run in it was still working',
+  'checked-out-elsewhere': 'another checkout needs the branch',
+  'unsafe-config': 'its repository config names a program git would run',
+  failed: 'cleaning it up failed',
+};
+
 function WorkspaceBindingSection({ task }: { task: TaskRecord }) {
   const binding = task.workspaceBinding;
   const availability = binding?.availability ?? 'unavailable';
@@ -1756,6 +1805,14 @@ function WorkspaceBindingSection({ task }: { task: TaskRecord }) {
         />
         <TaskDetail label="Project Git top-level" value={binding?.repoRoot} />
         <TaskDetail
+          label="Working directory"
+          value={
+            task.taskWorktreeUnknown
+              ? undefined
+              : (task.taskWorktree?.path ?? binding?.workingDirectory)
+          }
+        />
+        <TaskDetail
           label="Task worktree"
           value={
             task.taskWorktreeUnknown
@@ -1771,6 +1828,12 @@ function WorkspaceBindingSection({ task }: { task: TaskRecord }) {
               : (task.taskWorktree?.branch ?? binding?.branch)
           }
         />
+        {task.taskWorktree?.kept && (
+          <TaskDetail
+            label="Kept"
+            value={KEPT_REASON_TEXT[task.taskWorktree.kept.reason]}
+          />
+        )}
         <TaskDetail label="Session" value={task.sessionId} />
         <TaskDetail label="Agent" value={task.agentId} />
       </dl>

@@ -71,18 +71,26 @@ function capturePreparedStatements(
 ): Array<{ sql: string; values: unknown[] }> {
   const database = (eventStore as any).db;
   const prepare = database.prepare.bind(database);
+  // The store reuses a statement it has prepared, so the capture starts and
+  // ends with an empty statement cache: every read prepares what it runs, and
+  // no captured proxy outlives the capture.
+  const statements = (eventStore as any).cachedStatements as Map<
+    string,
+    unknown
+  >;
+  statements.clear();
   const captured: Array<{ sql: string; values: unknown[] }> = [];
+  // One record per read the statement runs: a cached statement serves each
+  // method of a per-method loop with its own values.
   const spy = vi.spyOn(database, 'prepare').mockImplementation((sql) => {
     const statement = prepare(sql);
-    const record = { sql: String(sql), values: [] as unknown[] };
-    captured.push(record);
     return new Proxy(statement, {
       get(target, key) {
         const value = Reflect.get(target, key, target);
         if (typeof value !== 'function') return value;
         return (...args: unknown[]) => {
           if (key === 'all' || key === 'get' || key === 'iterate')
-            record.values = args;
+            captured.push({ sql: String(sql), values: args });
           return value.apply(target, args);
         };
       },
@@ -92,6 +100,7 @@ function capturePreparedStatements(
     read();
   } finally {
     spy.mockRestore();
+    statements.clear();
   }
   return captured;
 }

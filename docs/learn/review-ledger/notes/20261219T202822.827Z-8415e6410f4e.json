@@ -1,0 +1,7 @@
+{
+  "revision": "88523a4915beb1f3dbc673e5966c0d960e4cd1e2",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Child-chat gallery assertions now follow the documented phone bar order; testing guidance is unchanged.","inputs":["docs/guides/testing.md","tests/screenshots.spec.ts"]}
+  ]
+}

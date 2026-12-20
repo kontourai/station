@@ -1,0 +1,9 @@
+{
+  "revision": "38b8108026f6de866d46aef9658c193927da9f31",
+
+  "notes": [
+    {"path":"docs/design/motion.md","note":"Reviewed 38b8108026: the Project route's ready marker is the Overview's start textbox (#6139 removed New Task), the desktop Project case no longer checks the repository list (it moved to Project settings), the phone Project comment states the 0.081 Tasks-placeholder shift it now bounds, and a new case delays the ChatDock chunk so the region bar's own controls show first and bounds the dock header's shift (0.002) and the total after reveal (0.004). docs/guides/e2e-coverage-matrix.md and docs/design/motion.md are updated to say this; testing.md's description of the probe and its survey flags is unchanged and accurate.","inputs":["tests/boot-stability.spec.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Reviewed 38b8108026: the Project route's ready marker is the Overview's start textbox (#6139 removed New Task), the desktop Project case no longer checks the repository list (it moved to Project settings), the phone Project comment states the 0.081 Tasks-placeholder shift it now bounds, and a new case delays the ChatDock chunk so the region bar's own controls show first and bounds the dock header's shift (0.002) and the total after reveal (0.004). docs/guides/e2e-coverage-matrix.md and docs/design/motion.md are updated to say this; testing.md's description of the probe and its survey flags is unchanged and accurate.","inputs":["tests/boot-stability.spec.ts"]}
+  ]
+}

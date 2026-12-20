@@ -19,14 +19,12 @@ export function ChildChatActionsSheet({
   entry,
   trigger,
   fullscreen,
-  onNewChat,
   onInbox,
   onClose,
 }: {
   entry: ChildChatTarget;
   trigger: HTMLElement | null;
   fullscreen: boolean;
-  onNewChat(): void;
   onInbox(): void;
   onClose(): void;
 }) {
@@ -128,17 +126,8 @@ export function ChildChatActionsSheet({
         >
           Chats
         </Button>
-        <Button
-          variant="ghost"
-          role="menuitem"
-          className="composer-actions-menu__item"
-          onClick={() => {
-            onClose();
-            onNewChat();
-          }}
-        >
-          New chat
-        </Button>
+        {/* New chat is on the bar beside this sheet's trigger
+            (`dockChromeActions`), so it is not a row here too. */}
       </div>
     </ResponsiveDialogSurface>
   );

@@ -1,3 +1,4 @@
+import { currentDeviceNoun } from '../core/currentDevice';
 import { restoreHeldPairingExchanges } from '../core/pendingPairingExchangeJournal';
 import {
   publishOnTailnet,
@@ -1379,7 +1380,7 @@ export function JoinDevicePairingPanel({
             <>
               On <strong>{target}</strong>, approve{' '}
               <strong>“{approvalName}”</strong> to connect{' '}
-              {hostAppName ? 'this device' : 'this browser'}.
+              {currentDeviceNoun().noun}.
             </>
           )}
         </p>
@@ -1698,7 +1699,7 @@ export function JoinDevicePairingPanel({
               }}
             >
               {accountBoundDeviceRequest ? (
-                'The Station owner must approve this browser before it can open shared Projects.'
+                `The Station owner must approve ${currentDeviceNoun().noun} before it can open shared Projects.`
               ) : (
                 <>
                   {directLabel
@@ -2011,8 +2012,7 @@ async function pairingOfferError(response: Response): Promise<{
     // #4519: no retry or operator review can change this.
     return {
       auth: false,
-      message:
-        'Your organization’s policy allows only this computer to connect to Station, so it cannot connect other devices. Contact your administrator for help.',
+      message: `Your organization’s policy allows only ${currentDeviceNoun().stationComputer} to connect to Station, so it cannot connect other devices. Contact your administrator for help.`,
     };
   }
   if (response.status === 403) {
@@ -2955,7 +2955,7 @@ export function HostDevicePairingPanel({
       if (!isPairableEndpoint(address.href)) {
         setError(
           isLoopbackOrUnspecifiedUrl(address.href)
-            ? 'This address only works on this computer. Use an HTTPS address your phone can reach, such as Tailscale HTTPS.'
+            ? `This address only works ${currentDeviceNoun().onStationComputer}. Use an HTTPS address your phone can reach, such as Tailscale HTTPS.`
             : 'Use a reachable HTTPS address for a pairing code. For a local HTTP address, choose Nearby Stations or enter the address on the phone and request access.',
         );
         return false;
@@ -3116,7 +3116,7 @@ export function HostDevicePairingPanel({
       if (failure) {
         // Never claim it stopped: keep the address and the manual command.
         const message = failure.stranded?.teardown
-          ? `${failure.error} To stop it by hand, run ${failure.stranded.teardown} on this computer.`
+          ? `${failure.error} To stop it by hand, run ${failure.stranded.teardown} ${currentDeviceNoun().onStationComputer}.`
           : failure.error;
         // Without a code on screen the fix panel shows the command itself.
         if (offer) setError(message);
@@ -3537,7 +3537,7 @@ export function HostDevicePairingPanel({
                         }}
                       >
                         {request.requireAccountBinding
-                          ? 'They can read shared work in this browser. To allow replies, choose “Participate in shared Projects” under Station › Devices with access after they connect.'
+                          ? 'They can read shared work in that browser. To allow replies, choose “Participate in shared Projects” under Station › Devices with access after they connect.'
                           : 'Requires this account to sign in again. This pilot can view permitted Projects; editing and running work are unavailable. It does not grant membership.'}
                       </small>
                     </span>

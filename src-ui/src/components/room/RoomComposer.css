@@ -1,7 +1,9 @@
 /* The one room composer (#4793). The field grows with its text to eight
-   lines (five on a phone), then scrolls; the send button is round. */
+   lines (five on a phone), then scrolls; the send button is round. Its frame,
+   its tools and its notices are the composer's (index.css). */
 .room-composer {
-  --room-font-size: var(--k-text-md);
+  /* The composer field's size, which also sets this field's line. */
+  --room-font-size: var(--st-prose);
   --room-line: calc(var(--room-font-size) + var(--k-space-2));
   --room-send-size: calc(var(--k-space-6) + var(--k-space-1));
   position: relative;
@@ -14,21 +16,13 @@
   transition: margin-bottom var(--motion-base) var(--k-ease);
 }
 
+/* The composer frame (index.css owns its line, corner and the field's focus
+   ring); this is its layout and its fill, a card on the page. */
 .room-composer__frame {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  border: var(--k-border-thin) solid var(--k-line-strong);
-  border-radius: var(--k-radius-sm);
   background: var(--k-panel);
-  transition:
-    border-color var(--motion-fast) var(--k-ease),
-    box-shadow var(--motion-fast) var(--k-ease);
-}
-
-.room-composer__frame:has(textarea:focus) {
-  border-color: var(--k-focus);
-  box-shadow: 0 0 0 1px var(--k-focus);
 }
 
 .room-composer__frame--drop {
@@ -71,7 +65,6 @@
   padding: var(--k-space-3) var(--k-space-3) var(--k-space-1);
   overflow-y: auto;
   border: 0;
-  border-radius: var(--k-radius-sm);
   background: transparent;
   color: var(--k-text);
   font: var(--room-font-size) / var(--room-line) var(--k-font-ui);
@@ -114,10 +107,6 @@
   > .button:not(.room-composer__send, .icon-button):hover:not(:disabled) {
   color: var(--k-text);
   background: color-mix(in oklab, var(--k-text) 6%, transparent);
-}
-
-.room-composer__bar .room-composer__tool {
-  color: var(--k-text-muted);
 }
 
 .room-composer__bar .room-composer__send {
@@ -164,15 +153,11 @@
   display: none;
 }
 
+/* A notice under the frame starts on the field's own text edge (the frame's
+   line and the field's padding); its type and tone are the composer notice's
+   (index.css). */
 .room-composer__status {
-  margin: 0;
-  color: var(--k-text-muted);
-  font-size: var(--k-text-sm);
-  overflow-wrap: anywhere;
-}
-
-.room-composer__status[role="alert"] {
-  color: var(--k-negative);
+  padding-inline: calc(var(--k-space-3) + var(--k-border-thin));
 }
 
 /* The @ list floats above the frame so the conversation keeps its height. */
@@ -245,7 +230,7 @@
 }
 
 .room-composer.room-composer--compact {
-  --room-font-size: max(var(--st-field-floor), var(--k-text-md));
+  --room-font-size: max(var(--st-field-floor), var(--st-prose));
   --room-send-size: 44px;
   padding: var(--k-space-2) var(--k-space-3)
     calc(var(--k-space-3) + env(safe-area-inset-bottom, 0px));
@@ -260,10 +245,6 @@
 .room-composer--compact .room-composer__chip .button {
   min-height: 44px;
   min-width: 44px;
-}
-
-.room-composer--compact .room-composer__bar .room-composer__tool {
-  --icon-button-size: 44px;
 }
 
 .room-composer--compact .room-composer__long {

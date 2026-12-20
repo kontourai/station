@@ -1,0 +1,7 @@
+{
+  "revision": "6abca93f7a8c1f77c5d0e0ce22bd060ff94837c2",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Checked the Project deletion paragraph against the merged Delete: it holds the Project, refuses a concurrent edit, replacement or still-running chat with 409, deletes the exact revision and then cleans up listed jobs. The Library cleanup wraps only that bound delete, so the preview now counts Library uploads and a conflicting Delete keeps them; added both. Other claims unchanged.","inputs":["docs/reference/api.md","src-server/routes/projects/__tests__/project-lifecycle.routes.test.ts"]}
+  ]
+}

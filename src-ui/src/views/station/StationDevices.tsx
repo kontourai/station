@@ -7,6 +7,7 @@ import {
   describeDeviceScope,
   type ScopeBaseChoice,
 } from '@kontourai/station-connect';
+import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import type { PairedDevice } from '@kontourai/station-contracts';
 import {
   PAIRING_SCOPE_PRESETS,
@@ -237,7 +238,7 @@ function AccessEditor({
       {capNote ? <p className="station-devices__note">{capNote}</p> : null}
       {replacesOthers ? (
         <p role="status" className="station-devices__note">
-          Saving removes the other permissions this browser holds.
+          Saving removes the other permissions {currentDeviceNoun().noun} holds.
         </p>
       ) : null}
       <fieldset
@@ -882,7 +883,7 @@ function DeviceInventory({
             ? `${confirmRemove.name} loses this grant on ${stationName} immediately. Running work may continue, and the sending Station keeps its saved connection.`
             : confirmRemove
               ? removingThisDevice
-                ? `This browser loses access to ${stationName} immediately. To use it here again you will need a new sign-in link or code.`
+                ? `${currentDeviceNoun().sentenceStart} loses access to ${stationName} immediately. To use it here again you will need a new sign-in link or code.`
                 : `${confirmRemove.name} loses access to ${stationName} immediately. It can connect again later.`
               : ''
         }

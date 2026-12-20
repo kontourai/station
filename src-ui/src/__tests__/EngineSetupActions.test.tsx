@@ -313,19 +313,29 @@ test('installation requires review of the exact command and attaches only to the
   });
 });
 
-test('Station tools are an explicit choice and remain separate from engine readiness', async () => {
+test('knowledge and docs are an explicit choice, named for what they add, and point to the Agent’s Station tools', async () => {
   const calls = serve();
   mount(<EngineStationTools connectionId="antigravity" />);
-  const add = await screen.findByRole('button', { name: 'Add Station tools' });
+  const add = await screen.findByRole('button', {
+    name: 'Add knowledge and docs',
+  });
   expect(calls.some((call) => call.method === 'POST')).toBe(false);
+  // #6067: nothing here claims the chat and delegation tools; it says where
+  // they are instead.
+  expect(screen.queryByText(/Station chats/)).toBeNull();
+  expect(
+    screen.getByText(/Tools for chats and delegated tasks are/).textContent,
+  ).toBe(
+    'Tools for chats and delegated tasks are Station tools, on this agent’s Tools tab.',
+  );
   fireEvent.click(add);
   expect(
-    await screen.findByText('Station tools selected for new chats.'),
+    await screen.findByText('Knowledge and docs added for new chats.'),
   ).toBeTruthy();
   expect(calls.filter((call) => call.method === 'POST')).toHaveLength(1);
 });
 
-test('recommended setup is reviewed and fixes the existing connection before Station tools are offered', async () => {
+test('recommended setup is reviewed and fixes the existing connection before knowledge and docs are offered', async () => {
   const calls = serve({ repairNeeded: true });
   mount(<EngineStationTools connectionId="legacy-agy" />);
   fireEvent.click(
@@ -336,7 +346,7 @@ test('recommended setup is reviewed and fixes the existing connection before Sta
   expect(calls.some((call) => call.method === 'POST')).toBe(false);
   fireEvent.click(within(dialog).getByRole('button', { name: 'Apply setup' }));
   expect(
-    await screen.findByRole('button', { name: 'Add Station tools' }),
+    await screen.findByRole('button', { name: 'Add knowledge and docs' }),
   ).toBeTruthy();
   const repair = calls.find((call) => call.path.endsWith('/recommended-setup'));
   expect(repair?.path).toBe('/acp/connections/legacy-agy/recommended-setup');

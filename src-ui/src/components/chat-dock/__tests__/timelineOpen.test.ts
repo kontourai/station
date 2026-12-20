@@ -69,7 +69,8 @@ test('turns an unavailable authority into visible feedback without an unhandled 
       vi.fn(),
     ),
   ).resolves.toBeUndefined();
-  expect(notify).toHaveBeenLastCalledWith('Try again in a moment.');
+  // The notice names what did not happen, not only that something failed.
+  expect(notify).toHaveBeenLastCalledWith("Couldn't load this chat's history.");
   expect(dismiss).toHaveBeenCalledWith('loading-toast');
   expect(open).not.toHaveBeenCalled();
 });
