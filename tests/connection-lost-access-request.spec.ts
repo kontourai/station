@@ -229,12 +229,14 @@ test.describe('a paired connection that lost access (station#3850)', () => {
           name: 'Start work',
           includeHidden: true,
         });
-        if (journey) {
-          await expect(
-            page.getByTestId('app-toolbar-connection'),
-          ).toBeVisible();
-          await expect(composer).toBeVisible();
-        }
+        await expect(page.getByTestId('app-toolbar-connection')).toBeVisible();
+        await expect(composer).toBeVisible();
+        const prompt = composer.getByRole('textbox', {
+          name: 'What would you like done?',
+        });
+        await expect(prompt).toBeEditable();
+        await prompt.click();
+        await expect(prompt).toBeFocused();
 
         // PREMISE 2 — the revoke lands, read from the SERVER's own record.
         // Deliberately not by polling a protected route until it 401s: the
@@ -244,9 +246,23 @@ test.describe('a paired connection that lost access (station#3850)', () => {
         // 30s poll here turned every later refusal into 429 and the banner
         // never appeared.
         const refusals: number[] = [];
+        const automaticReads: string[] = [];
         page.on('response', (response) => {
           if ([401, 429].includes(response.status()))
             refusals.push(response.status());
+        });
+        page.on('request', (request) => {
+          const path = new URL(request.url()).pathname;
+          if (
+            refusals.includes(401) &&
+            [
+              '/api/boot',
+              '/api/settings/managed-policy',
+              '/api/system/status',
+            ].includes(path)
+          ) {
+            automaticReads.push(path);
+          }
         });
         const revoked = await authenticatedRequest.delete(
           `/api/pairing/devices/${deviceId}`,
@@ -269,7 +285,8 @@ test.describe('a paired connection that lost access (station#3850)', () => {
           page.getByRole('heading', { name: 'Station access required' }),
         ).toBeVisible({ timeout: 120_000 });
         await expect(page.getByTestId('app-toolbar-connection')).toHaveCount(0);
-        if (journey) await expect(composer).toHaveCount(0);
+        await expect(composer).toHaveCount(0);
+        expect(automaticReads).toEqual([]);
         expect(await protectedRouteStatus(page)).toBe(401);
         const notice = page
           .getByRole('status')
