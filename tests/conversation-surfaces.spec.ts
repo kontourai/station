@@ -15,6 +15,7 @@ import {
   buildLongSessionTurns,
   createLongSessionEventWindowHandler,
 } from './fixtures/long-session';
+import { foregroundMessageReceiptEnvelope } from './helpers/execution-receipt';
 import { rejectUnexpectedFixtureRequest } from './helpers/fixture-audit';
 import { installMockOrchestrationSse } from './helpers/orchestration';
 import {
@@ -184,6 +185,89 @@ test('host and peer dock adopt the same writable conversation controls', async (
   ).not.toBeVisible();
   await captureConnectionState(page, testInfo, 'host-refused');
   expect(streams).toHaveLength(6);
+});
+
+test.describe('delivery recovery in the dock', () => {
+  test.use({ hasTouch: true });
+
+  test('keyboard and touch can check an unanswered send without losing the next draft', async ({
+    page,
+    stations,
+  }) => {
+    const { streams } = stations;
+    await startConnectionChat(
+      page,
+      'host',
+      'Open a conversation for a follow-up.',
+    );
+    const transcript = page.getByRole('log', {
+      name: 'Conversation transcript',
+    });
+    await expect.poll(() => streams.length).toBe(1);
+    streams[0]!.stream.text('Ready for the follow-up.');
+    streams[0]!.stream.finish();
+    await expect(transcript).toContainText('Ready for the follow-up.');
+    const composer = page.getByPlaceholder(/^Type a message/);
+    await expect(composer).toBeEditable();
+
+    // Station accepts the send. Withhold the acknowledgement, live events and
+    // history, then fail the delivery lookup while the next draft is open.
+    const delivery = /\/turn-deliveries\/[^/?]+(?:\?|$)/;
+    await page.route(delivery, (route) =>
+      route.request().method() === 'GET'
+        ? route.abort()
+        : rejectUnexpectedFixtureRequest(route),
+    );
+    await page.evaluate(() => {
+      window.stationConnectionFaults.holdEventReconnects();
+      window.stationConnectionFaults.disconnectObservation(true);
+      window.stationConnectionFaults.loseNextSend();
+    });
+    const sent = 'Only send this follow-up once.';
+    const draft = 'Keep this next draft unsent.';
+    await composer.fill(sent);
+    await page.getByRole('button', { name: 'Send', exact: true }).click();
+    await expect.poll(() => streams.length).toBe(2);
+    streams[1]!.stream.text('The follow-up ran once.');
+    streams[1]!.stream.finish();
+    const trigger = page.getByRole('button', {
+      name: 'Queue · 1 pending',
+      exact: true,
+    });
+    const queue = page.getByRole('dialog', { name: 'Queue', exact: true });
+    const check = queue.getByRole('button', { name: 'Check', exact: true });
+    await expect(trigger).toBeVisible();
+    await composer.fill(draft);
+    await trigger.press('Enter');
+    await expect(queue).toContainText(sent);
+    await check.press('Enter');
+    await expect(queue.getByRole('alert')).toHaveText(/\S/);
+    await expect(check).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(queue).toBeHidden();
+    await expect(composer).toHaveValue(draft);
+
+    await page.setViewportSize({ width: 390, height: 900 });
+    await trigger.tap();
+    await expect(queue).toContainText(sent);
+    await expect(check).toBeInViewport({ ratio: 1 });
+    await check.tap();
+    await expect(queue.getByRole('alert')).toHaveText(/\S/);
+    await queue.getByRole('button', { name: 'Close queue' }).tap();
+    await expect(composer).toHaveValue(draft);
+    await expect(trigger).toBeVisible();
+
+    await page.unroute(delivery);
+    await page.evaluate(() => {
+      window.stationConnectionFaults.disconnectObservation(false);
+      window.stationConnectionFaults.releaseEventReconnects();
+    });
+    await expect(transcript).toContainText('The follow-up ran once.');
+    await expect(trigger).toHaveCount(0);
+    await expect(transcript.getByText(sent, { exact: true })).toHaveCount(1);
+    await expect(composer).toHaveValue(draft);
+    expect(streams).toHaveLength(2);
+  });
 });
 
 test('a legacy Activity link opens the Session in Chat with a writable composer and immediate Stop', async ({
@@ -417,14 +501,11 @@ test('attached record fixture retries opening and sends the draft once to the ow
       .postDataJSON();
     sends.push({ conversationId, message, clientTurnId });
     await route.fulfill({
-      json: {
-        success: true,
-        data: {
-          conversationId: childId,
-          sessionId: childId,
-          providerTurnId: 'turn-0',
-        },
-      },
+      json: foregroundMessageReceiptEnvelope({
+        conversationId: childId,
+        agent: child.assignedAgentSlug,
+        providerTurnId: 'turn-0',
+      }),
     });
   });
   await page.goto(
@@ -463,13 +544,15 @@ test('attached record fixture retries opening and sends the draft once to the ow
   await expect(detail).toHaveCount(0);
   const transcript = page.getByRole('log', { name: 'Conversation transcript' });
   await expect(transcript.getByText(draft, { exact: true })).toBeVisible();
-  await expect.poll(() => sends).toEqual([
-    {
-      conversationId: childId,
-      message: draft,
-      clientTurnId: expect.stringMatching(/\S/),
-    },
-  ]);
+  await expect
+    .poll(() => sends)
+    .toEqual([
+      {
+        conversationId: childId,
+        message: draft,
+        clientTurnId: expect.stringMatching(/\S/),
+      },
+    ]);
   expect(commands).toEqual(['adoptSession']);
 });
 
