@@ -4935,8 +4935,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         projectName: projectSlug ? (sessionProjectName ?? projectSlug) : null,
         directory: sessionDisplayCwd ?? null,
         managed: sessionCwdManaged,
-        directoryPending:
-          !sessionDisplayCwd && activeOrchestrationSessionRead === 'pending',
         // The composer menu's own gate for Open in Coding (#1536 F), else the
         // session's project page.
         action:

@@ -50,11 +50,6 @@ export interface SessionContextCardProps {
      * "Chat workspace" and keeps the path for the tooltip only.
      */
     managed?: boolean;
-    /**
-     * The chat's record, which names its folder, has not answered yet: the
-     * path's line is held so the rows below do not move when it arrives.
-     */
-    directoryPending?: boolean;
     /** Open in Coding, or the project page where there is no coding layout. */
     action?: { label: string; onSelect: () => void };
   } | null;
@@ -429,13 +424,6 @@ export function SessionContextRows({
               title={workspace.directory}
             >
               <bdi dir="ltr">{workspace.directory}</bdi>
-            </span>
-          ) : workspace.directoryPending ? (
-            <span
-              className="session-context-card__secondary"
-              aria-hidden="true"
-            >
-              {'\u00a0'}
             </span>
           ) : null}
           {workspace.action ? (
