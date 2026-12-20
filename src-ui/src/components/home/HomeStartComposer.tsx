@@ -587,6 +587,7 @@ export function HomeStartComposer({
         status: 'ready',
         agent,
         modelLabel,
+        offeredModels: effectiveChoice?.offered,
         effortLabel: effectiveChoice?.effortLabel,
         executionAgent:
           agents.find(

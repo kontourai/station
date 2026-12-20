@@ -91,6 +91,11 @@ export function taskQuestionTarget(
 }
 
 export interface WorkFacts {
+  /**
+   * When a durable Task was created (`TaskRecord.createdAt`). The one fact a
+   * list row can show that differs between Tasks named alike.
+   */
+  taskCreatedAt?: string;
   taskOpenQuestionCount?: number;
   taskQuestionsUnavailable?: true;
   taskAttention?:
@@ -374,6 +379,7 @@ export function buildWorkFacts({
     if (item.lifecycleLabel === 'Completed' && session?.lastTurnCutOff)
       entry.cutOff = true;
     const task = item.kind === 'task' ? taskById.get(item.id) : undefined;
+    if (task?.createdAt) entry.taskCreatedAt = task.createdAt;
     if (task?.openQuestionCountUnavailable)
       entry.taskQuestionsUnavailable = true;
     if (item.lifecycleLabel === 'Needs attention') {

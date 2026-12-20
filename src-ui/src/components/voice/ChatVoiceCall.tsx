@@ -17,14 +17,21 @@ import type { ChatMessage } from '../../types';
 import { sanitizeChatInput } from '../../utils/sanitizeChatInput';
 import { ActionRow } from '../ActionRow';
 import { Button } from '../Button';
+import { Checkbox } from '../Checkbox';
 import { IconButton } from '../IconButton';
 import { InlineLink } from '../InlineLink';
 import { AgentIcon } from '../icons/AgentIcon';
-import { ArrowDownGlyph, ExpandGlyph, glyph } from '../icons/Glyph';
+import { ArrowDownGlyph, ExpandGlyph, glyph, TalkGlyph } from '../icons/Glyph';
 import { ResponsiveDialogSurface } from '../ResponsiveDialogSurface';
+import { ErrorState } from '../state/ErrorState';
 import { CallActivity, CallMeter } from './CallActivity';
+import {
+  microphoneNeedsSecureConnection,
+  SecureConnectionGate,
+} from './secureConnection';
 import { useCallKeys } from './useCallKeys';
 import { useCallPosition } from './useCallPosition';
+import { useVoiceCallFold } from './voiceCallEntry';
 import './ChatVoiceCall.css';
 
 type AcceptedTurn = { sessionId: string; turnId: string };
@@ -54,6 +61,27 @@ const HangUpGlyph = glyph(
 );
 let endPrevious: (() => void) | undefined;
 
+type Speech = ReturnType<typeof useVoiceProviderContext>;
+
+/**
+ * What this device still needs before any call can start, in one sentence.
+ * A draft or a running turn is not here: those clear without leaving the chat.
+ */
+function callNeeds(
+  input: Speech['activeSTT'],
+  output: Speech['activeTTS'],
+): string | undefined {
+  if (!input || !output)
+    return 'Choose available input and playback services in Voice settings.';
+  if (!input.isSupported)
+    return (
+      input.unsupportedReason ?? `${input.name} cannot use this microphone.`
+    );
+  if (!output.isSupported)
+    return `${output.name} cannot play replies in this browser.`;
+  return undefined;
+}
+
 export default function ChatVoiceCall(props: CallProps) {
   const { activeSTT, activeTTS } = useVoiceProviderContext();
   const [call, setCall] = useState<{
@@ -61,16 +89,45 @@ export default function ChatVoiceCall(props: CallProps) {
     output: typeof activeTTS;
   }>();
   const close = useCallback(() => setCall(undefined), []);
-  if (!call || call.input !== activeSTT || call.output !== activeTTS)
-    return (
-      <Button
-        size="sm"
-        onClick={() => setCall({ input: activeSTT, output: activeTTS })}
-      >
-        Talk
-      </Button>
-    );
-  return <CallPanel {...props} close={close} />;
+  const open = useCallback(
+    () => setCall({ input: activeSTT, output: activeTTS }),
+    [activeSTT, activeTTS],
+  );
+  const active =
+    call !== undefined && call.input === activeSTT && call.output === activeTTS;
+  // A phone composer lists Talk under its microphone instead of drawing it.
+  const offer = useVoiceCallFold();
+  const agentName = props.agent.name;
+  const needs = callNeeds(activeSTT, activeTTS);
+  useEffect(() => {
+    if (!offer || active) return;
+    offer({ agentName, needs, open });
+    return () => offer(null);
+  }, [offer, active, agentName, needs, open]);
+  if (active) return <CallPanel {...props} close={close} />;
+  if (offer) return null;
+  // A composer tool like the ones beside it: the row draws its 44px square.
+  return (
+    <button
+      type="button"
+      className="chat-voice-call-open"
+      aria-label={`Talk with ${agentName}`}
+      title={`Speak with ${agentName} and hear replies`}
+      onClick={open}
+    >
+      <TalkGlyph />
+    </button>
+  );
+}
+
+/** A reply the call may read aloud, by the turn that produced it. */
+function answerKey(message: ChatMessage): string | undefined {
+  return message.role === 'assistant' &&
+    message.answerEligible === true &&
+    !message.ephemeral &&
+    message.turnId
+    ? `${message.sessionId ?? ''}:${message.turnId}`
+    : undefined;
 }
 
 function CallPanel({
@@ -92,6 +149,9 @@ function CallPanel({
   const [text, setText] = useState('');
   const [notice, setNotice] = useState('');
   const [turn, setTurn] = useState<AcceptedTurn>();
+  // Set while the call waits on a turn it did not send: the answers that
+  // already existed, so only the one that turn produces is read aloud.
+  const [heard, setHeard] = useState<ReadonlySet<string>>();
   const [compact, setCompact] = useState(false);
   const [started, setStarted] = useState<number>();
   const [elapsed, setElapsed] = useState(0);
@@ -102,7 +162,7 @@ function CallPanel({
   useCallKeys(
     started !== undefined,
     () => {
-      if (phase === 'paused' && allowed) listen();
+      if (phase === 'paused' && ready) begin();
       else if (
         phase === 'listening' ||
         phase === 'speaking' ||
@@ -114,7 +174,15 @@ function CallPanel({
   );
   const seenListening = useRef(false);
   const startedPlayback = useRef(false);
-  const allowed = !busy && !blocked && stt.supported && tts.supported;
+  const listenAfterPlayback = useRef(false);
+  const needs = callNeeds(activeSTT, activeTTS);
+  const microphoneMissing = activeSTT?.isSupported === false;
+  // A call may start or resume during a running turn: it waits for that
+  // reply. Listening and sending need the turn over, because a message sent
+  // into a running turn is steered or queued and comes back with no turn of
+  // its own to read the reply from.
+  const ready = !blocked && stt.supported && tts.supported;
+  const allowed = ready && !busy;
   const cancelInput = stt.cancelListening;
   const release = useEffectEvent(() => {
     pending.current?.abort();
@@ -153,23 +221,49 @@ function CallPanel({
     position.reset();
     seenListening.current = false;
     startedPlayback.current = false;
+    listenAfterPlayback.current = false;
+    setHeard(undefined);
     cancelInput();
     tts.cancel();
     setNotice(reason);
     setPhase('paused');
   }
 
-  function listen() {
-    if (!allowed || document.hidden)
+  /** Take the one audio owner's place. False when another call holds it. */
+  function claim() {
+    if (started !== undefined) return true;
+    if (!claimAudio(token)) return false;
+    setStarted(Date.now());
+    onActive(true);
+    return true;
+  }
+
+  function begin() {
+    if (busy) join();
+    else listen();
+  }
+
+  /** Wait for the running turn's reply, read it, then listen. */
+  function join() {
+    if (!ready || document.hidden)
       return pause('Finish the current chat action before speaking.');
-    if (started === undefined) {
-      if (!claimAudio(token)) return;
-      setStarted(Date.now());
-      onActive(true);
-    }
+    if (!claim()) return;
     tts.cancel();
     setNotice('');
     setText('');
+    setTurn(undefined);
+    setHeard(new Set(messages.flatMap((message) => answerKey(message) ?? [])));
+    setPhase('waiting');
+  }
+
+  function listen() {
+    if (!allowed || document.hidden)
+      return pause('Finish the current chat action before speaking.');
+    if (!claim()) return;
+    tts.cancel();
+    setNotice('');
+    setText('');
+    setHeard(undefined);
     seenListening.current = false;
     setPhase('listening');
     try {
@@ -208,8 +302,7 @@ function CallPanel({
 
   const receive = useEffectEvent(
     (state: typeof stt.state, transcript: string, unavailable: boolean) => {
-      if (unavailable)
-        return pause('Chat changed. Resume when the composer is clear.');
+      if (unavailable) return pause('The chat changed. Resume to continue.');
       if (state === 'error')
         return pause(stt.errorMessage ?? 'Couldn’t hear you. Try again.');
       if (state !== 'idle') {
@@ -241,6 +334,25 @@ function CallPanel({
       receive(stt.state, stt.transcript, blocked || busy);
   }, [phase, stt.state, stt.transcript, blocked, busy]);
 
+  /** False when the message has no words to read. */
+  function readAloud(reply: ChatMessage) {
+    const answer =
+      reply.contentParts
+        ?.filter((part) => part.type === 'text')
+        .map((part) => part.content)
+        .join(' ') ?? reply.content;
+    if (!answer.trim()) return false;
+    setTurn(undefined);
+    setPhase('speaking');
+    startedPlayback.current = false;
+    try {
+      tts.speak(answer.slice(0, 800));
+    } catch {
+      pause('Playback failed. Check your voice settings.');
+    }
+    return true;
+  }
+
   const readReply = useEffectEvent(
     (items: readonly ChatMessage[], id: AcceptedTurn) => {
       const reply = [...items]
@@ -253,40 +365,52 @@ function CallPanel({
             message.role === 'assistant' &&
             !message.ephemeral,
         );
-      if (!reply) return;
-      const answer =
-        reply.contentParts
-          ?.filter((part) => part.type === 'text')
-          .map((part) => part.content)
-          .join(' ') ?? reply.content;
-      if (!answer.trim()) return;
-      setTurn(undefined);
-      setPhase('speaking');
-      startedPlayback.current = false;
-      try {
-        tts.speak(answer.slice(0, 800));
-      } catch {
-        pause('Playback failed. Check your voice settings.');
-      }
+      if (reply) readAloud(reply);
     },
   );
   useEffect(() => {
     if (!busy && phase === 'waiting' && turn) readReply(messages, turn);
   }, [messages, busy, turn, phase]);
+  // The turn the call joined has ended: read the answer it produced. One
+  // that ended without an answer is left to the short wait below.
+  const readJoined = useEffectEvent(
+    (items: readonly ChatMessage[], known: ReadonlySet<string>) => {
+      const reply = [...items].reverse().find((message) => {
+        const key = answerKey(message);
+        return key !== undefined && !known.has(key);
+      });
+      if (!reply) return;
+      listenAfterPlayback.current = true;
+      if (readAloud(reply)) setHeard(undefined);
+      else listenAfterPlayback.current = false;
+    },
+  );
+  useEffect(() => {
+    if (!busy && phase === 'waiting' && heard) readJoined(messages, heard);
+  }, [messages, busy, heard, phase]);
   const finishPlayback = useEffectEvent((playing: boolean, error?: string) => {
     if (error) return pause(error);
     if (playing) startedPlayback.current = true;
     else if (startedPlayback.current) {
       startedPlayback.current = false;
-      if (auto) listen();
-      else pause();
+      // A call that joined a running turn was started to talk: it listens
+      // once that reply has been read.
+      if (auto || listenAfterPlayback.current) {
+        listenAfterPlayback.current = false;
+        listen();
+      } else pause();
     }
   });
   useEffect(() => {
     if (phase === 'speaking') finishPlayback(tts.speaking, tts.errorMessage);
   }, [phase, tts.speaking, tts.errorMessage]);
 
-  const timeout = useEffectEvent((reason: string) => pause(reason));
+  const timeout = useEffectEvent((reason: string) => {
+    // The joined turn ended with nothing to read (stopped, or it failed):
+    // the call was started to talk, so it listens.
+    if (phase === 'waiting' && heard) listen();
+    else pause(reason);
+  });
   useEffect(() => {
     if (phase === 'waiting' && busy) return;
     const limit =
@@ -297,7 +421,9 @@ function CallPanel({
         : phase === 'listening'
           ? 120000
           : phase === 'waiting'
-            ? 30000
+            ? heard
+              ? 3000
+              : 30000
             : 0;
     if (!limit) return;
     const timer = setTimeout(
@@ -312,7 +438,7 @@ function CallPanel({
       limit,
     );
     return () => clearTimeout(timer);
-  }, [phase, busy, tts.speaking]);
+  }, [phase, busy, heard, tts.speaking]);
 
   const state =
     phase === 'listening' && stt.state === 'transcribing'
@@ -324,7 +450,7 @@ function CallPanel({
     transcribing: 'Transcribing',
     review: 'Review message',
     sending: 'Sending',
-    waiting: 'Waiting for reply',
+    waiting: heard ? 'Waiting for this reply' : 'Waiting for reply',
     speaking: 'Speaking',
     paused: 'Muted',
   }[state];
@@ -348,6 +474,7 @@ function CallPanel({
       <div className="chat-voice-call__name">
         <strong title={agent.name}>{agent.name}</strong>
         <div className="chat-voice-call__status">
+          <TalkGlyph />
           <span role="status">{label}</span>
           {compact && signal}
         </div>
@@ -360,15 +487,17 @@ function CallPanel({
     </Button>
   );
   const resume = (
-    <Button variant="primary" disabled={!allowed} onClick={listen}>
+    <Button variant="primary" disabled={!ready} onClick={begin}>
       Resume
     </Button>
   );
   const canMute = ['listening', 'speaking', 'waiting'].includes(phase);
   if (compact)
     return (
-      // Keep composer button styles on the wrapper, away from the floating call.
-      <div>
+      // Outside the composer, like the full call: its button reset stripped
+      // the strip's padding and borders, and a wrapper left here held an
+      // empty 44px place in the composer row.
+      <ResponsiveDialogSurface anchored>
         <section
           aria-label={title}
           className="chat-voice-call chat-voice-call--compact"
@@ -389,7 +518,7 @@ function CallPanel({
           </div>
           {notice && <p role="status">{notice}</p>}
         </section>
-      </div>
+      </ResponsiveDialogSurface>
     );
   return (
     <ResponsiveDialogSurface
@@ -429,7 +558,7 @@ function CallPanel({
         )}
       </div>
       {signal}
-      {phase === 'setup' && (
+      {phase === 'setup' && !needs && (
         <>
           <p>
             {activeSTT?.name ?? 'No input'} → {activeTTS?.name ?? 'No playback'}
@@ -438,14 +567,9 @@ function CallPanel({
             Speech services may process audio and replies online. Sent messages
             stay in this chat.
           </p>
-          <label>
-            <input
-              type="checkbox"
-              checked={auto}
-              onChange={(event) => setAuto(event.target.checked)}
-            />{' '}
+          <Checkbox checked={auto} onChange={setAuto}>
             Send speech automatically and listen after replies
-          </label>
+          </Checkbox>
           <InlineLink to="/settings?view=voice&highlight=speech-to-text">
             Voice settings
           </InlineLink>
@@ -465,14 +589,43 @@ function CallPanel({
         <p className="chat-voice-call__words">{stt.transcript}</p>
       )}
       {notice && <p role="status">{notice}</p>}
-      {!allowed && ['paused', 'setup', 'review'].includes(phase) && (
-        <p>
-          {blocked
-            ? 'Clear the draft and finish any pending changes.'
-            : busy
+      {needs && ['paused', 'setup', 'review'].includes(phase) ? (
+        // Asked before the chat's own state: nothing there can supply it.
+        <SecureConnectionGate when={microphoneMissing} onNavigate={close}>
+          {(recovery) => (
+            <ErrorState
+              className="chat-voice-call__needs"
+              variant="compact"
+              title="Talk can't start"
+              description={recovery?.description ?? needs}
+              action={
+                // Voice settings cannot change how this page was reached.
+                recovery?.action ??
+                (microphoneMissing &&
+                microphoneNeedsSecureConnection() ? undefined : (
+                  <InlineLink to="/settings?view=voice&highlight=speech-to-text">
+                    Voice settings
+                  </InlineLink>
+                ))
+              }
+            />
+          )}
+        </SecureConnectionGate>
+      ) : (
+        ['paused', 'setup', 'review'].includes(phase) &&
+        (blocked ? (
+          <p>Finish the pending approval or change in this chat first.</p>
+        ) : busy ? (
+          <p>
+            {phase === 'review'
               ? 'Wait for this turn to finish.'
-              : 'Choose available input and playback services in Voice settings.'}
-        </p>
+              : 'A reply is on its way. The call reads it, then listens.'}
+          </p>
+        ) : (
+          !ready && (
+            <p>{stt.unsupportedReason ?? 'Finish the other call first.'}</p>
+          )
+        ))
       )}
       <div className="chat-voice-call__controls">
         <ActionRow
@@ -480,7 +633,7 @@ function CallPanel({
           primaryFirst
           primary={
             phase === 'setup' ? (
-              <Button variant="primary" disabled={!allowed} onClick={listen}>
+              <Button variant="primary" disabled={!ready} onClick={begin}>
                 Start call
               </Button>
             ) : phase === 'listening' && stt.state === 'listening' ? (

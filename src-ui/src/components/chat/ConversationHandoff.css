@@ -142,11 +142,11 @@
 .conversation-handoff-boundary__disclosure {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
-  gap: 16px;
+  gap: var(--k-space-4);
 }
 .conversation-handoff-boundary__disclosure ul {
-  margin: 6px 0 0;
-  padding-left: 20px;
+  margin: var(--k-space-1) 0 0;
+  padding-left: var(--k-space-5);
 }
 .conversation-handoff-dialog__feedback {
   color: var(--status-error, var(--text-primary));

@@ -77,13 +77,16 @@ describe.skipIf(process.platform === 'win32')(
         readFileSync('.githooks/pre-push'),
         { mode: 0o755 },
       );
-      // The hook runs these itself before any gate: git-environment, and the
-      // liveness-scale resolver (#3309) with its whole relative-import closure.
+      // The hook runs these itself, outside any gate: git-environment, the
+      // liveness-scale resolver (#3309) and the pass record (#6676), each
+      // with its whole relative-import closure.
       for (const lib of [
+        'bounded-capture.mjs',
         'git-environment.mjs',
         'liveness-scale-resolve.mjs',
         'liveness-scale.mjs',
         'module-entry.mjs',
+        'prepush-pass-record.mjs',
         'verification-host-pressure.mjs',
       ])
         writeFileSync(

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { describe, expect, test } from 'vitest';
 import { STATION_BROWSER_TOOL_NAMES } from '../../../tools/station-browser-policy.js';
 import { STATION_CONTROL_DISCOVERY_TOOL_NAMES } from '../../../tools/station-control-disclosure.js';
@@ -163,6 +164,10 @@ describe('assurance', () => {
       claude: 'sdk-in-process',
       codex: 'http-header-token',
       acp: 'http-header-token',
+      opencode: 'http-header-token',
+      // #6067: the default orchestration tools' header credential.
+      muse: 'http-header-token',
+      'copilot-sdk': 'http-header-token',
     } as const;
     for (const [engine, channel] of Object.entries(channelFor)) {
       expect(stationControlAssuranceFor(engine)).toBe(
@@ -172,7 +177,10 @@ describe('assurance', () => {
     expect(stationControlAssuranceFor('claude')).toBe('bound');
     expect(stationControlAssuranceFor('codex')).toBe('delegated-custody');
     expect(stationControlAssuranceFor('acp')).toBe('delegated-custody');
-    expect(stationControlAssuranceFor('muse')).toBeUndefined();
+    expect(stationControlAssuranceFor('muse')).toBe('delegated-custody');
+    expect(stationControlAssuranceFor('copilot-sdk')).toBe('delegated-custody');
+    expect(stationControlAssuranceFor('remote-task')).toBeUndefined();
+    expect(stationControlAssuranceFor('bedrock')).toBeUndefined();
     expect(stationControlAssuranceFor('station')).toBeUndefined();
   });
 });
@@ -581,5 +589,83 @@ describe('digest and wrapper', () => {
     expect(wrapFirstTurnStationInstructions('hello')).toBe(
       '<station_instructions>\nhello\n</station_instructions>',
     );
+  });
+});
+
+// #6067 review finding 6: a session that holds Station Control without the
+// default set reads what it read before the default set existed. The digests
+// below are the base commit's own output: `composeStationInstructions` of
+// `54be624b39` (`git show 54be624b39:` this module, run on 2026-12-18 against
+// these exact inputs), recorded as `sha256[0..16]:bytes` of the text. They
+// are not this tree's output read back.
+describe('a session without the default set is told what the base commit told it', () => {
+  const digest = (text: string | undefined) =>
+    text === undefined
+      ? 'none'
+      : `${createHash('sha256').update(text).digest('hex').slice(0, 16)}:${Buffer.byteLength(text)}`;
+  const shape = {
+    browser: false,
+    devices: false,
+    delegated: false,
+    toolSearch: false,
+    progressiveFamilies: false,
+  };
+  const INPUTS: Record<string, [StationInstructionCapabilities, string]> = {
+    'a narrowed selection with no wait_session (Claude)': [
+      {
+        ...shape,
+        harness: 'claude',
+        controlTools: new Set([
+          'delegate_task',
+          'get_task',
+          'list_delegation_targets',
+          'list_delegated_tasks',
+          'send_message',
+        ]),
+      },
+      '96dab52781c81e7e:813',
+    ],
+    'a narrowed selection with no wait_session (ACP)': [
+      {
+        ...shape,
+        harness: 'acp',
+        controlTools: new Set(['delegate_task', 'get_task', 'list_agents']),
+      },
+      '56a964b4c25abc6d:736',
+    ],
+    'the whole catalog (Claude, browser, devices, tool search)': [
+      {
+        ...shape,
+        harness: 'claude',
+        browser: true,
+        devices: true,
+        toolSearch: true,
+        controlTools: new Set(CATALOG),
+      },
+      'e8a9875e6a8d17f3:5240',
+    ],
+  };
+
+  test.each(Object.entries(INPUTS))('%s', (_label, [input, recorded]) => {
+    expect(digest(composeStationInstructions(input)?.text)).toBe(recorded);
+  });
+
+  test('only the default set, which cannot wait on a Session, is told a result arrives and not to poll', () => {
+    const POLL =
+      'A task’s result arrives here when it settles. End your turn; do not poll.';
+    const [narrowed] =
+      INPUTS['a narrowed selection with no wait_session (Claude)']!;
+    expect(composeStationInstructions(narrowed)?.text).not.toContain(POLL);
+    expect(
+      composeStationInstructions({ ...narrowed, defaultSet: true })?.text,
+    ).toContain(POLL);
+    // A default set that could wait would be told how instead.
+    expect(
+      composeStationInstructions({
+        ...narrowed,
+        defaultSet: true,
+        controlTools: new Set([...narrowed.controlTools, 'wait_session']),
+      })?.text,
+    ).not.toContain(POLL);
   });
 });

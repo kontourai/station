@@ -659,11 +659,14 @@ test('phone first run recovers from no provider to a real streamed reply', async
     const draft = page
       .getByRole('region', { name: 'New chat', exact: true })
       .getByRole('form', { name: 'Start work' });
+    // New chat is on the bar beside the sheet's trigger, not a row of it.
+    await page.keyboard.press('Escape');
+    await expect(chatActionsMenu).toHaveCount(0);
     await recordSurfaceTiming(page, 'new-chat-draft', async () => {
-      await chatActionsMenu
-        .getByRole('menuitem', { name: 'New chat', exact: true })
+      await page
+        .getByTestId('chat-dock-mobile-header')
+        .getByRole('button', { name: 'New chat', exact: true })
         .click();
-      await expect(chatActionsMenu).toHaveCount(0);
       await expect(draft).toBeVisible();
     });
     // The single runnable engine is selected by the real draft composer.

@@ -1,17 +1,35 @@
-/* chat-24: a change between two stretches of a chat. Three kinds that must
-   not read alike: a model change is a dashed pill on a plain rule, a fresh
-   context is a solid pill on a dashed rule, and an engine switch is an
-   accent pill on an accent rule. None of them asks the reader to act. */
+/* The transcript's one marker row: anything between messages that is not a
+   message. A thin rule, a centred pill that names what happened, an optional
+   line under it and an optional folded detail. Nothing here asks the reader
+   to act; a row that does (an error with its recovery, a request) is a card
+   on its own owner.
+
+   Kinds that must not read alike keep their own pill and rule (chat-24): a
+   model change is a dashed pill on a plain rule, a fresh context is a solid
+   pill on a dashed rule, an engine switch is an accent pill on an accent
+   rule. Station's own lines (an event, an interruption, a continuation, a
+   note it sent) are a solid pill with Station's mark on a plain rule. */
 .transcript-change {
   display: grid;
   gap: var(--k-space-1);
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
-  margin: var(--k-space-3) 0;
+  /* A marker keeps the transcript's own row rhythm: the same space above
+     and below it. Rows here end with `.message-row`'s bottom margin. A phone
+     transcript sets `--transcript-marker-margin` (index.css, the phone
+     block): its rows have no bottom margin (`.message-row--compact`), so the
+     transcript's gap is their only spacing. */
+  margin: var(--transcript-marker-margin, 0 0 var(--k-space-4));
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
   text-align: center;
+}
+
+/* A virtualized transcript positions rows itself, so the gap does not
+   apply and each row's bottom margin is the spacing. */
+[data-transcript-row] .transcript-change {
+  margin: var(--k-space-2) 0 var(--k-space-5);
 }
 
 .transcript-change__line {
@@ -31,23 +49,29 @@
   display: inline-flex;
   align-items: center;
   gap: var(--k-space-1);
+  box-sizing: border-box;
   min-width: 0;
   max-width: 100%;
+  /* One height for every pill, whatever glyph or tile leads it. */
+  min-block-size: calc(1lh + 2 * var(--k-space-1) + 2px);
   padding: var(--k-space-1) var(--k-space-3);
   border: var(--k-border-thin, 1px) solid var(--k-line);
-  /* Fully round. The kit has no pill radius token yet (radius family open in
-     #4690), and Station's own --radius-pill is a legacy token new rules may
-     not reference (component-style hygiene). */
-  border-radius: 999px;
+  border-radius: var(--st-radius-pill);
   background: var(--k-panel);
   color: var(--k-text);
   font-weight: 500;
   overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.transcript-change__pill svg {
+  flex: none;
 }
 
 .transcript-change__note {
   margin: 0;
   overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 
 .transcript-change--model .transcript-change__pill {
@@ -67,6 +91,12 @@
   background: color-mix(in srgb, var(--st-accent) 10%, var(--k-panel));
 }
 
+/* Station's mark on a pill Station itself wrote, in the brand colour its
+   tool rows use: who said it, before the words. */
+.transcript-change__station-mark {
+  color: var(--k-brand);
+}
+
 /* The two engine tiles on the switch pill. */
 .transcript-change__tiles {
   display: inline-flex;
@@ -74,14 +104,128 @@
   gap: var(--k-space-1);
 }
 
-.transcript-change details {
-  justify-self: center;
+/* The folded detail: the shared disclosure control, centred under the pill,
+   and what it unfolds across the reading column. */
+.transcript-change__disclosure {
+  display: grid;
+  justify-items: center;
+  min-width: 0;
+}
+
+.transcript-change__toggle {
   max-width: 100%;
+  /* A finger-sized target where the pointer is one; text height elsewhere. */
+  min-block-size: var(--touch-target-min, auto);
+  gap: var(--k-space-1);
+  color: var(--k-text-muted);
+}
+
+/* The taller target is room for a finger, not space in the transcript: a
+   folded line gives the half below its words back to the gap under the
+   marker, so a marker with a detail sits as evenly as one without. */
+.transcript-change__toggle[aria-expanded="false"] {
+  margin-block-end: calc((1lh - var(--touch-target-min, 1lh)) / 2);
+}
+
+/* The words answer the pointer, not a box behind them (the global
+   `button:hover` fill outranks the shared control's transparent reset). */
+.transcript-change__toggle.disclosure-toggle:hover {
+  background: transparent;
+  color: var(--k-text);
+}
+
+/* The line under a pill is a sentence, not a list heading: it wraps. */
+.transcript-change__toggle .disclosure-toggle__label {
+  overflow: visible;
+  white-space: normal;
+  text-align: center;
+}
+
+.transcript-change__toggle .disclosure-toggle__caret {
+  color: currentColor;
+}
+
+/* What a disclosure holds (the prompt Station sent, what a switch carried):
+   a quiet panel in the reading column, never a speaker's bubble. */
+.transcript-change__detail {
+  box-sizing: border-box;
+  justify-self: stretch;
+  min-width: 0;
+  padding: var(--k-space-2) var(--k-space-3);
+  border: var(--k-border-thin, 1px) solid var(--k-line);
+  border-radius: var(--k-radius-control);
+  background: var(--k-panel);
+  color: var(--k-text);
+  overflow-wrap: anywhere;
   text-align: left;
 }
 
-.transcript-change summary {
-  color: var(--k-text-muted);
-  cursor: pointer;
-  text-align: center;
+.transcript-change__detail > :first-child {
+  margin-top: 0;
+}
+
+.transcript-change__detail > :last-child {
+  margin-bottom: 0;
+}
+
+/* The one thing a marker may offer: to pick the interrupted work up. */
+.transcript-change__action {
+  display: flex;
+  justify-content: center;
+  margin-top: var(--k-space-1);
+}
+
+/* Finger-sized where the pointer is one: `--touch-target-min` is set only
+   there (tokens.css), so elsewhere this is the shared small button's own
+   height (`.button--small` in ActionControl.css, restated because this rule
+   outranks it). */
+.transcript-change__action .button.button {
+  min-block-size: max(
+    var(--st-control-h-sm, calc(var(--k-space-1) * 6.5)),
+    var(--touch-target-min, 0px)
+  );
+}
+
+/* Markers in a row read as one group: the first keeps the rule, the ones
+   under it are pills alone, a row's gap apart. A change of model, context
+   or engine keeps its rule, which is part of what tells them apart. */
+.chat-message-anchor:has(> .transcript-change):has(
+    + .chat-message-anchor > .transcript-change
+  )
+  > .transcript-change,
+[data-transcript-row]:has(> .chat-message-anchor > .transcript-change):has(
+    + [data-transcript-row] > .chat-message-anchor > .transcript-change
+  )
+  .transcript-change {
+  margin-bottom: 0;
+}
+
+.chat-message-anchor:has(> .transcript-change)
+  + .chat-message-anchor
+  > .transcript-change {
+  margin-top: 0;
+}
+
+[data-transcript-row]:has(> .chat-message-anchor > .transcript-change)
+  + [data-transcript-row]
+  > .chat-message-anchor
+  > .transcript-change {
+  margin-top: var(--k-space-4);
+}
+
+:is(
+    .chat-message-anchor:has(> .transcript-change) + .chat-message-anchor,
+    [data-transcript-row]:has(> .chat-message-anchor > .transcript-change)
+      + [data-transcript-row]
+      > .chat-message-anchor
+  )
+  > :is(
+    .transcript-change--event,
+    .transcript-change--interrupted,
+    .transcript-change--continued,
+    .transcript-change--note
+  )
+  > .transcript-change__line
+  > .transcript-change__rule {
+  visibility: hidden;
 }

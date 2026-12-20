@@ -6,6 +6,12 @@ import { isExternalEngineBoundAgent } from '../../runtime/agents/agent-engine-cl
 import type { RuntimeContext } from '../../runtime/types.js';
 import { runtimeAgentKey } from '../../services/agents/runtime-agent-identity.js';
 import {
+  assertStationToolsSelection,
+  attachStationTools,
+  detachStationTools,
+  isStationToolsServerId,
+} from '../../services/agents/station-tools-server.js';
+import {
   detachAgentToolSource,
   ToolLibraryRefusal,
 } from '../../services/plugins/tool-library-service.js';
@@ -24,6 +30,10 @@ import {
   configurationActivationPayload,
   configurationMutationStatus,
 } from '../system/configuration-activation.js';
+import {
+  type AgentStationToolsRouteDeps,
+  readAgentStationTools,
+} from './agent-station-tools.js';
 import type { AgentToolReview } from './agents.js';
 
 type ToolWithDescription = { description?: string; [key: string]: any };
@@ -91,8 +101,34 @@ async function inactiveAgentFailure(
 export function createAgentToolRoutes(
   ctx: RuntimeContext,
   reviewAgentTools?: AgentToolReview,
+  stationTools?: AgentStationToolsRouteDeps,
 ) {
   const app = new Hono();
+
+  // GET /:slug/station-tools — #6067: what a new chat on this Agent gets
+  // from the Station tools server, and why not when it gets none. Optional
+  // query fields carry the editor's unsaved choices, so the answer follows
+  // them before a save. Absent on a composition that did not wire it, which
+  // a client reads as a Station that cannot answer.
+  app.get('/:slug/station-tools', async (c) => {
+    if (!stationTools)
+      return c.json({ success: false, error: 'Not found' }, 404);
+    try {
+      const view = await readAgentStationTools(
+        stationTools,
+        param(c, 'slug'),
+        new URL(c.req.url).searchParams,
+      );
+      if (!view)
+        return c.json({ success: false, error: 'Agent not found' }, 404);
+      return c.json({ success: true, data: view });
+    } catch (error: unknown) {
+      return c.json(
+        { success: false, error: errorMessage(error) },
+        error instanceof ToolLibraryRefusal ? 409 : 500,
+      );
+    }
+  });
 
   // GET /:slug/tools
   app.get('/:slug/tools', async (c) => {
@@ -175,6 +211,21 @@ export function createAgentToolRoutes(
         ctx.applyAgentConfigurationMutation,
         async (beginMutation) => {
           const agent = await ctx.configLoader.loadAgent(slug);
+          // #6067: the Station tools server is the Agent's own setting, not
+          // a list entry: nothing is written to `mcpServers` and no
+          // installed source is reviewed.
+          if (isStationToolsServerId(toolId)) {
+            const withServer = attachStationTools(agent.tools);
+            // The answer lists the Agent's servers as the person sees them.
+            const servers = {
+              ...withServer,
+              mcpServers: [...(withServer.mcpServers ?? []), toolId],
+            };
+            if (agent.tools?.stationDefaults === true) return servers;
+            beginMutation();
+            await ctx.configLoader.updateAgent(slug, { tools: withServer });
+            return servers;
+          }
           const updated = agent.tools || {
             mcpServers: [],
             available: ['*'],
@@ -234,6 +285,16 @@ export function createAgentToolRoutes(
         ctx.applyAgentConfigurationMutation,
         async (beginMutation) => {
           const agent = await ctx.configLoader.loadAgent(slug);
+          // #6067: removing the Station tools server records the removal,
+          // so Station's default does not add it back.
+          if (isStationToolsServerId(toolId)) {
+            if (agent.tools?.stationDefaults === false) return;
+            beginMutation();
+            await ctx.configLoader.updateAgent(slug, {
+              tools: detachStationTools(agent.tools),
+            });
+            return;
+          }
           const tools = agent.tools || { mcpServers: [] };
           if (!tools.mcpServers.includes(toolId)) return;
           const detached = detachAgentToolSource(tools, toolId);
@@ -264,6 +325,8 @@ export function createAgentToolRoutes(
     try {
       const slug = param(c, 'slug');
       const { allowed } = getBody(c);
+      // #6067: the Station tools server has a fixed set of tools.
+      assertStationToolsSelection(allowed);
       const mutation = await captureConfigurationMutation(
         ctx.applyAgentConfigurationMutation,
         async (beginMutation) => {
@@ -285,7 +348,10 @@ export function createAgentToolRoutes(
         configurationMutationStatus(mutation.activation, 200),
       );
     } catch (error: unknown) {
-      return c.json({ success: false, error: errorMessage(error) }, 400);
+      return c.json(
+        { success: false, error: errorMessage(error) },
+        error instanceof ToolLibraryRefusal ? 409 : 400,
+      );
     }
   });
 

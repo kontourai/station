@@ -1,0 +1,21 @@
+{
+  "revision": "f6289441dda3ba6ac6502f5ca996f17074365766",
+
+  "notes": [
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"These pages cite the testing guide for lane selection, fixture practice, or contributor routing. The Gallery overflow sentence now exempts clipped decorative scenery; none of these pages restates that overflow rule, and their own claims are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"These pages cite the testing guide for lane selection, fixture practice, or contributor routing. The Gallery overflow sentence now exempts clipped decorative scenery; none of these pages restates that overflow rule, and their own claims are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"These pages cite the testing guide for lane selection, fixture practice, or contributor routing. The Gallery overflow sentence now exempts clipped decorative scenery; none of these pages restates that overflow rule, and their own claims are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"These pages cite the testing guide for lane selection, fixture practice, or contributor routing. The Gallery overflow sentence now exempts clipped decorative scenery; none of these pages restates that overflow rule, and their own claims are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/README.md","note":"These pages cite the testing guide for lane selection, fixture practice, or contributor routing. The Gallery overflow sentence now exempts clipped decorative scenery; none of these pages restates that overflow rule, and their own claims are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"These pages cite the testing guide for lane selection, fixture practice, or contributor routing. The Gallery overflow sentence now exempts clipped decorative scenery; none of these pages restates that overflow rule, and their own claims are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"These pages cite the testing guide for lane selection, fixture practice, or contributor routing. The Gallery overflow sentence now exempts clipped decorative scenery; none of these pages restates that overflow rule, and their own claims are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"These pages cite the testing guide for lane selection, fixture practice, or contributor routing. The Gallery overflow sentence now exempts clipped decorative scenery; none of these pages restates that overflow rule, and their own claims are unchanged.","inputs":["docs/guides/testing.md"]}
+  ]
+}

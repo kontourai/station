@@ -2,7 +2,10 @@ import { createHmac, randomUUID } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { isAbsolute, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { resolveEngineCapabilityMatrix } from '../packages/contracts/src/engine-capability-matrix.js';
+import {
+  deliversAuthoredToolServers,
+  resolveEngineCapabilityMatrix,
+} from '../packages/contracts/src/engine-capability-matrix.js';
 import { normalizeToolName } from '../packages/shared/src/mcp-tool-selection.js';
 
 type Verdict = 'pass' | 'fail' | 'unverified';
@@ -310,7 +313,9 @@ export const scenarios = [
           ? undefined
           : 'No per-tool selection channel; native tool disables are not claimed',
       };
-      if (matrix.toolServers.state === 'unsupported')
+      // An engine that takes only a chat's default Station tools (#6067)
+      // delivers no server this probe could author.
+      if (!deliversAuthoredToolServers(matrix))
         return {
           skipReason: 'Engine declares no tool-server delivery channel',
         };

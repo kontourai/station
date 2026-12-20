@@ -222,10 +222,10 @@ for (const width of [390, 1440]) {
         page.getByRole('status').filter({ hasText: /^Ready$/ }),
       ).toBeVisible();
       await page
-        .getByRole('button', { name: 'Add Station tools', exact: true })
+        .getByRole('button', { name: 'Add knowledge and docs', exact: true })
         .click();
       await expect(
-        page.getByText('Station tools selected for new chats.'),
+        page.getByText('Knowledge and docs added for new chats.'),
       ).toBeVisible();
       await expect(
         page.getByRole('button', {

@@ -1,0 +1,7 @@
+{
+  "revision": "68455bfd31f50cf020c7f063c405f299ca52e885",
+
+  "notes": [
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"The connections-models capture this page cites is still this branch's scripted local provider frame. Smoke confidence claims are unchanged.","inputs":["docs/reference/agent-smoke-confidence.md","docs/learn/media.json#/captures/2"]}
+  ]
+}

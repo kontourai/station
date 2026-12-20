@@ -186,9 +186,15 @@ name it.
 - **Fork** (`sessions.fork`): Station's native fork runs through
   `adoptSession`, whose adoption ledger and creation hooks this first slice
   does not implement. Continuity declares `fork: 'none'`.
-- **Station Control MCP passthrough**: not wired; the matrix declares
-  `toolServers: unsupported`. The engine's own MCP servers are reported and
-  can be restarted.
+- **Station Control MCP passthrough**: not wired for the whole server or for
+  an Agent's own tool servers. Since #6067 the adapter passes one HTTP MCP
+  server in `SessionConfig.mcpServers`, a chat's
+  [default Station tools](../guides/self-configuring-agent.md#station-tools-in-your-own-chats),
+  on a credential held to that list, and keeps it only when the runtime lists
+  the server as configured (`session.mcp.listConfigured`). The matrix
+  declares `toolServers` as `session` with `scope: 'default-tools'`, which
+  `deliversAuthoredToolServers` reads as no authored delivery. The engine's
+  own MCP servers are reported and can be restarted.
 - **Staged pre-tool policy** (`onPreToolUse`): not wired;
   `toolPolicy: unsupported`.
 - **Attachments, authored system prompt** (`systemMessage`), **per-subagent

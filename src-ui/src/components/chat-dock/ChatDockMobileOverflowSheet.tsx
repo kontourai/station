@@ -1,5 +1,4 @@
 import './ChatDockMobileOverflowSheet.css';
-import { Button } from '../Button';
 import { requestTurnBrowser } from '../chat/transcript-turn-browser-events';
 import { useContextPercentage } from '../conversation-stats/ContextPercentage';
 import {
@@ -122,8 +121,8 @@ export function ChatDockMobileOverflowSheet({
           </button>
         )}
         {overflow.sessionInventory && (
-          <Button
-            variant="ghost"
+          <button
+            type="button"
             role="menuitem"
             className="composer-actions-menu__item"
             aria-haspopup="dialog"
@@ -134,7 +133,7 @@ export function ChatDockMobileOverflowSheet({
             }
           >
             Browse turns
-          </Button>
+          </button>
         )}
         {overflow.onOpenInventory && (
           <button
@@ -275,6 +274,19 @@ export function ChatDockMobileOverflowSheet({
           <div className="composer-actions-menu__item" role="note">
             {overflow.inputOriginLabel}
           </div>
+        )}
+        {overflow.openInCoding && (
+          <button
+            type="button"
+            role="menuitem"
+            className="composer-actions-menu__item"
+            onClick={() => {
+              const open = overflow.openInCoding?.onSelect;
+              run(() => open?.());
+            }}
+          >
+            {overflow.openInCoding.label}
+          </button>
         )}
         {/* Collapse/expand lives on the header; full screen keeps a named,
             reversible action so the gesture is optional. */}
