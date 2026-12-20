@@ -101,7 +101,7 @@ these opt-ins are absent.
 ### Turn it on from Settings
 
 Without these variables, the Station operator can turn the same configuration
-on in **Settings → System → Project sharing with local accounts**
+on in **Settings → Advanced → System → Project sharing with local accounts**
 ([#4305](https://github.com/kontourai/station/issues/4305)). The control is a
 Feature Preview. When accounts are off, select **Show setup** under
 **Accounts and sign-in**. This enables **Project sharing setting**
@@ -201,7 +201,7 @@ records or SDK responses. Account subjects are opaque persisted IDs, qualified b
 this Station's issuer. Better Auth's required internal email column uses a
 reserved `.invalid` address; it is never emitted as contact or identity evidence.
 
-**Settings → System → Accounts and sign-in** lets an operator
+**Settings → Advanced → System → Accounts and sign-in** lets an operator
 disable sign-in, revoke account sessions or create a password-recovery link.
 Confirm the person's identity before sharing that recovery link privately. The
 link expires after 20 minutes and can reset the password once; reset revokes old
@@ -816,7 +816,7 @@ Station can verify that origin for the published Project. If clipboard
 access fails, select and copy the address in the dialog. If you see **This computer only**,
 choose **Feature previews** and turn on **Project sharing setting**.
 When that preview is already on, choose **Sign-in address** to open
-**Settings → System**. The deployment may control this value.
+**Settings → Advanced → System**. The deployment may control this value.
 Verify that the teammate can reach
 the chosen address before sending a fresh link.
 
@@ -831,8 +831,8 @@ For a Project invitation, choose **Invite people** in the Project header or
 open **Project settings → People and access**. The invitation steps explain
 link creation, recipient acceptance and the separate browser approval.
 When **Project sharing setting** is off, choose **Feature previews** to enable
-it. Once enabled, **Sharing setup** opens **Settings → System** to configure
-account sign-in. Opening either shortcut leaves settings unchanged.
+it. Once enabled, **Sharing setup** opens **Settings → Advanced → System**
+to configure account sign-in. Opening either shortcut leaves settings unchanged.
 
 The invitation form shows the configured sign-in address. Loopback addresses
 are marked as usable only on the same computer; choose an address the recipient
@@ -862,7 +862,7 @@ below. Account sign-in and Project membership alone do not approve a Device.
 
 Use **Project members** to change roles or revoke membership, and **Invitations**
 to inspect acceptance or cancel a pending link. Account recovery and session
-revocation remain in **Settings → System**. A guest Project admin needs
+revocation remain in **Settings → Advanced → System**. A guest Project admin needs
 **Participate in shared Projects** on their browser to change members or
 invitations. Only the Station operator can approve that browser. Account
 access, Device permissions, Project roles and shared compute stay separate.
