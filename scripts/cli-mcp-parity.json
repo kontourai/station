@@ -1,5 +1,10 @@
 {
   "app": {
+    "conversation inbox-hidden": {
+      "route": "PUT /api/conversations/:id/inbox-hidden",
+      "missing": 6677,
+      "want": "station conversation hide|unhide and a tool, for the third-party Sessions Mark done hides in the app"
+    },
     "engine-install-terminal": {
       "route": "POST /acp/registry/:id/install-terminal",
       "exempt": "person-only",
@@ -1198,6 +1203,10 @@
     "tasks replace-support": {
       "missing": 4287,
       "want": "Task_replace_support"
+    },
+    "tasks set-status": {
+      "exempt": "person-only",
+      "reason": "A Task's status is the person's record of intent: agents cannot change it (docs/design/tracker-backed-tasks.md), so no tool reaches PATCH /api/tasks/:taskId/status."
     },
     "tasks show-inputs": {
       "missing": 4287,

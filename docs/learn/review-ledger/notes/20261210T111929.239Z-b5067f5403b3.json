@@ -1,0 +1,13 @@
+{
+  "revision": "ddaaa48968157960a7907561130d822c2f2029e0",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked TaskCapabilityPath against TaskWorkspaceView and the capability preview. The inspect action still loads its existing access and tool catalog reads. Linked chats uses the existing adapter to open the section in Overview.","inputs":["docs/architecture/module-map.md","src-ui/src/views/task-workspace/__tests__/TaskCapabilityPath.test.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Checked the Coding special-case inventory against the Project sidebar built-in-view change. The audit row names the former component and the revision that removed it. Its replacement requirement retains the layout's icon field.","inputs":["docs/design/shell-plugins-distributions.md"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked Task capability inspection and the retained artifact destination in Details. The updated test exercises the Linked chats label and the same read-only catalog path. No Starter launch or retry path changes.","inputs":["docs/guides/starter-work.md","src-ui/src/views/task-workspace/__tests__/TaskCapabilityPath.test.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the task-capabilities preview and tool reads. The fixture now uses Linked chats, which opens that section in Overview. Task Details is the capability destination on this lane and the shared Settings copy correction is recorded for its owning lane.","inputs":["docs/user/settings.md","src-ui/src/views/task-workspace/__tests__/TaskCapabilityPath.test.tsx"]}
+  ]
+}

@@ -24,12 +24,23 @@ Upgrading keeps your existing choice.
   and dimming.
 - Select **Plain** to remove the image while keeping your other changes.
 
-Choosing a background starts a preview. Select **Keep** within 20 seconds,
-or use **Discard** or Escape to restore the previous look. This changes your
+Choosing a different background starts a preview, and a bar at the bottom of
+the screen names it. Select **Keep** within 20 seconds, or use **Discard** (or
+Escape on a keyboard) to restore the previous look. This changes your
 appearance on this Station without editing a saved library copy. You can
 also choose a background while editing a custom theme.
 
-The picture extends across the chat list, conversation and inline details.
+The picture extends across the chat list and conversation, and your own
+picture across inline details too.
+A scene is one picture pinned to the window: the chat shows the same picture
+as the page behind it, through its title bar, its chat list and the message
+box, and it does not move when you resize the chat. Chat details keep their
+own surface over a scene, so their labels stay readable. Replies sit directly
+on a scene, which is dimmed behind them in dark mode. On a phone the scene is
+drawn taller and cropped around its subject, so it is not a thin strip along
+the bottom; a page’s rows there stand on a veil of the page color, lighter
+for a fainter scene, and the scene shows clear below them and on the new chat
+screen.
 With your own picture, Station puts your theme’s colors behind replies,
 inbox rows and chat details so a bright or dark patch stays clear of the
 text. You can still see the image between rows. Menus and sheets keep
@@ -111,7 +122,8 @@ On either surface:
    proposal for later.
 
 If a preview hides or covers part of the page, **Keep** is turned off and the
-bar says why. Discard it or let it revert.
+bar says why. Discard it or let it revert. **Keep** is also off while an
+approval is open; answer or close the approval to turn it back on.
 
 When you preview a proposal, Station tells the agent what it saw: which parts
 of the page its CSS matched, any colors that became hard to read, and any CSS
@@ -139,6 +151,8 @@ approval, a plugin install, a device pairing, a sharing change), your custom
 CSS, your own background picture and panel opacity are switched off so
 nothing can disguise the buttons. Your palette, corner rounding, text size
 and Station's landscapes stay.
+A notice that only offers **Open**, such as one for a finished reply, leaves
+your appearance on.
 
 ## Turn it off
 

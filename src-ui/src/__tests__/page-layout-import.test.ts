@@ -49,7 +49,6 @@ const SCAN_ROOTS = ['views', 'pages', 'components'] as const;
 /** Known page-rooted modules — every one that is left. */
 const PAGE_ROOTED_FIXTURES = [
   'views/TaskWorkspaceView.tsx',
-  'views/ProjectSettingsView.tsx',
   'views/connections-hub/ComputersSection.tsx',
 ];
 
@@ -61,10 +60,11 @@ const PAGE_ROOTED_FIXTURES = [
 const NOT_PAGE_ROOTED_FIXTURES = [
   'components/PageRow.tsx',
   'views/settings/FeaturePreviewsSection.tsx',
-  // All three applied a page root class before the frame took the page root
+  // These applied a page root class before the frame took the page root
   // over. Keeping them here is what proves the classifier reads the CURRENT
   // markup rather than a remembered answer.
   'views/SettingsView.tsx',
+  'views/ProjectSettingsView.tsx',
   'pages/ProfilePage.tsx',
   'components/registry/RegistryCatalog.tsx',
 ];
@@ -379,8 +379,7 @@ describe('project-page-frame.css import guard (#1636)', () => {
    */
   const NOT_FRAME_CLASSED_FIXTURES = [
     'views/project-page/ProjectPageHeader.tsx',
-    // The Add layout picker moved onto `Dialog`, so it applies no frame class.
-    'views/project-page/ProjectLayoutsSection.tsx',
+    'components/app-views/AddViewMenu.tsx',
     'views/project-page/ProjectTasksSection.tsx',
     'workspace-panes/WorkspacePaneFrame.tsx',
     'workspace-panes/WorkspacePaneAvailabilityList.tsx',

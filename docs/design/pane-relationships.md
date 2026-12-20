@@ -53,9 +53,11 @@ choosing a breadcrumb, Back, or Escape returns to the parent reader. The parent
 stays mounted, preserving its draft and scroll state. Engine child records are
 read only and use the owning Station's transcript query, refreshing while running.
 Local delegates read their own Session thread with the same conversation
-reader. For peer tasks, open the sending Station’s Activity record. With
-Paired Station chats off, that record shows read-only task output. Its
-receiver conversation ID cannot supply local Git or pull request details.
+reader. Peer tasks open the sender’s record in Chat. The lock marks a
+read-only transcript. With Paired Station chats off, the sender shows only
+the returned task output. With it on, the receiver must authorize the
+conversation read. A refusal never opens a local chat. The receiver’s
+conversation ID cannot supply local Git or pull request details.
 
 Legacy Activity URLs open their named Session in Chat, or the inbox without a
 Session. Home and the inbox supply the work list; no Activity list selection,

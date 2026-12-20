@@ -1,9 +1,12 @@
 /** @vitest-environment jsdom */
+
+import { renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import {
   rememberSettledHeight,
   resetSettledHeightsForTest,
   settledHeight,
+  useSettledHeightRef,
 } from '../settled-height';
 
 const KEY = 'station.settled-heights.v1';
@@ -83,4 +86,24 @@ test('a page that hides before the write delay still keeps what it settled at', 
   window.dispatchEvent(new Event('pagehide'));
   resetSettledHeightsForTest();
   expect(settledHeight('room:a')).toBe(80);
+});
+
+test('an inline ref records the width, a block ref the height', () => {
+  const element = {
+    getBoundingClientRect: () => ({ width: 120.4, height: 20 }) as DOMRect,
+  } as HTMLElement;
+  const observer = globalThis.ResizeObserver;
+  // Without ResizeObserver the ref measures once, as it attaches.
+  (globalThis as { ResizeObserver?: unknown }).ResizeObserver = undefined;
+  try {
+    renderHook(() =>
+      useSettledHeightRef('branch-width:a', 'inline'),
+    ).result.current(element);
+    renderHook(() => useSettledHeightRef('section:a')).result.current(element);
+  } finally {
+    (globalThis as { ResizeObserver?: unknown }).ResizeObserver = observer;
+  }
+  reload();
+  expect(settledHeight('branch-width:a')).toBe(120);
+  expect(settledHeight('section:a')).toBe(20);
 });

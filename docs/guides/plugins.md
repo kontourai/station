@@ -852,9 +852,10 @@ a bound leaves only that row without `app`.
 3. Open a Project, choose **Files → Add a pane**, then select **Minimal
    Workspace**. The pane opens in that Project.
 
-For an app that contributes a layout, open **What it adds** in **Apps ›
-Library**. Choose **Add to project…** or the button naming your only Project.
-If the layout already has a view, choose **Add another view**.
+For an app that contributes a layout, choose **Add view** in the Project and
+select **Add** beside the app. You can also open **What it adds** in **Apps ›
+Library** and choose **Add to project…** or **Add another view**. Reorder
+or hide tabs in **Project settings → Views**.
 
 For a pane that needs no Project, turn on the **Plugin apps** preview and
 choose **Add to my apps** to put it in your sidebar. See

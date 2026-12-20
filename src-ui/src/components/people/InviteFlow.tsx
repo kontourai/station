@@ -1,3 +1,4 @@
+import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import type { ProjectMemberRole } from '@kontourai/station-contracts/project-membership';
 import { Popover } from '@kontourai/ui/react';
 import {
@@ -60,8 +61,7 @@ function InvitationAddress({
           {isLoopbackOrigin(invitationOrigin) ? (
             (addressAction ?? (
               <p>
-                This address only works on this computer. Change it for remote
-                guests.
+                {`This address only works ${currentDeviceNoun().onStationComputer}. Change it for remote guests.`}
               </p>
             ))
           ) : (
@@ -261,7 +261,9 @@ export function InvitationLinkReveal({
         <strong>{roleName}</strong> · Single-use
         {expiresAt && <> · Expires {formatDateTime(expiresAt)}</>}
       </p>
-      {isLoopbackOrigin(link) && <strong>This computer only</strong>}
+      {isLoopbackOrigin(link) && (
+        <strong>{`${currentDeviceNoun().stationComputerStart} only`}</strong>
+      )}
       <p>
         {onAnother
           ? 'Copy this private link before starting another invitation.'

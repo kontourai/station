@@ -1,6 +1,8 @@
 import {
   modelIdentityLabel,
+  modelOptionLabel,
   type SelectableModel,
+  shortModelLabel,
 } from '../../utils/modelCapabilities';
 
 interface WorkingDirectoryParts {
@@ -186,6 +188,30 @@ export function chatModelLabel(
 ): string | null {
   if (!modelId) return null;
   return modelIdentityLabel(modelId, models);
+}
+
+/**
+ * The line under a phone chat's title: who answers, and the model it runs.
+ * The open chat's bar and the minimised bar both show this one line. They
+ * used to build their own, and one chat read "Codex · GPT 6.3 Astra" open and
+ * "Codex · CLI Proxy (bmedia)" minimised: its model in one, the connection
+ * that reaches it in the other. The connection is the composer's to name:
+ * a `route/model` label reads as its model here, as it does in the composer's
+ * Agent & model control (`shortModelLabel`), unless another of the chat's
+ * `models` has the same name.
+ */
+export function chatIdentityLine(
+  agentName: string | undefined,
+  modelLabel: string | null | undefined,
+  models: readonly Pick<SelectableModel, 'name' | 'catalogRoute'>[] = [],
+): string {
+  const model = modelLabel?.includes('/')
+    ? shortModelLabel(
+        modelLabel,
+        models.map((offered) => modelOptionLabel(offered)),
+      )
+    : modelLabel;
+  return [agentName, model].filter(Boolean).join(' · ');
 }
 
 /** The minimal shape every project-name lookup below needs. */

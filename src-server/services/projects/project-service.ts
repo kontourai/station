@@ -31,7 +31,10 @@ import {
   projectUpdatesWithoutLockedFields,
   withoutLockedProjectOverrides,
 } from '../../domain/managed-settings.js';
-import { FileStorageUnavailableError } from '../../domain/project-file-transactions.js';
+import {
+  FileStorageUnavailableError,
+  type ProjectStoredFileRevision,
+} from '../../domain/project-file-transactions.js';
 import { parseProjectPortableIdentity } from '../../domain/project-identity-record.js';
 import type { IStorageAdapter } from '../../domain/storage-adapter.js';
 import {
@@ -643,10 +646,7 @@ export class ProjectService {
         delete (input as Record<string, unknown>)[field];
     }
     const project: ProjectConfig = {
-      // A new Project starts with a modest coordinator effort (#5068), and
-      // has no legacy rules to copy into its brief (#5062).
       coordinatorEffort: DEFAULT_PROJECT_COORDINATOR_EFFORT,
-      instructionsMigratedAt: now,
       ...input,
       ...(typeof input.goal === 'string' ? { goal: input.goal.trim() } : {}),
       name,
@@ -673,6 +673,8 @@ export class ProjectService {
        * that read `never` cannot land after the mode was lowered.
        */
       mayRaiseFullAccessDefault?: boolean;
+      rulesAdopted?: boolean;
+      rulesDismissed?: boolean;
     } = {},
   ): Promise<ProjectConfig> {
     const revision = this.storageAdapter.projectRevision(slug);
@@ -718,6 +720,12 @@ export class ProjectService {
         delete updated[field];
     }
     if (typeof updated.goal === 'string') updated.goal = updated.goal.trim();
+    if (options.rulesAdopted && updated.instructions) {
+      updated.instructionsMigratedAt ??= updated.updatedAt;
+      updated.legacyRulesResolution = 'copied';
+    } else if (options.rulesDismissed) {
+      updated.legacyRulesResolution = 'dismissed';
+    }
     if (updates.defaultAgent === null) delete updated.defaultAgent;
     if (updated.defaultEnvironment?.kind === 'current') {
       delete updated.defaultEnvironment;
@@ -763,8 +771,15 @@ export class ProjectService {
     return updated;
   }
 
-  async deleteProject(slug: string): Promise<void> {
-    await this.storageAdapter.deleteProject(slug);
+  async deleteProject(
+    project: string | ProjectStoredFileRevision<ProjectConfig>,
+  ): Promise<void> {
+    const revision =
+      typeof project === 'string'
+        ? this.storageAdapter.projectRevision(project)
+        : project;
+    await revision.remove();
+    const slug = revision.value.slug;
     projectOps.add(1, { operation: 'delete', project: slug });
   }
 

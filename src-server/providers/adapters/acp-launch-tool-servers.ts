@@ -29,6 +29,43 @@ export function acpLaunchToolServerIds(
   ];
 }
 
+type StationControlToolSelection = Pick<
+  NonNullable<NonNullable<LaunchAgent>['toolServers']>[number],
+  'allowedTools' | 'disabledTools' | 'toolNames' | 'stationDefault'
+>;
+
+/**
+ * #6067: the tools an ACP-family launch asks the session's Station Control
+ * credential to be held to. Only the default orchestration set is ever a
+ * selection here (the resolver refuses any other on these engines), and a
+ * default server that somehow carries no list is held to none.
+ */
+export function acpStationControlToolSelection(
+  control: StationControlToolSelection | undefined,
+): string[] | undefined {
+  if (!control?.stationDefault) return undefined;
+  const disabled = new Set(control.disabledTools ?? []);
+  return (control.allowedTools ?? []).filter((name) => !disabled.has(name));
+}
+
+/**
+ * #6067: whether a minted Station Control credential is held to exactly the
+ * requested tools. ACP engines cannot filter one MCP server's tools
+ * themselves, so the credential is the only bound: a mint that does not say
+ * it applied the list (an older or unwired closure) must not be delivered.
+ */
+export function acpStationControlAuthIsBounded(
+  auth: { allowedTools?: readonly string[] } | undefined,
+  selection: readonly string[],
+): boolean {
+  const held = auth?.allowedTools;
+  return (
+    held !== undefined &&
+    held.length === selection.length &&
+    selection.every((name) => held.includes(name))
+  );
+}
+
 /**
  * How an ACP-family launch reads one requested id: an authored server from
  * the resolved Agent definition, otherwise (no authored list, or `add` mode)

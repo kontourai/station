@@ -1,0 +1,9 @@
+{
+  "revision": "757afabb06f628cc51f384ba2a7bdc5646e52810",
+
+  "notes": [
+    {"path":"docs/design/station-connection.md","note":"Checked the two Station boundaries in the updated browser spec. The attached reader uses the shared foreground receipt with the child Agent. The separate lost-response test keeps the original Station online and withholds observation and delivery reads from the client. Neither fixture establishes external provider behavior.","inputs":["docs/design/station-connection.md","tests/conversation-surfaces.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the dock route against the documented conversation surface evidence. The keyboard and touch case uses a real accepted send with a controlled model, then interrupts status reads and inspects the Queue dialog and next draft. The attached reader uses a fixture for adoption and acknowledgement.","inputs":["docs/guides/testing.md","tests/conversation-surfaces.spec.ts"]}
+  ]
+}

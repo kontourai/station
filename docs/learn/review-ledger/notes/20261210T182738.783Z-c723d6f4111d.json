@@ -1,0 +1,7 @@
+{
+  "revision": "bd8ef298e35dd943433bfc4ce983f5c37ed6385b",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"The eight Project fixture journeys remain. Added a separate two-width case that exercises the Project settings and Files controls, the workspace label, and the draft’s Goal limit. The same fixture routes serve both widths.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/project-lifecycle.spec.ts"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "bc1bcf594674a5b5840e37d8726e7a494f7597ac",
+
+  "notes": [
+    {"path":"docs/design/terminal.md","note":"The api.md change adds Library uploads to what DELETE /api/projects/:slug removes and the preview counts, and says a conflicting Delete keeps them. This page's deletion claim is that deleting a Project ends its running terminal sessions, which the merged Delete still does after removal; nothing changes.","inputs":["docs/design/terminal.md","docs/reference/api.md"]}
+  ]
+}

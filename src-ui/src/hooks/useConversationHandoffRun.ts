@@ -1,3 +1,4 @@
+import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import {
   agentId,
   engineConnectionId,
@@ -351,7 +352,7 @@ export function useConversationHandoffRun({
     } catch {
       setState('error');
       setFeedback(
-        "This browser blocks session storage, so a retry isn't safe. Enable it and try again.",
+        `${currentDeviceNoun().sentenceStart} blocks session storage, so a retry isn't safe. Enable it and try again.`,
       );
       return;
     }

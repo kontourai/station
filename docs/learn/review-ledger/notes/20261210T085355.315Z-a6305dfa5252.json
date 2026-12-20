@@ -1,0 +1,77 @@
+{
+  "revision": "6ef727023c7820559f08a27d4afb752a2e7fe49f",
+
+  "notes": [
+    {"path":"CONTEXT-MAP.md","note":"Checked the Workspace Surfaces context and glossary changes. Project ownership and the Task, Room and Session boundaries in the map still apply.","inputs":["CONTEXT-MAP.md","docs/contexts/workspace-surfaces/CONTEXT.md","docs/glossary.md"]},
+
+    {"path":"CONTEXT.md","note":"Checked the Task, Task status and Workspace Surface vocabulary changes. The same Task identity owns its status across the board and page.","inputs":["CONTEXT.md","docs/contexts/workspace-surfaces/CONTEXT.md","docs/glossary.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Checked the revised walkthrough and its historical media caption. The dated editor-geometry finding remains historical evidence.","inputs":["docs/architecture/abstraction-review.md","docs/learn/walkthroughs.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Traced the Tasks lazy layout, SDK status read-back, fixed server refusals, Task UI composition and device-local outbox selector. The same server and UI modules own the behavior.","inputs":["docs/architecture/module-map.md","packages/contracts/src/task-graph.ts","scripts/conversation-surfaces.json","src-server/routes/orchestration/tasks.ts","src-server/services/projects/task-graph-service.ts","src-ui/src/views/TaskWorkspaceView.css","src-ui/src/views/TaskWorkspaceView.tsx","src-ui/src/views/home/work-facts.ts","src-ui/src/views/task-workspace/TaskCapabilityPath.tsx","src-ui/src/views/task-workspace/TaskRoomPage.tsx"]},
+
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Checked the selected views in TaskWorkspaceView and its route tests. Linked chats and Activity are in Overview, Chat owns room interaction, and Details still owns inspection modes.","inputs":["docs/contexts/workspace-surfaces/CONTEXT.md","src-ui/src/__tests__/TaskWorkspaceView.test.tsx","src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the outbox projection and status route diff. Task cards consume delivery identifiers through the existing selector without changing composer draft or send behavior.","inputs":["docs/design/chat-composer.md","packages/contracts/src/task-graph.ts","src-server/routes/orchestration/tasks.ts","src-ui/src/views/home/home-view-model.ts","src-ui/src/views/home/work-facts.ts"]},
+
+    {"path":"docs/design/motion.md","note":"Checked the gallery change. The Task capability scene now selects the renamed Task view through the tab strip. The reduced-motion assertions and scenes retain their existing scope.","inputs":["docs/design/motion.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Reviewed the runtime regression using the account-bound member credential on admitted, outside and unknown Task status writes. Existing Project admission rules remain the design owner.","inputs":["docs/design/project-membership.md","src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts"]},
+
+    {"path":"docs/design/station-connection.md","note":"Checked the registered Task room surface and Task header composition. Approval actions still delegate to useApprovalAnswering and keep their request-event binding.","inputs":["docs/design/station-connection.md","scripts/conversation-surfaces.json","src-ui/src/views/TaskWorkspaceView.css","tests/conversation-surfaces.spec.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Traced Chat to the existing room composer and Overview to the kept-answer Activity and Linked chats sections. The room request and thread draft contracts still apply.","inputs":["docs/design/task-room-agent-requests.md","packages/sdk/src/query-domains/projectTaskRooms.ts","src-ui/src/__tests__/TaskRoomPage.test.tsx","src-ui/src/__tests__/TaskWorkspaceView.test.tsx","src-ui/src/workspace-panes/ProjectTaskRoomConversation.tsx","tests/task-room-reload-recovery.spec.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked the API-reference changes. The new Task status conflict envelopes do not affect the terminal launch or readiness contracts.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/glossary.md","note":"Checked stored-status placement, the Backlog label for triage, the separate activity derivation and the device outbox flag against the contracts and UI callers.","inputs":["docs/glossary.md","src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Traced Task supervision to Details and its linked coordinator chats to Overview. Checked that briefing, Task memory and learning ownership remain with their existing services.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the Task room reload journey. Its visible Chat tab reaches the same draft persistence and same-home recovery entry point.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/task-room-reload-recovery.spec.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked the Task capabilities move to Details. Its preview enrollment, tool catalogue permission and cleanup remain controlled by the existing preview path.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the status API reference. The established integration credential and route discovery guidance still applies.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the status trigger and optional menu trigger glyph, phone lane picker and scrolling lanes. The changed surfaces use the shared breakpoint hook and layout primitives.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/ActionOverflowMenu.tsx","src-ui/src/views/home/work-facts.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked the moved outbox selection in work-facts. The changed helper projects local delivery metadata and does not change agent or project configuration.","inputs":["docs/guides/self-configuring-agent.md","src-ui/src/views/home/work-facts.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Traced Project Tasks creation and Board/List addressing, stored group placement, Task session refresh, and the new Task Overview and Details sections through their UI owners.","inputs":["docs/guides/starter-work.md","src-server/services/projects/task-graph-service.ts","src-ui/src/__tests__/ProjectTasksSection.test.tsx","src-ui/src/components/ProjectTaskBoard.tsx","src-ui/src/components/TasksLayout.tsx","src-ui/src/views/TaskWorkspaceView.css","src-ui/src/views/TaskWorkspaceView.tsx","src-ui/src/views/project-page/ProjectTasksSection.tsx","src-ui/src/views/task-workspace/TaskCapabilityPath.tsx","src-ui/src/views/task-workspace/TaskRoomPage.tsx","src-ui/src/workspace-panes/ProjectTaskRoomConversation.tsx"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the resource declaration for the Chromium fixture and the Task room surface registry. The existing focused and browser evidence routes apply.","inputs":["docs/guides/testing.md","scripts/conversation-surfaces.json","scripts/vitest-resource-manifest.mjs","tests/conversation-surfaces.spec.ts","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Verified the current Overview, Chat, Plan and Details references against TaskWorkspaceView. The existing screenshot remains tied to its historical capture and does not qualify the current UI geometry.","inputs":["docs/learn/walkthroughs.md","src-ui/src/views/TaskWorkspaceView.css","src-ui/src/views/TaskWorkspaceView.tsx","src-ui/src/workspace-panes/ProjectTaskRoomConversation.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Checked PATCH Task status validation, both known 409 codes and their persisted marker, fixed sentences, and the boolean status lock on Task graph reads.","inputs":["docs/reference/api.md","packages/contracts/src/task-graph.ts","src-server/routes/orchestration/tasks.ts","src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the stored status labels, Task graph projection and separate activity output. Device outbox facts contain identifiers and times and are not Task graph fields.","inputs":["docs/reference/contracts.md","packages/contracts/src/task-graph.ts","src-server/services/projects/task-graph-service.ts","src-ui/src/views/home/work-facts.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Verified the current Task tabs and Linked chats placement. Existing historical browser scope and evidence limitations still apply.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-server/services/projects/task-graph-service.ts","src-ui/src/views/TaskWorkspaceView.css","src-ui/src/views/TaskWorkspaceView.tsx","src-ui/src/workspace-panes/ProjectTaskRoomConversation.tsx","tests/project-task-room-collaboration.spec.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Traced the scoped updateTaskStatus mutation, error envelope and canonical Task read-back. No new endpoint or call authority was added.","inputs":["docs/reference/sdk.md","packages/sdk/src/query-domains/taskGraph.ts","src-server/routes/orchestration/tasks.ts","src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Checked the gallery change against the shared fixture vocabulary. Sample identity and deterministic data ownership are unaffected by the Task tab navigation update.","inputs":["docs/reference/shared.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Checked the Task workspace and waiting flag wording against the current UI and contract. The existing MCP generator publishes the revised manual topic.","inputs":["docs/reference/station-docs.md","packages/contracts/src/task-graph.ts","src-server/services/projects/task-graph-service.ts","src-server/tools/station-docs-content.ts"]},
+
+    {"path":"docs/reference/task-basis-mcp-app.md","note":"Checked the changed Task routes. The Basis route and its session read authority are outside the status write change.","inputs":["docs/reference/task-basis-mcp-app.md","src-server/routes/orchestration/tasks.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked the changed Task capability gallery scene. The disclosure, feedback and outbox scenes still exercise their existing controlled endpoints.","inputs":["docs/reference/usage-telemetry.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked the visible Tasks read errors, Activity retry and distinct Task, Session and chat concepts against the new views.","inputs":["docs/user/concepts.md","src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Traced the Project Tasks entry, Board/List groups, Needs you filter, Task tabs and status actions. Agent plan progress on retained Session rows remains a separate fact.","inputs":["docs/user/getting-started.md","docs/guides/starter-work.md","packages/contracts/src/task-graph.ts","src-server/routes/orchestration/tasks.ts","src-ui/src/components/TaskPlanProgress.tsx","src-ui/src/views/home/home-view-model.ts","src-ui/src/views/home/work-facts.ts","src-ui/src/workspace-panes/ProjectTaskRoomConversation.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked that enabling Task capabilities shows the path in Details. Task Review and collaboration retain their existing previews.","inputs":["docs/user/settings.md","src-ui/src/views/TaskWorkspaceView.tsx","src-ui/src/views/task-workspace/TaskCapabilityPath.tsx"]},
+
+    {"path":"packages/sdk/README.md","note":"Reviewed the status route and its SDK caller. Package setup, authenticated transport and owner links remain accurate.","inputs":["packages/sdk/README.md","src-server/routes/orchestration/tasks.ts"]},
+
+    {"path":"scripts/AGENTS.md","note":"Checked the new browser test resource declaration. It uses the existing managed Chromium resource classification and focused runner route.","inputs":["scripts/AGENTS.md","scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked the added Task approval surface entry. It uses the existing shared conversation decision path and the UI ownership instructions still apply.","inputs":["src-ui/AGENTS.md","scripts/conversation-surfaces.json"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Reviewed the existing capture against the changed Task header and views. This image records the earlier shared document journey. Its existing image bytes, capture revision and provenance remain the historical record.","inputs":["docs/learn/media/shared-task-document.png","src-ui/src/views/TaskWorkspaceView.css","src-ui/src/views/TaskWorkspaceView.tsx","src-ui/src/workspace-panes/ProjectTaskRoomConversation.tsx"]}
+  ]
+}

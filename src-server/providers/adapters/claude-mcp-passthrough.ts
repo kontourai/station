@@ -201,6 +201,18 @@ export function resolveClaudeMcpServers(
         };
         continue;
       }
+      // #6067: the default orchestration set is served only by the
+      // session-bound in-process server, which registers just its list. A
+      // stdio child would register the whole server and carry Station's
+      // internal credential in its environment, so it is never the fallback.
+      if (server.stationDefault) {
+        skipped.push({
+          id: server.id,
+          reason: 'delivery-failed',
+          detail: 'session-bound Station Control delivery is unavailable',
+        });
+        continue;
+      }
       const env = withStationControlRuntimeEnv(
         server.id,
         toolDef,

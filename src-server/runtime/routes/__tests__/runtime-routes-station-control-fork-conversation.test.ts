@@ -16,10 +16,14 @@ import { realpathSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { serve } from '@hono/node-server';
+import { STATION_DEFAULT_ORCHESTRATION_TOOLS } from '@kontourai/station-contracts/agent';
+import { CLIENT_ORIGIN_HEADER } from '@kontourai/station-contracts/client-origin';
+import { STATION_SESSION_TOOLS_METADATA_KEY } from '@kontourai/station-contracts/provider';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { awaitSessionAttachmentSettled } from '../../../__test-utils__/session-runtime-barriers.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import { keyedTurnRequest } from '../../../__test-utils__/turn-admission-fixture.js';
 import { FileMemoryAdapter } from '../../../adapters/file/memory-adapter.js';
 import { FileStorageAdapter } from '../../../domain/file-storage-adapter.js';
 import { ensureStationHomeSchemaSync } from '../../../domain/home-schema-gate.js';
@@ -34,7 +38,10 @@ import { ProjectManifestStore } from '../../../services/projects/project-manifes
 import { ProjectService } from '../../../services/projects/project-service.js';
 import { TaskGraphService } from '../../../services/projects/task-graph-service.js';
 import { createRuntimeSearch } from '../../../services/search/runtime-search.js';
-import { createStationControlMcpServer } from '../../../tools/station-control-mcp-server.js';
+import {
+  createSelectedStationControlMcpServer,
+  createStationControlMcpServer,
+} from '../../../tools/station-control-mcp-server.js';
 import {
   __resetStationControlStdioEntryForTests,
   controlRequestOptions,
@@ -108,6 +115,9 @@ const OWNER: Record<string, string> = {
   'a-other': A,
   'g-caller': A,
   'carol-p1': CAROL,
+  'a-default': A,
+  'a-default-task': A,
+  'a-caller-task': A,
 };
 
 describe('station-control fork_conversation', () => {
@@ -121,7 +131,9 @@ describe('station-control fork_conversation', () => {
     for (const close of closers.splice(0)) await close();
   });
 
-  async function setup(options: { realFeaturePreviews?: boolean } = {}) {
+  async function setup(
+    options: { realFeaturePreviews?: boolean; holdMs?: number } = {},
+  ) {
     __resetStationServerSelfAttestationForTests();
     // The home-schema gate refuses a home that is not canonical (a macOS
     // temp dir is `/var`, really `/private/var`).
@@ -146,6 +158,7 @@ describe('station-control fork_conversation', () => {
       threadId: string,
       owner: string,
       project: { id: string; slug: string } | undefined,
+      extra: Record<string, unknown> = {},
     ) => {
       store.appendEvent({
         eventId: `${threadId}:start`,
@@ -157,6 +170,7 @@ describe('station-control fork_conversation', () => {
         metadata: {
           userId: owner,
           agentSlug: AGENT,
+          ...extra,
           ...(project
             ? {
                 [SESSION_LOCAL_PROJECT_ID_METADATA_KEY]: project.id,
@@ -204,6 +218,20 @@ describe('station-control fork_conversation', () => {
     await startSession('a-other', A, p2);
     await startSession('g-caller', A, undefined);
     await startSession('carol-p1', CAROL, p1);
+    // #6067: a person's own chat whose start recorded the default tools.
+    await startSession('a-default', A, p1, {
+      [STATION_SESSION_TOOLS_METADATA_KEY]: {
+        version: 1,
+        tools: 'orchestration',
+      },
+    });
+    // A task that chat delegated, and one another chat delegated.
+    await startSession('a-default-task', A, p1, {
+      delegation: { parentSessionId: 'a-default', depth: 1 },
+    });
+    await startSession('a-caller-task', A, p1, {
+      delegation: { parentSessionId: 'a-caller', depth: 1 },
+    });
 
     const orchestration = new OrchestrationService({
       eventStore: store,
@@ -211,7 +239,9 @@ describe('station-control fork_conversation', () => {
       eventBus: new EventBus(),
       adapterRegistry: { register() {}, get: () => undefined, list: () => [] },
       logger: { debug() {}, warn() {} },
-    });
+      // A tool call waits this long for the person before it is told to wait.
+      defaultToolsTargetHoldMs: options.holdMs ?? 50,
+    } as never);
     orchestration.initialize();
     const taskGraph = new TaskGraphService(home, {
       projectService: { getProject: () => p1 },
@@ -270,6 +300,11 @@ describe('station-control fork_conversation', () => {
       configLoader: {
         getProjectHomeDir: () => home,
         loadAppConfig: () => ({}),
+        // The one Agent of this fixture, as the delegation rules read it.
+        loadAgent: async (slug: string) => {
+          if (slug !== AGENT) throw new Error(`Agent '${slug}' not found`);
+          return { name: 'Codex agent' };
+        },
       },
       logger: { debug() {}, info() {}, warn() {}, error() {} },
       activeAgents: new Map(),
@@ -365,11 +400,70 @@ describe('station-control fork_conversation', () => {
     /** A station-control tool call, as the engine's MCP client makes it. */
     const fork = (caller: Caller, args: Record<string, unknown>) =>
       callTool(caller, 'fork_conversation', { agent: AGENT, ...args });
+    /**
+     * #6067: the same call from a session whose credential is held to the
+     * default orchestration set, through the server that credential builds
+     * (only the tools it names), as `station-control-mcp-route.ts` does.
+     */
+    async function forkHeldToDefaultSet(
+      caller: Caller,
+      args: Record<string, unknown>,
+    ) {
+      const tools = [...STATION_DEFAULT_ORCHESTRATION_TOOLS];
+      const held = createSelectedStationControlMcpServer(
+        tools,
+        undefined,
+        'station-control',
+        ASSURANCE[caller.channel],
+      );
+      const out: any[] = [];
+      const wire: any = {
+        start: async () => {},
+        close: async () => {},
+        send: async (message: unknown) => {
+          out.push(message);
+        },
+      };
+      await held.connect(wire);
+      closers.unshift(() => held.close());
+      const ask = async (id: number, method: string, params: object) => {
+        setImmediate(() =>
+          wire.onmessage({ jsonrpc: '2.0', id, method, params }),
+        );
+        for (let i = 0; i < 1_000; i += 1) {
+          const found = out.find((message) => message.id === id);
+          if (found) return found;
+          await new Promise((resolve) => setTimeout(resolve, 10));
+        }
+        throw new Error(`no response for ${method}`);
+      };
+      await ask(1, 'initialize', {
+        protocolVersion: '2025-06-18',
+        capabilities: {},
+        clientInfo: { name: 'engine', version: '1' },
+      });
+      const response = await withStationControlCallerContext(
+        verifiedCaller(caller, tools),
+        () =>
+          ask(2, 'tools/call', {
+            name: 'fork_conversation',
+            arguments: { agent: AGENT, ...args },
+          }),
+      );
+      const text = response.result?.content?.[0]?.text as string | undefined;
+      return {
+        isError: response.result?.isError === true,
+        body: text === undefined ? undefined : (JSON.parse(text) as any),
+      };
+    }
     /** The caller as Station verified it, with the token it presents. */
-    function verifiedCaller(caller: Caller) {
+    function verifiedCaller(caller: Caller, allowedTools?: readonly string[]) {
       const { token } = mintStationControlMcpToken(
         caller.session,
         caller.channel,
+        undefined,
+        undefined,
+        allowedTools,
       );
       const owner = OWNER[caller.session];
       const verified: StationControlCaller = owner
@@ -453,13 +547,107 @@ describe('station-control fork_conversation', () => {
     const forksOf = (source: string) =>
       store.readConversationForkProvenance(source).forkedTo.length;
 
+    /**
+     * An answer to a request, POSTed to the real `/commands` route with the
+     * headers given: who is answering is the route's own derivation.
+     */
+    async function answerOverHttp(
+      headers: Record<string, string>,
+      threadId: string,
+      requestId: string,
+      decision: 'accept' | 'decline',
+    ) {
+      const response = await realFetch(`${base}/api/orchestration/commands`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...headers },
+        body: JSON.stringify(
+          keyedTurnRequest({
+            type: 'respondToRequest',
+            threadId,
+            requestId,
+            decision,
+          }),
+        ),
+      });
+      const body = (await response.json().catch(() => ({}))) as {
+        error?: string;
+        code?: string;
+      };
+      return { status: response.status, error: body.error, code: body.code };
+    }
+    /** The open default-tools questions of a chat. */
+    const openQuestions = (threadId: string) =>
+      store
+        .listUnresolvedRequestEvents(threadId)
+        .map((stored) => stored.payload as any)
+        .filter((event) => event.approvalOrigin === 'default-tools-target');
+    /** Headers of a Station Control tool call from `caller`. */
+    const toolHeaders = (caller: Caller) =>
+      withStationControlCallerContext(verifiedCaller(caller), () => ({
+        ...(controlRequestOptions().headers as Record<string, string>),
+      }));
+
+    /**
+     * `settle_conversation` as the tool sends it: a PUT to the real work
+     * state route with the caller's own credential.
+     */
+    async function settleOverHttp(
+      caller: Caller,
+      conversationId: string,
+      settled = true,
+    ) {
+      const response = await realFetch(
+        `${base}/api/conversations/${conversationId}/work-state`,
+        {
+          method: 'PUT',
+          headers: {
+            ...toolHeaders(caller),
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ settled }),
+        },
+      );
+      const body = (await response.json().catch(() => ({}))) as {
+        code?: string;
+        reason?: string;
+      };
+      return response.status === 200
+        ? 'settled'
+        : `${response.status} ${body.code ?? ''}${body.reason ? `:${body.reason}` : ''}`;
+    }
+
+    /** A raw request to the mounted runtime with the headers given. */
+    const rawRequest = async (
+      method: string,
+      path: string,
+      headers: Record<string, string>,
+      body: unknown,
+    ) => {
+      const response = await realFetch(`${base}${path}`, {
+        method,
+        headers: { 'Content-Type': 'application/json', ...headers },
+        body: JSON.stringify(body),
+      });
+      const parsed = (await response.json().catch(() => ({}))) as {
+        code?: string;
+      };
+      return `${response.status} ${parsed.code ?? ''}`.trim();
+    };
+
     return {
+      rawRequest,
+      settleOverHttp,
       fork,
+      forkHeldToDefaultSet,
       personFork,
       forksOf,
       agentForkOverHttp,
+      answerOverHttp,
+      openQuestions,
+      toolHeaders,
       store,
       featurePreviews,
+      orchestration,
     };
   }
 
@@ -534,6 +722,355 @@ describe('station-control fork_conversation', () => {
       forksOf('g-caller'),
       forksOf('carol-p1'),
     ]).toEqual([0, 0, 0, 0]);
+  });
+
+  test('a credential held to the default orchestration set forks in its own Project and nowhere else (#6067)', async () => {
+    const { forkHeldToDefaultSet, forksOf } = await setup();
+    // A header credential, as Codex and ACP engines hold.
+    const made = await forkHeldToDefaultSet(delegated('a-caller'), {
+      conversationId: 'a-peer',
+      idempotencyKey: 'default-set-own',
+    });
+    expect(made.body?.success, JSON.stringify(made.body)).toBe(true);
+    expect(made.body.data.conversationId).not.toBe('a-peer');
+    expect(forksOf('a-peer')).toBe(1);
+    // Another Project's conversation, and a copy of it into its own Project.
+    for (const args of [
+      { conversationId: 'a-other' },
+      { conversationId: 'a-other', targetProjectSlug: 'project-1' },
+      { conversationId: 'a-peer', targetProjectSlug: 'project-2' },
+    ]) {
+      const refused = await forkHeldToDefaultSet(delegated('a-caller'), args);
+      expect([args, refused.body]).toMatchObject([
+        args,
+        { success: false, code: 'station_control_out_of_scope' },
+      ]);
+    }
+    // Another person's conversation in the same Project.
+    const carols = await forkHeldToDefaultSet(delegated('a-caller'), {
+      conversationId: 'carol-p1',
+    });
+    expect(carols.body, JSON.stringify(carols.body)).toMatchObject({
+      success: false,
+      code: 'station_control_assurance_insufficient',
+    });
+    expect([
+      forksOf('a-other'),
+      forksOf('a-peer'),
+      forksOf('carol-p1'),
+    ]).toEqual([0, 1, 0]);
+  });
+
+  // #6067: a chat's default tools on the in-process (bound) credential, the
+  // operator's own chat. Into its own Project a fork is made unasked; into
+  // another Project Station asks the person on that chat first, through the
+  // real service: the request it publishes, a person's answer, and the grant.
+  // The person, answering in Station's own web app.
+  const PERSON = {
+    authorization: `Bearer ${OPERATOR_CREDENTIAL}`,
+    [CLIENT_ORIGIN_HEADER]: '1;web;9.9.9+abcdef0',
+  };
+  const OUTSIDE = { conversationId: 'a-peer', targetProjectSlug: 'project-2' };
+
+  test("a chat's default tools copy a chat into another Project only after the person approves that call, and not at all once declined", async () => {
+    const { fork, forksOf, store, answerOverHttp, openQuestions } = await setup(
+      { holdMs: 20_000 },
+    );
+    const own = await fork(bound('a-default'), {
+      conversationId: 'a-peer',
+      idempotencyKey: 'default-own',
+    });
+    expect(own.body?.success, JSON.stringify(own.body)).toBe(true);
+    expect(store.listUnresolvedRequestEvents('a-default')).toEqual([]);
+
+    // The call waits while the person is asked; nothing is copied meanwhile.
+    const declined = fork(bound('a-default'), OUTSIDE);
+    await vi.waitFor(() => expect(openQuestions('a-default')).toHaveLength(1));
+    const [question] = openQuestions('a-default');
+    expect(question).toMatchObject({
+      method: 'request.opened',
+      approvalOrigin: 'default-tools-target',
+      // The chat being copied is named by its title, not as "this chat".
+      title: 'Copy "Conversation a-peer" to Codex agent in Two?',
+      payload: { toolName: 'fork_conversation' },
+    });
+    expect(forksOf('a-peer')).toBe(1);
+    // Declined: refused with a reason the agent can relay, nothing copied.
+    expect(
+      (await answerOverHttp(PERSON, 'a-default', question.requestId, 'decline'))
+        .status,
+    ).toBe(200);
+    expect((await declined).body, 'declined').toMatchObject({
+      success: false,
+      code: 'station_control_out_of_scope',
+      error: expect.stringContaining('The person declined this in Station.'),
+    });
+    expect(forksOf('a-peer')).toBe(1);
+
+    // A new call asks again; the person approves this one, and it copies.
+    const approved = fork(bound('a-default'), OUTSIDE);
+    await vi.waitFor(() => expect(openQuestions('a-default')).toHaveLength(1));
+    const [again] = openQuestions('a-default');
+    expect(again.requestId).not.toBe(question.requestId);
+    expect(
+      (await answerOverHttp(PERSON, 'a-default', again.requestId, 'accept'))
+        .status,
+    ).toBe(200);
+    const made = await approved;
+    expect(made.body?.success, JSON.stringify(made.body)).toBe(true);
+    expect(forksOf('a-peer')).toBe(2);
+    expect(store.listUnresolvedRequestEvents('a-default')).toEqual([]);
+
+    // Second review, finding 2: that approval was for that call. The same
+    // copy again is asked again, and so is a copy of another chat.
+    for (const next of [OUTSIDE, { ...OUTSIDE, conversationId: 'a-caller' }]) {
+      const pending = fork(bound('a-default'), next);
+      await vi.waitFor(() =>
+        expect(openQuestions('a-default')).toHaveLength(1),
+      );
+      const [asked] = openQuestions('a-default');
+      expect(asked.title).toBe(
+        `Copy "Conversation ${next.conversationId}" to Codex agent in Two?`,
+      );
+      await answerOverHttp(PERSON, 'a-default', asked.requestId, 'decline');
+      expect((await pending).body?.success).toBe(false);
+    }
+    expect(forksOf('a-peer')).toBe(2);
+    expect(forksOf('a-caller')).toBe(0);
+    // The control: the same bound operator chat without the record is not
+    // asked (`a bound operator keeps the operator's reach`, below).
+  });
+
+  test('nobody answers while the call waits: refused as waiting, the question is closed, and a later answer starts nothing', async () => {
+    const { fork, forksOf, answerOverHttp, openQuestions, store } =
+      await setup();
+    const waited = await fork(bound('a-default'), OUTSIDE);
+    expect(waited.body, JSON.stringify(waited.body)).toMatchObject({
+      success: false,
+      code: 'station_control_out_of_scope',
+      error: expect.stringContaining('nobody answered while it waited'),
+    });
+    expect(openQuestions('a-default')).toEqual([]);
+    const closed = store
+      .listEvents('a-default')
+      .map((stored) => stored.payload as any)
+      .filter((event) => event.method === 'request.opened')
+      .at(-1);
+    // The person clicks Approve on the card they still see: nothing starts.
+    const late = await answerOverHttp(
+      PERSON,
+      'a-default',
+      closed.requestId,
+      'accept',
+    );
+    expect(late.status).not.toBe(200);
+    expect(forksOf('a-peer')).toBe(0);
+    // And the next identical call is asked again, not let through.
+    const next = await fork(bound('a-default'), OUTSIDE);
+    expect(next.body?.success).toBe(false);
+    expect(forksOf('a-peer')).toBe(0);
+  });
+
+  // Second review, finding 2: only the target was tested for "outside", so
+  // a chat in another Project could be copied into the caller's own unasked.
+  test("a chat outside the caller's own Project is asked about, wherever the copy lands", async () => {
+    const { fork, forksOf, answerOverHttp, openQuestions } = await setup({
+      holdMs: 20_000,
+    });
+    for (const from of ['a-other', 'g-caller']) {
+      const pending = fork(bound('a-default'), {
+        conversationId: from,
+        targetProjectSlug: 'project-1',
+      });
+      await vi.waitFor(() =>
+        expect(openQuestions('a-default')).toHaveLength(1),
+      );
+      const [asked] = openQuestions('a-default');
+      expect(asked.title).toBe(
+        `Copy "Conversation ${from}" to Codex agent in One?`,
+      );
+      expect(forksOf(from)).toBe(0);
+      await answerOverHttp(PERSON, 'a-default', asked.requestId, 'accept');
+      const made = await pending;
+      expect(made.body?.success, JSON.stringify(made.body)).toBe(true);
+      expect(forksOf(from)).toBe(1);
+    }
+  });
+
+  // Second review, finding 1: the question could be answered by anything
+  // that was not Station's internal principal, and the CLI is one such
+  // thing an agent's shell can run. Each row answers a question a call is
+  // waiting on, through the real `/commands` route.
+  test('who may answer it: a person in a Station app; not the CLI, an unreported client, an MCP client, an agent-marked request or a Station Control call', async () => {
+    const { fork, forksOf, answerOverHttp, openQuestions, toolHeaders } =
+      await setup({ holdMs: 20_000 });
+    const operator = { authorization: `Bearer ${OPERATOR_CREDENTIAL}` };
+    const refusedRows: Array<[string, Record<string, string>]> = [
+      [
+        'the CLI under the operator’s credential (`station approvals respond`)',
+        { ...operator, [CLIENT_ORIGIN_HEADER]: '1;cli;9.9.9+abcdef0' },
+      ],
+      ['the operator’s credential with no client surface', operator],
+      [
+        'an MCP client under the operator’s credential',
+        { ...operator, [CLIENT_ORIGIN_HEADER]: '1;mcp;9.9.9+abcdef0' },
+      ],
+      [
+        'a web-surface request that carries Station’s agent-tool marker',
+        {
+          ...PERSON,
+          'x-station-control-origin': 'agent-tool',
+        },
+      ],
+      [
+        // Another chat of the same owner: minting for the asking chat here
+        // would replace the credential its waiting call holds.
+        'a Station Control tool call acting for the same owner',
+        toolHeaders(bound('a-caller')),
+      ],
+    ];
+    // A delegation-kind device is the sixth principal `personTypedRequest`
+    // refuses. This fixture does not model a paired device's credential, so
+    // that row is `security/__tests__/person-authorship.test.ts`'s and, for what the service
+    // does with a person's answer that was not typed in an app,
+    // `default-tools-target-approval.test.ts`.
+    const pending = fork(bound('a-default'), OUTSIDE);
+    await vi.waitFor(() => expect(openQuestions('a-default')).toHaveLength(1));
+    const [question] = openQuestions('a-default');
+    const outcomes: Record<string, unknown> = {};
+    for (const [label, headers] of refusedRows) {
+      const answered = await answerOverHttp(
+        headers,
+        'a-default',
+        question.requestId,
+        'accept',
+      );
+      outcomes[label] = `${answered.status} ${answered.code ?? ''}`.trim();
+      // Still the same open question, and nothing copied.
+      expect(
+        [label, openQuestions('a-default').map((q) => q.requestId)],
+        JSON.stringify(answered),
+      ).toEqual([label, [question.requestId]]);
+      expect(forksOf('a-peer')).toBe(0);
+    }
+    const REFUSED = '409 request_event_changed';
+    expect(outcomes).toEqual({
+      'the CLI under the operator’s credential (`station approvals respond`)':
+        REFUSED,
+      'the operator’s credential with no client surface': REFUSED,
+      'an MCP client under the operator’s credential': REFUSED,
+      'a web-surface request that carries Station’s agent-tool marker': REFUSED,
+      'a Station Control tool call acting for the same owner': REFUSED,
+    });
+    // The CLI is told why, in words it can show.
+    const cli = await answerOverHttp(
+      refusedRows[0]![1],
+      'a-default',
+      question.requestId,
+      'accept',
+    );
+    expect(cli.error).toBe(
+      'A person must answer this request in the Station app. It cannot be answered from the command line or by an agent.',
+    );
+    // The person, in the web app: accepted, and the waiting call copies.
+    const accepted = await answerOverHttp(
+      PERSON,
+      'a-default',
+      question.requestId,
+      'accept',
+    );
+    expect(accepted.status, JSON.stringify(accepted)).toBe(200);
+    expect((await pending).body?.success).toBe(true);
+    expect(forksOf('a-peer')).toBe(1);
+  });
+
+  // #6067 second review, finding 8: the settle guard's production wiring
+  // (`runtime-routes.ts`: who the default-tools caller is, and which
+  // conversations it delegated) was reached by no test. Through the mounted
+  // runtime, with the tool's own credential.
+  test("settle_conversation from a chat's default tools: its own chat and a task it delegated, and no other conversation", async () => {
+    const { settleOverHttp, featurePreviews } = await setup({
+      realFeaturePreviews: true,
+    });
+    await featurePreviews!.setEnabled('conversation-resolution', true);
+    const REFUSED =
+      '403 station_control_out_of_scope:default-tools-conversation';
+    for (const channel of [bound, delegated])
+      expect({
+        channel: channel('a-default').channel,
+        own: await settleOverHttp(channel('a-default'), 'a-default'),
+        'a task it delegated': await settleOverHttp(
+          channel('a-default'),
+          'a-default-task',
+        ),
+        'another chat in its Project': await settleOverHttp(
+          channel('a-default'),
+          'a-peer',
+        ),
+        'a task another chat delegated': await settleOverHttp(
+          channel('a-default'),
+          'a-caller-task',
+        ),
+        'a chat in another Project': await settleOverHttp(
+          channel('a-default'),
+          'a-other',
+        ),
+        // Reopening is held to the same conversations.
+        'reopen another chat': await settleOverHttp(
+          channel('a-default'),
+          'a-peer',
+          false,
+        ),
+      }).toEqual({
+        channel: channel('a-default').channel,
+        own: 'settled',
+        'a task it delegated': 'settled',
+        'another chat in its Project': REFUSED,
+        'a task another chat delegated': REFUSED,
+        'a chat in another Project': REFUSED,
+        'reopen another chat': REFUSED,
+      });
+    // The control: the same owner's bound chat without the record keeps the
+    // admission it had (#6677), so only the record changes the answer.
+    expect(await settleOverHttp(bound('a-caller'), 'a-peer')).toBe('settled');
+    expect(await settleOverHttp(bound('a-caller'), 'a-other')).toBe('settled');
+  });
+
+  // #6067 second review, follow-up: `PATCH /api/tasks/:taskId/status` had no
+  // person check of its own. Through the mounted runtime: what the central
+  // guard does with a Station Control call, and what the route itself does
+  // with a request that guard does not decide.
+  test('an agent cannot change a Task’s status: a Station Control call has no tool for the route, and an agent-marked or peer request is refused by the route', async () => {
+    const { rawRequest, toolHeaders } = await setup();
+    const status = (headers: Record<string, string>) =>
+      rawRequest('PATCH', '/api/tasks/task-1/status', headers, {
+        status: 'done',
+      });
+    const operator = { authorization: `Bearer ${OPERATOR_CREDENTIAL}` };
+    expect({
+      'a Station Control call, bound': await status(
+        toolHeaders(bound('a-caller')),
+      ),
+      'a Station Control call, header credential': await status(
+        toolHeaders(delegated('a-caller')),
+      ),
+      'the operator’s credential with the agent-tool marker': await status({
+        ...operator,
+        'x-station-control-origin': 'agent-tool',
+      }),
+    }).toEqual({
+      'a Station Control call, bound': '403 station_control_route_unmapped',
+      'a Station Control call, header credential':
+        '403 station_control_route_unmapped',
+      'the operator’s credential with the agent-tool marker':
+        '403 task_status_person_only',
+    });
+    // Another Station's delegation device is refused by the same route
+    // check; this fixture does not model a paired device's credential, so
+    // that principal is bound directly in `tasks.routes.test.ts`.
+    // The person's own request reaches the route's work (there is no such
+    // Task here, which the Task service says, not a person check).
+    expect(await status(operator)).not.toContain('403');
   });
 
   test("a bound caller that is not the operator keeps its owner's reach and no more", async () => {
