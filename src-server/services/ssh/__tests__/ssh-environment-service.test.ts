@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { acquireFileMutationLockAsync } from '@kontourai/station-shared/lifecycle-events';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { createRemoteStationForwarder } from '../../remote-stations/remote-station-forwarder.js';
 import { OpenSshEnvironmentAdapter } from '../openssh-environment-adapter.js';
 import { OpenSshLaunchError } from '../openssh-launch-bootstrap.js';
 import { SshEnvironmentProfileStore } from '../ssh-environment-profile-store.js';
@@ -194,6 +195,7 @@ describe('SSH reconnect across delayed verification', () => {
     });
     return {
       root,
+      adapter,
       service,
       id: profile.id,
       acquireMutationLock,
@@ -203,6 +205,39 @@ describe('SSH reconnect across delayed verification', () => {
       runLaunchBootstrap,
     };
   }
+
+  test.each(['stopped', 'transport-error', 'restart'])(
+    'resolving work after %s reconnects the same verified SSH target',
+    async (reason) => {
+      const { root, service, id, spawn, adapter } = await fixture();
+      const first = await service.connect(id);
+      expect(first.state.phase).toBe('connected');
+      let ssh = service;
+      if (reason === 'restart') {
+        await service.shutdown();
+        ssh = new SshEnvironmentService(root, { adapter });
+        await ssh.initialize();
+        expect(ssh.get(id)?.state.phase).toBe('idle');
+      } else {
+        if (reason === 'stopped') await service.disconnect(id);
+        else spawn.mock.results[0]!.value.emit('close', 255);
+        expect(ssh.get(id)?.state).toEqual({ phase: 'disconnected', reason });
+      }
+      const forwarder = createRemoteStationForwarder({
+        ssh,
+        peers: { get: () => null },
+      });
+      const target = await forwarder.resolve(WORKER.environmentId);
+      expect(target).toMatchObject({
+        kind: 'ssh',
+        environmentId: WORKER.environmentId,
+        projectPath: WORKER.remoteProjectPath,
+      });
+      expect(ssh.get(id)?.state.phase).toBe('connected');
+      expect(spawn).toHaveBeenCalledTimes(2);
+      await ssh.shutdown();
+    },
+  );
 
   test('a late probe failure cannot replace a successful Resume with an error', async () => {
     const { service, id, probeWorker } = await fixture();

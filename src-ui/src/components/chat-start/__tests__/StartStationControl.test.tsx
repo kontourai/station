@@ -626,28 +626,34 @@ describe('the start menus wire the Station choice to the start', () => {
     expect(setMenu).toHaveBeenCalledWith(null);
   });
 
-  test('an SSH Station whose last connection failed stays choosable, saying it reconnects', () => {
-    reads.ssh = {
-      isSuccess: true,
-      isError: false,
-      data: [
-        {
-          ...sshEnvironment('/srv/project'),
-          state: { phase: 'error', reason: 'timeout', action: 'Retry' },
-        },
-      ],
-    };
-    const { start } = renderMenus(undefined, false, []);
-    const row = screen.getByRole('button', { name: /build-box/ });
-    // Its error phase lasts until something reconnects it, and launching
-    // work there does: greying it out would leave no way to choose it.
-    expect((row as HTMLButtonElement).disabled).toBe(false);
-    expect(within(row).getByText('SSH')).toBeTruthy();
-    expect(
-      screen.getByText('Disconnected · reconnects when used'),
-    ).toBeTruthy();
-    expect(row.getAttribute('aria-describedby')).toBeTruthy();
-    fireEvent.click(row);
-    expect(start.setExecutionEnvironment).toHaveBeenCalled();
-  });
+  test.each([
+    { phase: 'error', reason: 'timeout', action: 'Retry' },
+    { phase: 'disconnected', reason: 'stopped' },
+    { phase: 'disconnected', reason: 'transport-error' },
+    { phase: 'disconnected', reason: 'remote-closed' },
+    { phase: 'idle' },
+  ])(
+    'a verified SSH Station explains automatic reconnect after $phase ($reason)',
+    (state) => {
+      reads.ssh = {
+        isSuccess: true,
+        isError: false,
+        data: [{ ...sshEnvironment('/srv/project'), state }],
+      };
+      const { start, agent } = renderMenus(undefined, false, []);
+      const row = screen.getByRole('button', { name: /build-box/ });
+      expect(row.hasAttribute('disabled')).toBe(false);
+      expect(within(row).getByText('SSH')).toBeTruthy();
+      const notice = within(row).getByText(
+        'Disconnected · reconnects when used',
+      );
+      expect(notice.id).toBeTruthy();
+      expect(row.getAttribute('aria-describedby')).toBe(notice.id);
+      fireEvent.click(row);
+      expect(start.setExecutionEnvironment).toHaveBeenCalledExactlyOnceWith(
+        agent,
+        'env-build-box',
+      );
+    },
+  );
 });

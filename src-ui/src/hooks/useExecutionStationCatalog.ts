@@ -50,8 +50,8 @@ export type ExecutionStation = {
  * A Station that is offered but not ready to take work right now (a paired
  * Station whose handshake is not `online`) stays listed with its readiness,
  * so the picker can grey it out and say why. An SSH
- * Station whose last connection failed stays choosable with a notice,
- * because choosing it reconnects.
+ * Station without an active tunnel stays choosable after verification.
+ * Resolving work on it reconnects automatically.
  *
  * A paired Station whose id is also a saved SSH profile is that SSH profile:
  * the server resolves a saved id to its SSH profile first and the launcher
@@ -128,7 +128,10 @@ export function useExecutionStations({
               id: entry.profile.environmentId,
               name: entry.profile.name,
               kind: 'ssh' as const,
-              sshDisconnected: entry.state.phase === 'error',
+              sshDisconnected:
+                entry.state.phase === 'error' ||
+                entry.state.phase === 'disconnected' ||
+                entry.state.phase === 'idle',
               offered:
                 canStartTasks &&
                 sshPlacementRefusals(entry.profile, projectSelected).length ===
