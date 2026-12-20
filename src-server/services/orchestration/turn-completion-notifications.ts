@@ -2,6 +2,7 @@ import {
   MODEL_PROVIDER_AMBIGUOUS_CODE,
   MODEL_PROVIDER_AMBIGUOUS_SENTENCE,
 } from '@kontourai/station-contracts/model-provider-ambiguous';
+
 /**
  * wireTurnCompletionNotifications — archive#1225 (offline):
  * push-on-completion, the second half of "the differentiator". A turn that
@@ -49,6 +50,7 @@ import {
  * without creating an unhandled promise or poisoning later notifications.
  */
 
+import { boundedDisplayText } from '@kontourai/station-contracts/display-text';
 import {
   type Notification,
   type NotificationEnvelopeV1,
@@ -59,10 +61,14 @@ import {
   describeAcpTurnStopFailure,
   isProviderTriggeredTurn,
   SERVER_EVENTS,
+  type SessionStateChangedEvent,
 } from '@kontourai/station-contracts/runtime-events';
+import { activityDeepLink } from '@kontourai/station-contracts/surface-deep-link';
 import { readNotificationEnvelope } from '@kontourai/station-shared/notification-envelope';
+import { redactSecrets } from '@kontourai/station-shared/redaction';
 import { turnCompletionNotificationOps } from '../../telemetry/metrics.js';
 import { errorMessage } from '../../utils/error-message.js';
+import type { FeaturePreviewSelector } from '../feature-previews/feature-preview-registry.js';
 import { FINISH_ALERT_WINDOW_MS } from '../notifications/agent-activity-card.js';
 import { ON_ACTIVITY_CARD_METADATA_KEY } from '../notifications/delivery/card-alerted-categories.js';
 import {
@@ -70,6 +76,7 @@ import {
   type NotificationService,
 } from '../notifications/notification-service.js';
 import type { EventBus } from './event-bus.js';
+import type { EventStore } from './event-store.js';
 import {
   FINISHED_ALERT_EPISODES_MAX,
   type FinishedAlertEpisodeStore,
@@ -83,6 +90,7 @@ import {
   nextTurnIdentityAnchor,
   type TurnIdentityAnchor,
 } from './session-lifecycle-service.js';
+import { extractDelegationContext } from './session-summary-facts.js';
 
 const TURN_COMPLETION_SOURCE = TURN_COMPLETION_NOTIFICATION_SOURCE;
 const SESSION_KIND = 'runtime';
@@ -139,6 +147,10 @@ interface TurnCompletionOrchestrationService {
 type Cancel = () => void;
 
 export interface TurnCompletionNotificationOptions {
+  peerTasks?: {
+    store: Pick<EventStore, 'firstEventByMethod'> | undefined;
+    preview: FeaturePreviewSelector;
+  };
   /**
    * #5072: the local Project (`ProjectConfig.id`) the session recorded at
    * its start, stamped on the record so the Project's notification level and
@@ -411,6 +423,71 @@ async function deliverTurnCompletionPush(input: {
     envelope,
   );
   return 'scheduled';
+}
+
+// Peer receipts have no local turn. Only a fresh transition on a saved dispatch
+// can announce a result. Open its Activity record on the sending Station.
+async function notifyPeerTask(
+  event: SessionStateChangedEvent,
+  peerTasks: NonNullable<TurnCompletionNotificationOptions['peerTasks']>,
+  orchestration: TurnCompletionOrchestrationService,
+  notifications: NotificationService,
+) {
+  const { threadId, sessionState: status } = event;
+  if (
+    event.transitionSource !== 'system_recovery' ||
+    event.transitionReason !== 'manual_update' ||
+    (status !== 'completed' && status !== 'failed' && status !== 'canceled') ||
+    !peerTasks.preview.select({ enabled: () => true, disabled: () => false })
+  )
+    return;
+  const start = peerTasks.store?.firstEventByMethod(
+    threadId,
+    'session.started',
+  )?.payload;
+  if (
+    start?.method !== 'session.started' ||
+    start.eventId !== `peer-delegation-dispatched:${threadId}` ||
+    start.metadata?.parentConversationId ||
+    !orchestration.resolveSessionPresenceSubject(threadId)
+  )
+    return;
+  const task = extractDelegationContext([start]);
+  if (task?.environmentKind !== 'peer') return;
+  const environmentName = boundedDisplayText(task.environmentName ?? '', 80);
+  const chatTitle = boundedDisplayText(redactSecrets(task.title ?? ''), 120);
+  const { category, outcome } = {
+    completed: { category: 'turn-completed', outcome: 'Finished' },
+    failed: { category: 'turn-failed', outcome: 'Failed' },
+    canceled: { category: 'turn-stopped', outcome: 'Stopped' },
+  }[status];
+  const title = 'Remote task';
+  await notifications.scheduleEnveloped(
+    TURN_COMPLETION_SOURCE,
+    {
+      category,
+      title,
+      body: environmentName
+        ? `${outcome} on ${environmentName}.`
+        : `${outcome}.`,
+      priority: status === 'failed' ? 'high' : 'normal',
+      dedupeTag: `peer-task:${threadId}:${status}`,
+      metadata: {
+        threadId,
+        environmentKind: 'peer',
+        environmentName,
+        chatTitle: chatTitle || title,
+      },
+    },
+    {
+      v: 1,
+      source: { kind: 'system', subsystem: TURN_COMPLETION_SOURCE },
+      audience: { kind: 'session-readers', sessionId: threadId },
+      urgency: status === 'failed' ? 'failed' : 'done',
+      target: { kind: 'path', path: activityDeepLink({ sessionId: threadId }) },
+      interrupt: 'default',
+    },
+  );
 }
 
 /**
@@ -1168,6 +1245,15 @@ export function wireTurnCompletionNotifications(
           }
 
           const event = message.data.event as CanonicalRuntimeEvent;
+
+          if (event.method === 'session.state-changed' && options.peerTasks) {
+            await notifyPeerTask(
+              event,
+              options.peerTasks,
+              orchestrationService,
+              notificationService,
+            );
+          }
 
           if (event.method === 'session.stop-settled' && event.turnId) {
             rememberSettledStop(event.threadId, event.turnId);

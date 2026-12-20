@@ -1,3 +1,5 @@
+import { agentId } from '@kontourai/station-contracts/agent-identity';
+
 /**
  * A paired Station's lifecycle record, in the shape
  * `recordPeerDelegationActivityDispatch` persists and the session read model
@@ -18,7 +20,7 @@ export function peerRecordSummary(overrides: Record<string, unknown> = {}) {
     updatedAt: '2026-10-04T12:00:00.000Z',
     lifecycleState: 'needs_input',
     answerability: { answerable: true },
-    assignedAgentSlug: 'codex',
+    assignedAgentSlug: agentId('codex'),
     delegation: {
       taskId: 'task:peer',
       environmentId: 'environment-peer',
@@ -28,5 +30,5 @@ export function peerRecordSummary(overrides: Record<string, unknown> = {}) {
       targetId: 'codex',
     },
     ...overrides,
-  };
+  } as const;
 }

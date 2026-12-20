@@ -37,10 +37,10 @@ describe.skipIf(!chromiumAvailable)('the Working mark in lists', () => {
     const view = render(
       <>
         <span id="row-working">
-          <InboxRowStatusGlyph rung="running" />
+          <InboxRowStatusGlyph status={{ rung: 'running', word: 'Working' }} />
         </span>
         <span id="row-done">
-          <InboxRowStatusGlyph rung="done" />
+          <InboxRowStatusGlyph status={{ rung: 'done', word: 'Done' }} />
         </span>
         <span id="chip-working">
           <StatusChip workStatus="Working">Working</StatusChip>

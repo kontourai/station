@@ -11,6 +11,7 @@ import {
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useToast } from '../../contexts/ToastContext';
 import { useCoarsePointer } from '../../hooks/useCoarsePointer';
+import { useLocale } from '../../i18n/LocaleContext';
 import {
   hasNativeCiteMenu,
   setNativeCiteAvailable,
@@ -23,6 +24,7 @@ import {
   type SavedCitation,
   type TextQuoteSelector,
 } from '../../utils/citation-model';
+import { createTextQuoteSelector } from '../../utils/citations';
 import { StationUiError } from '../../utils/StationUiError';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { AnchoredMenu } from '../AnchoredMenu';
@@ -32,6 +34,7 @@ import {
   type CitableRegion,
   captureCitableSelection,
 } from './citation-selection';
+import { htmlReplySelectionStore } from './html-reply-selection';
 
 interface Candidate {
   region: Omit<CitableRegion, 'element'>;
@@ -43,6 +46,11 @@ interface Candidate {
 export type CiteVia = 'pointer' | 'touch' | 'native';
 
 const GAP = 8;
+/**
+ * Below a touch selection, clear of the OS selection handles (Android's
+ * drop about 22px under the text), so a tap meant for Cite cannot grab one.
+ */
+const TOUCH_HANDLE_GAP = 32;
 const MARGIN = 8;
 /** On touch, wait until the handles stop moving before offering Cite. */
 const TOUCH_SETTLE_MS = 350;
@@ -91,6 +99,12 @@ export function CitationSelectionToolbar({
   onCite: (citation: SavedCitation, via: CiteVia) => void;
 }) {
   const coarse = useCoarsePointer();
+  const { message } = useLocale();
+  // The label the native selection menu shows comes from the page, so it
+  // follows the UI's language.
+  const citeLabel = message('citation.cite');
+  const citeLabelRef = useRef(citeLabel);
+  citeLabelRef.current = citeLabel;
   const native = phoneOffers && hasNativeCiteMenu();
   const pillHost = useSyncExternalStore(
     citationPillStore.subscribe,
@@ -110,17 +124,26 @@ export function CitationSelectionToolbar({
   // the selection before the click arrives; the press keeps what was shown.
   const held = useRef<Candidate | null>(null);
 
+  // When the page's own selection last changed: a visual reply's selection
+  // reported after it is the one the person is looking at.
+  const pageSelectionAt = useRef(0);
   const read = useCallback((): Candidate | null => {
+    const viewport = container.current?.getBoundingClientRect();
+    const visible = (rect: DOMRect) =>
+      !viewport || (rect.bottom >= viewport.top && rect.top <= viewport.bottom);
+    const html = sourcesRef.current.includes('html')
+      ? htmlReplyCandidate(container.current)
+      : null;
+    if (html && html.at >= pageSelectionAt.current)
+      return visible(html.candidate.rect) ? html.candidate : null;
     const captured = captureCitableSelection(
       window.getSelection(),
       container.current,
     );
     if (!captured.ok || !sourcesRef.current.includes(captured.region.source))
-      return null;
+      return html && visible(html.candidate.rect) ? html.candidate : null;
     const rect = captured.range.getBoundingClientRect();
-    const viewport = container.current?.getBoundingClientRect();
-    if (viewport && (rect.bottom < viewport.top || rect.top > viewport.bottom))
-      return null;
+    if (!visible(rect)) return null;
     const { element: _element, ...region } = captured.region;
     return { region, selector: captured.selector, rect };
   }, [container]);
@@ -136,12 +159,14 @@ export function CitationSelectionToolbar({
       }
       // Touch and native: hide while the handles move, offer once settled.
       setCandidate(null);
-      if (mode === 'native') setNativeCiteAvailable(false);
+      if (mode === 'native')
+        setNativeCiteAvailable(false, citeLabelRef.current);
       settle = window.setTimeout(() => {
         if (touching.current) return;
         const next = read();
         setCandidate(next);
-        if (mode === 'native') setNativeCiteAvailable(next !== null);
+        if (mode === 'native')
+          setNativeCiteAvailable(next !== null, citeLabelRef.current);
       }, TOUCH_SETTLE_MS);
     };
     const touchStart = () => {
@@ -151,8 +176,13 @@ export function CitationSelectionToolbar({
       touching.current = false;
       update();
     };
+    const pageSelectionChanged = () => {
+      pageSelectionAt.current = Date.now();
+      update();
+    };
     const root = container.current;
-    document.addEventListener('selectionchange', update);
+    const stopHtml = htmlReplySelectionStore.subscribe(update);
+    document.addEventListener('selectionchange', pageSelectionChanged);
     root?.addEventListener('scroll', update, { passive: true });
     document.addEventListener('touchstart', touchStart, { passive: true });
     document.addEventListener('touchend', touchEnd, { passive: true });
@@ -160,20 +190,28 @@ export function CitationSelectionToolbar({
     window.visualViewport?.addEventListener('resize', update);
     return () => {
       window.clearTimeout(settle);
-      document.removeEventListener('selectionchange', update);
+      stopHtml();
+      document.removeEventListener('selectionchange', pageSelectionChanged);
       root?.removeEventListener('scroll', update);
       document.removeEventListener('touchstart', touchStart);
       document.removeEventListener('touchend', touchEnd);
       document.removeEventListener('touchcancel', touchEnd);
       window.visualViewport?.removeEventListener('resize', update);
-      if (mode === 'native') setNativeCiteAvailable(false);
+      if (mode === 'native')
+        setNativeCiteAvailable(false, citeLabelRef.current);
     };
   }, [container, mode, read]);
+
+  // A language change while Cite is offered relabels the open menu.
+  useEffect(() => {
+    if (mode === 'native' && candidate) setNativeCiteAvailable(true, citeLabel);
+  }, [mode, candidate, citeLabel]);
 
   const done = useCallback(() => {
     held.current = null;
     setCandidate(null);
     window.getSelection()?.removeAllRanges();
+    htmlReplySelectionStore.clear();
   }, []);
 
   const cite = useCitationCapture(onCite, done);
@@ -230,10 +268,53 @@ export function CitationSelectionToolbar({
         onPointerCancel={release}
         onClick={activate}
       >
-        Cite
+        {citeLabel}
       </Button>
     </FloatingCiteToolbar>
   );
+}
+
+/**
+ * The visual reply selection as a candidate, when its reply sits in this
+ * transcript inside a message. Its words came from the reply's sandboxed
+ * page, so it cites the message as `html`, with no read-back.
+ */
+function htmlReplyCandidate(
+  container: HTMLElement | null,
+): { candidate: Candidate; at: number } | null {
+  const selection = htmlReplySelectionStore.get();
+  if (
+    !selection ||
+    !selection.frame.isConnected ||
+    (container && !container.contains(selection.frame))
+  )
+    return null;
+  const scope = selection.frame.closest<HTMLElement>('[data-citation-scope]');
+  const messageId = scope?.dataset.citationScope;
+  const sessionId = scope?.dataset.citationScopeSession;
+  if (!messageId || !sessionId) return null;
+  const context = `${selection.before}${selection.text}${selection.after}`;
+  const selector = createTextQuoteSelector(
+    context,
+    selection.before.length,
+    selection.before.length + selection.text.length,
+  );
+  if (!selector) return null;
+  const turnId = scope.dataset.citationScopeTurn;
+  return {
+    candidate: {
+      region: {
+        source: 'html',
+        messageId,
+        sessionId,
+        ...(turnId ? { turnId } : {}),
+      },
+      // The offset hint is meaningless outside the reply's page.
+      selector: { ...selector, start: 0 },
+      rect: selection.rect,
+    },
+    at: selection.at,
+  };
 }
 
 function FloatingCiteToolbar({
@@ -264,7 +345,7 @@ function FloatingCiteToolbar({
     const box = viewportBox();
     const { width, height } = element.getBoundingClientRect();
     const above = rect.top - GAP - height;
-    const below = rect.bottom + GAP;
+    const below = rect.bottom + (preferBelow ? TOUCH_HANDLE_GAP : GAP);
     const aboveFits = above >= box.top + MARGIN;
     const belowFits = below + height <= box.top + box.height - MARGIN;
     const top =

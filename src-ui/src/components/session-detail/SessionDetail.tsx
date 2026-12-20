@@ -33,7 +33,7 @@ import {
   MutableSessionDetail,
   type SessionEvidenceReveal,
 } from './MutableSessionDetail';
-import { PeerTaskResult } from './PeerTaskResult';
+import { PeerTaskFrame, PeerTaskResult } from './PeerTaskResult';
 import '../../views/SessionsView.css';
 
 /** Resolve the record owner here; surfaces cannot turn a peer id into a host id. */
@@ -46,9 +46,30 @@ export function SessionDetail(
     connections?.remoteEnabled === false
   ) {
     return connections.ready ? (
-      <PeerTaskResult apiBase={props.apiBase} session={props.session} />
+      <PeerTaskResult
+        chatFontSize={props.chatFontSize}
+        apiBase={props.apiBase}
+        session={props.session}
+      />
     ) : (
-      <SkeletonBlock label="Connecting to this Station" />
+      <PeerTaskFrame view="pending" session={props.session}>
+        <SkeletonBlock label="Connecting to this Station" />
+      </PeerTaskFrame>
+    );
+  }
+  if (
+    props.session.delegation?.environmentKind === 'peer' &&
+    (!props.session.delegation.environmentId?.trim() ||
+      !props.session.conversationId?.trim() ||
+      props.session.controlMode === 'read-only-attached')
+  ) {
+    return (
+      <PeerTaskFrame session={props.session}>
+        <ErrorState
+          title="Conversation unavailable"
+          description="This task has no conversation you can open here."
+        />
+      </PeerTaskFrame>
     );
   }
   return <SessionConversation {...props} />;
@@ -160,36 +181,38 @@ function SessionConversation(
       />
     );
   }
-  if (remote && (!station || open.isError || !props.session.conversationId)) {
-    if (
-      connections &&
-      environmentId &&
-      !owner?.error &&
-      !open.isError &&
-      props.session.conversationId
-    )
-      return <SkeletonBlock label="Connecting to this Station" />;
+  if (remote && (!station || open.isError || open.isPending)) {
+    const connecting =
+      connections && (owner?.key !== key || !owner.error) && !open.isError;
     return (
-      <ErrorState
-        title="Station unavailable"
-        description={
-          describeStationFailure(open.error ?? owner?.error, station).body
-        }
-        action={
-          <Button
-            onClick={() => {
-              setAttempt((n) => n + 1);
-              void open.refetch();
-            }}
-          >
-            Retry
-          </Button>
-        }
-      />
+      <PeerTaskFrame session={props.session}>
+        {connecting ? (
+          <SkeletonBlock
+            label={
+              station ? 'Reading the conversation' : 'Connecting to the Station'
+            }
+          />
+        ) : (
+          <ErrorState
+            title="Station unavailable"
+            description={
+              describeStationFailure(open.error ?? owner?.error, station).body
+            }
+            action={
+              <Button
+                onClick={() => {
+                  if (station) void open.refetch();
+                  else setAttempt((n) => n + 1);
+                }}
+              >
+                Retry
+              </Button>
+            }
+          />
+        )}
+      </PeerTaskFrame>
     );
   }
-  if (remote && open.isPending)
-    return <SkeletonBlock label="Reading the conversation" />;
   const targetSession =
     remote && open.data?.status === 'resolved'
       ? {
@@ -200,11 +223,13 @@ function SessionConversation(
       : undefined;
   if (remote && !targetSession)
     return (
-      <ErrorState
-        title="Conversation unavailable"
-        description="This connection cannot read the conversation."
-        action={<Button onClick={() => void open.refetch()}>Retry</Button>}
-      />
+      <PeerTaskFrame session={props.session}>
+        <ErrorState
+          title="Conversation unavailable"
+          description="This connection cannot read the conversation."
+          action={<Button onClick={() => void open.refetch()}>Retry</Button>}
+        />
+      </PeerTaskFrame>
     );
   const conversationWritable =
     station && props.session.controlMode !== 'read-only-attached'
@@ -391,6 +416,7 @@ function SessionDetailContent({
   // continuation hand-off above.
   return (
     <MutableSessionDetail
+      chatFontSize={chatFontSize}
       onOpenConversation={onOpenConversation}
       apiBase={apiBase}
       draftScope={draftScope}

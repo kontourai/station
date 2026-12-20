@@ -52,6 +52,7 @@ import { RefreshGlyph } from '../icons/Glyph';
 import { refreshListQueries, useListRefresh } from '../refresh/ListRefresh';
 import { createUpdatingSource } from '../refresh/updatingSource';
 import { WorkListsUpdatingProbe } from '../refresh/WorkListsUpdatingProbe';
+import { pairedStationName } from '../StationRunLabel';
 import { ChildChatNavigation } from './ChildChatNavigation';
 import type {
   ChildChatController,
@@ -2621,9 +2622,15 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     : 'Chat';
   const [importedActionSlot, setImportedActionSlot] =
     useState<HTMLElement | null>(null);
-  const importedOrigin = importedSession
-    ? `Started in ${displayProvider(importedSession)}`
-    : 'Started in another app';
+  const taskStation =
+    importedSession?.delegation?.environmentKind === 'peer'
+      ? pairedStationName(importedSession.delegation.environmentName)
+      : undefined;
+  const importedOrigin = taskStation
+    ? `Task on ${taskStation}`
+    : importedSession
+      ? `Started in ${displayProvider(importedSession)}`
+      : 'Started in another app';
   // The same title the header leads with, published to a host that shows it
   // elsewhere (the Coding stack's breadcrumb).
   const presentationTitle = importedSessionId
@@ -4160,7 +4167,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         });
         if (!focusAllowed || !request.current()) return 'cancelled';
         if (!opened) return 'unavailable';
-        if (keepReader) setImportedSessionId(null);
         return true;
       } catch (error) {
         if (!request.current()) return 'cancelled';
@@ -4514,6 +4520,18 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     !showNewChatModal &&
     !importedSessionId;
   const openingLabel = openingConversationLabel(requestedChat);
+  const binding = activeSession?.stationBinding;
+  const chatStationName =
+    showNewChatModal ||
+    coveringStaleChat ||
+    importedSessionId ||
+    !binding ||
+    activeSession?.stationBindingInvalid ||
+    binding.affinity.kind === 'host'
+      ? undefined
+      : pairedStationName(
+          conversationConnection?.stationName ?? binding.stationName,
+        );
   const showChatContent =
     workspaceShown && !conversationOpenRecovery && !importedSessionId;
   // #5592: an open chat pane with no chat in it shows the New chat draft,
@@ -6857,6 +6875,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                               ? activeOrchestrationSession.displayTitle
                               : (activeSession?.title ?? 'Chat')
                     }
+                    stationName={chatStationName}
                     showMeta={activeComparison !== undefined}
                     automationHeld={
                       automationChatHeld &&
@@ -6934,6 +6953,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                   />
                 ) : isMobile ? (
                   <ChatDockMobileHeader
+                    taskStation={showNewChatModal ? undefined : taskStation}
                     inboxActive={mobileInboxShown}
                     isCollapsedDragPreview={isCollapsedDragPreview}
                     codingLayout={
@@ -6949,14 +6969,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                     // While a draft is open the header names the draft only: the
                     // covered chat's route and the dock's destination controls would
                     // disagree with the draft's own project chip (the one destination).
-                    stationName={
-                      showNewChatModal || showOpeningIdentity
-                        ? undefined
-                        : activeSession?.stationBinding?.affinity.kind !==
-                            'host'
-                          ? activeSession?.stationBinding?.stationName
-                          : undefined
-                    }
+                    stationName={chatStationName}
                     routeLabel={
                       showNewChatModal || showOpeningIdentity
                         ? undefined
@@ -7244,12 +7257,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                           acpConnections={acpConnections}
                           executionAgent={activeExecutionAgent}
                           modelLabel={visibleModelLabel}
-                          stationName={
-                            activeSession.stationBinding?.affinity.kind !==
-                            'host'
-                              ? activeSession.stationBinding?.stationName
-                              : undefined
-                          }
+                          stationName={chatStationName}
                           routeLabel={
                             activeOrchestrationSession?.modelRoute?.label
                           }
@@ -7787,6 +7795,8 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                         isCurrent,
                                         true,
                                       ),
+                                    onContinuationReady: () =>
+                                      setImportedSessionId(null),
                                   }}
                                   pending={
                                     <SkeletonBlock

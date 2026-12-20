@@ -1,0 +1,7 @@
+{
+  "revision": "750ef280965afba1e12485355a2cfec9bd28d93a",
+
+  "notes": [
+    {"path":"docs/patterns/frontend.md","note":"The catalog now also holds citation.cite and citation.citeSelection; the dead-key test lists CitationSelectionToolbar.tsx and CitationPill.tsx, as stated.","inputs":["docs/patterns/frontend.md"]}
+  ]
+}

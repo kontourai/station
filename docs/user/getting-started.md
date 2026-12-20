@@ -733,7 +733,7 @@ shows why you can’t choose it. Choose a Station, then its Agent and model
 in **Run settings**. With **Paired Station chats** enabled in Settings → Advanced → Feature previews, choose a Project
 from that Station’s own list, or **start without a project**. **Start** opens a
 chat tab that reads and replies to the conversation on the chosen Station.
-It looks like any chat, with **Via <Station>** in the header. Replies, files,
+A monitor icon and the Station name appear in the header. Replies, files,
 Stop and approval answers use that Station. A refused message offers **Retry**
 and **Edit**. If delivery is uncertain, use **Check** before sending a
 changed copy. Station keeps the original pending message.
@@ -1269,7 +1269,21 @@ a column beside the conversation or a full-height list in narrow spaces. Drag
 the column divider to resize it. On phones, **Back to Chats** opens the grouped
 list with the saved status filter.
 
-In **Chats**, delegated work folds under its recorded parent.
+In **Chats**, look for the monitor icon and Station name to see where remote
+work runs. A lock by the Station name marks a read-only task record.
+A checkmark means the task finished. **Task output** shows the replies returned
+to the sending Station. With **Paired Station chats** enabled and permission
+to read the conversation, **Task conversation** shows the transcript and
+**Details**. To reply, open the original chat with a sign-in that can continue
+it. The task keeps its original outcome. If a task needs a decision, its
+approval or question has separate permissions.
+
+With **Station Fleet** enabled, open **Monitoring → Usage → Delegated runs**.
+Choose **Runs on** to filter by Station or **Group by** to compare Stations,
+outcomes or days. A task counts once even if you continue it. Check the Station
+that ran it for token and cost details.
+
+Delegated work folds under its recorded parent.
 Expand the subtask count to read the children; children that need you stay
 visible. Authorized work chats appear under their Task, including independent
 Agent requests and linked conversations. A chat associated with several Tasks
@@ -1741,7 +1755,8 @@ appears above the message box. The quote appears where your cursor was, as a
 chip, and you can keep typing around it. A reply can cite up to 16 passages.
 
 With the **Citations** preview on (Settings → Advanced → Feature previews),
-you can also cite your own messages and tool output, and tap a quote chip to
+you can also cite your own messages, tool output and text in a visual reply,
+and tap a quote chip to
 add a comment for the agent or go to where the text came from. Its × removes
 it.
 The sent message shows each quote as a card with your comment. Choose a card
@@ -2585,6 +2600,10 @@ review an approval when those controls are unavailable.
 On a phone, the bell opens a sheet. Use the × to close it. With the Swipe
 actions preview, swipe an update row to reveal its available actions. Use
 **Snooze** with the Attention snooze preview to set work aside until later.
+
+With **Station Fleet** enabled, look in **Updates** for the outcome of a
+standalone task sent to a paired Station. Open the update to see the result.
+A subtask that reports back to its parent stays with that conversation.
 
 For a task that runs on a paired Station, the card shows **Allow** and **Deny**
 for that Station's approval when your access here permits it. The paired Station

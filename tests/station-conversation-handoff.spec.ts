@@ -5,6 +5,7 @@ import { expect, type Page, type TestInfo } from '@playwright/test';
 import { stationRootForLiveHome } from './helpers/live-station-task';
 import {
   addDirectReceiver,
+  expectChatStation,
   startConnectionChat,
   stationJson,
   test,
@@ -225,7 +226,7 @@ test('a handoff keeps its peer identity alongside a direct pairing and reuses th
   await expect(transcript).toContainText(
     'Receiver here: starting with step one.',
   );
-  await expect(page.getByText('Via Receiver', { exact: true })).toBeVisible();
+  await expectChatStation(page, 'Receiver');
   await expect(page.getByPlaceholder(/^Type a message/)).toBeEditable();
   await shoot(page, testInfo, 'continued');
 
@@ -240,7 +241,7 @@ test('a handoff keeps its peer identity alongside a direct pairing and reuses th
   await expect(transcript).toContainText(
     'You are taking over this conversation.',
   );
-  await expect(page.getByText('Via Receiver', { exact: true })).toBeVisible();
+  await expectChatStation(page, 'Receiver');
   await shoot(page, testInfo, 'continued-reloaded');
   // The source conversation is left as it was: still one Session there.
   const sourceSessions = await stationJson<{ data: unknown[] }>(

@@ -17,6 +17,7 @@ import { engineChipLabel } from '../badges/EngineChip';
 import { FlowGatedChip } from '../flow/FlowGatedChip';
 import { AgentIcon } from '../icons/AgentIcon';
 import { LazyBoundary } from '../LazyBoundary';
+import { StationRunLabel } from '../StationRunLabel';
 import { AutomationOwnerTag } from './AutomationOwnerTag';
 import { useChildChatTrail } from './ChildChatNavigationContext';
 import { SideChatBackLink, type SideChatParentLink } from './SideChatBackLink';
@@ -271,11 +272,6 @@ export function ChatDockActiveIdentity({
               {agentName}
             </strong>
           )}
-          {stationName && (
-            <span className="chat-dock__active-identity-engine">
-              Via {stationName}
-            </span>
-          )}
           {engineLabel && (
             <span
               className={`chat-dock__active-identity-engine${originLabel ? ' chat-dock__active-identity-origin' : ''}`}
@@ -303,6 +299,7 @@ export function ChatDockActiveIdentity({
           </span>
         )}
       </div>
+      {stationName && !childTrail && <StationRunLabel label={stationName} />}
       {onDetails && (
         <button
           type="button"

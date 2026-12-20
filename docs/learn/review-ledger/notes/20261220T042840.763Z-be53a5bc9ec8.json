@@ -1,0 +1,155 @@
+{
+  "revision": "cbcfeda0aba1501eb5343a31b13a6c6c836d95f8",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Checked both Continue paths through ConversationBody, the preview selector and RestartContinuation. The automatic note waits for capacity and loses eligibility when the interruption, owner, preview or Task changes. A resumed Task leaves its former lead detached. The manual action uses the same boundary key.","inputs":["docs/user/settings.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/orchestration.md","note":"Traced recovered boundaries through the SQLite inbox, placementRefusal and conversation lineage. The automatic entry pins the interrupted Session, reuses the latest non-steer start and checks the interruption and current Task before a send. The service suite uses a controlled adapter and capacity refusal.","inputs":["docs/architecture/modules/orchestration.md"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked conversation_binding_changed and restart_continuation_stale against the personal inbox, placement policy and public refusal projection. The turn ledger still settles an already started key before a new start. A manual Continue retains its own authorization.","inputs":["docs/reference/session-api.md","src-server/routes/orchestration/__tests__/thread-inbox.routes.test.ts","src-server/runtime/routes/runtime-routes.ts","src-server/services/orchestration/thread-inbox.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Inspected the regenerated SessionCommandModule topic for the queued restart recheck. The manual, topic identifiers and Station Docs access contract are unchanged.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Reviewed the new personal inbox placement check for internally authored restart keys. It leaves other senders, HTTP routes, operator sign-in, passkey consent and the historical Device captures unchanged. The Settings and Session API pages cover the automatic refusal separately.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Reviewed the new personal inbox placement check for internally authored restart keys. It leaves other senders, HTTP routes, operator sign-in, passkey consent and the historical Device captures unchanged. The Settings and Session API pages cover the automatic refusal separately.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Reviewed the new personal inbox placement check for internally authored restart keys. It leaves other senders, HTTP routes, operator sign-in, passkey consent and the historical Device captures unchanged. The Settings and Session API pages cover the automatic refusal separately.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture.md","note":"Reviewed the new personal inbox placement check for internally authored restart keys. It leaves other senders, HTTP routes, operator sign-in, passkey consent and the historical Device captures unchanged. The Settings and Session API pages cover the automatic refusal separately.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the new personal inbox placement check for internally authored restart keys. It leaves other senders, HTTP routes, operator sign-in, passkey consent and the historical Device captures unchanged. The Settings and Session API pages cover the automatic refusal separately.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"Reviewed the new personal inbox placement check for internally authored restart keys. It leaves other senders, HTTP routes, operator sign-in, passkey consent and the historical Device captures unchanged. The Settings and Session API pages cover the automatic refusal separately.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/knowledge.md","note":"Reviewed the new personal inbox placement check for internally authored restart keys. It leaves other senders, HTTP routes, operator sign-in, passkey consent and the historical Device captures unchanged. The Settings and Session API pages cover the automatic refusal separately.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Reviewed the new personal inbox placement check for internally authored restart keys. It leaves other senders, HTTP routes, operator sign-in, passkey consent and the historical Device captures unchanged. The Settings and Session API pages cover the automatic refusal separately.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Reviewed the new personal inbox placement check for internally authored restart keys. It leaves other senders, HTTP routes, operator sign-in, passkey consent and the historical Device captures unchanged. The Settings and Session API pages cover the automatic refusal separately.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Reviewed the new personal inbox placement check for internally authored restart keys. It leaves other senders, HTTP routes, operator sign-in, passkey consent and the historical Device captures unchanged. The Settings and Session API pages cover the automatic refusal separately.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Reviewed the new personal inbox placement check for internally authored restart keys. It leaves other senders, HTTP routes, operator sign-in, passkey consent and the historical Device captures unchanged. The Settings and Session API pages cover the automatic refusal separately.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Reviewed the new personal inbox placement check for internally authored restart keys. It leaves other senders, HTTP routes, operator sign-in, passkey consent and the historical Device captures unchanged. The Settings and Session API pages cover the automatic refusal separately.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Reviewed the new personal inbox placement check for internally authored restart keys. It leaves other senders, HTTP routes, operator sign-in, passkey consent and the historical Device captures unchanged. The Settings and Session API pages cover the automatic refusal separately.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Reviewed the new personal inbox placement check for internally authored restart keys. It leaves other senders, HTTP routes, operator sign-in, passkey consent and the historical Device captures unchanged. The Settings and Session API pages cover the automatic refusal separately.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/ended-task-resume.md","note":"Reviewed the new personal inbox placement check for internally authored restart keys. It leaves other senders, HTTP routes, operator sign-in, passkey consent and the historical Device captures unchanged. The Settings and Session API pages cover the automatic refusal separately.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Reviewed the new personal inbox placement check for internally authored restart keys. It leaves other senders, HTTP routes, operator sign-in, passkey consent and the historical Device captures unchanged. The Settings and Session API pages cover the automatic refusal separately.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"Reviewed the new personal inbox placement check for internally authored restart keys. It leaves other senders, HTTP routes, operator sign-in, passkey consent and the historical Device captures unchanged. The Settings and Session API pages cover the automatic refusal separately.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-host-trust.md","note":"Reviewed the new personal inbox placement check for internally authored restart keys. It leaves other senders, HTTP routes, operator sign-in, passkey consent and the historical Device captures unchanged. The Settings and Session API pages cover the automatic refusal separately.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Reviewed the new personal inbox placement check for internally authored restart keys. It leaves other senders, HTTP routes, operator sign-in, passkey consent and the historical Device captures unchanged. The Settings and Session API pages cover the automatic refusal separately.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Reviewed the new personal inbox placement check for internally authored restart keys. It leaves other senders, HTTP routes, operator sign-in, passkey consent and the historical Device captures unchanged. The Settings and Session API pages cover the automatic refusal separately.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/survey-flow-review.md","note":"Reviewed the new personal inbox placement check for internally authored restart keys. It leaves other senders, HTTP routes, operator sign-in, passkey consent and the historical Device captures unchanged. The Settings and Session API pages cover the automatic refusal separately.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Reviewed the new personal inbox placement check for internally authored restart keys. It leaves other senders, HTTP routes, operator sign-in, passkey consent and the historical Device captures unchanged. The Settings and Session API pages cover the automatic refusal separately.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Reviewed the new personal inbox placement check for internally authored restart keys. It leaves other senders, HTTP routes, operator sign-in, passkey consent and the historical Device captures unchanged. The Settings and Session API pages cover the automatic refusal separately.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/troubleshoot-in-app.md","note":"Reviewed the new personal inbox placement check for internally authored restart keys. It leaves other senders, HTTP routes, operator sign-in, passkey consent and the historical Device captures unchanged. The Settings and Session API pages cover the automatic refusal separately.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/glossary.md","note":"Reviewed the new personal inbox placement check for internally authored restart keys. It leaves other senders, HTTP routes, operator sign-in, passkey consent and the historical Device captures unchanged. The Settings and Session API pages cover the automatic refusal separately.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Reviewed the new personal inbox placement check for internally authored restart keys. It leaves other senders, HTTP routes, operator sign-in, passkey consent and the historical Device captures unchanged. The Settings and Session API pages cover the automatic refusal separately.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Reviewed the new personal inbox placement check for internally authored restart keys. It leaves other senders, HTTP routes, operator sign-in, passkey consent and the historical Device captures unchanged. The Settings and Session API pages cover the automatic refusal separately.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Reviewed the new personal inbox placement check for internally authored restart keys. It leaves other senders, HTTP routes, operator sign-in, passkey consent and the historical Device captures unchanged. The Settings and Session API pages cover the automatic refusal separately.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Reviewed the new personal inbox placement check for internally authored restart keys. It leaves other senders, HTTP routes, operator sign-in, passkey consent and the historical Device captures unchanged. The Settings and Session API pages cover the automatic refusal separately.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Reviewed the new personal inbox placement check for internally authored restart keys. It leaves other senders, HTTP routes, operator sign-in, passkey consent and the historical Device captures unchanged. The Settings and Session API pages cover the automatic refusal separately.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Reviewed the new personal inbox placement check for internally authored restart keys. It leaves other senders, HTTP routes, operator sign-in, passkey consent and the historical Device captures unchanged. The Settings and Session API pages cover the automatic refusal separately.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Reviewed the new personal inbox placement check for internally authored restart keys. It leaves other senders, HTTP routes, operator sign-in, passkey consent and the historical Device captures unchanged. The Settings and Session API pages cover the automatic refusal separately.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Reviewed the new personal inbox placement check for internally authored restart keys. It leaves other senders, HTTP routes, operator sign-in, passkey consent and the historical Device captures unchanged. The Settings and Session API pages cover the automatic refusal separately.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Reviewed the new personal inbox placement check for internally authored restart keys. It leaves other senders, HTTP routes, operator sign-in, passkey consent and the historical Device captures unchanged. The Settings and Session API pages cover the automatic refusal separately.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed the new personal inbox placement check for internally authored restart keys. It leaves other senders, HTTP routes, operator sign-in, passkey consent and the historical Device captures unchanged. The Settings and Session API pages cover the automatic refusal separately.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"Reviewed the new personal inbox placement check for internally authored restart keys. It leaves other senders, HTTP routes, operator sign-in, passkey consent and the historical Device captures unchanged. The Settings and Session API pages cover the automatic refusal separately.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Reviewed the new personal inbox placement check for internally authored restart keys. It leaves other senders, HTTP routes, operator sign-in, passkey consent and the historical Device captures unchanged. The Settings and Session API pages cover the automatic refusal separately.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Reviewed the new personal inbox placement check for internally authored restart keys. It leaves other senders, HTTP routes, operator sign-in, passkey consent and the historical Device captures unchanged. The Settings and Session API pages cover the automatic refusal separately.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Reviewed the new personal inbox placement check for internally authored restart keys. It leaves other senders, HTTP routes, operator sign-in, passkey consent and the historical Device captures unchanged. The Settings and Session API pages cover the automatic refusal separately.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Reviewed the new personal inbox placement check for internally authored restart keys. It leaves other senders, HTTP routes, operator sign-in, passkey consent and the historical Device captures unchanged. The Settings and Session API pages cover the automatic refusal separately.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Reviewed the new personal inbox placement check for internally authored restart keys. It leaves other senders, HTTP routes, operator sign-in, passkey consent and the historical Device captures unchanged. The Settings and Session API pages cover the automatic refusal separately.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Reviewed the new personal inbox placement check for internally authored restart keys. It leaves other senders, HTTP routes, operator sign-in, passkey consent and the historical Device captures unchanged. The Settings and Session API pages cover the automatic refusal separately.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the new personal inbox placement check for internally authored restart keys. It leaves other senders, HTTP routes, operator sign-in, passkey consent and the historical Device captures unchanged. The Settings and Session API pages cover the automatic refusal separately.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed the new personal inbox placement check for internally authored restart keys. It leaves other senders, HTTP routes, operator sign-in, passkey consent and the historical Device captures unchanged. The Settings and Session API pages cover the automatic refusal separately.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Reviewed the new personal inbox placement check for internally authored restart keys. It leaves other senders, HTTP routes, operator sign-in, passkey consent and the historical Device captures unchanged. The Settings and Session API pages cover the automatic refusal separately.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed the new personal inbox placement check for internally authored restart keys. It leaves other senders, HTTP routes, operator sign-in, passkey consent and the historical Device captures unchanged. The Settings and Session API pages cover the automatic refusal separately.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Reviewed the new personal inbox placement check for internally authored restart keys. It leaves other senders, HTTP routes, operator sign-in, passkey consent and the historical Device captures unchanged. The Settings and Session API pages cover the automatic refusal separately.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/local-v1-gateway.md","note":"Reviewed the new personal inbox placement check for internally authored restart keys. It leaves other senders, HTTP routes, operator sign-in, passkey consent and the historical Device captures unchanged. The Settings and Session API pages cover the automatic refusal separately.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the new personal inbox placement check for internally authored restart keys. It leaves other senders, HTTP routes, operator sign-in, passkey consent and the historical Device captures unchanged. The Settings and Session API pages cover the automatic refusal separately.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Reviewed the new personal inbox placement check for internally authored restart keys. It leaves other senders, HTTP routes, operator sign-in, passkey consent and the historical Device captures unchanged. The Settings and Session API pages cover the automatic refusal separately.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Reviewed the new personal inbox placement check for internally authored restart keys. It leaves other senders, HTTP routes, operator sign-in, passkey consent and the historical Device captures unchanged. The Settings and Session API pages cover the automatic refusal separately.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Reviewed the new personal inbox placement check for internally authored restart keys. It leaves other senders, HTTP routes, operator sign-in, passkey consent and the historical Device captures unchanged. The Settings and Session API pages cover the automatic refusal separately.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/pull-request-guides.md","note":"Reviewed the new personal inbox placement check for internally authored restart keys. It leaves other senders, HTTP routes, operator sign-in, passkey consent and the historical Device captures unchanged. The Settings and Session API pages cover the automatic refusal separately.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Reviewed the new personal inbox placement check for internally authored restart keys. It leaves other senders, HTTP routes, operator sign-in, passkey consent and the historical Device captures unchanged. The Settings and Session API pages cover the automatic refusal separately.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Reviewed the new personal inbox placement check for internally authored restart keys. It leaves other senders, HTTP routes, operator sign-in, passkey consent and the historical Device captures unchanged. The Settings and Session API pages cover the automatic refusal separately.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"Reviewed the new personal inbox placement check for internally authored restart keys. It leaves other senders, HTTP routes, operator sign-in, passkey consent and the historical Device captures unchanged. The Settings and Session API pages cover the automatic refusal separately.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/station-sessions-mcp/README.md","note":"Reviewed the new personal inbox placement check for internally authored restart keys. It leaves other senders, HTTP routes, operator sign-in, passkey consent and the historical Device captures unchanged. The Settings and Session API pages cover the automatic refusal separately.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Reviewed the new personal inbox placement check for internally authored restart keys. It leaves other senders, HTTP routes, operator sign-in, passkey consent and the historical Device captures unchanged. The Settings and Session API pages cover the automatic refusal separately.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the expanded expectedInboxSessionId comment against the restart sender and existing comparison before placement. No change to Monument storage, FIFO order, composer controls or the receipt protocol.","inputs":["src-server/services/orchestration/thread-inbox.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the expanded expectedInboxSessionId comment against the restart sender and existing comparison before placement. No change to Monument storage, FIFO order, composer controls or the receipt protocol.","inputs":["src-server/services/orchestration/thread-inbox.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked the expanded expectedInboxSessionId comment against the restart sender and existing comparison before placement. No change to Monument storage, FIFO order, composer controls or the receipt protocol.","inputs":["src-server/services/orchestration/thread-inbox.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"Checked the expanded expectedInboxSessionId comment against the restart sender and existing comparison before placement. No change to Monument storage, FIFO order, composer controls or the receipt protocol.","inputs":["src-server/services/orchestration/thread-inbox.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Checked the expanded expectedInboxSessionId comment against the restart sender and existing comparison before placement. No change to Monument storage, FIFO order, composer controls or the receipt protocol.","inputs":["src-server/services/orchestration/thread-inbox.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the restart entry fixture and replacement Session regression alongside the manual Continue race. They exercise the existing binding refusal and shared key without changing the published send route.","inputs":["src-server/routes/orchestration/__tests__/thread-inbox.routes.test.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Reviewed the restart entry fixture and replacement Session regression alongside the manual Continue race. They exercise the existing binding refusal and shared key without changing the published send route.","inputs":["src-server/routes/orchestration/__tests__/thread-inbox.routes.test.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"The changed restart policy is in SessionCommandModule. The cited SessionQueryModule description of reading event content remains unchanged.","inputs":["docs/architecture/modules/orchestration.md"]},
+
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"Checked the added automatic restart refusal against the historical managed chat routing and event spill references. The send transport and content retrieval contracts are unchanged.","inputs":["docs/reference/session-api.md"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Checked the added automatic restart refusal against the historical managed chat routing and event spill references. The send transport and content retrieval contracts are unchanged.","inputs":["docs/reference/session-api.md"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"The added wait and refusal rules describe an existing restart preview. They change neither preview registration nor the efficiency and shared channel controls.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"The added wait and refusal rules describe an existing restart preview. They change neither preview registration nor the efficiency and shared channel controls.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"The added wait and refusal rules describe an existing restart preview. They change neither preview registration nor the efficiency and shared channel controls.","inputs":["docs/user/settings.md"]}
+  ]
+}

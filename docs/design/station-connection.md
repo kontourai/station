@@ -1,7 +1,7 @@
 # Station connections and shared conversations
 
 > **Status: implemented, 2026-11-05.** Connection routing, relay, observation,
-> delivery, legacy recovery and shared dock, Activity, attached-session, coding-tab,
+> delivery, legacy recovery and shared dock, Session reader, attached-session, coding-tab,
 > Task-history and Inbox owners are implemented. The two-Station browser journey
 > passed all nine tests on macOS at `8ea8a9793d`. Native shells, physical devices,
 > releases and physical external providers remain unqualified. The
@@ -24,6 +24,12 @@ the bounded HTTP/SSE tunnel. [ConversationBody](../../src-ui/src/components/conv
 and its [controller](../../src-ui/src/components/conversation/useConversationController.ts)
 own shared conversation composition. Record adapters retain attached-session
 access and explicit **Continue in Station** into an owned child.
+The [Chat reader](../../src-ui/src/components/chat-dock/ImportedConversationPane.tsx)
+opens Session links, including older Activity links. When a continuation opens,
+the reader puts the confirmed draft in the current host's chat before sending.
+A tab on another Station or under a separate Device connection can have the
+same conversation ID. Neither receives that draft. If the host tab is missing,
+the reader keeps the message. **Retry opening** reopens the same continuation.
 [Outbound delivery](../../src-ui/src/lib/outboundQueue.ts)
 and [observation](../../src-ui/src/hooks/useServerEvents.ts) use owning-Station
 partitions. Focused JS tests establish diagnostic behavior only.
@@ -51,7 +57,7 @@ component/policy results do not qualify that browser lane or native shells.
 
 A chat on a paired Station uses the same conversation, messages, composer,
 approval controls, delivery feedback, and live events as a chat on this Station.
-Its header says `Via <Station name>`. Route details belong in connection
+Its header shows a monitor icon and the Station name. Route details belong in connection
 details. Differences in access appear at the affected control, with a short
 reason. They do not select a different conversation component.
 
@@ -633,7 +639,7 @@ The implementation updates these owners in the same PR as the behavior they desc
   [API reference](../reference/api.md): document direct versus server peer grants,
   scoped request selectors, capability negotiation and relay failures.
 - [Getting started](../user/getting-started.md) and
-  [Settings](../user/settings.md): explain choosing a Station, the Via label,
+  [Settings](../user/settings.md): explain choosing a Station, the Station label,
   receiver Project selection, direct-only controls and preview-off retention in
   product language. Add this design to the owning documentation map.
 - [UI instructions](../../src-ui/AGENTS.md) and

@@ -281,6 +281,7 @@ const ALL_CITATION_SOURCES: readonly CitationSource[] = [
   'answer',
   'message',
   'tool',
+  'html',
 ];
 
 const loadSourceQuoteDrafts = () =>
@@ -3739,6 +3740,13 @@ function LiveConversationBody({
               stagedSelection?.options ??
               activeSession.requestedProviderOptions ??
               activeSession.providerOptions
+            }
+            // The dock's menu props wait on the same open read, so a
+            // resolving host chat holds the slot the menu almost always takes.
+            secondaryActionsPending={
+              resolvingOpen &&
+              !recoveryOpen &&
+              (!station || station.routeKind === 'host')
             }
             secondaryActions={
               recoveryOpen || resolvingOpen || busyOpen

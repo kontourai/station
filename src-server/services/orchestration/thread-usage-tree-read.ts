@@ -87,6 +87,7 @@ export interface ThreadUsageTreeReadDeps {
         provider?: string;
         title?: string;
         pairedStation: boolean;
+        stationName?: string;
       }
     | undefined;
   describeConversation: (threadIds: readonly string[]) => {
@@ -309,6 +310,7 @@ export function readThreadUsageTree(
           countNodes(1);
           owner.source.delegates.push({
             location: 'paired-station',
+            stationName: delegate.stationName,
             item: delegate.item,
             ...(delegate.provider ? { provider: delegate.provider } : {}),
           });
