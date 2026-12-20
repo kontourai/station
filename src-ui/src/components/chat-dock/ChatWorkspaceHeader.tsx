@@ -9,14 +9,12 @@ import {
   useState,
 } from 'react';
 import { createPortal } from 'react-dom';
-import type { FlowRunBinding } from '../../contexts/active-chats-state';
 import { useCoarsePointer } from '../../hooks/useCoarsePointer';
 import type { DockShellChrome } from '../../hooks/useDockShellChrome';
 import { useFoldSplit } from '../../hooks/useFoldSplit';
 import { useShortcutDisplay } from '../../hooks/useKeyboardShortcut';
 import { useRegionChromeSlots } from '../../workspace-panes/RegionChromeSlots';
 import { ActionOverflowMenu, type OverflowAction } from '../ActionOverflowMenu';
-import { FlowGatedChip } from '../flow/FlowGatedChip';
 import {
   ArrowDownGlyph,
   ArrowLeftGlyph,
@@ -50,7 +48,7 @@ interface ChatWorkspaceHeaderProps {
   meta?: string;
   stationName?: string;
   showMeta?: boolean;
-  flowRun?: FlowRunBinding | null;
+  flowStatus?: ReactNode;
   parentChat?: SideChatParentLink;
   /** #5869: an automation chat; shows the "Automation chat" chip. */
   automationHeld?: boolean;
@@ -347,9 +345,7 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
         ) : (
           <div className="chat-workspace-header__title">
             <span title={title}>{title}</span>
-            {!compactInboxOpen && props.flowRun && (
-              <FlowGatedChip binding={props.flowRun} />
-            )}
+            {!compactInboxOpen && props.flowStatus}
             {!compactInboxOpen && (props.stationName || meta) && (
               <small>
                 {props.stationName && (

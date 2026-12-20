@@ -289,6 +289,7 @@ import {
   useAutomationChatHold,
 } from '../conversation/ConversationConnectionContext';
 import { chatUsageSource } from '../conversation-stats/chatUsageSource';
+import { FlowGatedChip } from '../flow/FlowGatedChip';
 import { LazyBoundary } from '../LazyBoundary';
 import { GLOBAL_CONTEXT } from '../modals/new-chat-modal-utils';
 import { WorkspaceStationState } from '../notifications/StationConditions';
@@ -4541,6 +4542,18 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   // front is none of the working chats, so every one of them is behind it.
   const frontChat =
     showNewChatModal || importedSessionId ? undefined : activeSession;
+  // A reopened tab can still say “New chat” while the inventory already
+  // knows its title. Use the same identity in all three header layouts.
+  const restoredTitle =
+    activeSession?.title === 'New chat' &&
+    activeOrchestrationSession?.displayTitle;
+  const headerTitle = showNewChatModal
+    ? newChatDraftTitle
+    : importedSessionId
+      ? importedTitle
+      : showOpeningIdentity
+        ? 'Chat'
+        : restoredTitle || activeSession?.title;
   // One line for the open chat's bar and the phone's minimised bar.
   const activeChatIdentityLine =
     !showNewChatModal && !showOpeningIdentity && activeSession
@@ -6866,24 +6879,15 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                     chrome={chrome}
                     fullscreen={isFullscreenPlacement}
                     isMobile={isMobile}
-                    title={
-                      showNewChatModal
-                        ? newChatDraftTitle
-                        : importedSessionId
-                          ? importedTitle
-                          : showOpeningIdentity
-                            ? 'Chat'
-                            : activeSession?.title === 'New chat' &&
-                                activeOrchestrationSession?.displayTitle
-                              ? activeOrchestrationSession.displayTitle
-                              : (activeSession?.title ?? 'Chat')
-                    }
+                    title={headerTitle ?? 'Chat'}
                     stationName={chatStationName}
                     showMeta={activeComparison !== undefined}
-                    flowRun={
-                      readerCovered || coveringStaleChat || importedSessionId
-                        ? null
-                        : activeSession?.flowRun
+                    flowStatus={
+                      !readerCovered &&
+                      !coveringStaleChat &&
+                      frontChat?.flowRun && (
+                        <FlowGatedChip binding={frontChat.flowRun} />
+                      )
                     }
                     automationHeld={
                       automationChatHeld &&
@@ -6998,18 +7002,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                     }
                     showDrawerToggle={false}
                     showConnection={false}
-                    sessionTitle={
-                      showNewChatModal
-                        ? newChatDraftTitle
-                        : importedSessionId
-                          ? importedTitle
-                          : showOpeningIdentity
-                            ? 'Chat'
-                            : activeSession?.title === 'New chat' &&
-                                activeOrchestrationSession?.displayTitle
-                              ? activeOrchestrationSession.displayTitle
-                              : activeSession?.title || 'Chat'
-                    }
+                    sessionTitle={headerTitle || 'Chat'}
                     // station#3309: same identity the desktop header leads with,
                     // from the same session-committed slug — artwork only when the
                     // catalog resolved this agent, identicon from the slug otherwise.
@@ -7245,18 +7238,9 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                         </div>
                       ) : activeSession ? (
                         <ChatDockActiveIdentity
-                          // D3: a reopened chat's tab is titled "New chat" until its
-                          // transcript lands; the server's own title for the
-                          // conversation is already in the inventory read, so the
-                          // bar names the chat from the first frame.
                           session={
-                            activeSession.title === 'New chat' &&
-                            activeOrchestrationSession?.displayTitle
-                              ? {
-                                  ...activeSession,
-                                  title:
-                                    activeOrchestrationSession.displayTitle,
-                                }
+                            restoredTitle
+                              ? { ...activeSession, title: restoredTitle }
                               : activeSession
                           }
                           agent={activeChatAgent}

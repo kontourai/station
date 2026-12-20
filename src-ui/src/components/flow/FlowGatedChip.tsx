@@ -15,12 +15,8 @@ const labels = {
 
 export function FlowGatedChip({ binding }: FlowGatedChipProps) {
   const { status, detail } = describeFlowRunFreshness(binding);
-  const title = [
-    `${flowRunDisplayIdentity(binding.definitionId, binding.runId)}${binding.resumed ? ', resumed' : ''}`,
-    detail,
-  ]
-    .filter(Boolean)
-    .join(' — ');
+  const identity = flowRunDisplayIdentity(binding.definitionId, binding.runId);
+  const title = `${identity}${binding.resumed ? ', resumed' : ''} — ${detail}`;
   return (
     <span title={title}>
       <StatusChip tone={status === 'gated' ? 'active' : 'neutral'}>

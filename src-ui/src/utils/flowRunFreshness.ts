@@ -15,11 +15,12 @@ export function describeFlowRunFreshness(binding: FlowRunBinding): {
   // on re-evaluation — so it counts distinct gates with an outcome, not how
   // many times anything ran. Phrased as "N gate outcomes" for that reason;
   // "evaluated N times" would be a number the data cannot support.
-  const state = !(freshness.gateOutcomeCount > 0)
+  const { gateOutcomeCount, lastEvaluatedAt } = freshness;
+  const state = !(gateOutcomeCount > 0)
     ? 'never evaluated'
-    : freshness.lastEvaluatedAt
-      ? `last evaluated ${formatEvaluatedAt(freshness.lastEvaluatedAt)}`
-      : `${freshness.gateOutcomeCount} gate outcomes, time unrecorded`;
+    : lastEvaluatedAt
+      ? `last evaluated ${formatDateTime(lastEvaluatedAt, lastEvaluatedAt)}`
+      : `${gateOutcomeCount} gate outcomes, time unrecorded`;
 
   if (freshness.blockedReason !== 'ungated-step') {
     return { status: 'gated', detail: state };
@@ -30,8 +31,4 @@ export function describeFlowRunFreshness(binding: FlowRunBinding): {
       ? `${state}, no gate on step ${binding.currentStep}`
       : `${state}, no gate on the current step`,
   };
-}
-
-function formatEvaluatedAt(iso: string): string {
-  return formatDateTime(iso, iso);
 }
