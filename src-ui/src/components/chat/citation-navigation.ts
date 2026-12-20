@@ -54,6 +54,14 @@ function regionFor(
     return container.querySelector<HTMLElement>(
       `[data-citation-scope="${id}"] [data-citation-tool-call="${CSS.escape(target.toolCallId)}"]`,
     );
+  // A visual reply's words are inside its sandboxed page: the reply itself
+  // is what can be shown.
+  if (target.source === 'html')
+    return (
+      container.querySelector<HTMLElement>(
+        `[data-citation-scope="${id}"] [data-citation-html]`,
+      ) ?? container.querySelector<HTMLElement>(`[data-citation-scope="${id}"]`)
+    );
   return container.querySelector<HTMLElement>(
     `[data-citation-message="${id}"]`,
   );
@@ -161,10 +169,13 @@ export function useCitationReveal({
       if (done) return;
       const element = regionFor(root, target);
       if (!element) return;
-      const range = resolveCitationRange(element, target.selector);
+      const inPage = target.source !== 'html';
+      const range = inPage
+        ? resolveCitationRange(element, target.selector)
+        : null;
       finish();
       show(element, range);
-      if (!range)
+      if (inPage && !range)
         showToast(
           'The quoted text has changed. Showing the message it came from.',
           undefined,

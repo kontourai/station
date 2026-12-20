@@ -1,4 +1,5 @@
 import { useEffect, useSyncExternalStore } from 'react';
+import { useLocale } from '../../i18n/LocaleContext';
 import { Button } from '../Button';
 
 interface PillOffer {
@@ -45,6 +46,7 @@ export const citationPillStore = {
 };
 
 export function CitationPill() {
+  const { message } = useLocale();
   useEffect(() => citationPillStore.addHost(), []);
   const current = useSyncExternalStore(
     citationPillStore.subscribe,
@@ -67,7 +69,7 @@ export function CitationPill() {
         onPointerCancel={current.release}
         onClick={current.activate}
       >
-        Cite selection
+        {message('citation.citeSelection')}
       </Button>
     </div>
   );
