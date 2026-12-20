@@ -456,7 +456,11 @@
 
     "src-ui/src/components/chat-start/StartStationMenu.css",
 
-    "src-ui/src/components/chat-start/StartFileThumbnail.tsx"
+    "src-ui/src/components/chat-start/StartFileThumbnail.tsx",
+
+    "src-ui/src/components/chat-dock/dockFocus.ts",
+
+    "tests/schedule-runs.spec.ts"
   ],
 
   "checks": [
