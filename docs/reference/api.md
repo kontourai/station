@@ -8797,6 +8797,10 @@ receipt.
 ### Delete Job
 
 `DELETE /scheduler/jobs/:target` returns `{success: true}` after provider removal.
+For delete, edit, enable and disable, pass the original
+`unattendedPrincipal.jobId` as the `jobId` query parameter. If another job
+has taken the name, Station returns 404 and leaves the replacement alone.
+
 Use the [SDK scheduler client](../../packages/sdk/src/client/scheduler.ts),
 `station schedule`, or corresponding station-control tools for supported
 operator operations. SSE and webhook retain their separate HTTP transport roles.
