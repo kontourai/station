@@ -18,6 +18,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 import {
   browserEpochMs,
   emitReconnectCheckpointPerformanceMark,
@@ -101,6 +102,7 @@ export function ProjectTaskRoomProvider({
 }) {
   const parent = useContext(ProjectTaskRoomContext);
   const discovery = useProjectTaskRoomDiscoveryQuery(taskId);
+  const requestScope = useHostRequestAuthorityScope();
   const mutation = useCommandProjectTaskRoomLiveMutation(taskId);
   const [stream, setStream] =
     useState<RoomContextValue['stream']>('connecting');
@@ -229,8 +231,14 @@ export function ProjectTaskRoomProvider({
     };
   }, [restartStream, taskId]);
   const command = useCallback(
-    (value: ProjectTaskRoomLiveCommand) => mutation.mutateAsync(value),
-    [mutation.mutateAsync],
+    async (value: ProjectTaskRoomLiveCommand) => {
+      // A queued departure belongs to the viewer that joined, even if the
+      // active Station or credential changed while that join was settling.
+      if (!requestScope?.isCurrent())
+        throw new Error('Task room connection changed.');
+      return mutation.mutateAsync({ ...value, requestScope });
+    },
+    [mutation.mutateAsync, requestScope],
   );
   const presenceChain = useRef<Promise<void>>(Promise.resolve());
   const [presenceAttempt, setPresenceAttempt] = useState(0);
@@ -326,7 +334,7 @@ export function ProjectTaskRoomProvider({
       )
         return;
       heartbeatPendingRef.current = true;
-      void Promise.resolve(mutation.mutateAsync({ command: 'heartbeat' }))
+      void command({ command: 'heartbeat' })
         .catch(() => {
           // The authoritative SSE terminal/result owns availability copy.
         })
@@ -343,7 +351,7 @@ export function ProjectTaskRoomProvider({
       window.clearInterval(timer);
       unregister?.();
     };
-  }, [mutation.mutateAsync, ownParticipant, stream, taskId]);
+  }, [command, ownParticipant, stream, taskId]);
   const value = useMemo(() => {
     const rooms = new Map(parent);
     rooms.set(taskId, {
