@@ -670,9 +670,14 @@ describe.skipIf(!chromiumAvailable)('Appearance page keyboard', () => {
     await page.close();
   });
 
-  test('each Density and Motion option takes a 44px hit area at 390px (#4692)', async () => {
+  test('each Dark flavor, Density and Motion option takes a 44px hit area at 390px', async () => {
     const page = await open();
     await page.setViewportSize({ width: 390, height: 844 });
+    await page
+      .getByRole('radio', { name: /^Catppuccin/ })
+      .locator('..')
+      .click();
+    await untilTheme(page, 'catppuccin');
     for (const density of ['comfortable', 'compact']) {
       await page.evaluate(
         (value) =>
@@ -686,7 +691,7 @@ describe.skipIf(!chromiumAvailable)('Appearance page keyboard', () => {
       const hits = await page.evaluate(() =>
         [
           ...document.querySelectorAll<HTMLElement>(
-            '[role="radiogroup"][aria-label="Density"] label, [role="radiogroup"][aria-label="Motion"] label',
+            '[role="radiogroup"]:is([aria-label="Dark flavor"], [aria-label="Density"], [aria-label="Motion"]) label',
           ),
         ].map((target) => {
           target.scrollIntoView({ block: 'center' });
@@ -699,13 +704,16 @@ describe.skipIf(!chromiumAvailable)('Appearance page keyboard', () => {
           };
           return {
             name: target.textContent,
-            ok: owns(cx, cy - 21) && owns(cx, cy + 21),
+            ok:
+              owns(cx, cy - 21) &&
+              owns(cx, cy + 21) &&
+              owns(cx - 21, cy) &&
+              owns(cx + 21, cy),
           };
         }),
       );
-      // Two Density options and three Motion options (System, Reduced,
-      // Expressive): Expressive is offered to everyone.
-      expect(hits).toHaveLength(5);
+      // Three Catppuccin dark flavors, two Density options and three Motion options.
+      expect(hits).toHaveLength(8);
       for (const hit of hits)
         expect(hit, `${density} ${hit.name}`).toMatchObject({ ok: true });
     }
