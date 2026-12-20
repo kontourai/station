@@ -123,9 +123,12 @@ export function useAgentActions() {
     // treats undefined as "leave this alone".
     updateAgent: (
       slug: string,
-      agent: Partial<Omit<AgentData, 'project' | 'execution'>> & {
+      agent: Partial<
+        Omit<AgentData, 'project' | 'execution' | 'guardrails'>
+      > & {
         project?: string | null;
         execution?: AgentData['execution'] | null;
+        guardrails?: AgentData['guardrails'] | null;
         editorSave?: {
           expectedTools?: AgentData['toolsConfig'] | null;
           sourceReview?: Record<string, string>;

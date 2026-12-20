@@ -3357,7 +3357,12 @@ processed.
 PUT /agents/:slug
 ```
 
-Send the agent fields being edited. A normal save cannot change the owning
+Send the agent fields being edited. Omitted fields keep their saved values.
+To restore defaults, send `maxSteps: null`, `guardrails: null` or `region: ""`.
+An object supplied for `guardrails` replaces that whole block, so include
+any other inference settings you want to keep.
+
+A normal save cannot change the owning
 Project of an Agent with a Project-member audience. The editor submits the
 previous tool settings when it changes tools. If another write changes them
 first, the server refuses the stale update with HTTP `409`. Granting access to
