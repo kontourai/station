@@ -62,7 +62,17 @@
 
     "src-ui/src/views/project-settings/AccessSection.tsx",
 
-    "src-ui/src/views/project-settings/__tests__/AccessSection.test.tsx"
+    "src-ui/src/views/project-settings/__tests__/AccessSection.test.tsx",
+
+    "src-ui/src/views/station/ConfirmWithPasskey.tsx",
+
+    "src-ui/src/views/station/device-admin.ts",
+
+    "src-ui/src/views/station/StationDevices.tsx",
+
+    "src-ui/src/views/station/__tests__/StationDevices.test.tsx",
+
+    "src-ui/src/components/attention/AccessRequestReview.tsx"
   ],
 
   "checks": [

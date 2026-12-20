@@ -1,0 +1,69 @@
+{
+  "revision": "1120ed890a544015dfda6f2354cc4a7edb152b74",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the consent listener change against the DeploymentAuthentication entry. Keyboard handling stays on the existing consent page. The module and caller boundaries are unchanged.","inputs":["docs/architecture/module-map.md","src-server/runtime/consent/consent-listener.ts"]},
+
+    {"path":"docs/architecture/modules/identity-and-access.md","note":"Checked the Devices dialog and the status read against the operator session flow. Only a decision on the consent origin with the review nonce can cancel. Device grants and account checks are unchanged.","inputs":["docs/architecture/modules/identity-and-access.md","src-ui/src/views/station/StationDevices.tsx"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Checked matching-number entry, fresh passkey approval and the next protected request against the updated listener and operator tests. Keyboard entry preserves the same nonce and session checks and does not decide the review by itself.","inputs":["docs/design/operator-device-access.md","src-server/runtime/consent/__tests__/operator-sessions.test.ts","src-server/runtime/consent/consent-listener.ts","tests/operator-sessions.spec.ts"]},
+
+    {"path":"docs/design/outside-agent-mcp-r2b-evidence.md","note":"The change only affects matching-number entry. Outside-client denial remains a distinct passkey action. This changes no historical R2b evidence.","inputs":["docs/design/outside-agent-mcp-r2b-evidence.md","src-server/runtime/consent/consent-listener.ts"]},
+
+    {"path":"docs/design/outside-agent-mcp.md","note":"Reviewed the shared consent script against outside-client approval. The number check only runs for a matching-number field. The existing origin and passkey requirements still apply.","inputs":["docs/design/outside-agent-mcp.md","src-server/runtime/consent/consent-listener.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Reviewed StationDevices and its dialog tests. Closing the prompt reads the review result. Invited browser approval, member sign-in, role limits and the separate permission to reply remain unchanged.","inputs":["docs/guides/deployment-authentication.md","src-ui/src/views/station/StationDevices.tsx","src-ui/src/views/station/__tests__/StationDevices.test.tsx"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Checked the Devices and connection panel entry points, the separate consent decision and the operator tests. Described how Enter moves focus, which Cancel ends a review and when closing Devices checks for a decision. Evidence uses disposable identities and does not establish physical authenticator support.","inputs":["docs/guides/operator-passkeys.md","src-server/runtime/consent/__tests__/operator-sessions.test.ts","src-server/runtime/consent/consent-listener.ts","tests/operator-sessions.spec.ts","src-ui/src/views/station/ConfirmWithPasskey.tsx","src-ui/src/views/station/device-admin.ts","src-ui/src/views/station/StationDevices.tsx","src-ui/src/views/station/__tests__/StationDevices.test.tsx","src-ui/src/components/attention/AccessRequestReview.tsx"]},
+
+    {"path":"docs/plans/multiplayer-access-control.md","note":"Reviewed how Devices dismisses a passkey prompt. The operator still approves the matching number separately, and account membership and role checks are unchanged.","inputs":["docs/plans/multiplayer-access-control.md","src-ui/src/views/station/StationDevices.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Compared the listener to pending pairing and per-action review. Enter changes focus in the number field. Approval still requires the current nonce and a fresh assertion. Denial and the transaction status response keep their existing shapes.","inputs":["docs/reference/api.md","src-server/runtime/consent/consent-listener.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Checked the consent field against the Connect matching-number and access-change handoffs. The app still stages the review without a number. No Connect API changed.","inputs":["docs/reference/connect.md","src-server/runtime/consent/consent-listener.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"The consent page shares client validation between keyboard and button input. The six-digit value and device permission contracts are unchanged.","inputs":["docs/reference/contracts.md","src-server/runtime/consent/consent-listener.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Checked the listener against STATION_TRUSTED_CONSENT_ORIGIN. Keyboard handling runs on the configured page and changes neither origin selection nor environment variables.","inputs":["docs/reference/env-vars.md","src-server/runtime/consent/consent-listener.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Reviewed the S4 decision boundary. The field handles Enter without choosing Cancel. An explicit denial still requires the owning session and nonce, and approval still requires a fresh user-verified assertion.","inputs":["docs/security/remote-access-threat-model.md","src-server/runtime/consent/consent-listener.ts"]},
+
+    {"path":"docs/learn/media/operator-s3-consent-sign-in.png","note":"Inspected this operator sign-in or inventory capture. The updated browser actions exercise matching-number entry separately. Sign-in and inventory presentation are unchanged. No recapture.","inputs":["docs/learn/media/operator-s3-consent-sign-in.png","tests/operator-sessions.spec.ts"]},
+
+    {"path":"docs/learn/media/operator-s3-other-browser-refused.png","note":"Inspected this operator sign-in or inventory capture. The updated browser actions exercise matching-number entry separately. Sign-in and inventory presentation are unchanged. No recapture.","inputs":["docs/learn/media/operator-s3-other-browser-refused.png","tests/operator-sessions.spec.ts"]},
+
+    {"path":"docs/learn/media/operator-s3-paired-after-sign-in.png","note":"Inspected this operator sign-in or inventory capture. The updated browser actions exercise matching-number entry separately. Sign-in and inventory presentation are unchanged. No recapture.","inputs":["docs/learn/media/operator-s3-paired-after-sign-in.png","tests/operator-sessions.spec.ts"]},
+
+    {"path":"docs/learn/media/operator-s3-paired-before-sign-in.png","note":"Inspected this operator sign-in or inventory capture. The updated browser actions exercise matching-number entry separately. Sign-in and inventory presentation are unchanged. No recapture.","inputs":["docs/learn/media/operator-s3-paired-before-sign-in.png","tests/operator-sessions.spec.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Inspected this operator sign-in or inventory capture. The updated browser actions exercise matching-number entry separately. Sign-in and inventory presentation are unchanged. No recapture.","inputs":["docs/learn/media/operator-s4-after-sign-in.png","src-server/runtime/consent/consent-listener.ts","tests/operator-sessions.spec.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Inspected this device access capture. It shows an access change rather than matching-number entry. The listener keeps the same explicit decisions and the browser still follows this flow. No recapture.","inputs":["docs/learn/media/operator-s4-after-step-up.png","src-server/runtime/consent/consent-listener.ts","tests/operator-sessions.spec.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Inspected this operator sign-in or inventory capture. The updated browser actions exercise matching-number entry separately. Sign-in and inventory presentation are unchanged. No recapture.","inputs":["docs/learn/media/operator-s4-before-sign-in.png","src-server/runtime/consent/consent-listener.ts","tests/operator-sessions.spec.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-cancelled.png","note":"Inspected this device access capture. It shows an access change rather than matching-number entry. The listener keeps the same explicit decisions and the browser still follows this flow. No recapture.","inputs":["docs/learn/media/operator-s4-step-up-cancelled.png","src-server/runtime/consent/__tests__/operator-sessions.test.ts","src-server/runtime/consent/consent-listener.ts","tests/operator-sessions.spec.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Inspected this device access capture. It shows an access change rather than matching-number entry. The listener keeps the same explicit decisions and the browser still follows this flow. No recapture.","inputs":["docs/learn/media/operator-s4-step-up-review.png","src-server/runtime/consent/consent-listener.ts","tests/operator-sessions.spec.ts"]},
+
+    {"path":"docs/learn/media/outside-agent-r2b-approve-desktop.png","note":"Inspected the historical outside-client review. Its comparison and decision controls have no matching-number input, so the new field handler does not run here. No recapture.","inputs":["docs/learn/media/outside-agent-r2b-approve-desktop.png","src-server/runtime/consent/consent-listener.ts"]},
+
+    {"path":"docs/learn/media/outside-agent-r2b-approve-loopback.png","note":"Inspected the historical outside-client review. Its comparison and decision controls have no matching-number input, so the new field handler does not run here. No recapture.","inputs":["docs/learn/media/outside-agent-r2b-approve-loopback.png","src-server/runtime/consent/consent-listener.ts"]},
+
+    {"path":"docs/learn/media/outside-agent-r2b-approve.png","note":"Inspected the historical outside-client review. Its comparison and decision controls have no matching-number input, so the new field handler does not run here. No recapture.","inputs":["docs/learn/media/outside-agent-r2b-approve.png","src-server/runtime/consent/consent-listener.ts"]},
+
+    {"path":"docs/learn/media/outside-agent-r2b-change.png","note":"Inspected the historical outside-client review. Its comparison and decision controls have no matching-number input, so the new field handler does not run here. No recapture.","inputs":["docs/learn/media/outside-agent-r2b-change.png","src-server/runtime/consent/consent-listener.ts"]},
+
+    {"path":"docs/learn/media/outside-agent-r2b-cors-add.png","note":"Inspected the historical outside-client review. Its comparison and decision controls have no matching-number input, so the new field handler does not run here. No recapture.","inputs":["docs/learn/media/outside-agent-r2b-cors-add.png","src-server/runtime/consent/consent-listener.ts"]},
+
+    {"path":"docs/learn/media/outside-agent-r2b-cors-remove.png","note":"Inspected the historical outside-client review. Its comparison and decision controls have no matching-number input, so the new field handler does not run here. No recapture.","inputs":["docs/learn/media/outside-agent-r2b-cors-remove.png","src-server/runtime/consent/consent-listener.ts"]},
+
+    {"path":"docs/learn/media/outside-agent-r2b-deny.png","note":"Inspected the historical outside-client review. Its comparison and decision controls have no matching-number input, so the new field handler does not run here. No recapture.","inputs":["docs/learn/media/outside-agent-r2b-deny.png","src-server/runtime/consent/consent-listener.ts"]},
+
+    {"path":"docs/learn/media/outside-agent-r2b-redirect-add.png","note":"Inspected the historical outside-client review. Its comparison and decision controls have no matching-number input, so the new field handler does not run here. No recapture.","inputs":["docs/learn/media/outside-agent-r2b-redirect-add.png","src-server/runtime/consent/consent-listener.ts"]},
+
+    {"path":"docs/learn/media/outside-agent-r2b-redirect-remove.png","note":"Inspected the historical outside-client review. Its comparison and decision controls have no matching-number input, so the new field handler does not run here. No recapture.","inputs":["docs/learn/media/outside-agent-r2b-redirect-remove.png","src-server/runtime/consent/consent-listener.ts"]},
+
+    {"path":"docs/learn/media/outside-agent-r2b-revoke.png","note":"Inspected the historical outside-client review. Its comparison and decision controls have no matching-number input, so the new field handler does not run here. No recapture.","inputs":["docs/learn/media/outside-agent-r2b-revoke.png","src-server/runtime/consent/consent-listener.ts"]}
+  ]
+}
