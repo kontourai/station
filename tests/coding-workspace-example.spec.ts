@@ -236,10 +236,14 @@ test('coding example preserves both Panes and its authored native Agent in a rea
         await expect(
           page.getByRole('region', { name: 'New chat', exact: true }),
         ).toBeVisible();
-        expect(requests).toHaveLength(beforeDock);
-        await page
-          .getByRole('button', { name: 'Collapse chat', exact: true })
+        const header = page.getByTestId('chat-dock-mobile-header');
+        await header.getByRole('button', { name: 'Restore chat size' }).click();
+        await header
+          .getByRole('button', { name: 'Chats', exact: true })
           .click();
+        await header.getByRole('button', { name: 'Collapse chat' }).click();
+        await expect(openDock).toBeVisible();
+        expect(requests).toHaveLength(beforeDock);
       }
     }
     await page.setViewportSize({ width: 1280, height: 900 });
