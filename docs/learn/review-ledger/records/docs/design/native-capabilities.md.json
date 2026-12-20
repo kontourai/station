@@ -150,7 +150,13 @@
 
     "src-ui/src/platform/native/__tests__/audioActivity.test.ts",
 
-    "src-ui/src/platform/native/tauriPluginActivation.ts"
+    "src-ui/src/platform/native/tauriPluginActivation.ts",
+
+    "src-ui/src/platform/native/cite-menu.ts",
+
+    "src-desktop/plugins/media-intake/android/src/main/java/io/kontourai/station/mediaintake/SelectionCite.kt",
+
+    "src-desktop/plugins/media-intake/ios/Sources/SelectionCite.swift"
   ],
 
   "checks": [

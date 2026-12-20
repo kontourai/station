@@ -1,0 +1,7 @@
+{
+  "revision": "2057b44f30b07e07481df3675ee6465920f95cb8",
+
+  "notes": [
+    {"path":"docs/guides/code-hygiene.md","note":"Removed only the deleted QuoteSelectionToolbar's literal-alert entry; the new toolbar adds no finding (errors are toasts). Citing page claims unchanged.","inputs":["scripts/component-style-hygiene-baseline.json"]}
+  ]
+}

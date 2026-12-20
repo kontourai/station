@@ -1,0 +1,7 @@
+{
+  "revision": "2057b44f30b07e07481df3675ee6465920f95cb8",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"QuoteSourceLink keeps the legacy #station-quote source inspection; its guarded chat reveal moved to useGuardedChatReveal.ts unchanged. Citing page claims remain accurate.","inputs":["src-ui/src/components/chat/QuoteSourceLink.tsx"]}
+  ]
+}

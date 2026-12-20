@@ -7507,17 +7507,23 @@ and a SHA-256 text revision. Reads recheck current access and do not load the
 whole Session. Missing and denied answers are indistinguishable; an oversized
 answer is refused. A text revision detects changes, not evidence standing.
 
-The Station composer retains up to three selected excerpts, each at most 4,096
-UTF-16 code units, with its existing local draft. Sending serializes the user's copied text and source references
-into the ordinary user message; it creates no capability or trust grant.
-Inspecting a saved reference reads its original answer under current access
-on the selected Station. No network request is made to an origin supplied by
-an untrusted quote link. The saved quotation and a changed current source
-remain visibly distinct.
+The Station composer cites an answer by reading it back here first, which
+rechecks access and records the answer's revision at that moment. A draft holds up to 16 citations, each at most
+4,096 UTF-16 code units with 32 characters of context on each side. Sending
+serializes them into the ordinary user message as `[quote N]` links and a
+trailing `<station_citations>` JSON block; it creates no capability or trust
+grant, and the Station's address is not included. Opening a citation reads its
+chat under current access on the selected Station. Older `#station-quote=`
+links still open a source inspection that reads the original answer under
+current access. No network request is made to an origin supplied by an
+untrusted quote link. The saved quotation and a changed current source remain
+visibly distinct. See [Citations](../design/chat-composer.md#33-citations).
 
 See the [SDK reader](../../packages/sdk/src/client/quote-source.ts),
 [turn-query owner](../../src-server/services/orchestration/session-query-module.ts),
-[quote serializer](../../src-ui/src/utils/answer-quotes.ts), and
+[draft quotes](../../src-ui/src/utils/answer-quotes.ts),
+[reply composition](../../src-ui/src/utils/quote-composition.ts),
+[citation format](../../src-ui/src/utils/citations.ts), and
 [source-inspection UI](../../src-ui/src/components/chat/QuoteSourceLink.tsx).
 
 ## In-app pull-request review

@@ -11,6 +11,7 @@ import {
   useEffect,
   useMemo,
   useRef,
+  useState,
   useSyncExternalStore,
 } from 'react';
 import {
@@ -35,9 +36,10 @@ import { useToast } from '../contexts/ToastContext';
 import { resolveTurnModel } from '../lib/turnModel';
 import { isUsageCommand, usageSlashCommand } from '../slashCommands/usage';
 import type { FileAttachment } from '../types';
-import { composeQuotedReply, type DraftQuote } from '../utils/answer-quotes';
+import type { DraftQuote } from '../utils/answer-quotes';
 import type { ApprovalMode } from '../utils/approvalMode';
 import { approvalModeLabel, approvalPickUpdate } from '../utils/approvalMode';
+import type { SavedCitation } from '../utils/citation-model';
 import { conversationAwaitsFirstTurn } from '../utils/conversationFirstTurn';
 import {
   type BindingStatus,
@@ -374,10 +376,38 @@ export function useChatInput({
   const quotes = useSyncExternalStore(chatDraftsStore.subscribe, () =>
     chatDraftsStore.getQuotes(sessionId ?? ''),
   );
-  const quotedDraftText = useMemo(
-    () => composeQuotedReply(input, quotes),
-    [input, quotes],
-  );
+  // The draft as it would send, for the length check. Composition loads with
+  // the first quote rather than at startup; until then the plain text
+  // stands in.
+  const needsComposition = quotes.length > 0 || input.includes('@[q:');
+  const [composedDraft, setComposedDraft] = useState<{
+    input: string;
+    quotes: readonly DraftQuote[];
+    text: string;
+  } | null>(null);
+  useEffect(() => {
+    if (!needsComposition) return;
+    let live = true;
+    void import('../utils/quote-composition').then(({ composeQuotedReply }) => {
+      if (!live) return;
+      let text = input;
+      try {
+        text = composeQuotedReply(input, quotes);
+      } catch {
+        // A damaged anchor: the send refuses it with the reason.
+      }
+      setComposedDraft({ input, quotes, text });
+    });
+    return () => {
+      live = false;
+    };
+  }, [input, quotes, needsComposition]);
+  const quotedDraftText =
+    needsComposition &&
+    composedDraft?.input === input &&
+    composedDraft.quotes === quotes
+      ? composedDraft.text
+      : input;
   const removeQuote = useCallback(
     (index: number) => {
       if (sessionId) chatDraftsStore.removeQuote(sessionId, index);
@@ -512,6 +542,45 @@ export function useChatInput({
     [sessionId, updateChat, flushDraft],
   );
 
+  /**
+   * Cites a passage into the reply: its anchor goes at the composer's caret
+   * (the end when the composer has none) and the citation is saved with the
+   * draft. `focus` puts the caret after it, for typing on.
+   */
+  const insertCitation = useCallback(
+    async (citation: SavedCitation, options: { focus?: boolean } = {}) => {
+      if (!sessionId) return;
+      const { insertCitationAnchor } = await import(
+        '../components/chat/composer-mention-wire'
+      );
+      const current = activeChatsStore.getSnapshot()[sessionId]?.input ?? '';
+      const textarea = textareaRef.current;
+      const { value: next, caretAfter: end } = insertCitationAnchor(
+        current,
+        textarea
+          ? { shown: textarea.value, caret: textarea.selectionEnd }
+          : null,
+        citation,
+      );
+      chatDraftsStore.addQuote(sessionId, citation);
+      handleInputChange(next);
+      flushDraft();
+      if (options.focus && textarea) {
+        requestAnimationFrame(() => {
+          textarea.focus({ preventScroll: true });
+          if (end !== null) textarea.setSelectionRange(end, end);
+        });
+      }
+    },
+    [sessionId, handleInputChange, flushDraft],
+  );
+  const updateCitation = useCallback(
+    (citation: SavedCitation) => {
+      if (sessionId) chatDraftsStore.updateCitation(sessionId, citation);
+    },
+    [sessionId],
+  );
+
   // Assigned below, once the attachment scheduler exists.
   const stageFilesRef = useRef<
     (files: readonly FileAttachment[], signal?: AbortSignal) => Promise<boolean>
@@ -567,9 +636,17 @@ export function useChatInput({
         );
       }
       if (expanded.error) return { refused: expanded.error };
-      const text = sanitizeChatInput(
-        composeQuotedReply(expanded.text ?? canonicalDraft, submittedQuotes),
-      );
+      const { composeQuotedReply } = await import('../utils/quote-composition');
+      let composed: string;
+      try {
+        composed = composeQuotedReply(
+          expanded.text ?? canonicalDraft,
+          submittedQuotes,
+        );
+      } catch (cause) {
+        return { refused: describeStationFailure(cause).body };
+      }
+      const text = sanitizeChatInput(composed);
       if (text.length > CHAT_INPUT_MAX_CHARS)
         return {
           refused:
@@ -691,7 +768,17 @@ export function useChatInput({
       }
 
       if (options?.startSignal?.aborted) return;
-      if (text.trim()) addToInputHistory(sessionId, text.trim());
+      // History recalls words: quotes read inline, never as the model's block.
+      if (text.trim())
+        addToInputHistory(
+          sessionId,
+          (text.includes('<station_citations>')
+            ? (await import('../utils/citations')).sentCitationsToPlainText(
+                text,
+              )
+            : text
+          ).trim(),
+        );
       // The composer's text is saved before the send clears it: a debounced
       // keystroke still pending would otherwise exist only in memory until
       // the outbox row is written.
@@ -1476,6 +1563,8 @@ export function useChatInput({
       quotes,
       quotedDraftText,
       removeQuote,
+      insertCitation,
+      updateCitation,
       input,
       attachments,
       attachmentError,
@@ -1536,6 +1625,8 @@ export function useChatInput({
       quotes,
       quotedDraftText,
       removeQuote,
+      insertCitation,
+      updateCitation,
       attachments,
       attachmentError,
       refusedAttachments,

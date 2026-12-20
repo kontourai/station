@@ -671,9 +671,6 @@
       "bespoke-action:\"queued-message__btn queued-message__btn--danger\"": 2,
       "literal-alert:p": 2
     },
-    "src-ui/src/components/chat/QuoteSelectionToolbar.tsx": {
-      "literal-alert:p": 1
-    },
     "src-ui/src/components/chat/ReplayCaptureControls.tsx": {
       "bespoke-action:\"button button--secondary\"": 4,
       "literal-alert:p": 1
