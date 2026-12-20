@@ -1,0 +1,7 @@
+{
+  "revision": "c21bc22ed70f70cc0a9b4434c729c94b9a57adba",
+
+  "notes": [
+    {"path":"docs/reference/contracts.md","note":"InboxRowStatus still renders the work-status ladder. Last known rows keep the same rung and word prefix, with a still mark. No contract field changes.","inputs":["docs/reference/contracts.md","src-ui/src/components/inbox-row/InboxRowStatus.tsx"]}
+  ]
+}

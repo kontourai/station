@@ -1,0 +1,7 @@
+{
+  "revision": "c21bc22ed70f70cc0a9b4434c729c94b9a57adba",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"InboxRowStatus remains the shared inbox status line. The Working mark now takes animate from the status tone, so Last known rows stay still. The module map's ownership of inbox status is unchanged.","inputs":["docs/architecture/module-map.md","src-ui/src/components/inbox-row/InboxRowStatus.tsx"]}
+  ]
+}
