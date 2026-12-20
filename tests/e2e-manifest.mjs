@@ -644,7 +644,7 @@ export const e2eManifest = [
     tierTarget: 'full',
     primary: true,
     rationale:
-      'On desktop, Enter without a ready provider reopens Runs on with Add provider, sends no create request and leaves no Agent. After a local Ollama fixture becomes ready, the same draft creates one Agent. Desktop and 390x844 both dispatch through Station and render the controlled reply.',
+      'On desktop, Enter without a ready provider reopens Runs on with Add provider, sends no create request and leaves no Agent. After a local Ollama fixture becomes ready, the same draft creates one Agent. Desktop and 390x844 both open Chat without reloading, render the controlled reply and recover the same conversation with one saved turn after reload.',
     exceptions: [],
   },
   {

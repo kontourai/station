@@ -1,4 +1,6 @@
+import { copyFileSync, mkdirSync } from 'node:fs';
 import type { Server } from 'node:http';
+import { isAbsolute, join } from 'node:path';
 import { expect, type Page } from '@playwright/test';
 import {
   createButton,
@@ -16,7 +18,8 @@ import {
 } from './helpers/ollama-fixture';
 
 // Create and Enter submit the same form. Exercise refusal before a write,
-// recovery in the same draft and delivery through a local Ollama fixture.
+// recovery in the same draft, delivery through a local Ollama fixture and
+// reopening the saved conversation. Only reload after the reply is visible.
 const FIXTURE_CONNECTION_ID = 'e2e-model-turn-fixture';
 const FIXTURE_MODEL = 'station-model-turn:latest';
 const FIXTURE_REPLY = 'Model fixture answered the composer.';
@@ -24,8 +27,10 @@ const FIXTURE_REPLY = 'Model fixture answered the composer.';
 let fixtureServer: Server | null = null;
 let suspended: LlmConnection[] = [];
 const createdSlugs: string[] = [];
+const modelRequests: unknown[] = [];
 
 test.afterEach(async ({ authenticatedRequest }) => {
+  modelRequests.length = 0;
   for (const slug of createdSlugs.splice(0)) {
     await deleteAgent(authenticatedRequest, slug);
   }
@@ -80,7 +85,7 @@ async function suspendProviders(request: AuthenticatedE2ERequest) {
 async function provisionFixtureConnection(request: AuthenticatedE2ERequest) {
   const fixture = await startOllamaFixture(
     FIXTURE_MODEL,
-    () => undefined,
+    (body) => modelRequests.push(body),
     FIXTURE_REPLY,
   );
   fixtureServer = fixture.server;
@@ -142,6 +147,21 @@ async function createModelAgent(page: Page): Promise<string> {
   return slug;
 }
 
+async function capture(page: Page, stage: string) {
+  const directory = process.env.STATION_AGENT_EDITOR_EVIDENCE_DIR;
+  if (!directory) return;
+  if (!isAbsolute(directory))
+    throw new Error('Use an absolute Agent editor evidence directory.');
+  mkdirSync(directory, { recursive: true });
+  const testInfo = test.info();
+  const name = `model-${stage}-${page.viewportSize()?.width}.png`;
+  await page.screenshot({
+    path: testInfo.outputPath(name),
+    animations: 'disabled',
+  });
+  copyFileSync(testInfo.outputPath(name), join(directory, name));
+}
+
 async function runModelAgent(
   page: Page,
   request: AuthenticatedE2ERequest,
@@ -161,10 +181,11 @@ async function runModelAgent(
       { timeout: 30_000 },
     )
     .toBe(true);
-  await page
-    .locator('.agent-inline-editor')
-    .getByRole('button', { name: 'Chat', exact: true })
-    .click();
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Ready');
+  const chat = page.getByRole('button', { name: 'Chat', exact: true });
+  await expect(chat).toBeVisible();
+  await capture(page, 'ready');
+  await chat.click();
   const draft = page.getByRole('form', { name: 'Start work' });
   await draft
     .getByRole('textbox', { name: 'What would you like done?' })
@@ -180,14 +201,43 @@ async function runModelAgent(
   expect(response.request().postDataJSON()).toMatchObject({
     target: {
       agent: slug,
-      expectedEngine: { kind: 'connection', connectionId: 'station' },
-      model: { override: FIXTURE_MODEL },
+      expectedEngine: { kind: 'station' },
     },
     message: 'ping',
   });
-  await expect(page.getByText(FIXTURE_REPLY, { exact: true })).toBeVisible({
-    timeout: 90_000,
-  });
+  const transcript = page.getByRole('log', { name: 'Conversation transcript' });
+  const reply = transcript.getByText(FIXTURE_REPLY, { exact: true });
+  await expect(reply).toBeVisible({ timeout: 90_000 });
+  const conversation = new URL(page.url()).searchParams.get('chat');
+  if (!conversation) throw new Error('The first turn did not open a chat');
+  await page.reload();
+  await expect(reply).toBeVisible({ timeout: 30_000 });
+  expect(new URL(page.url()).searchParams.get('chat')).toBe(conversation);
+  await expect(transcript.getByText('ping', { exact: true })).toBeVisible();
+  await capture(page, 'history');
+  const history = await request.get(
+    `/api/orchestration/conversations/${encodeURIComponent(conversation)}/event-window?turnLimit=20`,
+  );
+  expect(history.ok()).toBe(true);
+  const { data } = (await history.json()) as {
+    data: { events: { event: { method: string; prompt?: string } }[] };
+  };
+  expect(
+    data.events
+      .filter(({ event }) => event.method === 'turn.started')
+      .map(({ event }) => event.prompt),
+  ).toEqual(['ping']);
+  expect(modelRequests).toEqual([
+    expect.objectContaining({
+      model: FIXTURE_MODEL,
+      messages: expect.arrayContaining([
+        expect.objectContaining({
+          role: 'user',
+          content: expect.stringContaining('ping'),
+        }),
+      ]),
+    }),
+  ]);
 }
 
 test.describe('New agent — Use a model connection', () => {
@@ -221,6 +271,7 @@ test.describe('New agent — Use a model connection', () => {
       dialog.getByRole('button', { name: 'Add provider' }),
     ).toBeVisible();
     expect(writes).toEqual([]);
+    await capture(page, 'refusal');
     const absent = await authenticatedRequest.get(
       `/api/agents/${expectedSlug}`,
     );

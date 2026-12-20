@@ -52,6 +52,12 @@ test('the authored row shows why the agent cannot start and opens its page', asy
   await expect(
     page.getByText(record!.unavailableReason!, { exact: false }).first(),
   ).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1 })).toContainText(
+    "Can't start",
+  );
+  await expect(
+    page.getByRole('button', { name: 'Chat', exact: true }),
+  ).toHaveCount(0);
 });
 
 testWithReadyEngine(
