@@ -15,29 +15,31 @@ export const MAX_DRAFTS = 20;
 export const CHAT_DRAFT_MAX_CHARS = 20_000;
 
 interface StoredDraft {
-  quotes?: DraftQuote[];
+  quotes?: unknown;
   text: string;
   updatedAt: number;
 }
 
-type StoredDrafts = Record<string, StoredDraft>;
+interface Draft extends StoredDraft {
+  quotes?: DraftQuote[];
+}
 
 interface StoredState {
-  sessions: StoredDrafts;
-  activitySessions: StoredDrafts;
+  sessions: Record<string, StoredDraft>;
+  activitySessions: Record<string, StoredDraft>;
   portable: unknown;
 }
 
 /** Quotes that still belong to the draft: attachments, and citations its text anchors. */
-function liveQuoteCount(
-  draft: StoredDraft | undefined,
+function hasLiveQuote(
+  draft: Draft | undefined,
   text = draft?.text ?? '',
-): number {
-  if (!draft?.quotes?.length) return 0;
+): boolean {
+  if (!draft?.quotes?.length) return false;
   const anchored = new Set(citationAnchorIds(text));
-  return draft.quotes.filter(
+  return draft.quotes.some(
     (quote) => !isCitation(quote) || anchored.has(quote.id),
-  ).length;
+  );
 }
 
 /**
@@ -51,7 +53,7 @@ function capDraftText(text: string): string {
   return open > capped.lastIndexOf(']') ? capped.slice(0, open) : capped;
 }
 
-function newest(drafts: StoredDrafts): StoredDrafts {
+function newest<T extends StoredDraft>(drafts: Record<string, T>) {
   return Object.fromEntries(
     Object.entries(drafts)
       .sort((a, b) => b[1].updatedAt - a[1].updatedAt)
@@ -63,35 +65,43 @@ function activityDraftKey(apiBase: string, threadId: string): string {
   return JSON.stringify([apiBase, threadId]);
 }
 
-function readSessionDrafts(value: unknown): StoredDrafts {
+function readSessionDrafts(value: unknown) {
   if (!isRecord(value)) return {};
-  const result: StoredDrafts = {};
-  for (const [sessionId, candidateValue] of Object.entries(value)) {
-    if (!isRecord(candidateValue)) continue;
+  const valid: Record<string, StoredDraft> = {};
+  for (const [key, draft] of Object.entries(value)) {
     if (
-      typeof candidateValue.text !== 'string' ||
-      typeof candidateValue.updatedAt !== 'number'
-    )
-      continue;
-    // Anchors for migrated quotes go after the capped text, so migration
-    // itself never cuts one off.
-    const restored = migrateLegacyDraftQuotes(
-      candidateValue.text.slice(0, CHAT_DRAFT_MAX_CHARS),
-      Array.isArray(candidateValue.quotes)
-        ? candidateValue.quotes
-            .map(parseDraftQuote)
-            .filter((quote): quote is DraftQuote => quote !== null)
-        : [],
-    );
-    result[sessionId] = {
-      text: restored.text,
-      ...(Array.isArray(candidateValue.quotes)
-        ? { quotes: boundDraftQuotes(restored.quotes) }
-        : {}),
-      updatedAt: candidateValue.updatedAt,
-    };
+      isRecord(draft) &&
+      typeof draft.text === 'string' &&
+      typeof draft.updatedAt === 'number'
+    ) {
+      valid[key] = {
+        text: draft.text,
+        updatedAt: draft.updatedAt,
+        quotes: draft.quotes,
+      };
+    }
   }
-  return newest(result);
+  return newest(valid);
+}
+
+// Migrate only for display. A v1 anchor can extend beyond the text cap.
+// Writing it back during another chat's edit would cut it off on reload.
+export function restoreDraftText({
+  text,
+  quotes,
+}: {
+  text: string;
+  quotes?: unknown;
+}) {
+  const words = text.slice(0, CHAT_DRAFT_MAX_CHARS);
+  if (!Array.isArray(quotes)) return { text: words, quotes: undefined };
+  const restored = migrateLegacyDraftQuotes(
+    words,
+    quotes
+      .map(parseDraftQuote)
+      .filter((quote): quote is DraftQuote => quote !== null),
+  );
+  return { text: restored.text, quotes: boundDraftQuotes(restored.quotes) };
 }
 
 export function readDraftState(): StoredState | undefined {
@@ -129,11 +139,21 @@ export function writeDraftState(state: StoredState): boolean {
 }
 
 const EMPTY_QUOTES: readonly DraftQuote[] = [];
+function restoreSessions(
+  drafts: Record<string, StoredDraft> = {},
+): Record<string, Draft> {
+  return Object.fromEntries(
+    Object.entries(drafts).map(([id, draft]) => [
+      id,
+      { ...draft, ...restoreDraftText(draft) },
+    ]),
+  );
+}
 function automaticDrafts() {
   const saved = readDraftState();
   return {
-    sessions: saved?.sessions ?? {},
-    activitySessions: saved?.activitySessions ?? {},
+    sessions: restoreSessions(saved?.sessions),
+    activitySessions: restoreSessions(saved?.activitySessions),
   };
 }
 let state = automaticDrafts();
@@ -145,12 +165,8 @@ type DraftGroup = 'sessions' | 'activitySessions';
 // Other tabs may have saved or discarded a draft since this tab opened.
 // Commit only this entry. Keep the live copies (including quote identities)
 // separate so failed writes remain editable without replaying them later.
-function saveDraft(
-  key: string,
-  draft?: StoredDraft,
-  group: DraftGroup = 'sessions',
-) {
-  const patch = (drafts: StoredDrafts) => {
+function saveDraft(key: string, draft?: Draft, group: DraftGroup = 'sessions') {
+  const patch = <T extends StoredDraft>(drafts: Record<string, T>) => {
     if (draft) return newest({ ...drafts, [key]: draft });
     const { [key]: _removed, ...rest } = drafts;
     return rest;
@@ -163,7 +179,7 @@ function saveDraft(
 
 function saveText(group: DraftGroup, key: string, text: string) {
   const current = state[group][key];
-  if (!text && !liveQuoteCount(current, text)) {
+  if (!text && !hasLiveQuote(current, text)) {
     if (current) saveDraft(key, undefined, group);
     return;
   }
@@ -183,7 +199,7 @@ export const chatDraftsStore = {
     listeners.add(listener);
     return () => listeners.delete(listener);
   },
-  getSnapshot(): Readonly<StoredDrafts> {
+  getSnapshot(): Readonly<Record<string, Draft>> {
     return state.sessions;
   },
   get(sessionId: string): string {
@@ -259,7 +275,7 @@ export const chatDraftsStore = {
   hasDraft(sessionId: string): boolean {
     return Boolean(
       state.sessions[sessionId]?.text.trim() ||
-        liveQuoteCount(state.sessions[sessionId]),
+        hasLiveQuote(state.sessions[sessionId]),
     );
   },
   set(sessionId: string, text: string): void {

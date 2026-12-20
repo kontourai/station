@@ -2,7 +2,6 @@ import type { FileAttachment } from '../types';
 import {
   boundDraftQuotes,
   type DraftQuote,
-  migrateLegacyDraftQuotes,
   parseDraftQuote,
 } from '../utils/answer-quotes';
 import { isRecord } from '../utils/isRecord';
@@ -10,6 +9,7 @@ import {
   CHAT_DRAFT_MAX_CHARS,
   MAX_DRAFTS,
   readDraftState,
+  restoreDraftText,
   writeDraftState,
 } from './chat-drafts-store';
 
@@ -48,21 +48,6 @@ function isStoredAttachment(value: unknown): value is FileAttachment {
   );
 }
 
-/** A portable draft's text and quotes, with v1 answer quotes as citations. */
-function migratedPortableText(draft: PortableDraft): {
-  text: string;
-  quotes?: DraftQuote[];
-} {
-  if (!Array.isArray(draft.quotes)) return { text: draft.text };
-  const restored = migrateLegacyDraftQuotes(
-    draft.text.slice(0, CHAT_DRAFT_MAX_CHARS),
-    draft.quotes
-      .map(parseDraftQuote)
-      .filter((quote): quote is DraftQuote => quote !== null),
-  );
-  return { text: restored.text, quotes: boundDraftQuotes(restored.quotes) };
-}
-
 function readPortable(value: unknown): PortableDraft[] {
   const portable = Array.isArray(value)
     ? value.filter((draft): draft is PortableDraft => {
@@ -81,7 +66,6 @@ function readPortable(value: unknown): PortableDraft[] {
   return portable
     .map((draft) => ({
       ...draft,
-      ...migratedPortableText(draft),
       // Elements too, not just the array: a restored attachment is read
       // as `type.startsWith(...)` and handed to the composer, so one entry
       // in an older or corrupt shape would throw inside render.
@@ -97,7 +81,11 @@ function readPortable(value: unknown): PortableDraft[] {
     .slice(0, MAX_DRAFTS);
 }
 
-let prompts = readPortable(readDraftState()?.portable);
+function restorePrompts(saved: PortableDraft[]) {
+  return saved.map((draft) => ({ ...draft, ...restoreDraftText(draft) }));
+}
+
+let prompts = restorePrompts(readPortable(readDraftState()?.portable));
 const listeners = new Set<() => void>();
 
 function savePortable(
@@ -108,7 +96,7 @@ function savePortable(
   const portable = change(readPortable(latest.portable));
   if (!writeDraftState({ ...latest, portable }))
     throw new Error('Draft storage unavailable');
-  prompts = portable;
+  prompts = restorePrompts(portable);
   listeners.forEach((listener) => listener());
 }
 

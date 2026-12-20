@@ -31,6 +31,30 @@ describe('chatDraftsStore', () => {
     return { chat, prompts };
   };
 
+  test('autosave keeps a prompt saved by another tab before the first prompt read', async () => {
+    vi.resetModules();
+    const { chatDraftsStore: reader } = await import(
+      '../contexts/chat-drafts-store'
+    );
+    const saved = await portableDraftsStore.stash(
+      'Review',
+      'Check this chart',
+      [image('chart.png')],
+    );
+    reader.set('another', 'Still editing');
+    const stored = JSON.parse(
+      localStorage.getItem('station:chat-drafts:v1') ?? '{}',
+    );
+    expect(stored.sessions.another.text).toBe('Still editing');
+    expect(stored.portable).toEqual([saved]);
+
+    const { portableDraftsStore: unopened } = await import(
+      '../contexts/portable-drafts-store'
+    );
+    expect(unopened.getSnapshot()).toEqual([saved]);
+    expect(unopened.getSnapshot()[0].attachments).toEqual([image('chart.png')]);
+  });
+
   test('an unrelated edit in a stale tab cannot restore cleared text or prompts', async () => {
     const first = await openTab();
     first.chat.set('discard', 'clear me');

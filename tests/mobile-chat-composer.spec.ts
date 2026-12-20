@@ -7132,7 +7132,14 @@ for (const savedFirst of [true, false]) {
       const trigger = page.getByRole('button', { name: 'Drafts', exact: true });
       const dialog = page.getByRole('dialog', { name: 'Saved drafts' });
       const saved = dialog.getByRole('button', { name: /Project prompt/ });
+      const image = page.getByRole('button', { name: 'Preview diagram.png' });
       const save = async () => {
+        await page.locator('#chat-dock .attachment-input').setInputFiles({
+          name: 'diagram.png',
+          mimeType: 'image/png',
+          buffer: PNG.sync.write(new PNG({ width: 2, height: 2 })),
+        });
+        await expect(image).toBeVisible();
         await trigger.click();
         await dialog
           .getByRole('textbox', { name: /Draft name/ })
@@ -7151,6 +7158,8 @@ for (const savedFirst of [true, false]) {
         .poll(() => stored(other, 'claude'))
         .toBe('Explain the chart');
       if (!savedFirst) await save();
+      await page.getByRole('button', { name: 'Remove diagram.png' }).click();
+      await expect(image).toHaveCount(0);
 
       // openComposer seeds an empty active chat on each reload. Neither tab
       // can recover from its old textarea or sessionStorage.
@@ -7160,11 +7169,13 @@ for (const savedFirst of [true, false]) {
       expect.soft(await stored(other, 'claude')).toBe('Explain the chart');
       await expect(first).toBeEditable();
       expect.soft(await stored(page, 'station')).toBe('Review the design');
+      await expect(image).toHaveCount(0);
       await first.fill('Replace this message');
       await trigger.click();
       await expect(saved).toHaveCount(1);
       await saved.click();
       await expect(first).toHaveValue('Review the design');
+      await expect(image).toBeVisible();
       // Both tabs loaded the second draft. A newer write to the first chat
       // must not restore the second chat's explicitly discarded message.
       await second.fill('');

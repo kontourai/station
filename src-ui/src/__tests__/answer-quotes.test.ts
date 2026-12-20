@@ -144,6 +144,27 @@ test('a v1 answer quote saved before citations reloads as an anchored citation',
   expect(sent).not.toContain('#station-quote=');
 });
 
+test('saving another chat leaves a full length legacy draft and its citation anchored on reload', async () => {
+  const key = 'station:chat-drafts:v1';
+  const original = { text: 'x'.repeat(20_000), quotes: [quote], updatedAt: 1 };
+  localStorage.setItem(key, JSON.stringify({ sessions: { old: original } }));
+  const { chatDraftsStore: store } = await import(
+    '../contexts/chat-drafts-store'
+  );
+  const ids = citationAnchorIds(store.get('old'));
+  expect(ids).toHaveLength(1);
+  store.set('new', 'Edit in another chat');
+  vi.resetModules();
+  const { chatDraftsStore: reloaded } = await import(
+    '../contexts/chat-drafts-store'
+  );
+  const [restored] = reloaded.getQuotes('old');
+  expect(citationAnchorIds(reloaded.get('old'))).toEqual([
+    isCitation(restored) ? restored.id : 'missing',
+  ]);
+  expect(JSON.parse(localStorage.getItem(key)!).sessions.old).toEqual(original);
+});
+
 test('consuming a sent quote preserves a new quote added while delivery was pending', async () => {
   const { chatDraftsStore: store } = await import(
     '../contexts/chat-drafts-store'
@@ -179,12 +200,13 @@ test('portable drafts retain citations beside full-length words, anchors never c
     '../contexts/portable-drafts-store'
   );
   const words = 'x'.repeat(20_000);
-  await store.stash('With source', words, [], undefined, [quote]);
+  const saved = await store.stash('With source', words, [], undefined, [quote]);
+  await store.stash('Another prompt', 'Unrelated words', []);
   vi.resetModules();
   const { portableDraftsStore: reloaded } = await import(
     '../contexts/portable-drafts-store'
   );
-  const draft = reloaded.getSnapshot()[0];
+  const draft = reloaded.getSnapshot().find((item) => item.id === saved.id)!;
   expect(draft.text.startsWith(words)).toBe(true);
   const [migrated] = draft.quotes ?? [];
   expect(migrated && isCitation(migrated)).toBe(true);
