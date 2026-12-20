@@ -198,20 +198,26 @@ export function NewAgentDialog({
             isLocked={false}
           />
         )}
-        {error && <ErrorState variant="compact" mark="glyph" title={error} />}
-        {changing && validationErrors.engine && (
-          <div className="agent-editor__state-actions">
-            <Button
-              ref={refreshButton}
-              onClick={refreshInventory}
-              disabled={saving || refreshingInventory}
-              pending={refreshingInventory}
-            >
-              {runtime.engineKind === 'model'
-                ? 'Refresh providers'
-                : 'Refresh engines'}
-            </Button>
-          </div>
+        {error && (
+          <ErrorState
+            variant="compact"
+            mark="glyph"
+            title={error}
+            action={
+              changing && validationErrors.engine ? (
+                <Button
+                  ref={refreshButton}
+                  onClick={refreshInventory}
+                  disabled={saving || refreshingInventory}
+                  pending={refreshingInventory}
+                >
+                  {runtime.engineKind === 'model'
+                    ? 'Refresh providers'
+                    : 'Refresh engines'}
+                </Button>
+              ) : undefined
+            }
+          />
         )}
         <fieldset className="agent-create__start editor-field">
           <legend className="editor-label">Start from</legend>

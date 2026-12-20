@@ -13,6 +13,7 @@ import {
   type AuthenticatedE2ERequest,
   test as authenticatedTest,
 } from './helpers/authenticated-request';
+import { backgroundPaint, contrastRatio } from './helpers/color-contrast';
 import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
 
 const SLUG = 'e2e-editor-cli';
@@ -255,6 +256,20 @@ test.describe('Existing shared model policy', () => {
               .or(page.getByText('Codex chooses its model.', { exact: true })),
           ).toBeVisible();
           await expect(model.and(page.locator(':enabled'))).toHaveCount(0);
+          await expect(
+            page
+              .getByRole('heading', { level: 1 })
+              .locator('[data-brand-key="codex"] svg'),
+          ).toBeVisible();
+          const hint = page.locator('#ae-credential-profile-empty');
+          await expect(hint).toBeVisible();
+          // Wallpaper is an image. Only an opaque backing makes the
+          // shared contrast helper's background calculation meaningful.
+          const panel = page
+            .locator('[data-page-section]')
+            .filter({ has: hint });
+          expect((await backgroundPaint(panel)).alpha).toBe(1);
+          expect(await contrastRatio(hint)).toBeGreaterThanOrEqual(4.5);
           expect(
             await page.evaluate(() => document.documentElement.scrollWidth),
           ).toBeLessThanOrEqual(width);
