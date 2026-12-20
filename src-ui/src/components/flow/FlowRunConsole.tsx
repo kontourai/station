@@ -119,10 +119,7 @@ function RunListItem({
           >
             {run.status}
           </StatusChip>
-          <span>{flowRunDisplayIdentity(run.definition_id)}</span>
-        </span>
-        <span className="flow-run-console__run-meta">
-          <span>step: {run.current_step}</span>
+          {run.current_step && <span>step: {run.current_step}</span>}
           <span>{formatTimestamp(run.updated_at)}</span>
         </span>
       </button>
@@ -479,16 +476,15 @@ function RunDetailBody({
           {flowRunDisplayIdentity(data.run.definition_id, data.run.run_id)}
         </h3>
         <p className="flow-run-console__detail-sub">
-          {flowRunDisplayIdentity(data.run.definition_id)} v
-          {data.run.definition_version} ·{' '}
           <StatusChip
             tone={flowRunStatusTone(data.run.status)}
             className="flow-run-console__status"
           >
             {data.run.status ?? 'unknown'}
-          </StatusChip>{' '}
-          · step: {data.current_step ?? 'done'} · updated{' '}
-          {formatTimestamp(data.run.updated_at)}
+          </StatusChip>
+          {data.current_step && <span>Step {data.current_step}</span>}
+          <span>v{data.run.definition_version}</span>
+          <span>Updated {formatTimestamp(data.run.updated_at)}</span>
         </p>
         {data.next_action && (
           <p className="flow-run-console__next-action">

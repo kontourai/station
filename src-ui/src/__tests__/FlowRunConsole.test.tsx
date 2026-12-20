@@ -297,9 +297,11 @@ describe('FlowRunConsole', () => {
 
     // Retired definition and run identifiers remain routing identities only;
     // neither the list nor detail surface may disclose them.
-    expect(
-      screen.getAllByText('Legacy delivery checks').length,
-    ).toBeGreaterThan(0);
+    // Identify each run once per list entry and once in the selected heading.
+    expect(screen.getAllByText('Legacy delivery checks')).toHaveLength(
+      RUNS.length + 1,
+    );
+    expect(screen.getByText('v1')).toBeTruthy();
     expect(screen.queryByText('station-delivery')).toBeNull();
     expect(screen.queryByText('dogfood-005-trust-surfaces')).toBeNull();
     expect(
