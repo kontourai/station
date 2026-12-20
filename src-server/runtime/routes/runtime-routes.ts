@@ -8738,6 +8738,7 @@ export function configureRuntimeRoutes(
    * delivery exists (it is composed after the inbox it hands wakes to).
    */
   let coordinatorPlacement: CoordinatorWakeDelivery | undefined;
+  let restartContinuation: RestartContinuation | undefined;
   let automationActions:
     | ReturnType<typeof createAutomationActionsRuntime>
     | undefined;
@@ -8758,6 +8759,7 @@ export function configureRuntimeRoutes(
       },
       store: eventStore.threadInboxStore(),
       placementRefusal: (input) =>
+        restartContinuation?.placementRefusal(input) ??
         standingAgents.placementRefusal(
           input.conversationId,
           input.clientTurnId,
@@ -9369,7 +9371,7 @@ export function configureRuntimeRoutes(
       description:
         'After a restart, continue Task and delegated work it cut off, once, with a note to check what already happened.',
     });
-    const restartContinuation = new RestartContinuation({
+    const continuation = new RestartContinuation({
       enabled: () =>
         restartContinuationPreview.select({
           enabled: () => true,
@@ -9386,11 +9388,12 @@ export function configureRuntimeRoutes(
       submit: (input) => threadInbox.submit(input),
       logger: context.logger,
     });
+    restartContinuation = continuation;
     // Fire-and-forget, and never a synchronous throw: route composition
     // must not depend on recovery's shape.
     void Promise.resolve()
       .then(() => context.orchestrationService.whenInterruptedTurnsRecovered())
-      .then((turns) => restartContinuation.continueRecovered(turns))
+      .then((turns) => continuation.continueRecovered(turns))
       .catch((error) => {
         context.logger.warn('restart continuation did not run', {
           error: error instanceof Error ? error.message : String(error),

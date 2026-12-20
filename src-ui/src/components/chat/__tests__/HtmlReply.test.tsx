@@ -10,6 +10,7 @@ import {
 import { afterEach, expect, test, vi } from 'vitest';
 import { stageHtmlReplyDocument } from '../../../platform/native/htmlReplyStagedDocument';
 import { HtmlReply } from '../HtmlReply';
+import { htmlReplySelectionStore } from '../html-reply-selection';
 
 vi.mock('../../../platform/openExternalLink', () => ({
   openNativeExternalLink: vi.fn(async () => null),
@@ -280,4 +281,50 @@ test('re-sends resolved tokens on a palette change, not on a geometry write', as
     root.removeAttribute('data-color-theme');
     root.style.removeProperty('--visual-viewport-bottom-inset');
   }
+});
+
+test('offers a selection the page reports only after a gesture, in page coordinates, and withdraws it', () => {
+  const activation = { isActive: false, hasBeenActive: false };
+  vi.stubGlobal('navigator', { userActivation: activation });
+  render(<HtmlReply page={page} frameOrigin={origin} theme="dark" />);
+  const frame = screen.getByTitle('Visual reply') as HTMLIFrameElement;
+  frame.getBoundingClientRect = () => new DOMRect(10, 100, 300, 400);
+  const report = (data: Record<string, unknown>) =>
+    act(() => {
+      window.dispatchEvent(
+        new MessageEvent('message', {
+          source: frame.contentWindow,
+          origin,
+          data: { type: 'html-reply-selection', ...data },
+        }),
+      );
+    });
+  const selection = {
+    text: 'Quarterly',
+    before: 'x'.repeat(80),
+    after: ' activity',
+    rect: { top: 20, left: 5, bottom: 40, right: 85 },
+  };
+  // A page can post this unprompted; without a gesture nothing is offered.
+  report(selection);
+  expect(htmlReplySelectionStore.get()).toBeNull();
+  activation.hasBeenActive = true;
+  report(selection);
+  const offered = htmlReplySelectionStore.get();
+  expect(offered).toMatchObject({
+    frame,
+    text: 'Quarterly',
+    before: 'x'.repeat(64),
+    after: ' activity',
+  });
+  expect(offered?.rect).toMatchObject({ x: 15, y: 120, width: 80, height: 20 });
+  // Over the citation limit, or cleared in the page: withdrawn.
+  report({ ...selection, text: 'y'.repeat(4097) });
+  expect(htmlReplySelectionStore.get()).toBeNull();
+  report(selection);
+  report({ text: '' });
+  expect(htmlReplySelectionStore.get()).toBeNull();
+  report(selection);
+  cleanup();
+  expect(htmlReplySelectionStore.get()).toBeNull();
 });

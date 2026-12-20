@@ -1,7 +1,8 @@
 /**
- * #3047 in Chromium, live: the Coding layout past its wide fold, with a host
- * that closes a tool the way the real layout does (the URL's pane is
- * cleared, then the document drops the pane).
+ * #3047 in Chromium, live: the workbench of a contributed stack layout past
+ * its wide fold (the built-in Coding layout is retired), with a host that
+ * closes a tool the way LayoutStackHost does (the URL's pane is cleared, then
+ * the document drops the pane).
  *
  * - Closing the tool beside Chat leaves the side panel open with the launcher:
  *   exactly the layout's tools, as full-width 44px rows inside the panel.

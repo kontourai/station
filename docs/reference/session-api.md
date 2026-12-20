@@ -696,7 +696,13 @@ was not signed out everywhere since the message was queued); otherwise the messa
 `device_not_permitted`) and nothing is sent. Station's own coordinator wakes
 (#3628) are also checked against their sender's policy at that moment, and a
 refused one carries `coordinator_retired`, `coordinator_wake_expired`,
-`coordinator_source_unreadable` or `coordinator_preview_disabled`; a person's messages have no such policy. It never stores a full-access
+`coordinator_source_unreadable` or `coordinator_preview_disabled`. Station
+also rechecks its own [restart continuations](../user/settings.md#feature-previews)
+before sending. A replacement Session causes `conversation_binding_changed`.
+An automatic continuation without its original Session binding, with the
+preview off, or for work that is no longer eligible is `refused` with
+`restart_continuation_stale`. A person's **Continue** uses the same turn key
+but does not require the automatic preview. Station never stores a full-access
 grant: an engine restarted to take a held message starts confined. Each
 message keeps its `clientTurnId`, so the
 [delivery lookup](#find-out-what-became-of-a-send) follows it, and Station

@@ -49,8 +49,10 @@ checks eligibility again when Continue is requested.
 
 Every conversation uses the chat dock's reading surface and header, including
 conversations discovered in another coding app. A quiet "Started in Claude Code"
-(or the observed app name) identifies origin. Discovery is not evidence of running
-work; history uses source-event time and remains separate from active work.
+(or the observed app name) identifies origin. A task delegated to a paired
+Station says "Task on" and that Station's name instead. Discovery is not
+evidence of running work; history uses source-event time and remains separate
+from active work.
 
 Opening a conversation or typing does not migrate it. One compact
 **Continue in Station** action sits with the origin (the dock title bar, a
@@ -2175,8 +2177,24 @@ and browser journeys in
 [answer quoting](../../tests/answer-quoting.spec.ts) (mouse, touch pill,
 highlight) and the real dock's
 [reference dispatch](../../tests/mobile-chat-composer.spec.ts). Native menu
-placement is recorded in the native capabilities document. HTML replies render
-in a sandboxed frame and are not citable.
+placement is recorded in the native capabilities document.
+
+**Visual replies** render in a sandboxed frame, so the page reports its own
+selection instead: after a user gesture, the frame posts the text, nearby text
+and box ([visual reply decision](../decisions/html-replies.md)), and
+[HtmlReply](../../src-ui/src/components/chat/HtmlReply.tsx) offers it through a
+[small store](../../src-ui/src/components/chat/html-reply-selection.ts) to the
+same toolbar. With the preview on it is cited as `html` against the enclosing
+message, with no read-back; the newer of a page selection and a visual reply
+selection wins. Go to source outlines the reply rather than claiming its words
+changed. Evidence:
+[a real-browser journey through the proxy chain](../../src-ui/src/__tests__/html-reply-citation.browser.test.tsx),
+including a page that reports a selection before any gesture.
+
+The floating **Cite** and the phone pill read their labels from the
+[message catalog](../../src-ui/src/i18n/catalog.en-US.ts), and the page sends
+the same label to the native menu item. On touch, the floating button sits
+32px below the selection, clear of the OS selection handles.
 
 ## 4. API parity contract
 

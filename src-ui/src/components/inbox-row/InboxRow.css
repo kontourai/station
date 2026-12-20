@@ -968,6 +968,14 @@
   + :is(.identity-marks, .inbox-row__agent, .automation-owner__frame) {
   margin-inline-start: var(--k-space-1);
 }
+/* The lock keeps the task distinct where both names share a narrow line. */
+.inbox-row__slim-remote .station-run-label__task,
+.inbox-row__project-line
+  .inbox-row__project
+  + .inbox-row__station
+  .station-run-label__task {
+  display: none;
+}
 /* Let a long project yield first, while keeping room for both names. */
 .inbox-row__project-line .inbox-row__project + .inbox-row__station {
   flex: none;

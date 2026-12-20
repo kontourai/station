@@ -3052,6 +3052,46 @@ test("'explicit' selection: closing the named pane corrects the entry in place, 
   expect(navigationStore.getHistoryIndex()).toBe(index);
 });
 
+test("'replace' selection: a close names the successor BEFORE it reports the removal, so a layout's removal callback can clear the URL and win (#3047)", async () => {
+  const initial = flatHostDocument(one.instanceId);
+  const paneScope = workspacePaneHostScopeKey(initial.scope);
+  navigationStore.navigate('/projects/project/layouts/layout', {
+    pane: one.instanceId,
+    paneScope,
+  });
+  const seenAtRemoval: (string | null)[] = [];
+  render(
+    <WorkspacePaneHost
+      document={initial}
+      navigationSelection="replace"
+      // What LayoutStackHost does past the wide fold: the removed pane was
+      // the one on screen, so the URL names none.
+      onInstanceRemoved={(instance) => {
+        seenAtRemoval.push(
+          new URL(window.location.href).searchParams.get('pane'),
+        );
+        if (instance.instanceId === one.instanceId)
+          navigationStore.updateParams({ pane: null, paneScope: null });
+      }}
+      renderPane={(pane) => <div>{pane.descriptorId} content</div>}
+    />,
+  );
+  await act(async () => {
+    await Promise.resolve();
+  });
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Close One' }));
+    await Promise.resolve();
+    await Promise.resolve();
+  });
+  // The host had already named its successor when it reported the removal…
+  expect(seenAtRemoval).toHaveLength(1);
+  expect(seenAtRemoval[0]).not.toBeNull();
+  expect(seenAtRemoval[0]).not.toBe(one.instanceId);
+  // …so the callback's clearing is the last word.
+  expect(new URL(window.location.href).searchParams.get('pane')).toBeNull();
+});
+
 test('a Coding preview baseline delta preserves and persists unrelated panes and their grouping', async () => {
   const original = hostDocument();
   const previous = singlePaneHostDocument(original.id, one, 'layout');
