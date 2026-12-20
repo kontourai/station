@@ -19,7 +19,6 @@ import { readPendingHandoffIntent } from '../../hooks/pendingHandoffIntent';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import type { ContinuedConversation } from '../../lib/continue-in-project';
 import { approvalModeLabel } from '../../utils/approvalMode';
-import { pairedStationName } from '../../utils/pairedStationName';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { RequiredSlotHost } from '../../workspace-panes/RequiredSlotHost';
 import {
@@ -53,6 +52,7 @@ import { RefreshGlyph } from '../icons/Glyph';
 import { refreshListQueries, useListRefresh } from '../refresh/ListRefresh';
 import { createUpdatingSource } from '../refresh/updatingSource';
 import { WorkListsUpdatingProbe } from '../refresh/WorkListsUpdatingProbe';
+import { pairedStationName } from '../StationRunLabel';
 import { ChildChatNavigation } from './ChildChatNavigation';
 import type {
   ChildChatController,

@@ -1,0 +1,7 @@
+{
+  "revision": "2057b44f30b07e07481df3675ee6465920f95cb8",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"The registry test lists 'citations' after 'send-and-start-another'; citing page claims unchanged.","inputs":["src-server/services/feature-previews/__tests__/feature-preview-registry.test.ts"]}
+  ]
+}

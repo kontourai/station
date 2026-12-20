@@ -249,6 +249,8 @@ function Harness({
     quotes: [],
     quotedDraftText: input,
     removeQuote: () => {},
+    insertCitation: async () => {},
+    updateCitation: () => {},
     prepareOutgoingText: async () => ({
       text: stored?.input ?? input,
       draft: stored?.input ?? input,

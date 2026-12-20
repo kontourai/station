@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-set-cite-available"
+description = "Enables the set_cite_available command without any pre-configured scope."
+commands.allow = ["set_cite_available"]
+
+[[permission]]
+identifier = "deny-set-cite-available"
+description = "Denies the set_cite_available command without any pre-configured scope."
+commands.deny = ["set_cite_available"]

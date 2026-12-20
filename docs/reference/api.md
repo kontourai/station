@@ -913,6 +913,18 @@ the same Project reservation. **Set this aside** clears the browser selection
 and keeps Projects, checkouts and server receipts. A Station that predates the
 availability endpoint uses the ordinary creation path.
 
+## Project views
+
+`GET /api/projects/:slug/layouts` lists saved views and the built-in Tasks
+view. If there is no saved Tasks config, the response includes the built-in
+view without creating a record. Its default detail is available at
+`GET /api/projects/:slug/layouts/tasks`. A missing Project returns 404.
+`PUT` to that Tasks detail stores the first customization. `DELETE` on a saved
+Tasks config restores the default. A member with project read access can read
+the layout declaration. Layout writes still require `manage-layouts`, and the
+member response omits the operator's working directory. The member Tasks tab
+reads its shared work from `GET /api/projects/:slug/shared-work`.
+
 ## Repository acquisition
 
 Operator-only `GET /api/projects/repository-providers/:provider?page=1`
@@ -2669,9 +2681,8 @@ terminal event is stored). The keep above applies to it unchanged.
 `overviewReopenedAt` to now, restarting the Project Overview's auto-resolve
 clock (#5064). It leaves `updatedAt` alone, refuses a done or canceled Task
 with 400, and no Station Control tool reaches it. A paired device needs
-`orchestration:operate`, the Task family operate tier that close-on-merge also uses. With the `project-overview`
-Feature Preview off it answers 404 with `code: 'feature_preview_disabled'`;
-an older host answers a plain 404, which the SDK reports as
+`orchestration:operate`, the Task family operate tier that close-on-merge also uses.
+An older host without the route answers 404, which the SDK reports as
 `TaskOverviewReopenUnsupportedError`.
 
 `PUT /api/tasks/:taskId/close-on-merge` accepts `{enabled}` and sets or clears the

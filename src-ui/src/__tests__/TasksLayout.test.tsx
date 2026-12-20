@@ -23,6 +23,7 @@ vi.mock('../contexts/ApiBaseContext', async (importOriginal) => ({
 }));
 vi.mock('../contexts/NavigationContext', () => ({
   useNavigation: () => ({ navigate }),
+  useNavigationActions: () => ({ updateParams: vi.fn() }),
 }));
 vi.mock('../views/project-page/ProjectTaskSharingControl', () => ({
   ProjectTaskSharingControl: () => null,

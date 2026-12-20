@@ -272,14 +272,25 @@ export function useDeleteProjectMutation(
  * #5069: Pause/Resume and Archive/Unarchive. Refreshes the Project list (the
  * sidebar hides an archived Project) and the Project itself.
  */
-export function useProjectLifecycleMutation(slug: string) {
+export function useProjectLifecycleMutation(
+  slug: string,
+  requestScope?: ApiRequestScope,
+) {
+  const scope = captureProjectScope(requestScope);
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (
       action: import('@kontourai/station-contracts/project-lifecycle').ProjectLifecycleAction,
     ) => {
-      const apiBase = await _getApiBase();
-      return setProjectLifecycle(apiBase, slug, action);
+      if (requestScope !== undefined && !scope)
+        throw new StationRequestAuthorityError();
+      const apiBase = scope?.apiBase ?? (await _getApiBase());
+      return setProjectLifecycle(
+        apiBase,
+        slug,
+        action,
+        scope ? { requestScope: scope } : undefined,
+      );
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ['projects'] });

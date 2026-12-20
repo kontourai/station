@@ -1,0 +1,61 @@
+{
+  "revision": "2adc0c4977ac263d346be438cbc4cdbe454db4c0",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the route parser and the workspace-surfaces owner linked from this index. The Coding compatibility rewrite keeps the Project scope and carries the selected conversation into the Chats route.","inputs":["docs/architecture/module-map.md","src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Traced both retired Coding entries through the route parser, the stored-layout renderer, and App's preview-off Project dock fallback. The focused routing cases and smoke journeys exercise both placements.","inputs":["docs/architecture/modules/workspace-surfaces.md","src-ui/src/App.tsx","src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Reviewed the canonical permission-event, refusal and settlement assertions cited by the tool-policy record. The browser specs exercise the shared approval controls through Chats and the Project dock. Policy admission and the decision receipt are still evaluated by their existing owners.","inputs":["docs/conformance/tool-policy-delivery.md","tests/orchestration-chat-flow.spec.ts"]},
+
+    {"path":"docs/design/developer-surface.md","note":"Rechecked the shared router's developer and telemetry precedences. The new conversation segment is constructed only for legacy Project Coding addresses.","inputs":["docs/design/developer-surface.md","src-ui/src/App.tsx","src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/design/mcp-subregistry-curation.md","note":"Reviewed the registry compatibility rewrite and the old Coding matcher in the route parser. Installed tool and registry entry points still use their existing destination rules.","inputs":["docs/design/mcp-subregistry-curation.md","src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/design/modality-ladder.md","note":"Checked the saved-link discussion against the shared navigation owner. Old Coding links reopen the addressed conversation through the current Chats placement or the Project dock according to preview state.","inputs":["docs/design/modality-ladder.md","src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/design/pane-or-shell.md","note":"Checked the recorded Chat placements against App and the compatibility parser. The old Coding entry moves to a current placement while an explicit direct pane address still goes through the Workspace Pane route.","inputs":["docs/design/pane-or-shell.md","src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Traced the direct pane branch and related return. Project, renderer and occurrence checks precede frame selection. The Terminal frame gets a bounded body, and related opens still resolve by their catalog-issued identity.","inputs":["docs/design/pane-relationships.md","src-ui/src/app-shell/routing.ts","src-ui/src/workspace-panes/WorkspacePaneRouteView.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Reviewed the dated Coding workbench placement rules and current first-release entry. The obsolete standalone Project Coding link now resolves to scoped Chats or to the Project dock, while a direct Terminal pane uses the shared frame and retains its own explicit pane address.","inputs":["docs/design/placement.md","src-ui/src/App.tsx","src-ui/src/app-shell/ProjectLayoutRenderer.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Reviewed the Developer tools gate and layout fallback. A saved Coding chat opens the Project dock when the Chat workspace preview is off, and the direct Terminal pane still opens through its catalog entry.","inputs":["docs/design/settings-architecture.md","src-ui/src/app-shell/ProjectLayoutRenderer.tsx"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked Agent and Project Settings routes alongside the added Coding rewrite. Configuration links and section resolution still use the established Agent and Settings destinations.","inputs":["docs/guides/agent-configuration.md","src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the connection and integration route cases cited by this guide. The Coding compatibility branch redirects within the current Station shell and preserves the selected conversation's Project hint.","inputs":["docs/guides/connections.md","src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Checked the task and delegation reading surfaces against the addition of a Terminal frame option. The option is selected by the canonical built-in Terminal descriptor after catalog admission, and the documented claim and recovery operations still use their own owners.","inputs":["docs/guides/delegation-attempt-claims.md","src-ui/src/workspace-panes/WorkspacePaneRouteView.tsx"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Compared the direct pane branch with the transfer and replica workflow. The Terminal geometry uses the already admitted Project pane. Transfer stages and their compatibility and authority checks remain with the documented controller.","inputs":["docs/guides/home-transfer-controller.md","src-ui/src/workspace-panes/WorkspacePaneRouteView.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Reviewed the Project layout test and the renderer's built-in dispatch. Plugin views continue through the declared plugin renderer, while stored built-in Coding layouts redirect and preserve the chat choice.","inputs":["docs/guides/plugins.md","src-ui/src/app-shell/__tests__/ProjectLayoutRenderer.test.tsx"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"Reviewed the runner label and safe rollout guidance against the one added UI frame choice. That choice makes room for an admitted terminal grid in the browser. Runner labels and deployment selection belong to the existing execution owner.","inputs":["docs/guides/private-runner-partition.md","src-ui/src/workspace-panes/WorkspacePaneRouteView.tsx"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"Checked the source observation against the authoring guidance. The change bounds the direct Terminal frame after catalog admission. The focused geometry checks and real browser tap establish layout behavior, and no new product law is needed.","inputs":["docs/guides/product-law-authoring.md","src-ui/src/workspace-panes/WorkspacePaneRouteView.tsx"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"Reviewed the workspace pane file's ownership and its shared frame import. The change is inside the existing UI pane and page-frame modules, consistent with the documented repository layout.","inputs":["docs/guides/repository-layout.md","src-ui/src/workspace-panes/WorkspacePaneRouteView.tsx"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Reviewed the shell routes cited for tool, Agent, and integration entry. The Coding redirect carries a conversation identifier within the existing Chat placement and uses the existing connection and conversation owners.","inputs":["docs/guides/self-configuring-agent.md","src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed the first-Task and receipt links against the routing delta. A saved Coding chat now opens in its current placement. New Task and starter receipt entry continue through their existing route branches.","inputs":["docs/guides/starter-work.md","src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Reviewed App's linked notification bootstrap and the new Chats fallback. The fallback acts on the Project and conversation in the active Chats URL after preview readiness. Notification targeting and consumption keep their existing owners.","inputs":["docs/guides/web-push-notifications.md","src-ui/src/App.tsx"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Reviewed the direct-pane catalog and Project checks. The filling frame is selected for the built-in Terminal descriptor after admission, and the Work Board continues through its existing descriptor and security checks.","inputs":["docs/guides/work-board-security.md","src-ui/src/workspace-panes/WorkspacePaneRouteView.tsx"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"Compared the direct Terminal route change with checkout transfer and registration. The admitted pane receives bounded space while checkout packages and target Project registration remain under their documented ingress.","inputs":["docs/guides/workspace-packages.md","src-ui/src/workspace-panes/WorkspacePaneRouteView.tsx"]},
+
+    {"path":"docs/guides/workspace-pane-authoring.md","note":"Traced catalog resolution, Project identity binding and renderer admission in the direct route. Terminal sizing is local to that built-in pane and plugin and standard-data renderers keep their existing presentation.","inputs":["docs/guides/workspace-pane-authoring.md","src-ui/src/workspace-panes/WorkspacePaneRouteView.tsx"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Reviewed the Chat and Project browser journey inventory against the compatibility route and test delta. The smoke covers saved Coding addresses in both Chat placements and preserves the real approval and Terminal assertions.","inputs":["docs/plans/whole-app-ux-campaign.md","src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the public Workspace Pane and Terminal contracts cited here against the route's fill option. The existing descriptor, Project identity and SDK Terminal API remain the entry points.","inputs":["docs/reference/sdk.md","src-ui/src/workspace-panes/WorkspacePaneRouteView.tsx"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"Reviewed the manifest and executed journeys. The Project stack binds Basis by canonical Project ID, the saved Coding address reaches the selected chat in both placements, and the real Terminal journey uses the approved Project pane chooser.","inputs":["docs/testing/browser-smoke.md","tests/orchestration-chat-flow.spec.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Reviewed the example's Agent, tool and authority flow against the shell route change. The compatibility route only carries the saved Coding chat ID into a current Chat placement.","inputs":["examples/self-configuring-agent/README.md","src-ui/src/app-shell/routing.ts"]}
+  ]
+}

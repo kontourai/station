@@ -130,7 +130,7 @@
 }
 
 /* Sources and Memory scroll within the shell's dock clearance. */
-.route-transition:has(> .project-settings--bounded-list) {
+.route-transition:has(.project-settings--bounded-list) {
   min-height: 0;
   overflow: hidden;
 }

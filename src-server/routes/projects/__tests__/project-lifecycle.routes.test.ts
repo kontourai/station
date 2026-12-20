@@ -14,8 +14,10 @@ import { createProjectRoutes } from '../projects.js';
 
 const temp = trackTempDirs();
 
-async function harness(options: { previewOn?: boolean } = {}) {
-  let previewOn = options.previewOn ?? true;
+async function harness(
+  options: { previewOn?: boolean; member?: boolean } = {},
+) {
+  const previewOn = options.previewOn ?? true;
   const home = temp('station-lifecycle-routes-');
   const storage = new FileStorageAdapter(home);
   const projects = new ProjectService(storage);
@@ -47,6 +49,7 @@ async function harness(options: { previewOn?: boolean } = {}) {
   ]);
   const app = createProjectRoutes(projects, storage, home, {
     listAgents: async () => [],
+    memberProjectAdmission: async () => (options.member ? null : undefined),
     projectLifecycle: lifecycle,
     projectLifecyclePreview: {
       select: (branches) =>
@@ -75,9 +78,6 @@ async function harness(options: { previewOn?: boolean } = {}) {
     interrupted,
     jobs,
     lifecycle,
-    setPreview: (on: boolean) => {
-      previewOn = on;
-    },
   };
 }
 
@@ -122,31 +122,55 @@ describe('POST /:slug/lifecycle', () => {
     expect(lifecycle.admitTurn({ threadId: 'a1' }).allowed).toBe(true);
   });
 
-  test('with the preview off, Pause and Archive are refused and stop nothing; Resume still lifts a hold', async () => {
-    const { app, running, interrupted, storage, setPreview } = await harness();
-    await app.request('/atlas/lifecycle', post({ action: 'pause' }));
-    running.add('a1');
-    interrupted.length = 0;
-    setPreview(false);
-
-    for (const action of ['pause', 'archive']) {
-      const refused = await app.request('/atlas/lifecycle', post({ action }));
-      expect(refused.status).toBe(404);
-      expect(await json(refused)).toMatchObject({
-        code: 'feature_preview_disabled',
-        previewId: 'project-pause-archive',
-      });
-    }
-    expect(interrupted).toEqual([]);
-    expect(storage.getProject('atlas').lifecycle?.state).toBe('paused');
-
-    const resumed = await app.request(
+  test('Archive and restore work with the preview off, while Pause is refused', async () => {
+    const { app, interrupted, storage } = await harness({ previewOn: false });
+    const refused = await app.request(
       '/atlas/lifecycle',
-      post({ action: 'resume' }),
+      post({ action: 'pause' }),
     );
-    expect(resumed.status).toBe(200);
+    expect(refused.status).toBe(404);
+    expect(await json(refused)).toMatchObject({
+      code: 'feature_preview_disabled',
+      previewId: 'project-pause-archive',
+    });
+    expect(interrupted).toEqual([]);
+
+    const archived = await app.request(
+      '/atlas/lifecycle',
+      post({ action: 'archive' }),
+    );
+    expect(archived.status).toBe(200);
+    expect(storage.getProject('atlas').lifecycle?.state).toBe('archived');
+    expect(interrupted).toEqual(['a1', 'a2', 'a3']);
+
+    const restored = await app.request(
+      '/atlas/lifecycle',
+      post({ action: 'unarchive' }),
+    );
+    expect(restored.status).toBe(200);
     expect(storage.getProject('atlas').lifecycle).toBeUndefined();
   });
+
+  test.each([true, false])(
+    'a member Archive is 404 whether Pause preview is %s',
+    async (previewOn) => {
+      const { app, storage, interrupted } = await harness({
+        previewOn,
+        member: true,
+      });
+      const response = await app.request(
+        '/atlas/lifecycle',
+        post({ action: 'archive' }),
+      );
+      expect(response.status).toBe(404);
+      expect(await json(response)).toEqual({
+        success: false,
+        error: 'Project not found',
+      });
+      expect(storage.getProject('atlas').lifecycle).toBeUndefined();
+      expect(interrupted).toEqual([]);
+    },
+  );
 
   test('refuses an unknown action and an unknown Project', async () => {
     const { app } = await harness();

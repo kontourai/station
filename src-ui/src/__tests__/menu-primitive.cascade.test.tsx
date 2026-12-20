@@ -5,8 +5,7 @@
  *
  * This shell had five independent menu vocabularies across the six surfaces that
  * predate it — plus the account menu (ProfileMenu), which #1552 D1 added onto the
- * shared spec, for seven measured here (the Boards row menu joined later; see
- * the #2113 note at the foot of this block): the dock's placement menu
+ * shared spec. The earlier menus included the dock's placement menu
  * and its More menu (6px radius, 2px padding, 32px rows, no label inset), the
  * header's `⋯` overflow menu (8px radius, no padding, 44px rows, a hairline
  * between EVERY row), the folded Regions menu (that surface again, plus ruled
@@ -260,7 +259,6 @@ vi.mock('../contexts/NavigationContext', () => {
 import { ChatDockHeaderMoreMenu } from '../components/chat-dock/ChatDockHeaderMoreMenu';
 import { DockPlacementControl } from '../components/chat-dock/DockPlacementControl';
 import { HelpMenu } from '../components/header/HelpMenu';
-import { LayoutSwitcher } from '../components/header/LayoutSwitcher';
 import { OverflowMenu } from '../components/header/OverflowMenu';
 import { ProfileMenu } from '../components/header/ProfileMenu';
 import { RegionToolbarControls } from '../components/header/RegionToolbarControls';
@@ -438,15 +436,6 @@ const MENUS: readonly {
         />,
       );
       fireEvent.click(screen.getByLabelText('More dock actions'));
-    },
-  },
-  {
-    name: 'the breadcrumb’s layout switcher',
-    selector: '.layout-switcher__menu',
-    rowCount: 2,
-    open: () => {
-      render(<LayoutSwitcher projectSlug="demo" layoutSlug="coding" />);
-      fireEvent.click(screen.getByRole('button', { name: 'Switch layout' }));
     },
   },
   {
@@ -861,19 +850,16 @@ describe.skipIf(!chromiumAvailable)(
       }
     });
 
-    test('the account and layout menus mark their selected row with an inset edge', () => {
-      for (const name of [
-        'the sidebar account menu',
-        'the breadcrumb’s layout switcher',
-      ]) {
-        const menu = fine.menus.find((entry) => entry.name === name);
-        const selected = menu?.rows.filter((row) => row.selected) ?? [];
-        expect(selected, name).toHaveLength(1);
-        expect(selected[0]?.edgeWidth, name).toBe(2);
-        expect(
-          menu?.rows.filter((row) => !row.selected).map((row) => row.edgeWidth),
-          name,
-        ).toEqual(menu?.rows.filter((row) => !row.selected).map(() => 0));
+    test('the account menu marks its selected row with an inset edge', () => {
+      const menu = fine.menus.find(
+        (entry) => entry.name === 'the sidebar account menu',
+      );
+      const rows = menu?.rows ?? [];
+      const selected = rows.filter((row) => row.selected);
+      expect(selected).toHaveLength(1);
+      expect(selected[0]?.edgeWidth).toBe(2);
+      for (const row of rows.filter((row) => !row.selected)) {
+        expect(row.edgeWidth).toBe(0);
       }
     });
 

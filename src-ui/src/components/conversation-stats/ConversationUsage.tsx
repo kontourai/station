@@ -20,8 +20,8 @@ import {
   formatMeasuredCostUsd,
   useShowEstimatedCosts,
 } from '../../lib/cost-formatting';
-import { pairedStationName } from '../../utils/pairedStationName';
 import { Button } from '../Button';
+import { pairedStationName } from '../StationRunLabel';
 import { ErrorState, SkeletonBlock } from '../state';
 import { UsageViewChart } from '../usage-stats/UsageViewChart';
 import {

@@ -24,7 +24,6 @@ import { useDocumentFocused } from '../../hooks/useDocumentFocused';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { useSwipeActions } from '../../hooks/useSwipeActions';
 import { agentMark, workIdentityMarks } from '../../utils/identity-marks';
-import { pairedStationName } from '../../utils/pairedStationName';
 import { clockTime, relativeTime } from '../../utils/relativeTime';
 import type { SessionIconAgent } from '../../utils/sessionDisplay';
 import {
@@ -91,7 +90,7 @@ import {
   ResponsiveDialogHeader,
   ResponsiveDialogSurface,
 } from '../ResponsiveDialogSurface';
-import { StationRunLabel } from '../StationRunLabel';
+import { pairedStationName, StationRunLabel } from '../StationRunLabel';
 import { discardUnsentDraft } from './inbox-dismissals';
 import { LazyInboxLinkedPullRequest } from './LazyInboxLinkedPullRequest';
 import './ChatDockInboxPanel.css';

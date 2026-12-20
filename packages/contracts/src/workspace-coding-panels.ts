@@ -82,7 +82,7 @@ export const WORKSPACE_CODING_FILE_BROWSER_PANE_DESCRIPTOR = descriptor({
 export const WORKSPACE_CODING_DIFF_PANE_DESCRIPTOR = descriptor({
   version: WORKSPACE_PANE_CONTRACT_VERSION,
   id: WORKSPACE_CODING_DIFF_PANE_DESCRIPTOR_ID,
-  name: 'Diff',
+  name: 'Changes',
   description: 'Review the current Git diff and its inline comments.',
   rendererId: WORKSPACE_CODING_DIFF_PANE_RENDERER_ID,
   renderer: {

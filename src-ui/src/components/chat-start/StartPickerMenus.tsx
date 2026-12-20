@@ -154,7 +154,7 @@ export function StartPickerMenus({
   search: string;
   onSearch: (search: string) => void;
   onFeedbackClear: () => void;
-  onSetup: () => void;
+  onSetup: (destination: 'connections' | 'fleet') => void;
   onRepair: (agent: AgentData, route: AgentFixRoute) => void;
   enablePending: boolean;
   interactionDisabled?: boolean;
@@ -217,7 +217,7 @@ export function StartPickerMenus({
         loading={runtimeLoading || modelsLoading}
         error={setupError}
         onRetry={() => void refreshSetup().catch(() => undefined)}
-        onSetUpConnections={onSetup}
+        onSetUpConnections={() => onSetup('connections')}
         modelLabelFor={(agent) => start.modelFor(agent).label}
         modelUnavailableFor={(agent) =>
           modelsForAgent(agent).length === 0 && !modelsLoading
@@ -291,6 +291,7 @@ export function StartPickerMenus({
   if (menu.kind === 'station')
     return (
       <StationMenu
+        onManageFleet={() => onSetup('fleet')}
         anchor={menu.trigger}
         layer={layer}
         selectedId={effectiveExecutionStationId(
@@ -345,6 +346,7 @@ export function StartPickerMenus({
 }
 
 function StationMenu({
+  onManageFleet,
   anchor,
   layer,
   selectedId,
@@ -356,17 +358,20 @@ function StationMenu({
   layer: 'popover' | 'dialog';
   selectedId: string;
   projectSelected: boolean;
+  onManageFleet: () => void;
   onChoose: (environmentId: string) => void;
   onClose: () => void;
 }) {
-  const { stations, stationsUnavailable, retryStations } = useExecutionStations(
-    {
+  const { stations, stationsUnavailable, retryStations, peers } =
+    useExecutionStations({
       projectSelected,
       watchReadiness: true,
-    },
-  );
+    });
   return (
     <StartStationMenu
+      onManageFleet={onManageFleet}
+      checkingPeers={peers.isFetching && !peers.isFetchedAfterMount}
+      peerListUpdatedAt={peers.dataUpdatedAt}
       anchor={anchor}
       layer={layer}
       stations={stations}

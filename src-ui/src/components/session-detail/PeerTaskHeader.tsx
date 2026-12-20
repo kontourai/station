@@ -1,9 +1,8 @@
 import type { OrchestrationSessionSummary } from '@kontourai/station-sdk';
 import type { SemanticTone } from '@kontourai/ui/react';
 import type { ReactNode } from 'react';
-import { pairedStationName } from '../../utils/pairedStationName';
 import { LockGlyph } from '../icons/Glyph';
-import { StationRunLabel } from '../StationRunLabel';
+import { pairedStationName, StationRunLabel } from '../StationRunLabel';
 import { StatusChip } from '../StatusChip';
 import './SessionDetail.css';
 

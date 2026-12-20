@@ -7,7 +7,7 @@
  * gesture, not latched off for the life of the row.
  *
  * THE DEFECT THIS PINS, found in review after it had shipped once:
- * `ProjectLayoutChips` renders the menu behind a `LazyBoundary` and passes
+ * `ProjectSidebarViewRows` renders the menu behind a `LazyBoundary` and passes
  * `unavailable={() => null}`, which discards the boundary's own `onRetry` — an
  * error card with two buttons planted in a 240px rail is a worse answer for a
  * menu than no menu, and nothing in the rail could dismiss it. That leaves the
@@ -64,14 +64,14 @@ vi.mock('../../../contexts/RegionModelContext', () => ({
     region.mounted ? { openSurfaceInRegion } : null,
 }));
 
-import { ProjectLayoutChips } from '../ProjectLayoutChips';
+import { ProjectSidebarViewRows } from '../ProjectSidebarViewRows';
 
 const SURFACE_ID =
   'layout:9f1d2a3b-4c5d-4e6f-8a9b-0c1d2e3f4a5b/1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d';
 
 function strip() {
   return (
-    <ProjectLayoutChips
+    <ProjectSidebarViewRows
       projectName="Demo"
       chips={[
         {
