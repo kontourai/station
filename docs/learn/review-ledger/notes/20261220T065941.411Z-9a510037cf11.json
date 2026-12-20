@@ -1,0 +1,9 @@
+{
+  "revision": "c87f7eb801e42c3ddcca27b9df054cecff38e1c5",
+
+  "notes": [
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Checked the strict same-credential 401 against the restart sequence. The live browser first loses the editor and composer. The same tab then leaves the Task until the owner has recovered the saved work and the original credential has been checked. Reopening the saved URL still requires the connection screen and absence of content. This does not test continuous background traffic across restart.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","tests/project-task-room-collaboration.spec.ts"]},
+
+    {"path":"docs/plans/multiplayer-validation.md","note":"The local restart fixture now checks the original bearer before reopening the Task, so background browser reads do not compete with that check. The validation plan still requires separate independent participants and interruption evidence. This case does not establish recovery during real inference.","inputs":["docs/plans/multiplayer-validation.md","tests/project-task-room-collaboration.spec.ts"]}
+  ]
+}
