@@ -31,7 +31,7 @@ import {
 } from '@kontourai/station-sdk';
 import { usePluginLocalSourcesQuery } from '@kontourai/station-sdk/plugin-local-sources-query';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useApiBase } from '../../contexts/ApiBaseContext';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { useProjects } from '../../contexts/ProjectsContext';
@@ -233,6 +233,14 @@ export function usePluginManagementViewModel() {
     onError: (error) => setMessage({ type: 'error', text: error.message }),
   });
   const previewMutation = usePluginPreviewMutation();
+  const resetPreview = previewMutation.reset;
+  const closePreview = useCallback(() => {
+    // Detach the request callbacks so a late response cannot reopen a
+    // dismissed review or show another source's permissions.
+    resetPreview();
+    setPreviewData(null);
+    setReinstall(null);
+  }, [resetPreview]);
   const installMutation = usePluginInstallMutation();
   const createProjectMutation = useCreateProjectMutation();
   const addLayoutFromPluginMutation = useAddProjectLayoutFromPluginMutation();
@@ -298,8 +306,8 @@ export function usePluginManagementViewModel() {
     }
     setActiveProposal(requestedProposal);
     if (requestedProposal.kind === 'install') {
+      closePreview();
       setInstallSource(requestedProposal.source ?? '');
-      setPreviewData(null);
       setInstallMessage(null);
       setShowInstallModal(true);
     } else if (requestedProposal.kind === 'update') {
@@ -311,6 +319,7 @@ export function usePluginManagementViewModel() {
     requestedProposalId,
     requestedProposal,
     requestedProposalError,
+    closePreview,
     updateParams,
   ]);
 
@@ -837,11 +846,6 @@ export function usePluginManagementViewModel() {
     });
   }
 
-  function closePreview() {
-    setPreviewData(null);
-    setReinstall(null);
-  }
-
   function updatePlugin(name: string, proposalId?: string) {
     setMessage(null);
     const confirmProposal = captureProposal(proposalId);
@@ -1134,6 +1138,7 @@ export function usePluginManagementViewModel() {
     reinstallFromSource,
     selectedLocalSource,
     closeInstallModal: () => {
+      closePreview();
       setShowInstallModal(false);
       if (activeProposal?.kind === 'install') setActiveProposal(null);
     },
@@ -1187,7 +1192,6 @@ export function usePluginManagementViewModel() {
     setChangelogExpanded,
     setInstallMessage,
     setLayoutAssignment,
-    setPreviewData,
     setQuickProjectName,
     setRemoveConfirm,
     setSearch,
@@ -1203,7 +1207,7 @@ export function usePluginManagementViewModel() {
     showInstallModal,
     setInstallSourceAndReset: (value: string) => {
       setInstallSource(value);
-      setPreviewData(null);
+      closePreview();
       // Editing the source means this is no longer the proposed install.
       if (activeProposal && !installMatchesProposal(activeProposal, value))
         setActiveProposal(null);

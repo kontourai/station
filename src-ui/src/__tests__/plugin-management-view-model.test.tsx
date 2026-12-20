@@ -150,6 +150,7 @@ vi.mock('@kontourai/station-sdk', () => ({
   usePluginPreviewMutation: () => ({
     isPending: false,
     mutate: mocks.previewMutate,
+    reset: vi.fn(),
   }),
   usePluginProvidersQuery: () => ({ data: undefined, isLoading: false }),
   usePluginProviderToggleMutation: () => ({ mutate: vi.fn() }),
