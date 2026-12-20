@@ -1,4 +1,4 @@
-import { useId, useState, useSyncExternalStore } from 'react';
+import { useId, useLayoutEffect, useState, useSyncExternalStore } from 'react';
 import {
   isTextOnlyPrompt,
   type PortableDraft,
@@ -39,6 +39,10 @@ export function PortableDraftsMenu({
     portableDraftsStore.getSnapshot,
     portableDraftsStore.getSnapshot,
   );
+  // Another tab can save a prompt while this composer stays mounted.
+  useLayoutEffect(() => {
+    if (open) portableDraftsStore.refresh();
+  }, [open]);
   const drafts = textOnly ? savedDrafts.filter(isTextOnlyPrompt) : savedDrafts;
   const nameId = useId();
   const [name, setName] = useState('');

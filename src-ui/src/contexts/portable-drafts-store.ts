@@ -88,6 +88,11 @@ function restorePrompts(saved: PortableDraft[]) {
 let prompts = restorePrompts(readPortable(readDraftState()?.portable));
 const listeners = new Set<() => void>();
 
+function publish(saved: PortableDraft[]) {
+  prompts = restorePrompts(saved);
+  listeners.forEach((listener) => listener());
+}
+
 function savePortable(
   change: (drafts: PortableDraft[]) => PortableDraft[],
 ): void {
@@ -96,8 +101,7 @@ function savePortable(
   const portable = change(readPortable(latest.portable));
   if (!writeDraftState({ ...latest, portable }))
     throw new Error('Draft storage unavailable');
-  prompts = restorePrompts(portable);
-  listeners.forEach((listener) => listener());
+  publish(portable);
 }
 
 export type DraftAttachmentEncoder = (
@@ -111,6 +115,10 @@ export const portableDraftsStore = {
   },
   getSnapshot(): readonly PortableDraft[] {
     return prompts;
+  },
+  refresh(): void {
+    const latest = readDraftState();
+    if (latest) publish(readPortable(latest.portable));
   },
   async stash(
     name: string,

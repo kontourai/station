@@ -9,10 +9,29 @@ describe('PortableDraftsMenu', () => {
   beforeEach(() => portableDraftsStore.clear());
 
   test('states dropped and unreadable image outcomes separately and restores', async () => {
-    await portableDraftsStore.stash('Outcomes', 'portable text', []);
-    const draft = portableDraftsStore.getSnapshot()[0];
-    draft.droppedImageNames.push('too-large.png');
-    draft.unreadableImageNames.push('broken.png');
+    const images = [
+      'broken.png',
+      'b.png',
+      'c.png',
+      'd.png',
+      'e.png',
+      'too-large.png',
+    ].map((name) => ({
+      name,
+      id: name,
+      type: 'image/png',
+      size: 1,
+      data: 'YQ==',
+    }));
+    const draft = await portableDraftsStore.stash(
+      'Outcomes',
+      'portable text',
+      images,
+      async (image) => {
+        if (image.name === 'broken.png') throw new Error('decode failed');
+        return image;
+      },
+    );
     const onRestore = vi.fn();
     render(
       <PortableDraftsMenu
