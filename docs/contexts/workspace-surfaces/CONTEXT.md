@@ -258,10 +258,11 @@ _Avoid_: raw route push for project layout navigation
   [CodingChatPane](../../../src-ui/src/workspace-panes/CodingChatPane.tsx),
   run by the stack while its Chat page is on screen. Neither owns the pane
   renderers or their state.
-- A layout's File Tree opens File Preview through the provider-neutral
-  Workspace Pane host open/focus seam; a docked Files pane opens it as a
-  related preview through the region model, one reusable preview per Project
-  until it is kept. Preview state is separately bounded and keyed by opaque
+- In a layout stack, File Tree opens File Preview through the Workspace Pane
+  host. A direct Files route keeps its layout identity and opens the same
+  kind of related preview as docked Files, one per Project until kept.
+  The Project picker can open docked Files when no Coding layout exists.
+  A missing workspace leads to Project settings. Preview state is separately bounded and keyed by opaque
   `stateKey`; corrupt and unreferenced interrupted state records are reclaimed
   without evicting state referenced by another live or persisted host. Source
   and plain-text content remains inert React text. The initial image allowlist

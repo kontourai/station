@@ -743,12 +743,17 @@ kind, each bound to the DOCK'S ACTIVE PROJECT (`chatDockProjectSlug`, else the
 route's active project) through `REGION_SURFACE_PANES`' instance factory: a
 docked coding pane is the project's, not a layout's (`needsLayout` is "has a
 layout binding", the `ChatPane` rule; the working directory falls back from
-the layout's to the project's; a layout-less Files pane keeps a file click out
-of `setLayout`, and a docked Files pane cannot open a preview until #2049 — a
-click selects the row only, because File Preview is no region surface and the
-region host refuses its occurrence; superseded: a docked Files pane now opens
-the file as a related preview in a dock region, see
-[pane relationships](pane-relationships.md)). A project switch re-binds a mounted pane
+the layout's to the project's).
+
+The Project pane picker uses the Coding layout when one exists. Without
+one, the built-in Files entry can open the Project's folder in the dock
+after the layout read settles and the Project binding matches. This leaves
+hidden views alone. A direct Files URL still requires its layout identity.
+Docked and direct Files keep the tree mounted and open one
+[related preview](pane-relationships.md) for the Project. In a layout stack
+the host owns the preview and restores the row when the tree remounts.
+
+A project switch re-binds a mounted pane
 through the host's authority fingerprint (the instance's `boundContext` is
 part of it). With no active project the placed pane keeps its tab and its
 record and the region shows "Choose a project for this dock"; while that

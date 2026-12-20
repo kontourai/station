@@ -162,11 +162,14 @@ Codex receives your instructions with the first message in each new chat, at
 the same priority as that message. (An Agent that has Station controls also gets Station's own guidance on using them in that first message, unless its **Station instructions** switch on the Tools tab is off.) You can edit or clear them before saving. See the [Agents guide](https://github.com/kontourai/station/blob/main/docs/guides/agent-configuration.md#mcp-tool-configuration)
 for tool selection and approval details.
 
-In **Coding**, use **Files** to open a project file, **Diff** to inspect changes,
-and **Terminal** for a shell. These controls sit in the right-hand rail. Chat
-and its inbox remain available alongside them. A successful answer to a file
-question and a successful Station tool call establish different capabilities;
-check both before relying on the Agent for work.
+To browse a Project folder, open **Files** in the Project, choose **Add a
+pane**, then select **Files**. If the folder is missing, choose **Select
+workspace** and set **Working Directory** in Project settings. Select a file
+to preview it. Hide the preview to return to the file tree.
+
+Use **Diff** to inspect changes and **Terminal** for a shell. Check that the
+Agent can both answer a question about a file and run a Station tool before
+you rely on it for work.
 
 If Terminal loses its connection, it keeps its output visible and offers
 **Reconnect terminal**. Commands typed while disconnected are not sent or

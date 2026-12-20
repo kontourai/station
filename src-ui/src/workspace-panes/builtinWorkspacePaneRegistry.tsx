@@ -367,12 +367,6 @@ function CodingFileBrowserPane({ instance }: BuiltinWorkspacePaneProps) {
     enabled: identity.state === 'resolved',
   });
   const paneHostOpen = useWorkspacePaneHostOpenAction();
-  // #2049 (batch-A review M1): in a dock region this pane has no layout to
-  // navigate to, and the host's own open refuses a preview the region does
-  // not already hold — so before #2049 a file click in a docked Files pane
-  // selected the row and opened nothing. The region opener places the
-  // preview as a sibling tab instead. Null in a layout mount, where the
-  // host route below is still the one that works.
   // A related open: the Files pane owns one reusable preview per Project,
   // the way a file tree's single click previews and does not pile up tabs.
   // The opener carries the Project the pane is bound to, so Up returns to
@@ -405,21 +399,9 @@ function CodingFileBrowserPane({ instance }: BuiltinWorkspacePaneProps) {
   const openFile = useCallback(
     (intent: OpenFilePreviewIntent) => {
       setSelectedPath(intent.path);
-      // Compact pane navigation unmounts inactive renderers. Keep the selected
-      // file in the navigation contract so returning to this pane restores the
-      // exact row while the host independently opens the preview occurrence.
-      // A layout-less pane (a dock region, #2047) has no layout route to
-      // keep it in: navigating to `setLayout(project, '')` would leave the
-      // dock for a route that is not this pane's, so it keeps the row in
-      // its own state only.
-      // Named as the pane's own write: this pane opens its preview itself
-      // (below), so the Chat position must not open a second one.
-      if (layoutSlug)
-        setLayout(projectSlug, layoutSlug, {
-          openFilePreviewIntent: intent,
-          from: 'pane',
-        });
-      if (!layoutSlug && openPreviewInRegion) {
+      // Docked Files and a direct Files route both lack a layout host
+      // for the preview. Keep the tree mounted and the route intact.
+      if ((!layoutSlug || !paneHostOpen) && openPreviewInRegion) {
         void openPreviewInRegion({
           projectId,
           projectSlug: intent.projectSlug,
@@ -433,9 +415,14 @@ function CodingFileBrowserPane({ instance }: BuiltinWorkspacePaneProps) {
         });
         return;
       }
-      if (!paneHostOpen) {
-        return;
-      }
+      if (!paneHostOpen) return;
+      // Compact layouts unmount inactive renderers. Only their host needs
+      // the row in navigation, marked so Chat does not open another preview.
+      if (layoutSlug)
+        setLayout(projectSlug, layoutSlug, {
+          openFilePreviewIntent: intent,
+          from: 'pane',
+        });
       const preview = createFilePreviewPaneInstance(
         {
           version: '1.0',

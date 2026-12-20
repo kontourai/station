@@ -28,6 +28,9 @@ import { afterEach, expect, test, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   setLayout: vi.fn(),
+  preview: vi.fn().mockResolvedValue({ ok: true }),
+  open: vi.fn().mockReturnValue({ ok: true }),
+  hasHost: false,
   projectWorkingDirectory: '/srv/alpha' as string | undefined,
   layoutWorkingDirectory: '/srv/alpha/layout' as string | undefined,
 }));
@@ -89,7 +92,11 @@ vi.mock('../../hooks/useDerivedSessions', () => ({
   useDerivedSessions: () => [],
 }));
 vi.mock('../WorkspacePaneHostOpenContext', () => ({
-  useWorkspacePaneHostOpenAction: () => null,
+  useWorkspacePaneHostOpenAction: () =>
+    mocks.hasHost ? { open: mocks.open } : null,
+}));
+vi.mock('../../contexts/openRelatedFilePreview', () => ({
+  useOpenRelatedFilePreview: () => mocks.preview,
 }));
 vi.mock('../../components/coding-layout/CodingTerminalPane', () => ({
   CodingTerminalPane: ({ workingDir }: { workingDir: string }) => (
@@ -139,6 +146,9 @@ import { getBuiltinWorkspacePaneRenderer } from '../builtinWorkspacePaneRegistry
 
 afterEach(() => {
   mocks.setLayout.mockReset();
+  mocks.hasHost = false;
+  mocks.preview.mockClear();
+  mocks.open.mockClear();
   mocks.projectWorkingDirectory = '/srv/alpha';
   mocks.layoutWorkingDirectory = '/srv/alpha/layout';
 });
@@ -239,26 +249,34 @@ test('a project with no working directory still asks for one', () => {
   expect(screen.queryByTestId('terminal')).toBeNull();
 });
 
-/**
- * A layout-less Files pane has no layout route to keep its selection in:
- * a file click must not `setLayout` (it would navigate the dock away to
- * `/projects/alpha/` with an empty layout). The layout-bound pane still
- * does, with the intent. Reverting the `if (layoutSlug)` guard fails the
- * `not.toHaveBeenCalled` assertion.
- */
-test('a layout-less Files pane keeps a file click out of navigation; a layout-bound one navigates', () => {
+test.each([false, true])(
+  'Files without a host opens one related preview and keeps the route (layout bound: %s)',
+  (bound) => {
+    const instance = createWorkspaceCodingFileBrowserPaneInstance('alpha-id');
+    if (!instance) throw new Error('fixture must parse');
+    mount(
+      WORKSPACE_CODING_FILE_BROWSER_PANE_DESCRIPTOR,
+      bound ? withLayout(instance) : instance,
+    );
+    fireEvent.click(screen.getByTestId('files'));
+    expect(mocks.preview).toHaveBeenCalledTimes(1);
+    expect(mocks.preview).toHaveBeenCalledWith({
+      projectId: 'alpha-id',
+      projectSlug: 'alpha',
+      path: 'src/a.ts',
+    });
+    expect(mocks.setLayout).not.toHaveBeenCalled();
+  },
+);
+
+test('a layout host keeps the selection and opens the preview itself', () => {
+  mocks.hasHost = true;
   const instance = createWorkspaceCodingFileBrowserPaneInstance('alpha-id');
   if (!instance) throw new Error('fixture must parse');
-  const { unmount } = mount(
-    WORKSPACE_CODING_FILE_BROWSER_PANE_DESCRIPTOR,
-    instance,
-  );
-  fireEvent.click(screen.getByTestId('files'));
-  expect(mocks.setLayout).not.toHaveBeenCalled();
-  unmount();
-
   mount(WORKSPACE_CODING_FILE_BROWSER_PANE_DESCRIPTOR, withLayout(instance));
   fireEvent.click(screen.getByTestId('files'));
+  expect(mocks.open).toHaveBeenCalledTimes(1);
+  expect(mocks.preview).not.toHaveBeenCalled();
   // Named as the pane's own row write: the Chat position leaves it to the
   // pane, which opens its own preview (#3040 round 4).
   expect(mocks.setLayout).toHaveBeenCalledWith('alpha', 'coding', {
