@@ -1295,7 +1295,8 @@ export class CodexAdapter implements ProviderAdapterShape {
           ? { findBinary: this.options.findBinary }
           : {}),
         installStep: 'Install the Codex CLI and ensure `codex` is on PATH.',
-        authStep: 'Run `codex login` on the Station computer, then check the connection.',
+        authStep:
+          'Run `codex login` on the Station computer, then check the connection.',
         signal: options.signal,
       });
     // The `codex login status` probe runs under the connection env, as every
@@ -1359,7 +1360,8 @@ export class CodexAdapter implements ProviderAdapterShape {
         ? { findBinary: this.options.findBinary }
         : {}),
       installStep: 'Install the Codex CLI and ensure `codex` is on PATH.',
-      authStep: 'Run `codex login` on the Station computer, then check the connection.',
+      authStep:
+        'Run `codex login` on the Station computer, then check the connection.',
       signal: options?.signal,
     });
     return applyEngineProxyAuthPrerequisite(
