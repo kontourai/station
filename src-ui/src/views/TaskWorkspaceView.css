@@ -96,10 +96,6 @@
   line-height: 1.45;
 }
 
-.task-workspace__experience-heading > .editor-btn {
-  min-block-size: var(--touch-target-min, 0px);
-}
-
 .task-workspace__experience-list {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -915,6 +911,10 @@
   .task-workspace__experience-callout .editor-btn {
     width: 100%;
     text-align: center;
+  }
+
+  .task-workspace__experience-heading > .editor-btn {
+    min-block-size: var(--st-touch);
   }
 
   .task-workspace__answer-reference {
