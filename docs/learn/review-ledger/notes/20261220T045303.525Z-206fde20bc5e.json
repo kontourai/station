@@ -1,0 +1,27 @@
+{
+  "revision": "5d18b5c9e7f401dc69263ad84b4e60eed7a3caa2",
+
+  "notes": [
+    {"path":"docs/guides/knowledge.md","note":"Checked the imported record’s provenance link, exact bytes and registration checks on disconnect and same-ID reconnect. Traced the developer example’s scope selection, late results and fresh record reads through the SDK. The mounted Ask checks use fixtures and do not qualify the catalog app or a live model.","inputs":["docs/guides/knowledge.md","src-server/routes/knowledge/knowledge-document-import-routes.ts","examples/meeting-notes/src/AskPane.tsx","examples/meeting-notes/src/__tests__/AskPane.test.tsx","src-server/routes/knowledge/__tests__/knowledge-document-import.routes.test.ts"]},
+
+    {"path":"examples/meeting-notes/README.md","note":"Compared plugin IDs and capture paths with the catalog guide. Traced scope changes through Ask and checked late responses, retained question text and record retry with mounted query observers. This does not verify a live compiler, catalog installation or Neo4j.","inputs":["examples/meeting-notes/README.md","examples/meeting-notes/src/AskPane.tsx","examples/meeting-notes/src/__tests__/AskPane.test.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the operator receipt and resume routes against the service registration lock and the original download against the saved provenance link. The same-ID reconnect test uses a real directory and isolated route authority.","inputs":["docs/reference/api.md","src-server/routes/knowledge/knowledge-document-import-routes.ts","src-server/routes/knowledge/__tests__/knowledge-document-import.routes.test.ts"]},
+
+    {"path":"docs/adr/0009-treat-knowledge-stores-as-canonical-and-index-as-derived.md","note":"The guide still distinguishes retained canonical files from the derived index. A disconnected original link is unavailable even though the record survives. The historical decision remains accurate.","inputs":["docs/adr/0009-treat-knowledge-stores-as-canonical-and-index-as-derived.md","docs/guides/knowledge.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Traced KnowledgeStoreProvider and import handling through the registration lease. Status projection changed at the HTTP boundary. Storage and visibility ownership remain with the same services.","inputs":["docs/architecture/module-map.md","src-server/routes/knowledge/knowledge-document-import-routes.ts"]},
+
+    {"path":"docs/design/knowledge-foundation.md","note":"Compared K5 with AskPane. Search still starts on all relevant roots, allows narrowing and performs no semantic routing. A retired explicit selection now requires another choice.","inputs":["docs/design/knowledge-foundation.md","examples/meeting-notes/src/AskPane.tsx"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Checked the API link for shared Task agent requests. The document import response edits leave the request decision and route unchanged.","inputs":["docs/design/shared-task-channels.md","docs/reference/api.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked the terminal socket transport link. Only document import statuses changed in the reference. The credit protocol is unaffected.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Compared the Project sources section and linked S3 contract with the reference and import handlers. Original link and receipt errors concern local document registration only. They do not affect S3 or source admission.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md","src-server/routes/knowledge/knowledge-document-import-routes.ts"]},
+
+    {"path":"docs/plans/memory-and-sources.md","note":"Compared the Knowledge guide edits with the snapshot and recall evidence table. A retained copy has independent storage and neither snapshot sync nor remote revocation is implied.","inputs":["docs/plans/memory-and-sources.md","docs/guides/knowledge.md"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked the original byte route and operator-only receipt recovery against current registration and visibility checks. Retired links now share the missing original response. The allowed methods and final access guard remain in place.","inputs":["docs/security/remote-access-threat-model.md","src-server/routes/knowledge/knowledge-document-import-routes.ts"]}
+  ]
+}

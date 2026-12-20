@@ -246,7 +246,13 @@
 
     "src-server/services/knowledge/__tests__/folder-links.test.ts",
 
-    "scripts/fixtures/knowledge-retrieval-missing.json"
+    "scripts/fixtures/knowledge-retrieval-missing.json",
+
+    "examples/meeting-notes/src/AskPane.tsx",
+
+    "examples/meeting-notes/src/__tests__/AskPane.test.tsx",
+
+    "src-server/routes/knowledge/__tests__/knowledge-document-import.routes.test.ts"
   ],
 
   "checks": [

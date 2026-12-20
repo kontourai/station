@@ -870,7 +870,9 @@
 
     "src-server/routes/knowledge/knowledge-record-routes.ts",
 
-    "src-server/services/knowledge/source-graph.ts"
+    "src-server/services/knowledge/source-graph.ts",
+
+    "src-server/routes/knowledge/__tests__/knowledge-document-import.routes.test.ts"
   ],
 
   "checks": [
