@@ -40,7 +40,7 @@ resolution and the response guard checks it at release. Project tool detection
 adds Knowledge tools when an enabled S3 source exists, preserving Agent tool
 restrictions. S3 data tools are omitted when the default-off server flag is
 unset. [Routes](../../../src-server/routes/projects/project-s3-source-routes.ts)
-and [Knowledge libraries panel](../../../src-ui/src/views/project-settings/ProjectS3Sources.tsx)
+and [S3 prefixes panel](../../../src-ui/src/views/project-settings/ProjectS3Sources.tsx)
 own selection and live object reads. Local SDK fixtures do not qualify AWS.
 
 The [document import service](../../../src-server/services/knowledge/knowledge-document-import-service.ts)
@@ -50,7 +50,7 @@ identities after lost acknowledgements, and requires explicit uncertain retry.
 The [routes](../../../src-server/routes/knowledge/knowledge-document-import-routes.ts)
 bind current operator authority; shared file transactions recheck that scope
 after lock waits and before publication, including receipt-read repairs. The
-[Sources UI](../../../src-ui/src/views/project-settings/ProjectDocumentImport.tsx)
+[Knowledge libraries panel](../../../src-ui/src/views/project-settings/ProjectDocumentImport.tsx)
 previews files and retains per-request browser recovery pointers scoped to the
 endpoint, account and Project. No import implicitly rebuilds the retrieval index.
 
@@ -377,7 +377,8 @@ precondition, never authority. Guarded release and SDK cache keys also bind the
 Project incarnation and host authority.
 
 The [mounted panel](../../../src-ui/src/views/learning-review/LearningReviewPanel.tsx)
-is an off-by-default personal POSIX preview under Project Files → Folder and repositories. It retains explicit
+is an off-by-default personal POSIX preview under Project Files → Folder and
+repositories. It retains explicit
 unsupported, restricted, unavailable, corrupt and not-captured states, and exact
 owner receipt references. Approval does not imply activation; activation
 registers guidance, rather than installing or deploying an asset. Empty effect
