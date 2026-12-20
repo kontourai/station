@@ -1,3 +1,4 @@
+import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import { CONVERSATION_HANDOFF_PREDECESSOR_BUSY_CODE } from '@kontourai/station-contracts/orchestration';
 import {
   CONVERSATION_CHECKPOINT_MISSING_CODE,
@@ -424,7 +425,7 @@ export function ConversationStationHandoff({
     } catch {
       setState('error');
       setFeedback(
-        "This browser blocks session storage, so a retry isn't safe. Enable it and try again.",
+        `${currentDeviceNoun().sentenceStart} blocks session storage, so a retry isn't safe. Enable it and try again.`,
       );
       return;
     }

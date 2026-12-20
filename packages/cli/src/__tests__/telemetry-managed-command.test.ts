@@ -30,8 +30,7 @@ beforeEach(async () => {
       response.setHeader('content-type', 'application/json');
       if (
         request.method === 'PUT' &&
-        new URL(request.url ?? '/', 'http://station.test').pathname ===
-          '/config/app'
+        request.url === '/config/app?telemetryConfirmation=cli'
       ) {
         puts.push(body);
         response.statusCode = 403;

@@ -302,6 +302,7 @@ export function useScopedProjectPageViewQuery(slug: string) {
 }
 
 export interface ProjectMetadata {
+  views?: import('@kontourai/station-contracts/project').ProjectViewPreferences;
   repositorySource?: ProjectRepositorySource;
   version?: 'station.member-project/v1';
   kind?: 'member-project';

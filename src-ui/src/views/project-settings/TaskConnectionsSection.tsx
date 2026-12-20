@@ -29,13 +29,13 @@ import { PageSection, PageSectionGroup } from '../../components/PageSection';
 import { StationPath } from '../../components/StationPath';
 import { Empty, ErrorState, SkeletonList } from '../../components/state';
 import { Tag } from '../../components/Tag';
+import { useActiveStationName } from '../../hooks/useActiveStationName';
 import { copyToClipboard } from '../../lib/clipboard';
 
 interface Props {
   scope: ApiRequestScope;
   slug: string;
   projectId: string;
-  stationName: string;
   sources: () => void;
 }
 
@@ -180,10 +180,10 @@ function Transfer({ identity }: { identity: ProjectPortableIdentity }) {
 function PreparedProject({
   scope,
   slug,
-  stationName,
   sources,
   view,
 }: Props & { view: ProjectIdentityView }) {
+  const stationName = useActiveStationName() ?? 'this Station';
   const { review, change } = useTaskProjectOffers(scope, view.association);
   const resolution = useProjectResolutionQuery(slug, {
     requestScope: scope,

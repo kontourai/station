@@ -8,6 +8,7 @@ import { readJson as json } from '../../../__test-utils__/read-json.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { putProject } from '../../../domain/__tests__/file-storage-test-helpers.js';
 import { FileStorageAdapter } from '../../../domain/file-storage-adapter.js';
+import { ProjectLibraryUploads } from '../../../services/projects/project-library-uploads.js';
 import { ProjectLifecycleService } from '../../../services/projects/project-lifecycle-service.js';
 import { ProjectService } from '../../../services/projects/project-service.js';
 import { createProjectRoutes } from '../projects.js';
@@ -22,6 +23,7 @@ async function harness(
     duringStop?: (storage: FileStorageAdapter) => Promise<void>;
     duringScheduleRead?: (storage: FileStorageAdapter) => Promise<void>;
     failedRemoval?: string;
+    library?: boolean;
   } = {},
 ) {
   const previewOn = options.previewOn ?? true;
@@ -53,6 +55,9 @@ async function harness(
     stopWaitMs: 50,
     pollMs: 1,
   });
+  const library = options.library
+    ? new ProjectLibraryUploads({ homeDir: home })
+    : undefined;
   const jobs = new Map([
     ['digest', 'id-atlas'],
     ['report', 'id-atlas'],
@@ -85,6 +90,7 @@ async function harness(
     },
     countProjectTasks: () => 7,
     countProjectSessions: () => 12,
+    ...(library ? { libraryUploads: library } : {}),
   });
   return {
     app,
@@ -93,6 +99,7 @@ async function harness(
     interrupted,
     jobs,
     lifecycle,
+    library,
   };
 }
 
@@ -263,6 +270,38 @@ describe('Delete', () => {
     expect(response.status).toBe(409);
     expect(storage.getProject('atlas').name).toBe('Edited Atlas');
     expect([...jobs.keys()]).toEqual(['digest', 'report', 'elsewhere']);
+  });
+
+  test('an edit while chats stop keeps the Library files with the edited Project', async () => {
+    const { app, storage, jobs, library } = await harness({
+      library: true,
+      duringStop: async (store) => {
+        const revision = store.projectRevision('atlas');
+        await revision.replace({ ...revision.value, name: 'Edited Atlas' });
+      },
+    });
+    await library!.write('id-atlas', 'notes/brief.md', Buffer.from('brief'));
+    const response = await app.request('/atlas', { method: 'DELETE' });
+    expect(response.status).toBe(409);
+    expect(storage.getProject('atlas').name).toBe('Edited Atlas');
+    expect(
+      (await library!.list('id-atlas')).uploads.map((u) => u.relativePath),
+    ).toEqual(['notes/brief.md']);
+    expect([...jobs.keys()]).toEqual(['digest', 'report', 'elsewhere']);
+  });
+
+  test('Delete removes the counted Library files with the Project', async () => {
+    const { app, library } = await harness({ library: true });
+    await library!.write('id-atlas', 'notes/brief.md', Buffer.from('brief'));
+    const preview = await app.request('/atlas/deletion-preview');
+    expect((await json(preview)).data.removes).toMatchObject({
+      libraryFiles: 1,
+      schedules: 2,
+    });
+    const deleted = await app.request('/atlas', { method: 'DELETE' });
+    expect(deleted.status).toBe(200);
+    expect((await app.request('/atlas')).status).toBe(404);
+    expect((await library!.list('id-atlas')).uploads).toEqual([]);
   });
 
   test('a delayed Delete cannot remove a replacement Project using the same slug', async () => {

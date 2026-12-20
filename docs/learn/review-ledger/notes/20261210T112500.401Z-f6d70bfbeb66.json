@@ -1,0 +1,13 @@
+{
+  "revision": "952664738c9a96dc07812f4be89cfb8facc1d4cb",
+
+  "notes": [
+    {"path":"docs/learn/media/project-invitation-after-1440-dark.png","note":"Compared the invitation fixtures and the four historical captures. The invitation setup, generated link, redacted local address and follow-up browser-request action still use the same AccessSection fixture and passed at both widths and themes. The changed cases in this test file exercise the separate Project settings section navigation and Views picker.","inputs":["src-ui/src/__tests__/project-settings.browser.test.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-after-390-light.png","note":"Compared the invitation fixtures and the four historical captures. The invitation setup, generated link, redacted local address and follow-up browser-request action still use the same AccessSection fixture and passed at both widths and themes. The changed cases in this test file exercise the separate Project settings section navigation and Views picker.","inputs":["src-ui/src/__tests__/project-settings.browser.test.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-before-1440-dark.png","note":"Compared the invitation fixtures and the four historical captures. The invitation setup, generated link, redacted local address and follow-up browser-request action still use the same AccessSection fixture and passed at both widths and themes. The changed cases in this test file exercise the separate Project settings section navigation and Views picker.","inputs":["src-ui/src/__tests__/project-settings.browser.test.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-before-390-light.png","note":"Compared the invitation fixtures and the four historical captures. The invitation setup, generated link, redacted local address and follow-up browser-request action still use the same AccessSection fixture and passed at both widths and themes. The changed cases in this test file exercise the separate Project settings section navigation and Views picker.","inputs":["src-ui/src/__tests__/project-settings.browser.test.tsx"]}
+  ]
+}

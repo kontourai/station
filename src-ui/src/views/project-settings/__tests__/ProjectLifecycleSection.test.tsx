@@ -45,11 +45,12 @@ vi.mock('@kontourai/station-sdk', () => {
       mutateAsync: mocks.remove,
       isPending: false,
     }),
+    // As the SDK hook: enabled unless a caller turns it off.
     useProjectDeletionPreviewQuery: (
       _slug: string,
-      config: { enabled: boolean },
+      config?: { enabled?: boolean },
     ) =>
-      config.enabled
+      (config?.enabled ?? true)
         ? {
             data: mocks.previewError ? undefined : mocks.preview,
             error: mocks.previewError,
@@ -126,7 +127,7 @@ describe('ProjectLifecycleSection', () => {
     );
     expect(screen.queryByRole('button', { name: 'Pause' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Archive' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Delete Project' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Delete…' })).toBeTruthy();
     rerender(
       <ProjectLifecycleSection
         slug="atlas"
@@ -151,7 +152,7 @@ describe('ProjectLifecycleSection', () => {
         onDeleted={onDeleted}
       />,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Delete Project' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete…' }));
     const dialog = await screen.findByRole('alertdialog');
     expect(dialog.textContent).toContain(
       'Project settings, saved views, 1 knowledge document, 3 schedules',

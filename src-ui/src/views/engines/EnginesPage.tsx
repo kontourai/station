@@ -1,3 +1,4 @@
+import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import {
   useConnectAndMaterializeEngineMutation,
   useEngineConnectionsQuery,
@@ -69,8 +70,9 @@ import './EnginesPage.css';
  * The Off group's sentence is true of every row in it: "until you turn them
  * on" is false for an engine this computer's policy refuses.
  */
-const OFF_WORDS_WITH_POLICY =
-  "Station won't start these. Some aren't allowed on this computer.";
+function offWordsWithPolicy(): string {
+  return `Station won't start these. Some aren't allowed ${currentDeviceNoun().onStationComputer}.`;
+}
 
 const GROUP_WORDS: Record<
   EngineGroupId,
@@ -94,7 +96,12 @@ const GROUP_WORDS: Record<
     label: 'Off',
     description: "Station won't start these until you turn them on",
   },
-  found: { label: 'Found on this computer', description: 'Not added yet' },
+  found: {
+    get label() {
+      return `Found ${currentDeviceNoun().onStationComputer}`;
+    },
+    description: 'Not added yet',
+  },
 };
 
 type ApiScope = NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
@@ -488,7 +495,7 @@ export function EnginesPage() {
         const words = GROUP_WORDS[group];
         const description =
           group === 'off' && inGroup.some((row) => row.policy)
-            ? OFF_WORDS_WITH_POLICY
+            ? offWordsWithPolicy()
             : words.description;
         return (
           <div key={group} className="engines-page__group">

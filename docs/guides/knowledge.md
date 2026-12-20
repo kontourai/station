@@ -381,10 +381,10 @@ refused ("Station can't scan that folder") and nothing is listed or stored. It h
 you chose while it reads: each file is opened once and checked against what
 the walk saw, and its real location must still lie inside the chosen folder, so
 a path swapped for a link after the walk is not read; a file that grows past
-the size bound while it is read is cut off and skipped. To narrow it, use the exclude patterns
-in the scan dialog under the Project's Files & connections; the button in
-Project settings › Project knowledge scans with no patterns. The scan API and
-`useKnowledgeScanMutation` accept `includePatterns` and `excludePatterns` too.
+the size bound while it is read is cut off and skipped. To narrow the scan, use
+the include or exclude patterns in the scan dialog under **Files → Knowledge**.
+The scan API and `useKnowledgeScanMutation` accept `includePatterns` and
+`excludePatterns` too.
 
 For a concrete example, [browse Station's repository graph](repository-knowledge-graph.md)
 or see [the captured Knowledge Library](../learn/walkthroughs.md#explore-repository-knowledge).
@@ -1024,9 +1024,9 @@ not be implied by a registry switch.
 Note the noun: the thing Station manages is a **knowledge store**; "vault" is reserved for the
 Obsidian-specific folder structure you're pointing it at.
 
-### Project settings → Sources
+### Project Files → Folder and repositories
 
-**Settings → Sources** brings repository resolution and knowledge registrations
+**Folder and repositories** brings repository resolution and knowledge registrations
 into one section. Create a managed store without selecting a folder, or choose a
 supported store format, enter its path on the Station host, check it, and
 connect it. Changing the path or format requires another check. The server
@@ -1068,7 +1068,7 @@ its identifier.
 
 ### Import documents from your computer
 
-In **Settings → Sources → Import documents**, choose a registered default-format
+In **Files → Folder and repositories → Import documents**, choose a registered default-format
 Project store and select Markdown (`.md`, `.markdown`) or plain-text (`.txt`)
 files. Preview text, byte counts and SHA-256 hashes before importing. A selection
 admits up to eight nonempty UTF-8 files, 256 KiB per file and 1 MiB in total.
@@ -1107,7 +1107,7 @@ they do not establish browser rendering or a live model's cited answer.
 
 S3 sources are **disabled by default pending real AWS acceptance**. An operator
 may set `STATION_EXPERIMENTAL_S3_SOURCES=1` before starting Station to expose
-**Settings → Sources → S3 prefixes** and the three S3 Knowledge tools. Local
+**Files → Folder and repositories → S3 prefixes** and the three S3 Knowledge tools. Local
 SDK/transport fixtures do not establish real AWS verification.
 
 Choose a named AWS profile already configured on the Station host, the expected
@@ -1159,13 +1159,11 @@ and [Sources UI](../../src-ui/src/views/project-settings/ProjectS3Sources.tsx)
 own this feature. These sources can coexist with repository and canonical
 document sources; their readiness and permission checks remain independent.
 
-### Project settings → Older documents and migration
+### Project Files → Knowledge
 
-The Project knowledge section keeps the older document upload, indexing and
-migration controls. Store creation and attachment now have one owner:
-**Settings → Sources**. **Manage sources** navigates there through the ordinary
-unsaved-changes guard. These document actions apply immediately rather than
-waiting for the Project settings **Save** button. Removing one document, or
+The **Knowledge** section holds document upload, indexing and migration.
+Open **Folder and repositories** on the same tab to register or attach a
+store. Document actions apply immediately. Removing one document, or
 every document with **Remove all**, first asks for confirmation. Failed reads
 offer **Retry**; upload failures name the affected files while remaining files
 continue. Indexing and removal failures remain visible in the section.

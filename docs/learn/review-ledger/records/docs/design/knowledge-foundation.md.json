@@ -48,9 +48,9 @@
 
     "src-server/runtime/bootstrap/runtime-service-bootstrap.ts",
 
-    "src-ui/src/views/project-settings/KnowledgeSection.tsx",
+    "src-ui/src/views/settings/KnowledgeStoreSection.tsx",
 
-    "src-ui/src/views/settings/KnowledgeStoreSection.tsx"
+    "src-ui/src/views/project-page/ProjectKnowledgeSection.tsx"
   ],
 
   "checks": [

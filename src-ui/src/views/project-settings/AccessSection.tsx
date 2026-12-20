@@ -1,3 +1,4 @@
+import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import { INBOX_PATH } from '@kontourai/station-contracts/surface-deep-link';
 import './project-access.css';
 import { useFeaturePreviewsQuery } from '@kontourai/station-sdk';
@@ -100,7 +101,7 @@ export function SharingAddressAction() {
   return (
     <div className="project-access__local">
       <div>
-        <strong>This computer only</strong>
+        <strong>{`${currentDeviceNoun().stationComputerStart} only`}</strong>
         <p>
           {setup.needsPreview
             ? 'Enable Project sharing setting to change the sign-in address.'

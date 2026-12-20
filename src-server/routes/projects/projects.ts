@@ -133,6 +133,7 @@ import {
   withDiscoveredProjectIcon,
 } from '../../services/projects/project-icon-discovery.js';
 import { ProjectIdentityService } from '../../services/projects/project-identity-service.js';
+import type { ProjectLibraryUploads } from '../../services/projects/project-library-uploads.js';
 import type { ProjectLifecycleService } from '../../services/projects/project-lifecycle-service.js';
 import {
   describeProjectResolution,
@@ -165,6 +166,7 @@ import {
   projectResolutionRouteRequests,
   workspacePaneAvailabilityResolutions,
 } from '../../telemetry/metrics.js';
+import { createKeyedSerialQueue } from '../../utils/keyed-serial-queue.js';
 import { createLogger } from '../../utils/logger.js';
 import { pathAccessFailure } from '../../utils/path-access-failure.js';
 import { expandTilde } from '../../utils/paths.js';
@@ -306,6 +308,7 @@ type ProjectSchedule = Pick<
 >;
 
 interface ProjectRouteDeps {
+  libraryUploads?: ProjectLibraryUploads;
   projectSharingEnabled?: (slug: string) => boolean;
   repositoryAcquisitions?: RepositoryAcquisitionService;
   repositoryDiscoveryCurrent?: (request: Request) => boolean;
@@ -470,6 +473,7 @@ export interface ProjectResolutionRouteDeps {
  * decision 1.
  */
 const logger = createLogger({ name: 'projects-routes' });
+const catalogApplies = createKeyedSerialQueue();
 
 function projectMutationStatus(
   error: unknown,
@@ -488,6 +492,7 @@ function lifecycleFieldRefusal(c: Context) {
     {
       success: false,
       error: 'Pause or archive a Project with its lifecycle controls.',
+      persisted: false,
     },
     400,
   );
@@ -1061,8 +1066,18 @@ export function createProjectRoutes(
    */
   function fullAccessDefaultRefusal(c: Context) {
     return managedCeilingRefuses('never')
-      ? c.json(managedApprovalCeilingRefusalBody(), 403)
-      : c.json({ success: false, error: FULL_ACCESS_DEFAULT_REFUSAL }, 403);
+      ? c.json(
+          { ...managedApprovalCeilingRefusalBody(), persisted: false },
+          403,
+        )
+      : c.json(
+          {
+            success: false,
+            persisted: false,
+            error: FULL_ACCESS_DEFAULT_REFUSAL,
+          },
+          403,
+        );
   }
 
   /**
@@ -1109,6 +1124,7 @@ export function createProjectRoutes(
       {
         success: false,
         code: WORKING_DIRECTORY_NOT_GRANTED_CODE,
+        persisted: false,
         error:
           "Only this Station's operator, or a device the operator allowed to run commands, can choose a Project's folder. Nothing was saved.",
       },
@@ -1229,6 +1245,31 @@ export function createProjectRoutes(
     const body = normalizeProjectBody(getBody(c));
     try {
       if (Object.hasOwn(body, 'lifecycle')) return lifecycleFieldRefusal(c);
+      if (
+        Object.hasOwn(body, 'rulesAdopted') ||
+        Object.hasOwn(body, 'rulesDismissed') ||
+        Object.hasOwn(body, 'legacyRulesResolution') ||
+        Object.hasOwn(body, 'instructionsMigratedAt')
+      ) {
+        return c.json(
+          {
+            success: false,
+            persisted: false,
+            error: 'Copy rules in Project settings to adopt them.',
+          },
+          400,
+        );
+      }
+      if (Object.hasOwn(body, 'views')) {
+        return c.json(
+          {
+            success: false,
+            persisted: false,
+            error: 'Save view preferences in Project settings.',
+          },
+          400,
+        );
+      }
       if (Object.hasOwn(body, 'repositorySource')) {
         return c.json(
           {
@@ -1560,66 +1601,101 @@ export function createProjectRoutes(
   });
 
   // Update project
-  app.put('/:slug', validate(projectUpdateSchema), async (c) => {
-    try {
-      const slug = param(c, 'slug');
-      const body = normalizeProjectBody(getBody(c));
-      if (Object.hasOwn(body, 'lifecycle')) return lifecycleFieldRefusal(c);
-      if (
-        Object.hasOwn(body, 'repositorySource') ||
-        Object.hasOwn(body, 'repositoryAcquisitionId') ||
-        Object.hasOwn(body, 'creationRequestId') ||
-        Object.hasOwn(body, 'starterLayoutId')
-      ) {
-        return c.json(
-          {
-            success: false,
-            error: 'Repository acquisition provenance cannot be edited.',
-          },
-          400,
+  app.put(
+    '/:slug',
+    validate(projectUpdateSchema, { writeRefusal: true }),
+    async (c) => {
+      try {
+        const slug = param(c, 'slug');
+        const { rulesAdopted, rulesDismissed, ...body } = normalizeProjectBody(
+          getBody(c),
         );
-      }
-      const knownAgents = await readKnownAgents();
-      if (knownAgents) {
-        const existing = await projectService.getProject(slug);
-        const diagnostics = validateProjectAgentScope(
-          { ...existing, ...body },
-          { knownAgents },
-        );
-        if (diagnostics.length > 0) {
-          return c.json(integrityError(diagnostics), 400);
+        if (
+          Object.hasOwn(body, 'instructionsMigratedAt') ||
+          Object.hasOwn(body, 'legacyRulesResolution') ||
+          (rulesAdopted === true && rulesDismissed === true)
+        ) {
+          return c.json(
+            {
+              success: false,
+              persisted: false,
+              error: 'Copy rules in Project settings to adopt them.',
+            },
+            400,
+          );
         }
+        if (Object.hasOwn(body, 'lifecycle')) return lifecycleFieldRefusal(c);
+        if (
+          Object.hasOwn(body, 'repositorySource') ||
+          Object.hasOwn(body, 'repositoryAcquisitionId') ||
+          Object.hasOwn(body, 'creationRequestId') ||
+          Object.hasOwn(body, 'starterLayoutId')
+        ) {
+          return c.json(
+            {
+              success: false,
+              persisted: false,
+              error: 'Repository acquisition provenance cannot be edited.',
+            },
+            400,
+          );
+        }
+        const knownAgents = await readKnownAgents();
+        if (knownAgents) {
+          const existing = await projectService.getProject(slug);
+          const diagnostics = validateProjectAgentScope(
+            { ...existing, ...body },
+            { knownAgents },
+          );
+          if (diagnostics.length > 0) {
+            return c.json(
+              { ...integrityError(diagnostics), persisted: false },
+              400,
+            );
+          }
+        }
+        const anchorRefusal = refuseInvalidRepoAnchors(slug, body);
+        if (anchorRefusal) {
+          return c.json(
+            { success: false, persisted: false, error: anchorRefusal },
+            400,
+          );
+        }
+        const isolationRefusal = refuseUnscopedWorkspaceIsolationWrite(c, body);
+        if (isolationRefusal) {
+          return c.json(
+            { success: false, persisted: false, error: isolationRefusal },
+            403,
+          );
+        }
+        const folderRefusal = await refuseUngrantedWorkingDirectoryWrite(
+          c,
+          body,
+          async () => projectService.getProject(slug),
+        );
+        if (folderRefusal) return folderRefusal;
+        const updated = await projectService.updateProject(slug, body, {
+          mayRaiseFullAccessDefault: mayRaiseFullAccessDefault(c),
+          rulesAdopted: rulesAdopted === true,
+          ...(rulesDismissed === true ? { rulesDismissed: true } : {}),
+        });
+        projectOps.add(1, { op: 'update' });
+        return c.json({ success: true, data: updated });
+      } catch (error: unknown) {
+        if (error instanceof ProjectFullAccessDefaultRefusal)
+          return fullAccessDefaultRefusal(c);
+        if (error instanceof ManagedSettingLockedError)
+          return c.json(
+            { ...managedSettingRefusalBody(error), persisted: false },
+            403,
+          );
+        return c.json(
+          { success: false, error: projectMutationMessage(error) },
+          projectMutationStatus(error),
+        );
       }
-      const anchorRefusal = refuseInvalidRepoAnchors(slug, body);
-      if (anchorRefusal) {
-        return c.json({ success: false, error: anchorRefusal }, 400);
-      }
-      const isolationRefusal = refuseUnscopedWorkspaceIsolationWrite(c, body);
-      if (isolationRefusal) {
-        return c.json({ success: false, error: isolationRefusal }, 403);
-      }
-      const folderRefusal = await refuseUngrantedWorkingDirectoryWrite(
-        c,
-        body,
-        async () => projectService.getProject(slug),
-      );
-      if (folderRefusal) return folderRefusal;
-      const updated = await projectService.updateProject(slug, body, {
-        mayRaiseFullAccessDefault: mayRaiseFullAccessDefault(c),
-      });
-      projectOps.add(1, { op: 'update' });
-      return c.json({ success: true, data: updated });
-    } catch (error: unknown) {
-      if (error instanceof ProjectFullAccessDefaultRefusal)
-        return fullAccessDefaultRefusal(c);
-      if (error instanceof ManagedSettingLockedError)
-        return c.json(managedSettingRefusalBody(error), 403);
-      return c.json(
-        { success: false, error: projectMutationMessage(error) },
-        projectMutationStatus(error),
-      );
-    }
-  });
+    },
+  );
 
   /**
    * #5069: Pause/Resume, Archive/Unarchive. Pause and Archive write the
@@ -1684,6 +1760,12 @@ export function createProjectRoutes(
           knowledgeDocuments: storageAdapter.listDocuments(slug).length,
           schedules:
             (await deps.projectSchedules?.list(project.id))?.length ?? 0,
+          ...(deps.libraryUploads
+            ? {
+                libraryFiles: (await deps.libraryUploads.list(project.id))
+                  .uploads.length,
+              }
+            : {}),
         },
         stops: {
           runningSessions:
@@ -1725,7 +1807,12 @@ export function createProjectRoutes(
           409,
         );
       const schedules = await deps.projectSchedules?.list(projectId);
-      await projectService.deleteProject(revision);
+      // The Library folder moves aside and returns if the bound delete fails.
+      if (deps.libraryUploads)
+        await deps.libraryUploads.removeProject(projectId, () =>
+          projectService.deleteProject(revision),
+        );
+      else await projectService.deleteProject(revision);
       deps.projectLifecycle?.forget(slug);
       projectOps.add(1, { op: 'delete' });
       // Missing Projects hold their jobs. A cleanup failure cannot undo Delete.
@@ -2009,6 +2096,25 @@ export function createProjectRoutes(
     if ((await deps.memberProjectAdmission?.(c, slug)) !== undefined)
       return undefined;
     return derivedLayoutWorkingDirectory(slug, layout);
+  }
+
+  async function mapLayoutRead(
+    c: Context,
+    slug: string,
+    layout: LayoutConfig,
+    declarationSource: LayoutConfig = layout,
+    withheld = layoutPluginBindingWithheld(declarationSource, {
+      canSeePlugin: viewerPluginSight(c),
+    }),
+  ) {
+    const visible = withheld ? withoutPluginBinding(layout) : layout;
+    return {
+      ...withDerivedWorkingDirectory(
+        visible,
+        await layoutResponseDirectory(c, slug, visible),
+      ),
+      ...layoutReadDeclaration(declarationSource, withheld),
+    };
   }
 
   // List layouts
@@ -2496,15 +2602,12 @@ export function createProjectRoutes(
         }
       }
 
-      if (withheld) layout = withoutPluginBinding(layout);
-
-      // archive#1497 — derive the working directory from the owning project
-      // rather than backfilling only when absent. A copy persisted before this
-      // change is discarded here, which is what makes it inert on upgrade
-      // without any rewrite of existing installs.
-      const derived = withDerivedWorkingDirectory(
+      const derived = await mapLayoutRead(
+        c,
+        slug,
         layout,
-        await layoutResponseDirectory(c, slug, layout),
+        storedForDeclaration,
+        withheld,
       );
 
       const knownAgents = await readKnownAgents();
@@ -2521,12 +2624,8 @@ export function createProjectRoutes(
       // `...(x ? { paneReferencess: x } : {})` typechecked clean and the
       // field simply vanished from the response. A direct assignment to a
       // typed binding does error (probed: TS2551).
-      const data: LayoutReadView & { _integrityDiagnostics?: unknown } = {
-        ...derived,
-        // #2995: the contributor's declaration, decided from the record as
-        // stored (before the withheld strip) and from the withheld verdict.
-        ...layoutReadDeclaration(storedForDeclaration, withheld),
-      };
+      const data: LayoutReadView & { _integrityDiagnostics?: unknown } =
+        derived;
       if (diagnostics.length > 0) data._integrityDiagnostics = diagnostics;
       // #2090. Response-only, and absent unless something really is
       // withheld — `PUT` strips it back off for the same reason the derived
@@ -2826,6 +2925,20 @@ export function createProjectRoutes(
       }
     }
     const resolved = layoutCatalog.resolveForApply(layoutId);
+    if (resolved.pluginName && !reservedId) {
+      const candidates = storageAdapter
+        .listLayouts(slug)
+        .filter((layout) => layout.plugin === resolved.pluginName);
+      for (const candidate of candidates) {
+        const layout = storageAdapter.getLayout(slug, candidate.slug);
+        if (
+          layout.catalogContribution
+            ? layout.catalogContribution.id === resolved.item.contribution?.id
+            : candidate.slug === resolved.definition.slug
+        )
+          return { layout, existing: true };
+      }
+    }
     const pluginManifest = resolved.pluginName
       ? layoutCatalog.getPluginManifest(resolved.pluginName)
       : undefined;
@@ -2903,9 +3016,19 @@ export function createProjectRoutes(
       op: 'apply_catalog_layout',
       source: resolved.item.source,
     });
-    // The stored record carries no working directory; the returned one carries
-    // the derived value, so the apply response is unchanged for its caller.
-    return withDerivedWorkingDirectory(layout, project.workingDirectory);
+    return { layout, existing: false };
+  }
+
+  function applyProjectCatalogLayout(
+    slug: string,
+    layoutId: string,
+    c: Context,
+  ) {
+    const apply = () =>
+      applyCatalogLayout(slug, layoutId, viewerPluginSight(c));
+    return layoutId.startsWith('plugin:')
+      ? catalogApplies.run(JSON.stringify([projectHomeDir, slug]), apply)
+      : apply();
   }
 
   // One apply path for enabled installed built-ins and plugin layouts.
@@ -2924,73 +3047,43 @@ export function createProjectRoutes(
             403,
           );
         const slug = param(c, 'slug');
-        if (layoutId === 'builtin:tasks' && !creationRequestId) {
-          const layout = readProjectLayout(
-            storageAdapter.getProject(slug),
-            BUILTIN_TASKS_LAYOUT.slug,
-          );
-          const withheld = layoutPluginBindingWithheld(layout, {
-            canSeePlugin: viewerPluginSight(c),
-          });
-          const visible = withheld ? withoutPluginBinding(layout) : layout;
-          return c.json(
-            {
-              success: true,
-              data: {
-                ...withDerivedWorkingDirectory(
-                  visible,
-                  await layoutResponseDirectory(c, slug, visible),
+        const applied =
+          layoutId === 'builtin:tasks' && !creationRequestId
+            ? {
+                layout: readProjectLayout(
+                  storageAdapter.getProject(slug),
+                  BUILTIN_TASKS_LAYOUT.slug,
                 ),
-                ...layoutReadDeclaration(layout, withheld),
-              },
-            },
-            200,
-          );
-        }
-        const layout = creationRequestId
-          ? await creationRequests.applyStarter(
-              creationRequestId,
-              slug,
-              layoutId,
-              (reservedId, expectedProjectId) =>
-                applyCatalogLayout(
-                  slug,
-                  layoutId,
-                  viewerPluginSight(c),
-                  reservedId,
-                  expectedProjectId,
-                ),
-              retryUncertain === true,
-            )
-          : await applyCatalogLayout(slug, layoutId, viewerPluginSight(c));
-        if (creationRequestId) {
-          if (
-            layoutPluginBindingWithheld(layout, {
-              canSeePlugin: viewerPluginSight(c),
-            })
-          )
-            throw new Error('Layout is not a known installed contribution');
-          const project = projectService.getProject(slug);
-          return c.json(
-            {
-              success: true,
-              data: {
-                ...withDerivedWorkingDirectory(
-                  layout,
-                  project.workingDirectory,
-                ),
-                ...layoutReadDeclaration(layout, false),
-              },
-            },
-            201,
-          );
-        }
+                existing: true,
+              }
+            : creationRequestId
+              ? {
+                  layout: await creationRequests.applyStarter(
+                    creationRequestId,
+                    slug,
+                    layoutId,
+                    async (reservedId, expectedProjectId) =>
+                      (
+                        await applyCatalogLayout(
+                          slug,
+                          layoutId,
+                          viewerPluginSight(c),
+                          reservedId,
+                          expectedProjectId,
+                        )
+                      ).layout,
+                    retryUncertain === true,
+                  ),
+                  existing: false,
+                }
+              : await applyProjectCatalogLayout(slug, layoutId, c);
         return c.json(
           {
             success: true,
-            data: { ...layout, ...layoutReadDeclaration(layout, false) },
+            ...(applied.existing ? { existing: true } : {}),
+            data: await mapLayoutRead(c, slug, applied.layout),
           },
-          201,
+          applied.existing ? 200 : 201,
         );
       } catch (error: unknown) {
         if (error instanceof ProjectCreationConflict)
@@ -3041,17 +3134,15 @@ export function createProjectRoutes(
             { success: false, error: `Plugin '${pluginName}' has no layout` },
             404,
           );
-        const layout = await applyCatalogLayout(
-          param(c, 'slug'),
-          item.id,
-          canSee,
-        );
+        const slug = param(c, 'slug');
+        const applied = await applyProjectCatalogLayout(slug, item.id, c);
         return c.json(
           {
             success: true,
-            data: { ...layout, ...layoutReadDeclaration(layout, false) },
+            ...(applied.existing ? { existing: true } : {}),
+            data: await mapLayoutRead(c, slug, applied.layout),
           },
-          201,
+          applied.existing ? 200 : 201,
         );
       } catch (error: unknown) {
         return c.json(
