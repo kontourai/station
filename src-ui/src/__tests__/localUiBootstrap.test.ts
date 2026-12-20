@@ -62,14 +62,12 @@ describe('local UI bootstrap capability (station#2093)', () => {
       resolveLocalUiSession(window.location.origin),
     ).resolves.toEqual({
       kind: 'access-required',
-      message: expect.stringContaining(
-        "This sign-in link was already used or replaced, or this address isn't trusted.",
-      ),
+      notice: { kind: 'launcher-refused', status: 403 },
     });
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
-  test('a sign-in limit is not reported as a used link (#2612)', async () => {
+  test('preserves the sign-in limit for the access screen (#2612)', async () => {
     window.location.hash = `#station-ui-bootstrap=${TOKEN}`;
     vi.stubGlobal(
       'fetch',
@@ -80,8 +78,7 @@ describe('local UI bootstrap capability (station#2093)', () => {
       resolveLocalUiSession(window.location.origin),
     ).resolves.toEqual({
       kind: 'access-required',
-      message:
-        'Too many new sign-ins right now. Try this link again in a moment. (429)',
+      notice: { kind: 'launcher-refused', status: 429 },
     });
   });
 

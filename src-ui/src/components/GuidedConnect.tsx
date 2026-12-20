@@ -26,6 +26,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useDeveloperFeatures } from '../hooks/useDeveloperFeatures';
 import { usePairingDeepLink } from '../hooks/usePairingDeepLink';
 import { checkHostCompatibility } from '../lib/compatibilityLoader';
+import type { LocalUiAccessNotice } from '../lib/local-ui-bootstrap';
 import { checkServerHealthDetailed } from '../lib/serverHealth';
 import { hasLocalStationForProfile } from '../platform/client-origin-surface';
 import { usePlatformProfile } from '../platform/PlatformProfileContext';
@@ -56,14 +57,36 @@ interface GuidedConnectProps {
    * Rendered inside the screen: it is a full-viewport layer, so anything the
    * gate renders beside it is covered (#2612).
    */
-  notice?: string;
+  notice?: LocalUiAccessNotice;
+}
+
+/**
+ * What a refused sign-in link means, by status (#2612). The server answers the
+ * same 403 for a token that was spent or replaced (links are single use, and a
+ * new mint replaces any unspent one) and for a page origin it does not trust,
+ * so a 403 names both. A 429 keeps the token retryable on purpose: asking for a
+ * new link would only hit the same limit.
+ */
+function accessNotice(notice: LocalUiAccessNotice): string {
+  if (typeof notice === 'string') return notice;
+  if (notice.kind === 'removed')
+    return 'This browser was removed. Use a new sign-in link or code to reconnect.';
+  const { status } = notice;
+  const freshLink =
+    'Get a fresh one with `station open`, or from Station in the menu bar or tray.';
+  if (status === 403)
+    return `This sign-in link was already used or replaced, or this address isn't trusted. ${freshLink} (403)`;
+  if (status === 429)
+    return 'Too many sign-ins right now. Try this link again shortly (429).';
+  return `Station refused this sign-in link. ${freshLink} (${status})`;
 }
 
 export function GuidedConnect({
   onSessionEstablished,
   onRelayOnboardingChange,
-  notice,
+  notice: access,
 }: GuidedConnectProps) {
+  const notice = access && accessNotice(access);
   const [openPanel, setOpenPanel] = useState<GuidedConnectPanel | null>(null);
   const [pairingPayload, setPairingPayload] = useState<string>();
   const { paired, pairingError, setPairingError, succeeded, handlePaired } =

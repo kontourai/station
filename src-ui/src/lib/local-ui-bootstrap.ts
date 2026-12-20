@@ -26,10 +26,15 @@ interface LocalUiIdentityTarget {
  */
 type LocalUiIdentityTargetSource = () => LocalUiIdentityTarget | undefined;
 
+export type LocalUiAccessNotice =
+  | string
+  | { kind: 'removed' }
+  | { kind: 'launcher-refused'; status: number };
+
 type LocalUiSessionResolution =
   | { kind: 'authenticated' }
   | { kind: 'host-unavailable' }
-  | { kind: 'access-required'; message?: string };
+  | { kind: 'access-required'; notice?: LocalUiAccessNotice };
 
 /**
  * Which attempt of `LOCAL_UI_SESSION_ATTEMPT_LIMIT` is in flight, as a
@@ -38,8 +43,7 @@ type LocalUiSessionResolution =
  * A retry that is invisible is a page that looks stuck for longer than it used
  * to, so the gate renders this in the pending output it already owns. It lives
  * here rather than in the gate because the resolution is memoized for the page:
- * whichever caller triggers it first drives the ladder (the authority provider seeds boot
- * data through the same promise), so the gate cannot be the one counting.
+ * the gate and the authority provider share one promise and attempt count.
  */
 let identityAttempt = 1;
 const attemptListeners = new Set<() => void>();
@@ -115,29 +119,15 @@ async function exchangeLauncherToken(
     }
     return response.ok
       ? { kind: 'authenticated' }
-      : { kind: 'access-required', message: refusalSentence(response.status) };
+      : {
+          kind: 'access-required',
+          notice: { kind: 'launcher-refused', status: response.status },
+        };
   } catch {
     // Transport failure or an unreadable proxy response says nothing about
     // whether the host would accept this link (#1654).
     return { kind: 'host-unavailable' };
   }
-}
-
-/**
- * What a refused sign-in link means, by status (#2612). The server answers the
- * same 403 for a token that was spent or replaced (links are single use, and a
- * new mint replaces any unspent one) and for a page origin it does not trust,
- * so a 403 names both. A 429 keeps the token retryable on purpose: asking for a
- * new link would only hit the same limit.
- */
-function refusalSentence(status: number): string {
-  const freshLink =
-    'Get a fresh one with `station open`, or from Station in the menu bar or tray.';
-  if (status === 403)
-    return `This sign-in link was already used or replaced, or this address isn't trusted. ${freshLink} (403)`;
-  if (status === 429)
-    return 'Too many new sign-ins right now. Try this link again in a moment. (429)';
-  return `Station refused this sign-in link. ${freshLink} (${status})`;
 }
 
 /**
@@ -239,19 +229,9 @@ export function resolveLocalUiSession(
   const token = captureLocalUiBootstrapToken();
   if (token) resetSessionResolution();
   sessionResolution ??= (async () => {
-    // A pairing recheck or a test reset replaces the memoized promise while this
-    // ladder may still be mid-backoff. A superseded resolution DOES still have an
-    // awaiter — the authority provider's boot-payload seed holds the promise object it got at
-    // call time, not whatever is memoized now — and a continuing ladder WOULD
-    // eventually resolve it. So the early return below is about when and at what
-    // cost: answer that awaiter NOW with the last real observation, rather than
-    // make it wait out a ladder whose gate has already been replaced. What the
-    // guard protects is the requests those remaining rungs would spend, and the
-    // attempt counter, which is module-level and shared: the abandoned ladder's
-    // `setIdentityAttempt` writes would otherwise clobber the live one the gate
-    // is rendering from.
-    //
-    // A fresh launcher link can supersede a pending identity ladder.
+    // The authority provider may still await an older check after pairing
+    // or a new launcher link. Return its last observation without sending
+    // more requests or overwriting the live attempt count.
     const generation = resolutionGeneration;
     setIdentityAttempt(1);
     if (token) return exchangeLauncherToken(apiBase, token);
@@ -280,7 +260,7 @@ export function resolveLocalUiSession(
       // A local credential lookup can fail before the identity read.
       return {
         kind: 'access-required',
-        message: describeStationFailure(error).body,
+        notice: describeStationFailure(error).body,
       };
     }
   })();
@@ -308,8 +288,7 @@ export function recheckLocalUiSession(
 export function endLocalUiSession(): LocalUiSessionResolution {
   const ended = {
     kind: 'access-required',
-    message:
-      'This browser was removed. Use a new sign-in link or code to reconnect.',
+    notice: { kind: 'removed' },
   } as const;
   resolutionGeneration += 1;
   sessionResolution = Promise.resolve(ended);
