@@ -85,7 +85,9 @@ vi.mock('../contexts/NavigationContext', () => {
   };
 });
 
+import { Button } from '../components/Button';
 import { LazyNotificationContainer } from '../components/notifications/LazyNotificationContainer';
+import { PageCallout } from '../components/PageCallout';
 
 import {
   claimApprovalThreads,
@@ -103,6 +105,7 @@ const REPO_ROOT = resolve(import.meta.dirname, '../../../');
 const css = [
   '../index.css',
   '../components/LazyBoundary.css',
+  '../components/PageCallout.css',
   '../components/notifications/LazyNotificationContainer.css',
 ]
   .map((path) => resolveCssImports(resolve(import.meta.dirname, path)))
@@ -197,6 +200,69 @@ describe.skipIf(!chromiumAvailable)(
     afterAll(async () => {
       await browser?.close();
     });
+
+    test.each([390, 1440])(
+      'keeps both Retry buttons reachable when Settings cannot save at %ipx',
+      async (width) => {
+        const view = render(
+          <>
+            <main className="app__main">
+              <PageCallout
+                calloutId="settings-save-error"
+                tone="error"
+                ariaLabel="Settings save error"
+                role="alert"
+                action={<Button variant="secondary">Retry</Button>}
+              >
+                Could not save settings. Check your connection and try again.
+              </PageCallout>
+            </main>
+            <LazyNotificationContainer />
+          </>,
+        );
+        await screen.findByText("Couldn't load notifications.");
+        const page = await browser.newPage({
+          viewport: { width, height: 844 },
+          hasTouch: width === 390,
+        });
+        try {
+          await page.setContent(`<!doctype html><style>${css}</style>
+            <div style="padding:calc(var(--app-toolbar-total-height) + 16px) 20px">
+              ${view.container.innerHTML}
+            </div>`);
+          const save = page.getByRole('alert', { name: 'Settings save error' });
+          const notices = page.getByRole('alert').filter({
+            hasText: "Couldn't load notifications.",
+          });
+          const bottom = await save.evaluate(
+            (el) => el.getBoundingClientRect().bottom,
+          );
+          const top = await notices.evaluate(
+            (el) => el.getBoundingClientRect().top,
+          );
+          expect(top).toBeGreaterThan(bottom);
+          if (width === 390) {
+            const workspace = page.locator('main');
+            await workspace.evaluate((el) => el.setAttribute('inert', ''));
+            expect(
+              await page.locator('.lazy-boundary__error').isVisible(),
+            ).toBe(false);
+            await workspace.evaluate((el) => el.removeAttribute('inert'));
+          }
+          for (const alert of [save, notices]) {
+            const retry = alert.getByRole('button', { name: 'Retry' });
+            await page.keyboard.press('Tab');
+            expect(
+              await retry.evaluate((el) => el.matches(':focus-visible')),
+            ).toBe(true);
+            if (width === 390) await retry.tap({ timeout: 3000 });
+            else await retry.click({ timeout: 3000 });
+          }
+        } finally {
+          await page.close();
+        }
+      },
+    );
 
     test('is a fixed row at the top right and leaves the workspace at the full height', async () => {
       const view = render(<LazyNotificationContainer />);
