@@ -52,17 +52,13 @@ export type TurnIdentityAnchor =
 export function currentTurnObservationLoss(
   events: CanonicalRuntimeEvent[],
 ): SessionStateChangedEvent | undefined {
-  const index = events.findLastIndex(
-    (event) =>
-      event.method === 'session.state-changed' &&
-      event.turnObservationLost !== undefined,
-  );
-  if (index < 0) return undefined;
-  const marker = events[index];
-  if (marker?.method !== 'session.state-changed' || !marker.turnObservationLost)
-    return undefined;
-  for (let i = index + 1; i < events.length; i++) {
-    const event = events[i]!;
+  let marker: SessionStateChangedEvent | undefined;
+  for (const event of events) {
+    if (event.method === 'session.state-changed' && event.turnObservationLost) {
+      marker = event;
+      continue;
+    }
+    if (!marker) continue;
     if (
       event.method === 'turn.started' &&
       event.inputKind !== 'steer' &&
@@ -70,15 +66,15 @@ export function currentTurnObservationLoss(
         event.invocationId ||
         isProviderTriggeredTurn(event))
     )
-      return undefined;
-    if (
+      marker = undefined;
+    else if (
       event.provider === marker.provider &&
       event.turnId === marker.turnId &&
       event.invocationId === marker.invocationId &&
       canonicalTerminalOutcome(event) &&
       !(event.method === 'turn.aborted' && event.recoveryTerminal)
     )
-      return undefined;
+      marker = undefined;
   }
   return marker;
 }
