@@ -1,0 +1,33 @@
+{
+  "revision": "d8c9ad4f76f5f7cc642acadc57ded3106b1cb81f",
+
+  "notes": [
+    {"path":"docs/README.md","note":"Checked the Station connections index link and evidence limits. The new missing-tab retry belongs in the linked connection guide.","inputs":["docs/README.md","docs/design/station-connection.md"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Verified that ChatDock keeps the attached reader during a continuation open. A draft without a verified host tab now uses the existing Retry opening action. Typing and the original adoption action are unchanged.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Checked ChatDock and ImportedConversationPane together. The attached reader controls dismissal after a successful handoff. No changes to child stacks, Back or project pane placement. PR #6720 owns the stale peer-task Activity wording.","inputs":["docs/design/pane-relationships.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-dock/ImportedConversationPane.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Traced the Session reader in ChatDock. Legacy links still open in Chat and no new surface or navigation entry is created for a failed draft handoff.","inputs":["docs/design/placement.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Reviewed built-in ChatDock placement against the slot proposal. The continuation callback changes reader dismissal inside the built-in pane. Slot resolution and plugin replacement remain unchanged.","inputs":["docs/design/shell-plugins-distributions.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Traced the successful dock open through host and connection checks before writing the draft. Missing targets keep the original reader for Retry opening, using the existing child ID. The mounted test reproduced the missing retry before the change. Browser reload evidence covers outbox delivery separately.","inputs":["docs/design/station-connection.md"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Checked the dock selection and composer keyboard paths. The change delays attached reader dismissal and introduces no new shortcut or change to key handling.","inputs":["docs/guides/keyboard-shortcuts.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked RequiredSlotHost and the Inbox and Chat fallback. Continuation dismissal stays inside the built-in reader and does not change override permissions or fallback.","inputs":["docs/guides/plugins.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the shared dock render path. The callback retains the reader during a failed handoff at both widths. It changes neither the companion layout nor breakpoint and focus rules.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the Chat dock consumer and foreground sender. Recovery reopens the existing conversation without a new adoption request. No HTTP endpoint or request shape changed.","inputs":["docs/reference/api.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Checked ChatDock configuration use. The handoff uses the current verified host. It does not change new chat defaults, approval settings or attachment retention.","inputs":["docs/reference/config.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked the existing chat and Session distinction. A retry reopens the existing continuation, with no new Project, Task or chat concept.","inputs":["docs/user/concepts.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Compared Continue an Attached Session with the dock action. Sending still hands the confirmed message to the new child once and keeps the original terminal separate. A missing destination now keeps the message for retry.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Checked Build with chat and Open beside chat against ChatDock. Both paths keep their existing Project and placement rules. The changed callback only closes an imported reader.","inputs":["docs/user/personal-boards.md","src-ui/src/components/chat-dock/ChatDock.tsx"]}
+  ]
+}
