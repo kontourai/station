@@ -602,7 +602,9 @@ syncBuiltinESMExports();
         .getByRole('navigation', { name: 'Review items' })
         .getByText('Ask the lead agent to record a clip.', { exact: true });
       await expect(hint).toBeVisible();
-      await hint.scrollIntoViewIfNeeded();
+      await hint.evaluate((item) =>
+        item.scrollIntoView({ block: 'nearest', inline: 'center' }),
+      );
       await expect(hint).toBeInViewport({ ratio: 1 });
       const lines = await hint.evaluate((element) => {
         const range = document.createRange();
