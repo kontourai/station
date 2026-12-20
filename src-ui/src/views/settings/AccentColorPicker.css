@@ -62,11 +62,11 @@
   padding: 0;
 }
 .settings__accent-custom::-webkit-color-swatch {
-  border: 1px solid var(--border-primary);
+  border: 1px solid var(--k-line);
   border-radius: 50%;
 }
 .settings__accent-custom::-moz-color-swatch {
-  border: 1px solid var(--border-primary);
+  border: 1px solid var(--k-line);
   border-radius: 50%;
 }
 .settings__accent-reset {
