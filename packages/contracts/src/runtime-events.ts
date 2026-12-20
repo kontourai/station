@@ -807,6 +807,13 @@ export interface ToolStartedEvent extends CanonicalRuntimeEventBase {
   toolName: string;
   /** See {@link EngineToolKind}. Absent when the engine reported no kind. */
   toolKind?: EngineToolKind;
+  /**
+   * The engine's own display name for the tool ("Firecrawl scrape") and its
+   * server ("Firecrawl"), when it sent them (Claude Code's `tool_use_meta`
+   * for claude.ai connectors). Bounded, untrusted engine text: display only.
+   */
+  toolTitle?: string;
+  toolServerTitle?: string;
   arguments?: unknown;
   /** Bounded, untrusted model-stated intent; never approval evidence. */
   purpose?: string;

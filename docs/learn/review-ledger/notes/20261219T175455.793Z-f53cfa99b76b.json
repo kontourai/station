@@ -1,0 +1,7 @@
+{
+  "revision": "881e054ab060d28a4e158087c3f6e712dd2f44f6",
+
+  "notes": [
+    {"path":"docs/reference/contracts.md","note":"Checked the engine-tool-phrases paragraph against the contract (http_request GET-only fetch, stricter server/tool, to-do tools) and the ToolStartedEvent title fields in runtime-events.ts; work-facts consumes phrases through the lazy loader.","inputs":["docs/reference/contracts.md","packages/contracts/src/runtime-events.ts","src-ui/src/views/home/work-facts.ts"]}
+  ]
+}

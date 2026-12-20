@@ -24,6 +24,7 @@ import { join } from 'node:path';
 import {
   HOST_ENROLLMENT_ID_PATTERN,
   HOST_ENROLLMENT_NONCE_BYTES,
+  HOST_ENROLLMENT_PURPOSES,
   HOST_ENROLLMENT_REQUEST_FILE_MAX_BYTES,
   HOST_ENROLLMENT_REQUEST_LIFETIME_MS,
   type HostEnrollmentPurpose,
@@ -194,7 +195,10 @@ export class HostEnrollmentRequests {
       typeof input.environmentId !== 'string' ||
       input.environmentId.length === 0 ||
       input.environmentId.length > MAX_ENVIRONMENT_ID_LENGTH ||
-      (input.purpose !== 'desktop' && input.purpose !== 'cli') ||
+      typeof input.purpose !== 'string' ||
+      !(HOST_ENROLLMENT_PURPOSES as readonly string[]).includes(
+        input.purpose,
+      ) ||
       typeof input.deviceKey !== 'string' ||
       !validDeviceName(input.deviceName)
     ) {
@@ -203,7 +207,7 @@ export class HostEnrollmentRequests {
     const mac = decodeExact(input.mac, MAC_BYTES);
     const deviceKey = parseDeviceKey(input.deviceKey);
     if (!mac || !deviceKey) return invalid;
-    const purpose: HostEnrollmentPurpose = input.purpose;
+    const purpose = input.purpose as HostEnrollmentPurpose;
     const pin = this.options.pin();
     const transcript: HostEnrollmentTranscript = {
       id: input.id,

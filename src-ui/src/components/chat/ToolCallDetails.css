@@ -51,3 +51,15 @@
 .tool-call__raw[open] > summary {
   margin-bottom: 6px;
 }
+
+/* Another server's name beside its tool's label ("GitHub"): never squeezed
+   by a long label, which takes the ellipsis instead. */
+.tool-call__server {
+  flex-shrink: 0;
+}
+
+/* The command after an engine's own description of it ("Show system
+   information · uname -a"): still shown, one step quieter. */
+.tool-call__command {
+  color: var(--k-text-muted);
+}

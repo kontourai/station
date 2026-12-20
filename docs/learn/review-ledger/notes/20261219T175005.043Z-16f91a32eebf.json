@@ -1,0 +1,7 @@
+{
+  "revision": "881e054ab060d28a4e158087c3f6e712dd2f44f6",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Re-checked ownership entries: claude-adapter-events gains claudeToolUseTitles (tool_use_meta to tool.started titles), active-chats-state adds optional title fields, work-facts words the running tool via the lazy tool-name-words loader; module owners and boundaries unchanged.","inputs":["docs/architecture/module-map.md","src-server/providers/__tests__/claude-adapter-events.test.ts","src-server/providers/adapters/claude-adapter-events.ts","src-ui/src/contexts/active-chats-state.ts","src-ui/src/views/home/work-facts.ts"]}
+  ]
+}

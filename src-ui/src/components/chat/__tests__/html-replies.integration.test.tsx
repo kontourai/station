@@ -325,7 +325,6 @@ test.each([
             textContent=""
             chatFontSize={14}
             showReasoning={false}
-            showToolDetails={false}
             isStreamingMessage={false}
             foldWork
           />

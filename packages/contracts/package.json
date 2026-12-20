@@ -86,6 +86,7 @@
     "./coordinator": "./src/coordinator.ts",
     "./station-control-refusal": "./src/station-control-refusal.ts",
     "./station-tool-phrases": "./src/station-tool-phrases.ts",
+    "./engine-tool-phrases": "./src/engine-tool-phrases.ts",
     "./claude-artifact": "./src/claude-artifact.ts",
     "./attention": "./src/attention.ts",
     "./attention-request-instance": "./src/attention-request-instance.ts",

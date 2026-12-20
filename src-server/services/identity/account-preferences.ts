@@ -39,8 +39,6 @@ const fields = {
   motion: z.enum(MOTION_PREFERENCES),
   diffStyle: z.enum(['unified', 'split']),
   diffWrap: z.boolean(),
-  chatShowReasoning: z.boolean(),
-  chatShowToolDetails: z.boolean(),
   chatFontSize: z.number().int().min(10).max(24).nullable(),
   chatAnswerWidth: z.enum(['comfortable', 'wide', 'full']),
   chatDockAutoHide: z.boolean(),
@@ -175,6 +173,22 @@ function known(
   );
 }
 const MAIN_KEYS = Object.keys(mainFields);
+/**
+ * Retired preferences a client from before their retirement still sends.
+ * They are accepted and dropped so its other changes still save; a value
+ * already stored stays in the main file as an unknown key (an older server
+ * sharing this home keeps validating it) and is left out of the view.
+ */
+const RETIRED_PATCH_KEYS = [
+  'chatShowReasoning',
+  'chatShowToolDetails',
+] as const;
+const retiredPatchFields = Object.fromEntries(
+  RETIRED_PATCH_KEYS.map((key) => [key, z.boolean().nullable().optional()]),
+) as Record<
+  (typeof RETIRED_PATCH_KEYS)[number],
+  z.ZodOptional<z.ZodNullable<z.ZodBoolean>>
+>;
 const patchSchema = z
   .object({
     theme: fields.theme.nullable().optional(),
@@ -186,8 +200,7 @@ const patchSchema = z
     motion: fields.motion.nullable().optional(),
     diffStyle: fields.diffStyle.nullable().optional(),
     diffWrap: fields.diffWrap.nullable().optional(),
-    chatShowReasoning: fields.chatShowReasoning.nullable().optional(),
-    chatShowToolDetails: fields.chatShowToolDetails.nullable().optional(),
+    ...retiredPatchFields,
     chatFontSize: fields.chatFontSize.nullable().optional(),
     chatAnswerWidth: fields.chatAnswerWidth.nullable().optional(),
     chatDockAutoHide: fields.chatDockAutoHide.nullable().optional(),
@@ -354,11 +367,9 @@ export class AccountPreferencesStore {
   ): Promise<AccountPreferencesView> {
     const parsed = patchSchema.safeParse(input);
     if (!parsed.success) throw new InvalidAccountPreferencesError();
-    const {
-      chatDefaultSendMode,
-      customizePinOp,
-      ...patch
-    }: AccountPreferencesPatch = parsed.data;
+    const { chatDefaultSendMode, customizePinOp, ...rest } = parsed.data;
+    for (const key of RETIRED_PATCH_KEYS) delete rest[key];
+    const patch: AccountPreferencesPatch = rest;
     // A pin operation is refused (and the whole patch with it) when it comes
     // with any other preference. The documents are written one after another,
     // so a pin the list has no room for would otherwise leave its companions

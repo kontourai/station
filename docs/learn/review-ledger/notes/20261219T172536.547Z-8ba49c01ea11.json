@@ -1,0 +1,7 @@
+{
+  "revision": "a83bceaa75a4251c9e964c3e44767c82f51349af",
+
+  "notes": [
+    {"path":"docs/design/local-host-trust.md","note":"Rewrote the CLI bullet, added the station open bullet, the CLI row in What is built, and the status sentence against pinned-local-host.ts, local-self-auth.ts, profile-credentials.ts, local-browser.ts, the browser branch of host-enrollment-routes.ts and ui-bootstrap-capabilities.ts; removed 'use by the CLI' from Not built. Checked with pinned-host-cli.test.ts (13) and the related CLI and enrollment suites (132).","inputs":["docs/design/local-host-trust.md","packages/cli/src/commands/local-browser.ts","src-server/runtime/routes/runtime-routes.ts"]}
+  ]
+}

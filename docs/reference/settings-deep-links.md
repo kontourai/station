@@ -79,6 +79,9 @@ than assemble them.
 
 Moves so far:
 
+- Reasoning rows are headlined and expand inline, and every tool row expands,
+  so `chat-show-reasoning` and `chat-show-tool-details` are retired. Old links
+  take the missing-highlight path described above.
 - The Quiet tree workspace map retires `sidebar-sections`: chats and composer
   drafts remain in the chat dock. Old links take the missing-highlight path
   described above; stored device values and preference backups still round-trip.

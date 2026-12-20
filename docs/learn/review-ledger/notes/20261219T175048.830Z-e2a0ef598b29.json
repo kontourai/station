@@ -1,0 +1,7 @@
+{
+  "revision": "881e054ab060d28a4e158087c3f6e712dd2f44f6",
+
+  "notes": [
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"Re-checked Claude adapter context: tool.started now carries Claude Code's tool_use_meta display names when present (bounded with sanitizeUntrustedDisplayText); event mapping, subagent filtering and tool lifecycle otherwise unchanged.","inputs":["docs/contexts/agent-runtime/CONTEXT.md","src-server/providers/__tests__/claude-adapter-events.test.ts","src-server/providers/adapters/claude-adapter-events.ts"]}
+  ]
+}

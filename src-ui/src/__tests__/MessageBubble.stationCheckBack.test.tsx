@@ -74,7 +74,6 @@ function renderRow(msg: ChatMessage) {
         agents={[]}
         chatFontSize={14}
         showReasoning={false}
-        showToolDetails={false}
         onCopy={() => {}}
         anchorKey="row-1"
       />

@@ -347,8 +347,6 @@ export function ACPChatPanel({
           chatInput={chatInput}
           chatFontSize={13}
           dockHeight={400}
-          showReasoning
-          showToolDetails
           modelSupportsAttachments={composerImageSupport.attachable}
           fileAttachmentsSupported={false}
           availableModels={[]}
