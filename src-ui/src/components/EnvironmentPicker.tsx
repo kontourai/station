@@ -7,6 +7,10 @@ import {
   useSshEnvironmentsQuery,
 } from '@kontourai/station-sdk';
 import { useMemo } from 'react';
+import {
+  AMBIGUOUS_SSH_NOTICE,
+  ambiguousSshStationIds,
+} from '../utils/executionPlacement';
 import { selectablePeerStations } from '../utils/peerEnvironmentOptions';
 
 export const MISSING_ENVIRONMENT_NOTICE =
@@ -51,6 +55,8 @@ export function EnvironmentPicker({
     [environments, peerCredentialsQuery.data],
   );
   const savedId = value.kind === 'saved' ? value.id : null;
+  const ambiguous = ambiguousSshStationIds(environments ?? []);
+  const conflict = Boolean(savedId && ambiguous.has(savedId));
   const sshListed = environments?.some(
     (item) => item.profile.environmentId === savedId,
   );
@@ -60,10 +66,10 @@ export function EnvironmentPicker({
   // The saved fallback option renders for everything that is not a listed
   // SSH environment — including a preserved peer default, which must stay
   // visible even though it is no longer offered as a new selection.
-  const sshOptionListed = sshListed ?? false;
+  const sshOptionListed = sshListed && !conflict;
   // `??` would be wrong here: a loaded-but-not-matching SSH list is `false`,
   // not unknown, and must still fall through to the peer list.
-  const listed = sshOptionListed || savedIdIsPeer;
+  const listed = sshListed || savedIdIsPeer;
   const dangling = Boolean(
     isSuccess && peerCredentialsQuery.isSuccess && savedId && !listed,
   );
@@ -105,13 +111,25 @@ export function EnvironmentPicker({
           </option>
         )}
         {(environments ?? [])
-          .filter((item) => item.profile.environmentId)
+          .filter(
+            (item) =>
+              item.profile.environmentId &&
+              !ambiguous.has(item.profile.environmentId),
+          )
           .map((item) => (
             <option key={item.profile.id} value={item.profile.environmentId!}>
               {item.profile.name}
             </option>
           ))}
       </select>
+      {conflict && (
+        <p
+          className="editor-field-hint environment-picker__notice"
+          role="status"
+        >
+          {AMBIGUOUS_SSH_NOTICE}
+        </p>
+      )}
       {savedIdIsPeer && (
         <p
           className="editor-field-hint environment-picker__notice"

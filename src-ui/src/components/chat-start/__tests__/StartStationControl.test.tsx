@@ -145,9 +145,9 @@ const PAIRED = {
   label: 'brian-media',
   scope: 'orchestration:read orchestration:operate',
 };
-const sshEnvironment = (verifiedProjectPath: string | null) => ({
+const sshEnvironment = (verifiedProjectPath: string | null, id = 'ssh-1') => ({
   profile: {
-    id: 'ssh-1',
+    id,
     name: 'build-box',
     environmentId: 'env-build-box',
     verifiedProjectPath,
@@ -236,6 +236,19 @@ describe('StartStationControl', () => {
     expect(
       screen.getByRole('button', { name: /^Runs on kontour\./ }),
     ).toBeTruthy();
+  });
+
+  test('two folders sharing an SSH Station id are not offered as distinct destinations', () => {
+    reads.ssh = {
+      isSuccess: true,
+      isError: false,
+      data: [
+        sshEnvironment('/srv/project'),
+        sshEnvironment('/srv/other', 'ssh-2'),
+      ],
+    };
+    render(<StartStationControl canChoose onOpen={vi.fn()} />);
+    expect(screen.queryByRole('button')).toBeNull();
   });
 
   test('offers nothing before the Station reads answer, or without an Agent to apply it to', () => {

@@ -11,6 +11,7 @@ import { getAuthorityObservation } from '@kontourai/station-sdk/authority-observ
 import { useQuery } from '@tanstack/react-query';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 import {
+  ambiguousSshStationIds,
   peerPlacementRefusals,
   sshPlacementRefusals,
 } from '../utils/executionPlacement';
@@ -111,6 +112,7 @@ export function useExecutionStations({
       (grant?.kind === 'device' &&
         grant.grantedScopes.includes(PAIRING_SCOPE_ORCHESTRATION_OPERATE));
   const saved = environments.isSuccess ? (environments.data ?? []) : [];
+  const ambiguous = ambiguousSshStationIds(saved);
   const paired = peers.isSuccess
     ? selectablePeerStations(peers.data, saved)
     : [];
@@ -122,7 +124,7 @@ export function useExecutionStations({
       offered: true,
     },
     ...saved.flatMap((entry) =>
-      entry.profile.environmentId
+      entry.profile.environmentId && !ambiguous.has(entry.profile.environmentId)
         ? [
             {
               id: entry.profile.environmentId,

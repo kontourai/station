@@ -585,8 +585,13 @@ a lost connection, a failed attempt or a Station restart. Its note reads
 **Disconnected · reconnects when used**. The
 [forwarder](../../src-server/services/remote-stations/remote-station-forwarder.ts)
 reconnects when resolving work there. You can also choose **Resume** on
-the Computers page. The
-server keeps each paired Station's last handshake answer and returns it with
+the Computers page. Multiple SSH entries for the same Station make the
+destination ambiguous. The picker omits that Station until only one entry
+remains. The [Task launcher](../../src-ui/src/components/chat-dock/useFleetPlacement.ts)
+checks the profile, Station identity, host and verified folder again at
+send time. A changed destination blocks submission and preserves the draft.
+
+The server keeps each paired Station's last handshake answer and returns it with
 `GET /api/environments/peers` without waiting on a probe
 ([peer readiness](../../src-server/services/peers/peer-readiness-service.ts));
 each read refreshes stale answers in the background, and the open list re-reads

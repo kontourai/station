@@ -409,6 +409,30 @@ describe('ComputersSection', () => {
     expect(rows).toHaveLength(1);
   });
 
+  test('conflicting SSH folders remain individually removable even with a paired route', async () => {
+    const environmentId = 'environment-box-b';
+    connectionsState.data = [makeConnection({ environmentId })];
+    sshState.data = [
+      sshView({ environmentId, remoteProjectPath: '/srv/keep' }),
+      sshView({ environmentId, id: 'extra', remoteProjectPath: '/srv/extra' }),
+    ];
+    render(<ComputersSection />);
+    expect(screen.getByText(/srv\/keep/)).toBeTruthy();
+    const row = screen
+      .getByText(/srv\/extra/)
+      .closest('.connections-computers__row')!;
+    expect(row.textContent).toContain('Multiple SSH');
+    expect(row.textContent).not.toContain('Ready');
+    fireEvent.click(
+      within(row as HTMLElement).getByRole('button', {
+        name: 'Remove this computer',
+      }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
+    await waitFor(() => expect(mocks.remove).toHaveBeenCalledWith('extra'));
+    expect(mocks.remove).toHaveBeenCalledOnce();
+  });
+
   test('a manual Station entry states its kind and can be removed', () => {
     localStorage.setItem(
       'station-known-environments',

@@ -24,6 +24,8 @@ import {
   openConnectionsModal,
 } from '../../lib/connectionModalEvents';
 import {
+  AMBIGUOUS_SSH_NOTICE,
+  ambiguousSshStationIds,
   peerPlacementRefusals,
   sshPlacementRefusals,
 } from '../../utils/executionPlacement';
@@ -143,6 +145,7 @@ export function DelegationLauncher({
     data: environments,
     isSuccess: environmentsLoaded,
     isError: environmentsFailed,
+    refetch: refreshSsh,
   } = useSshEnvironmentsQuery({
     enabled: isOpen,
   });
@@ -173,8 +176,20 @@ export function DelegationLauncher({
     requestScope,
   ).data?.some((item) => item.id === STATION_FLEET_PREVIEW && item.enabled);
   const peerStations = useMemo(
-    () => selectablePeerStations(peerCredentialsQuery.data, environments),
-    [environments, peerCredentialsQuery.data],
+    () =>
+      environmentsLoaded && peerCredentialsQuery.isSuccess
+        ? selectablePeerStations(peerCredentialsQuery.data, environments)
+        : [],
+    [
+      environments,
+      environmentsLoaded,
+      peerCredentialsQuery.data,
+      peerCredentialsQuery.isSuccess,
+    ],
+  );
+  const ambiguousSsh = useMemo(
+    () => ambiguousSshStationIds(environments ?? []),
+    [environments],
   );
   // Portable identity loads under the CAPTURED current Home/authority +
   // Project scope, keyed by all three — a late response for a previous
@@ -373,9 +388,12 @@ export function DelegationLauncher({
 
   const selectedTarget = targets.find((option) => option.value === target);
   const unavailableTargets = targets.filter((option) => !option.ready);
-  const selectedEnvironment = environments?.find(
-    (environment) => environment.profile.environmentId === environmentId,
-  );
+  const selectedEnvironment =
+    environmentsLoaded && !ambiguousSsh.has(environmentId)
+      ? environments?.find(
+          (environment) => environment.profile.environmentId === environmentId,
+        )
+      : undefined;
   const selectedPeer = peerStations.find(
     (peer) => peer.environmentId === environmentId,
   );
@@ -478,13 +496,11 @@ export function DelegationLauncher({
           option.originalId === resolvedModelId,
       )?.name ?? resolvedModelId)
     : null;
+  const missingDestination =
+    environmentId !== 'current' && !selectedEnvironment && !selectedPeer;
   const environmentUnavailable = Boolean(
     projectDefaultsUnavailable ||
-      (Boolean(projectSlug) &&
-        environmentId !== 'current' &&
-        (!environmentsLoaded ||
-          !selectedPeer ||
-          !peerCredentialsQuery.isSuccess)) ||
+      missingDestination ||
       sshRefusals.includes('ssh-unverified') ||
       peerCannotOperate,
   );
@@ -520,7 +536,14 @@ export function DelegationLauncher({
     choose: choosePlacement,
     reviewConnection,
     recheckDestination,
-  } = useFleetPlacement(isOpen, requestScope, comparisonIntent, selectedPeer);
+  } = useFleetPlacement(
+    isOpen,
+    requestScope,
+    comparisonIntent,
+    selectedPeer,
+    selectedEnvironment?.profile,
+    refreshSsh,
+  );
   if (!isOpen || setupRequestId) return null;
 
   const submit = async (event: React.FormEvent) => {
@@ -577,7 +600,7 @@ export function DelegationLauncher({
       return;
     }
     try {
-      if (pin) {
+      if (pin || selectedEnvironment) {
         const confirmed = await recheckDestination();
         if (!capturedScope?.isCurrent()) {
           setAuthorityStale(true);
@@ -783,7 +806,11 @@ export function DelegationLauncher({
             <ErrorState
               variant="compact"
               title="This destination could not be confirmed."
-              description="Your draft is saved here. Check availability or choose another Station."
+              description={
+                ambiguousSsh.has(environmentId)
+                  ? AMBIGUOUS_SSH_NOTICE
+                  : 'Your draft is saved here. Check availability or choose another Station.'
+              }
             />
           )}
           {canEnroll && (
@@ -837,19 +864,18 @@ export function DelegationLauncher({
               )}
             </p>
           )}
-          {projectSlug &&
-            environmentId !== 'current' &&
-            !isSshEnvironment &&
+          {missingDestination &&
+            !pinInvalid &&
             !danglingDefaultEnvironment &&
-            !environmentsFailed &&
-            (!environmentsLoaded ||
-              !selectedPeer ||
-              !peerCredentialsQuery.isSuccess) && (
+            !environmentsFailed && (
               <p className="delegation-launcher__hint" role="status">
-                {environmentsLoaded &&
-                (peerCredentialsQuery.isSuccess || peerCredentialsQuery.isError)
-                  ? 'This task connection is unavailable. Choose a different Station or reconnect.'
-                  : 'Checking the task connection…'}
+                {ambiguousSsh.has(environmentId)
+                  ? AMBIGUOUS_SSH_NOTICE
+                  : environmentsLoaded &&
+                      (peerCredentialsQuery.isSuccess ||
+                        peerCredentialsQuery.isError)
+                    ? 'This task connection is unavailable. Choose a different Station or reconnect.'
+                    : 'Checking the task connection…'}
               </p>
             )}
           {danglingDefaultEnvironment && (
@@ -857,7 +883,7 @@ export function DelegationLauncher({
               {MISSING_ENVIRONMENT_NOTICE}
             </p>
           )}
-          {environmentsFailed && configuredEnvironmentId !== 'current' && (
+          {environmentsFailed && environmentId !== 'current' && !pinInvalid && (
             <p className="delegation-launcher__hint" role="alert">
               {ENVIRONMENTS_UNAVAILABLE_NOTICE}
             </p>
@@ -992,9 +1018,11 @@ export function DelegationLauncher({
                           {environmentId} — saved environment
                         </option>
                       )}
-                    {(environments ?? [])
+                    {(environmentsLoaded ? (environments ?? []) : [])
                       .filter(
-                        (environment) => environment.profile.environmentId,
+                        (environment) =>
+                          environment.profile.environmentId &&
+                          !ambiguousSsh.has(environment.profile.environmentId),
                       )
                       .map((environment) => (
                         <option

@@ -691,6 +691,23 @@ describe('ProjectSettingsView (#250 shell port)', () => {
     );
   });
 
+  test('preserves an ambiguous SSH default without offering either folder', () => {
+    sdkMocks.project = {
+      ...projectFixture,
+      defaultEnvironment: { kind: 'saved', id: environmentId('env-media') },
+    };
+    sdkMocks.environments = ['one', 'two'].map((id) => ({
+      profile: { id, name: id, environmentId: 'env-media' },
+    }));
+    renderProjectSettings('thread-execution');
+    const select = screen.getByLabelText(
+      'Default environment',
+    ) as HTMLSelectElement;
+    expect(select.value).toBe('env-media');
+    expect(select.options).toHaveLength(2);
+    expect(screen.getByRole('status').textContent).toContain('Multiple SSH');
+  });
+
   test('shows a dangling saved environment as the selected missing option', () => {
     sdkMocks.project = {
       ...projectFixture,

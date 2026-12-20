@@ -219,6 +219,14 @@ folder before retrying. Add a different computer separately. A failed
 [SSH connection](../../src-server/services/ssh/ssh-environment-service.ts)
 doesn't switch the Task to a direct peer connection.
 
+A Task selects a Station by its identity. If several SSH entries lead to
+the same Station, Station cannot tell which folder you intended. Open
+**Computers**, compare the folders and use **Remove this computer** on
+each extra entry. This leaves the remote files alone. The
+[Task launcher](../../src-ui/src/components/chat-dock/DelegationLauncher.tsx)
+checks the saved entry again before sending. If it has disappeared or
+changed, your draft stays open so you can review the destination.
+
 **Save an encrypted broker route** — in a native shell, **Add computer** can
 save a Station address, broker address, and exact Station enrollment. A separate
 invitation and out-of-band comparison can approve the Station signing key.

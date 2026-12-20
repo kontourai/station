@@ -1,6 +1,24 @@
 import { PAIRING_SCOPE_ORCHESTRATION_OPERATE } from '@kontourai/station-contracts/environment-security';
 import type { PeerCredentialSummary } from '@kontourai/station-sdk';
 
+export const AMBIGUOUS_SSH_NOTICE =
+  'Multiple SSH folders point to this Station. In Computers, remove the extra entries and keep the folder you want to use.';
+
+/** The dispatch request names a Station, so it cannot choose between two folders there. */
+export function ambiguousSshStationIds(
+  environments: readonly { profile: { environmentId?: string | null } }[],
+) {
+  const seen = new Set<string>();
+  const ambiguous = new Set<string>();
+  for (const { profile } of environments) {
+    const id = profile.environmentId;
+    if (!id) continue;
+    if (seen.has(id)) ambiguous.add(id);
+    seen.add(id);
+  }
+  return ambiguous;
+}
+
 /**
  * Why a task cannot be placed on another Station. One set of rules, read by
  * both the start composer's Station list (which offers only Stations with no
