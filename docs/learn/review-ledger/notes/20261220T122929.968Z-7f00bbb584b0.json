@@ -1,0 +1,7 @@
+{
+  "revision": "bc1bcf594674a5b5840e37d8726e7a494f7597ac",
+
+  "notes": [
+    {"path":"docs/design/shared-task-channels.md","note":"The api.md change adds Library uploads to what DELETE /api/projects/:slug removes and the preview counts, and says a conflicting Delete keeps them. Checked this page's api.md references; they cover Task channel routes and make no Project deletion claim, so nothing changes.","inputs":["docs/design/shared-task-channels.md","docs/reference/api.md"]}
+  ]
+}

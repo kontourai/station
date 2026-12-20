@@ -1687,6 +1687,7 @@ describe('settings catalog completeness', () => {
       isMobile: false,
       isDesktop,
       isOperator: true,
+      projectSharingSettingEnabled: true,
     });
     expectExactCatalog(rendered, expected);
   });
@@ -2017,6 +2018,7 @@ describe('settings catalog completeness', () => {
       isMobile: true,
       isDesktop,
       isOperator: true,
+      projectSharingSettingEnabled: true,
     });
     expectExactCatalog(rendered, expected);
     expect(rendered).toContain('haptic-feedback');
@@ -2766,6 +2768,21 @@ describe('settings catalog completeness', () => {
     await waitFor(() => expect(window.location.search).toBe('?view=system'));
     expect(container.querySelector('#desktop-app-updates')).toBeNull();
     expect(screen.getByText('Available in the desktop app.')).toBeTruthy();
+  });
+
+  test('a sharing highlight with its Feature Preview off strips itself as unavailable', async () => {
+    Element.prototype.scrollIntoView = vi.fn();
+    window.history.replaceState(
+      {},
+      '',
+      '/settings?view=system&highlight=project-sharing',
+    );
+    const { container } = await renderSettings();
+    await waitFor(() => expect(window.location.search).toBe('?view=system'));
+    expect(container.querySelector('#project-sharing')).toBeNull();
+    expect(
+      screen.getByText('That Settings target is no longer available.'),
+    ).toBeTruthy();
   });
 
   test('repeats the same mounted leaf request and focuses its editable control', async () => {

@@ -9,7 +9,6 @@ import {
   useCachedStationStatus,
 } from '../../hooks/useActiveStationName';
 import { LearningReviewPanel } from '../learning-review/LearningReviewPanel';
-import { ProjectKnowledgeSources } from './ProjectKnowledgeSources';
 import { ProjectOperatorSetup } from './ProjectOperatorSetup';
 import { ProjectRepositoryAttachment } from './ProjectRepositoryAttachment';
 import { ProjectRepositorySources } from './ProjectRepositorySources';
@@ -27,6 +26,8 @@ export function ProjectSourcesSection({
   hrefForSection,
   showRepositories = true,
   actions,
+  folder,
+  branch,
 }: {
   slug: string;
   projectId?: string;
@@ -35,6 +36,8 @@ export function ProjectSourcesSection({
   hrefForSection?: (section: string) => string;
   showRepositories?: boolean;
   actions?: ReactNode;
+  folder?: string;
+  branch?: string;
 }) {
   const authority = useHostRequestAuthorityScope();
   const { navigate } = useNavigation();
@@ -42,9 +45,13 @@ export function ProjectSourcesSection({
   return (
     <PageSection
       id="section-resources"
-      title="Sources"
+      title="Folder and repositories"
       actions={actions}
-      description="Bring the files, repositories and connections you need into this Project."
+      description={
+        folder
+          ? [folder, branch && `Branch ${branch}`].filter(Boolean).join(' · ')
+          : 'Choose a project folder in Workspace.'
+      }
     >
       {authority ? (
         <div
@@ -60,11 +67,6 @@ export function ProjectSourcesSection({
               onNavigateToSection={onNavigateToSection}
             />
           )}
-          <ProjectKnowledgeSources
-            slug={slug}
-            projectId={projectId}
-            authority={authority}
-          />
 
           <section
             className="project-sources__group"
@@ -79,7 +81,7 @@ export function ProjectSourcesSection({
               onClick={() =>
                 onNavigateToSection
                   ? onNavigateToSection('tools')
-                  : navigate(`/projects/${encodeURIComponent(slug)}/edit`, {
+                  : navigate(`/projects/${encodeURIComponent(slug)}/settings`, {
                       section: 'tools',
                     })
               }

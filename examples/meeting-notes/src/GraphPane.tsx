@@ -30,7 +30,7 @@
  */
 import type {
   KitRecordType,
-  KnowledgeStoreRoot,
+  KnowledgeStoreRootView,
 } from '@kontourai/station-contracts/knowledge-store';
 import type { LayoutComponentProps } from '@kontourai/station-sdk';
 import {
@@ -420,7 +420,7 @@ export function GraphPane(_props: LayoutComponentProps) {
   );
 
   const handleRootChange = useCallback(
-    (newRootId: string, root: KnowledgeStoreRoot) => {
+    (newRootId: string, root: KnowledgeStoreRootView) => {
       setRootId(newRootId);
       setAuthorityKey(knowledgeRootIncarnationKey(root));
       setSelectedId(null);

@@ -62,6 +62,33 @@ export type ChatInspectorTab =
   | (typeof detailTabs)[number]['key']
   | (typeof workspaceTabs)[number]['key'];
 
+export function ChatInspectorFiles({
+  project,
+}: {
+  project: { slug: string; workingDir: string };
+}) {
+  const [filePath, setFilePath] = useState<string | null>(null);
+  return filePath ? (
+    <>
+      <Button variant="ghost" onClick={() => setFilePath(null)}>
+        Back to files
+      </Button>
+      <FileContentViewer
+        projectSlug={project.slug}
+        workingDir={project.workingDir}
+        filePath={filePath}
+        onClose={() => setFilePath(null)}
+      />
+    </>
+  ) : (
+    <FileTreePanel
+      projectSlug={project.slug}
+      workingDir={project.workingDir}
+      onFileSelect={(intent) => setFilePath(intent.path)}
+    />
+  );
+}
+
 export function ChatInspectorPanel({
   id,
   tab: selectedTab,
