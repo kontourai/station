@@ -1701,17 +1701,32 @@ export function createProjectRoutes(
   app.delete('/:slug', async (c) => {
     try {
       const slug = param(c, 'slug');
-      let projectId: string | undefined;
-      try {
-        projectId = storageAdapter.getProject(slug).id;
-      } catch {
-        // The delete below reports the missing Project.
-      }
-      if (projectId && deps.projectLifecycle)
-        await deps.projectLifecycle.apply(slug, 'pause');
-      if (projectId && deps.projectSchedules)
-        await deps.projectSchedules.removeAll(projectId);
-      await projectService.deleteProject(slug);
+      if ((await deps.memberProjectAdmission?.(c, slug)) !== undefined)
+        return c.json({ success: false, error: 'Project not found' }, 404);
+      const projectId = storageAdapter.getProject(slug).id;
+      const stop = await deps.projectLifecycle?.apply(slug, 'pause');
+      if (stop?.stillRunning)
+        return c.json(
+          {
+            success: false,
+            error:
+              'Some chats are still running. The Project is on hold. Try deleting it again when they stop.',
+          },
+          409,
+        );
+      // Bind removal to the held record before asynchronous schedule cleanup.
+      const revision = stop ? storageAdapter.projectRevision(slug) : undefined;
+      if (
+        revision &&
+        (revision.value.id !== projectId ||
+          revision.value.lifecycle?.changedAt !== stop?.lifecycle?.changedAt ||
+          revision.value.lifecycle?.state !== stop?.lifecycle?.state)
+      )
+        throw new FileStorageConflictError(
+          'Project changed while stopping chats',
+        );
+      await deps.projectSchedules?.removeAll(projectId);
+      await projectService.deleteProject(revision ?? slug);
       deps.projectLifecycle?.forget(slug);
       projectOps.add(1, { op: 'delete' });
       // The Project is gone either way; a shell that will not end is logged,

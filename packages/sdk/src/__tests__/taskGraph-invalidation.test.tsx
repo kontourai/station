@@ -7,7 +7,7 @@ import {
   StationRequestAuthorityError,
   setClientCredentialResolver,
 } from '../client/http';
-import { useUpdateProjectMutation } from '../index';
+import { useDeleteProjectMutation, useUpdateProjectMutation } from '../index';
 import {
   useCreateTaskMutation,
   useCreateTaskReferenceMutation,
@@ -30,6 +30,38 @@ beforeEach(() => {
 afterEach(() => {
   setClientCredentialResolver(undefined);
   vi.unstubAllGlobals();
+});
+
+test('a refused Delete refreshes the held Project and schedules without dropping the Project', async () => {
+  const client = new QueryClient();
+  const project = { slug: 'alpha' };
+  const key = ['projects', 'alpha'];
+  client.setQueryData(key, project);
+  client.setQueryData(['scheduler'], []);
+  vi.mocked(fetch).mockResolvedValueOnce(
+    Response.json(
+      { success: false, error: 'Chats still running' },
+      { status: 409 },
+    ),
+  );
+  const view = renderHook(() => useDeleteProjectMutation(), {
+    wrapper: ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    ),
+  });
+  try {
+    await act(async () => {
+      await expect(view.result.current.mutateAsync('alpha')).rejects.toThrow(
+        'Chats still running',
+      );
+    });
+    expect(client.getQueryData(key)).toEqual(project);
+    expect(client.getQueryState(key)?.isInvalidated).toBe(true);
+    expect(client.getQueryState(['scheduler'])?.isInvalidated).toBe(true);
+  } finally {
+    view.unmount();
+    client.clear();
+  }
 });
 
 test.each([

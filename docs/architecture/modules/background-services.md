@@ -471,8 +471,14 @@ is an orchestration turn admission (a paused or archived Project's chats admit
 no turn), interrupts a Project's running turns through
 `OrchestrationService.interruptTurn`, and tells the scheduler which Projects
 hold their jobs: `SchedulerLedger.claimDue`'s `held` predicate leaves those
-occurrences unclaimed. Both are behind Feature Previews (`project-pause-archive`,
-`project-schedules`).
+occurrences unclaimed. A failed Project read preserves a known hold. The
+stop sweep checks active turns for up to 10 seconds even if an engine never
+acknowledges its interrupt. [Project deletion](../../../src-server/routes/projects/projects.ts)
+refuses to remove schedules while a turn is still running and binds removal
+to the held Project revision before schedule cleanup. Pause and Project
+schedules have separate previews (`project-pause-archive` and
+`project-schedules`). Archive and restoring a held Project remain available
+with those previews off.
 
 **Conversation targets (Automations).** A job with a `target` never uses the
 scheduled-turn adapter. [ScheduledConversationRuns](../../../src-server/services/scheduling/scheduled-conversation-runs.ts)

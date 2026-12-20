@@ -31,7 +31,10 @@ import {
   projectUpdatesWithoutLockedFields,
   withoutLockedProjectOverrides,
 } from '../../domain/managed-settings.js';
-import { FileStorageUnavailableError } from '../../domain/project-file-transactions.js';
+import {
+  FileStorageUnavailableError,
+  type ProjectStoredFileRevision,
+} from '../../domain/project-file-transactions.js';
 import { parseProjectPortableIdentity } from '../../domain/project-identity-record.js';
 import type { IStorageAdapter } from '../../domain/storage-adapter.js';
 import {
@@ -763,8 +766,15 @@ export class ProjectService {
     return updated;
   }
 
-  async deleteProject(slug: string): Promise<void> {
-    await this.storageAdapter.deleteProject(slug);
+  async deleteProject(
+    project: string | ProjectStoredFileRevision<ProjectConfig>,
+  ): Promise<void> {
+    const revision =
+      typeof project === 'string'
+        ? this.storageAdapter.projectRevision(project)
+        : project;
+    await revision.remove();
+    const slug = revision.value.slug;
     projectOps.add(1, { operation: 'delete', project: slug });
   }
 

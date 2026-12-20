@@ -656,19 +656,26 @@ first, so the Project's chats admit no new turn (a refused turn says
 "This Project is paused. Resume it to continue."), then interrupt every
 running turn in the Project through the orchestration's own interrupt,
 looking again until none runs or `PROJECT_LIFECYCLE_STOP_WAIT_MS` (10 s)
-passes. The answer counts `interrupted`, `stillRunning` and `failed`. The
-scheduler claims none of a held Project's jobs. Resume lifts a pause but not
-an archive; Unarchive lifts either. Pause and Archive are behind the
-`project-pause-archive` Feature Preview (404 `feature_preview_disabled` while
-it is off); Resume and Unarchive always answer, so a hold can be lifted. A
-shared member gets 404. `PUT /api/projects/:slug` and `POST /api/projects`
+passes. `interrupted` counts stop requests, `stillRunning` counts turns
+still active, and `failed` counts interrupt failures observed by then.
+The scheduler skips held Projects. Only Unarchive can lift an archive.
+Pause requires the `project-pause-archive` Feature Preview (404
+`feature_preview_disabled` while it is off). Archive, Resume and Unarchive
+remain available with the preview off. Shared members cannot change a
+Project's lifecycle. `PUT /api/projects/:slug` and `POST /api/projects`
 refuse a body naming `lifecycle` (400).
 
 `GET /api/projects/:slug/deletion-preview` counts what
 `DELETE /api/projects/:slug` removes (Layouts, knowledge documents, the
 Project's schedules), the running chats it stops, and what it keeps (Tasks,
 chats). `DELETE` holds the Project and stops its running turns as Pause does,
-deletes its schedules, then removes the Project.
+deletes its schedules, then removes the Project. If a chat is still running
+at the deadline, Delete returns 409 and leaves the Project and schedules on
+hold. Retry once the chat stops. A changed Project revision during schedule
+cleanup also returns 409 so a replacement at the same slug survives.
+Shared members cannot preview or delete a Project. The request guard
+rejects unauthorized mutations with 403 and hides inaccessible Projects
+with 404.
 
 ## Project checkout freshness
 

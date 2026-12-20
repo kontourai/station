@@ -15,7 +15,12 @@ import { createProjectRoutes } from '../projects.js';
 const temp = trackTempDirs();
 
 async function harness(
-  options: { previewOn?: boolean; member?: boolean } = {},
+  options: {
+    previewOn?: boolean;
+    member?: boolean;
+    stuck?: string;
+    beforeRemoveSchedules?: (storage: FileStorageAdapter) => Promise<void>;
+  } = {},
 ) {
   const previewOn = options.previewOn ?? true;
   const home = temp('station-lifecycle-routes-');
@@ -38,8 +43,10 @@ async function harness(
     resolveSessionProjectSlug: () => 'atlas',
     interruptTurn: async (threadId) => {
       interrupted.push(threadId);
+      if (threadId === options.stuck) throw new Error('Engine unavailable');
       running.delete(threadId);
     },
+    stopWaitMs: 50,
     pollMs: 1,
   });
   const jobs = new Map([
@@ -59,6 +66,7 @@ async function harness(
       count: async (projectId) =>
         [...jobs.values()].filter((id) => id === projectId).length,
       removeAll: async (projectId) => {
+        await options.beforeRemoveSchedules?.(storage);
         let removed = 0;
         for (const [name, id] of jobs)
           if (id === projectId) {
@@ -207,6 +215,48 @@ describe('POST /:slug/lifecycle', () => {
 });
 
 describe('Delete', () => {
+  test('refuses a member before holding work or removing schedules', async () => {
+    const { app, storage, interrupted, jobs } = await harness({ member: true });
+    const response = await app.request('/atlas', { method: 'DELETE' });
+    expect(response.status).toBe(404);
+    expect(storage.getProject('atlas').lifecycle).toBeUndefined();
+    expect(interrupted).toEqual([]);
+    expect(jobs.size).toBe(3);
+  });
+
+  test('keeps the Project and schedules held until a running chat ends and Delete is retried', async () => {
+    const { app, storage, lifecycle, running, jobs, interrupted } =
+      await harness({ stuck: 'a2' });
+    const response = await app.request('/atlas', { method: 'DELETE' });
+    expect(response.status).toBe(409);
+    expect((await json(response)).error).toContain('still running');
+    expect(storage.getProject('atlas').lifecycle?.state).toBe('paused');
+    expect(lifecycle.admitTurn({ threadId: 'a1' }).allowed).toBe(false);
+    expect([...running]).toEqual(['a2']);
+    expect([...jobs.keys()]).toEqual(['digest', 'report', 'elsewhere']);
+
+    running.delete('a2');
+    expect((await app.request('/atlas', { method: 'DELETE' })).status).toBe(
+      200,
+    );
+    expect((await app.request('/atlas')).status).toBe(404);
+    expect(interrupted).toEqual(['a1', 'a2', 'a3']);
+    expect([...jobs.keys()]).toEqual(['elsewhere']);
+  });
+
+  test('a delayed Delete cannot remove a replacement Project using the same slug', async () => {
+    const { app, storage } = await harness({
+      beforeRemoveSchedules: async (store) => {
+        const project = store.getProject('atlas');
+        await store.deleteProject('atlas');
+        await putProject(store, { ...project, id: 'new-atlas' });
+      },
+    });
+    const response = await app.request('/atlas', { method: 'DELETE' });
+    expect(response.status).toBe(409);
+    expect(storage.getProject('atlas').id).toBe('new-atlas');
+  });
+
   test('the preview counts what the delete then removes, stops and keeps', async () => {
     const { app, jobs, running } = await harness();
     const layout = await app.request(
