@@ -1128,6 +1128,14 @@ requests.
 This display hint never changes request types, lifecycle folding, or exact request
 routing. Unknown request kinds retain conservative approval display.
 
+`OrchestrationSessionSummary.turnObservationLost` identifies an accepted
+turn whose terminal could not be stored. Its `boundaryId`, `providerTurnId`
+and, for a sent turn, `invocationId` match the durable
+`session.state-changed` event. An engine-opened turn has no invocation.
+The field describes only the current turn and clears on a matching terminal
+or a new turn. The historical event remains. `RunStatus` includes the
+nonterminal `outcome_unknown` for this case. No retry is implied.
+
 `OrchestrationSessionSummary.currentSessionId` names the current durable
 execution child for the row's conversation, including when no turn is open.
 It is omitted when the current child is outside the caller's readable scope.

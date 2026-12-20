@@ -11,6 +11,8 @@ export type RunSource =
   | 'plugin';
 
 export type RunStatus =
+  /** The accepted turn's outcome is unconfirmed. Reconcile before another send. */
+  | 'outcome_unknown'
   | 'queued'
   | 'starting'
   | 'running'

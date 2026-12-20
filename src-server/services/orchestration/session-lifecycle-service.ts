@@ -13,6 +13,8 @@ import {
   isProviderTriggeredTurn,
   type RuntimeErrorEvent,
   type SessionState,
+  type SessionStateChangedEvent,
+  type TurnObservationLoss,
 } from '@kontourai/station-contracts/runtime-events';
 import type {
   SessionLifecycleState,
@@ -39,11 +41,50 @@ import {
   providerQuotaFactsFromDetails,
 } from '../../providers/provider-plan-quota.js';
 
+import { canonicalTerminalOutcome } from './canonical-terminal-outcome.js';
+
 export type TurnIdentityAnchor =
   | string
   | { readonly turnId: string; readonly invocationId: string };
 
+/** The latest retained receipt is historical after another start or a matching terminal.
+ * Neither a process exit nor a stale completion proves how this invocation ended. */
+export function currentTurnObservationLoss(
+  events: CanonicalRuntimeEvent[],
+): SessionStateChangedEvent | undefined {
+  const index = events.findLastIndex(
+    (event) =>
+      event.method === 'session.state-changed' &&
+      event.turnObservationLost !== undefined,
+  );
+  if (index < 0) return undefined;
+  const marker = events[index];
+  if (marker?.method !== 'session.state-changed' || !marker.turnObservationLost)
+    return undefined;
+  for (let i = index + 1; i < events.length; i++) {
+    const event = events[i]!;
+    if (
+      event.method === 'turn.started' &&
+      event.inputKind !== 'steer' &&
+      (!marker.invocationId ||
+        event.invocationId ||
+        isProviderTriggeredTurn(event))
+    )
+      return undefined;
+    if (
+      event.provider === marker.provider &&
+      event.turnId === marker.turnId &&
+      event.invocationId === marker.invocationId &&
+      canonicalTerminalOutcome(event) &&
+      !(event.method === 'turn.aborted' && event.recoveryTerminal)
+    )
+      return undefined;
+  }
+  return marker;
+}
+
 export interface LifecycleProjection {
+  turnObservationLost?: TurnObservationLoss;
   lifecycleState: SessionLifecycleState;
   previousLifecycleState?: SessionLifecycleState;
   /** See `OrchestrationSessionSummary.lifecycleChangedAt`. */
@@ -273,7 +314,7 @@ export function projectSessionLifecycle<
       lifecycleState = event.sessionState;
       transitionReason = event.transitionReason ?? transitionReason;
       transitionSource = event.transitionSource ?? transitionSource;
-      if (event.sessionState === 'blocked') {
+      if (event.sessionState === 'blocked' && !event.turnObservationLost) {
         blockedReason = event.reason ?? blockedReason;
       }
       terminalEvent = isSessionLifecycleStateStopped(event.sessionState)
@@ -345,6 +386,16 @@ export function projectSessionLifecycle<
     transitionSource = 'runtime';
   }
 
+  const loss = currentTurnObservationLoss(options.events);
+  if (loss) {
+    lifecycleState = 'blocked';
+    lifecycleChangedAt = loss.createdAt;
+    blockedReason = loss.reason;
+    transitionSource = 'system_recovery';
+    transitionReason = 'unknown';
+    terminalEvent = undefined;
+  }
+
   const lastBlockingError =
     terminalEvent?.method === 'runtime.error'
       ? terminalEvent
@@ -412,6 +463,7 @@ export function projectSessionLifecycle<
 
   return {
     lifecycleState,
+    ...(loss ? { turnObservationLost: loss.turnObservationLost } : {}),
     ...(previousLifecycleState ? { previousLifecycleState } : {}),
     ...(lifecycleChangedAt ? { lifecycleChangedAt } : {}),
     ...(transitionReason ? { transitionReason } : {}),
@@ -661,6 +713,18 @@ export function activeTurnIdForEvents(
     anchor = nextAnchor;
   }
   return activeTurnId;
+}
+
+/**
+ * Visible activity stops when observation is lost. Authority, cancellation
+ * and turn waits keep using the open-turn fold until a terminal commits.
+ */
+export function observedActiveTurnId(
+  events: CanonicalRuntimeEvent[],
+): string | undefined {
+  return currentTurnObservationLoss(events)
+    ? undefined
+    : activeTurnIdForEvents(events);
 }
 
 /**

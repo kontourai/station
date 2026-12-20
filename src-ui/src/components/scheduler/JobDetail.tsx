@@ -42,6 +42,8 @@ function runStatusVisual(status: RunStatus): {
   label: string;
 } {
   switch (status) {
+    case 'outcome_unknown':
+      return { tone: 'attention', label: 'Outcome unknown' };
     case 'completed':
       return { tone: 'idle', label: WORK_STATUS_WORDS.idle };
     case 'failed':

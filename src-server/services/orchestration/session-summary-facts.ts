@@ -45,7 +45,9 @@ export function foldSessionSummaryFacts(
     projectSlug,
     effectiveSelection: extractEffectiveModelSelection(events),
     reportedModel: extractReportedModel(events),
-    hasActiveTurn: activeTurnIdForEvents(events) !== undefined,
+    hasActiveTurn:
+      !foldedLifecycle.turnObservationLost &&
+      activeTurnIdForEvents(events) !== undefined,
   };
 }
 

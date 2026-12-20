@@ -120,6 +120,13 @@ describe('JobDetail run-history status column', () => {
     expect(cell.className).not.toContain('schedule__log-status--pending');
   });
 
+  test('an unconfirmed outcome calls for attention without claiming failure', () => {
+    renderWithRuns([makeRun('outcome_unknown', 'unknown')]);
+    expect(statusCell('Outcome unknown').className).toContain(
+      'schedule__log-status--attention',
+    );
+  });
+
   test('every non-completed, non-failure status in one table renders a non-fail cell', () => {
     const runs: RunSummary[] = [
       makeRun('queued', 'r1'),

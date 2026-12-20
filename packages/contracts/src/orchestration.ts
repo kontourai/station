@@ -28,7 +28,10 @@ import type {
   SessionFailureClassification,
 } from './provider-failure.js';
 import type { RunFailureKind, RunStatus } from './runs.js';
-import type { CanonicalRuntimeEvent } from './runtime-events.js';
+import type {
+  CanonicalRuntimeEvent,
+  TurnObservationLoss,
+} from './runtime-events.js';
 import type {
   SessionLifecycleState,
   SessionTransitionReason,
@@ -1600,6 +1603,8 @@ export interface OrchestrationSessionSummary extends ProviderSession {
   transitionReason?: SessionTransitionReason;
   transitionSource?: SessionTransitionSource;
   pendingReview?: boolean;
+  /** Current turn only. A matching committed terminal supersedes the loss. */
+  turnObservationLost?: TurnObservationLoss;
   blockedReason?: string;
   failureCode?: string;
   /**
