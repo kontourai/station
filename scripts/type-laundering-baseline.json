@@ -1677,12 +1677,6 @@
       "reason": "legacy-cast"
     },
     {
-      "file": "src-ui/src/views/project-page/ProjectKnowledgeSection.tsx",
-      "rule": "as-any",
-      "fingerprint": "6f4b910ee36ffe52a3b9ca158af999c71016335cef92dd062c594f2cd575d311",
-      "reason": "legacy-cast"
-    },
-    {
       "file": "src-ui/src/workspace-panes/device/deviceToolsApi.ts",
       "rule": "as-unknown",
       "fingerprint": "16f732e7f48a87744c7d9cb74f491ca25a1b6c7e79e5e32f91ec46ffa895077d",
