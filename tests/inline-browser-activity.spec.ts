@@ -1,4 +1,5 @@
 import { createServer, type Server } from 'node:http';
+import type { AccountPreferencesView } from '@kontourai/station-contracts/account-preferences';
 import {
   agentId,
   engineConnectionId,
@@ -16,7 +17,6 @@ import {
   installMockOrchestrationConversationEventWindow,
   installMockOrchestrationEventWindow,
   installMockOrchestrationSse,
-  openChatRegion,
   seedActiveChats,
   seedOrchestrationRoutes,
   waitForMockOrchestrationSse,
@@ -155,6 +155,7 @@ async function setup(
     principalKey: string;
     threadId: string;
   }> = {},
+  theme?: 'light' | 'dark',
 ) {
   await seedActiveChats(page, [
     {
@@ -287,9 +288,21 @@ async function setup(
       ]),
     );
   });
+  if (theme) {
+    await page.route('**/api/me/preferences', (route) => {
+      if (route.request().method() !== 'GET')
+        return rejectUnexpectedFixtureRequest(route);
+      return route.fulfill(
+        json({
+          schemaVersion: 1,
+          values: { theme },
+          revision: 'inline-browser-fixture',
+        } satisfies AccountPreferencesView),
+      );
+    });
+  }
   if (enabled) await installFrameFixture(page, test.info());
-  await page.goto('/projects/dev/layouts/code?chat=conv-1');
-  await openChatRegion(page);
+  await page.goto('/projects/dev?chat=conv-1&dock=open');
   await waitForMockOrchestrationSse(page);
   await expect(page.getByText('Ready.', { exact: true })).toBeVisible();
   await emitMockOrchestrationEvent(page, 'orchestration:event', {
@@ -454,8 +467,7 @@ for (const width of [390, 1440]) {
       page,
     }, testInfo) => {
       await page.setViewportSize({ width, height: 900 });
-      await page.emulateMedia({ colorScheme });
-      await setup(page, true);
+      await setup(page, true, {}, colorScheme);
       await expect(page.locator('html')).toHaveAttribute(
         'data-theme',
         colorScheme,
@@ -472,6 +484,9 @@ for (const width of [390, 1440]) {
         '',
       );
       await continueBrowserWork(page);
+      await expect(
+        activity.locator('.inline-browser-activity__chip'),
+      ).toHaveCount(3);
       await expect(activity).toHaveCount(1);
       await expect(activity.locator('.live-surface')).toHaveAttribute(
         'data-immersive',
