@@ -1,3 +1,4 @@
+import { BUILTIN_KNOWLEDGE_NAMESPACES } from '@kontourai/station-contracts/knowledge';
 import {
   PROJECT_GOAL_MAX_CHARS,
   PROJECT_INSTRUCTIONS_MAX_CHARS,
@@ -164,7 +165,12 @@ export function InstructionsCard({
         <div className="content-stack project-settings__rules-offer">
           <p className="project-settings__brief-hint">
             Agents on Station's engine still get this project's rules from
-            Knowledge › Rules &amp; Steering.
+            Knowledge ›{' '}
+            {
+              BUILTIN_KNOWLEDGE_NAMESPACES.find(({ id }) => id === 'rules')
+                ?.label
+            }
+            .
           </p>
           <p className="project-settings__brief-hint">
             Copy them into Instructions, or dismiss them so agents stop getting

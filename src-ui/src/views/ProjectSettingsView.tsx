@@ -531,7 +531,7 @@ function ProjectSettingsEditor({
                 )
               }
             >
-              Open Feature previews
+              Enable it in Feature previews
             </Button>
           }
         />
@@ -553,7 +553,7 @@ function ProjectSettingsEditor({
       <Empty
         label={
           git.data?.isRepo === false || !project.workingDirectory
-            ? 'Not a Git repository'
+            ? 'This folder has no Git repository'
             : 'No remote'
         }
         description={
@@ -563,7 +563,7 @@ function ProjectSettingsEditor({
         }
         action={
           <Button onClick={() => navigateToSection('workspace')}>
-            Open Workspace
+            Choose a folder
           </Button>
         }
       />

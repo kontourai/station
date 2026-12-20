@@ -57,7 +57,7 @@ export function DraftSaveBar({
           {saveBlockedReason}{' '}
           {onFix && (
             <Button variant="ghost" onClick={onFix}>
-              Fix in General
+              Review your changes
             </Button>
           )}
         </span>

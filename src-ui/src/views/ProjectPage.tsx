@@ -1,3 +1,4 @@
+import { resolveProjectLayoutRendererKind } from '@kontourai/station-contracts/layout';
 import type { MemberProjectView } from '@kontourai/station-contracts/project';
 import type { WorkspacePaneAvailabilityAction } from '@kontourai/station-contracts/workspace-pane-availability';
 import {
@@ -183,7 +184,7 @@ function ProjectOperatorPage({
     // checks so contributed routing metadata cannot bypass integrity checks.
     const hostingLayout = requiresLayout
       ? layouts.find(
-          (layout: { slug: string; type?: string }) => layout.type === 'coding',
+          (layout) => resolveProjectLayoutRendererKind(layout) === 'coding',
         )
       : undefined;
     const directRoute = workspacePaneDirectRoute(
@@ -312,7 +313,9 @@ function ProjectOperatorPage({
                   load={loadLibrary}
                   componentProps={{ slug }}
                   surface={{ id: 'project-library', label: 'Library' }}
-                  pending={<SkeletonBlock count={2} label="Loading Library" />}
+                  pending={
+                    <SkeletonBlock count={2} label="Loading project files" />
+                  }
                 />
                 <LazyBoundary
                   key={JSON.stringify([

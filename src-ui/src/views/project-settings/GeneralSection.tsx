@@ -86,7 +86,7 @@ export default function GeneralSection({
             )}
             {project?.derivedIcon && !form.iconDisabled && !form.icon && (
               <p className="project-settings__icon-notice">
-                Detected icon · Choose No icon to hide it.
+                Detected icon. To hide it, choose No icon.
               </p>
             )}
             {iconPickerOpen && (

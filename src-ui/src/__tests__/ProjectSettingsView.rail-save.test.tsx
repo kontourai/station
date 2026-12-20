@@ -521,7 +521,9 @@ test('Chat defaults shows the named Station agent and exposes provider only for 
     await screen.findByText('Provider · account@example.test'),
   ).toBeTruthy();
   expect(screen.queryByRole('combobox', { name: 'Provider' })).toBeNull();
-  const engineLink = screen.getByRole('link', { name: /Change in Customize/ });
+  const engineLink = screen.getByRole('link', {
+    name: /Change this engine in Customize/,
+  });
   expect(engineLink.getAttribute('href')).toBe(
     '/customize/engines/fixture-engine',
   );

@@ -117,10 +117,6 @@
       "count": 1,
       "reason": "The drawer's footer anchors to the device safe-area, not to the dock height \u2014 on mobile the drawer covers that dock. The same block raises the footer actions and the Updates control to the 44px touch floor."
     },
-    "src-ui/src/components/registry/ProjectLayoutCatalog.css": {
-      "count": 1,
-      "reason": "Catalog rows drop to two columns at 480px."
-    },
     "src-ui/src/components/session/SessionModelPicker.css": {
       "count": 1,
       "reason": "FORK: hand-rolled bottom sheet. Retire with the sheet primitive."

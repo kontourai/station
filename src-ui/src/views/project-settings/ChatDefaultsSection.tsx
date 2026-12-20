@@ -222,7 +222,7 @@ export default function ChatDefaultsSection({
             <InlineLink
               to={`/customize/engines/${encodeURIComponent(engine.id)}`}
             >
-              Change in Customize › Engines › {engine.name}
+              Change this engine in Customize
             </InlineLink>
           }
         >

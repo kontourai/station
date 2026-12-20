@@ -51,7 +51,7 @@ export default function WorkspaceSection({
         .filter(Boolean)
         .join(' · ')
     : status?.isRepo === false
-      ? 'Not a Git repository'
+      ? 'This folder has no Git repository'
       : undefined;
   const options = [
     [
@@ -71,7 +71,7 @@ export default function WorkspaceSection({
       'worktree',
       workspaceModeCopy.worktree.label,
       status?.isRepo === false
-        ? 'Needs a Git repository'
+        ? 'Worktrees need a Git repository'
         : 'Each chat works on its own branch in its own copy.',
     ],
   ] as const;

@@ -8714,7 +8714,7 @@ function projectCoordinationScreens(): Screen[] {
               ).toBeVisible();
             } else if (section === 'pull-requests-unavailable') {
               await expect(
-                body.getByRole('button', { name: 'Open Workspace' }),
+                body.getByRole('button', { name: 'Choose a folder' }),
               ).toBeVisible();
             } else if (section === 'brief') {
               await expect(
