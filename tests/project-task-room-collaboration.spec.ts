@@ -938,6 +938,13 @@ test.describe
           await expect
             .poll(() => page.evaluate(() => navigator.onLine))
             .toBe(false);
+        // Chromium can keep reading an established stream while offline.
+        // Stop its source so the edit must cross a new connection.
+        await stopStation(live);
+        await startStation(live, false, {
+          taskRoomControlSocket,
+          logFile: testInfo.outputPath('offline-restart.log'),
+        });
 
         const agentText =
           'The Station agent settled this authoritative shared edit.';
@@ -1037,7 +1044,9 @@ test.describe
           `${live.api}/api/pairing/devices/${encodeURIComponent(paired.device.id)}`,
           {
             method: 'DELETE',
-            headers: e2eOperatorAuthorizationHeaders(operatorCredential),
+            headers: e2eOperatorAuthorizationHeaders(
+              readE2EOperatorCredential(live.home),
+            ),
           },
         );
         expect(revoked.status).toBe(200);
