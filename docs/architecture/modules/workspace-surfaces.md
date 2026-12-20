@@ -754,7 +754,9 @@ conversation and restores the list's scroll position on return
 channel read through the newest message its history read showed (seqs count
 messages, so that is the version on screen; a held or failed read marks
 nothing) and a Task room through its history checkpoint's `throughSeq`, while
-the document is visible.
+the document is visible. The first visible version is marked immediately.
+During a burst the hook sends the latest displayed version at most once
+per second. Hiding the tab or leaving the room cancels the pending mark.
 
 ## ProjectTaskRoom
 
