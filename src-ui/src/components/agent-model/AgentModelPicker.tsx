@@ -49,10 +49,8 @@ import './AgentModelPicker.css';
 import { ModelRuntimeOptionFields } from '../ModelRuntimeOptionFields';
 import { ResponsiveDialogSurface } from '../ResponsiveDialogSurface';
 import { ModelCatalogUnavailableState } from '../session/ModelCatalogUnavailableState';
-import {
-  formatContextWindow,
-  StaleModelCatalogNote,
-} from '../session/SessionModelPicker';
+import { formatContextWindow } from '../session/SessionModelPicker';
+import { StaleModelCatalogNote } from '../session/StaleModelCatalogNote';
 import { Empty, SkeletonList } from '../state';
 import {
   agentModelSections,

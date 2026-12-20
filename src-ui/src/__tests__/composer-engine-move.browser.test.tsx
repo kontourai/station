@@ -34,7 +34,7 @@ const controls = (fullToolbar = false): Plugin => ({
     for (const name of names) modules[name] = `export const ${name}=()=>null;`;
     // The shared Agent & model picker formats the context window with it.
     modules.SessionModelPicker +=
-      ' export const formatContextWindow=(tokens)=>`${Math.round(tokens/1000)}k`; export const StaleModelCatalogNote=()=>null;';
+      ' export const formatContextWindow=(tokens)=>`${Math.round(tokens/1000)}k`;';
     modules.ModelSelector = 'export const ModelSelectorAutocomplete=()=>null;';
     builder.onResolve({ filter: /./ }, (args) => {
       const name = args.path.split('/').at(-1)!;
