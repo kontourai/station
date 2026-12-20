@@ -1,0 +1,11 @@
+{
+  "revision": "52ccae8548cbc47716be95a8bc19455512ae1330",
+
+  "notes": [
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Traced the coding and Task diff callers through the parser and rendered headers. Worktree combined patches mark conflicts separately from ordinary edits and genuine renames. An observed merge patch makes no claim about unresolved files. The index comparison, exclusion of staged-only changes, and reader limits remain accurate.","inputs":["docs/contexts/workspace-surfaces/CONTEXT.md","src-ui/src/components/coding-layout/DiffPanel.tsx","src-ui/src/components/coding-layout/diff-files.ts","src-ui/src/__tests__/DiffPanel.test.tsx"]},
+
+    {"path":"CONTEXT-MAP.md","note":"Reviewed the workspace routing through Task inspection and the coding diff. Distinguishing live conflicts from historical combined patches leaves the five context boundaries unchanged.","inputs":["CONTEXT-MAP.md"]},
+
+    {"path":"CONTEXT.md","note":"Checked the Task and coding surface summary against the shared diff renderer. The conflict label, checkout guidance and responsive branch row leave workspace composition and authority unchanged.","inputs":["CONTEXT.md"]}
+  ]
+}
