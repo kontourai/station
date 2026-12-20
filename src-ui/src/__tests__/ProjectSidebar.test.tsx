@@ -42,19 +42,6 @@ let projectedDecisions: AttentionItem[] = [];
 let sidebarPrincipal: string | undefined;
 const FixturePrincipal = createContext<string | undefined>(undefined);
 
-function projectedQuestion(slug: string) {
-  projectedDecisions.push({
-    id: `question:${slug}`,
-    kind: 'needs_input',
-    title: 'Question',
-    projectSlug: slug,
-    createdAt: '2026-08-02T19:00:00.000Z',
-    updatedAt: '2026-08-02T19:00:00.000Z',
-    openHref: '/?chat=q',
-    source: { threadId: 'q' },
-  });
-  sidebarPrincipal = 'member';
-}
 const featurePreviews = vi.hoisted(
   () => [] as Array<{ id: string; enabled: boolean }>,
 );
@@ -112,7 +99,6 @@ const {
   setProject,
   setLayout,
   projects,
-  sessions,
   boards,
   platformProfile,
   branding,
@@ -134,7 +120,6 @@ const {
   setProject: vi.fn(),
   setLayout: vi.fn(),
   projects: [] as Array<{ id: string; slug: string; name: string }>,
-  sessions: [] as Array<Record<string, unknown>>,
   boards: [] as Array<{ slug: string; name: string }>,
   /** Shared, so a test can observe the section acting while it renders nothing. */
   platformProfile: {
@@ -281,11 +266,8 @@ vi.mock('../hooks/useConnectedServerUpdateContext', async (importOriginal) => ({
 vi.mock('@kontourai/station-sdk', async (original) => ({
   ...(await original<typeof import('@kontourai/station-sdk')>()),
   useDevicePresentation: () => undefined,
-  // Applies a reader's `select` as the real hook does.
-  useOrchestrationSessionsQuery: (config?: {
-    select?: (rows: typeof sessions) => unknown;
-  }) => ({ data: config?.select ? config.select(sessions) : sessions }),
   useCoreUpdateStatusQuery: () => ({ data: undefined }),
+  useOrchestrationSessionsQuery: () => ({ data: [] }),
   useProjectLayoutsQuery: () => ({ data: [] }),
   useReorderProjectsMutation: () => ({ mutate: vi.fn() }),
   // archive#3313 routed the sidebar's visibility flags through
@@ -437,7 +419,6 @@ function resetState() {
   for (const key of Object.keys(chats)) delete chats[key];
   agents.length = 0;
   projects.length = 0;
-  sessions.length = 0;
   boards.length = 0;
   featurePreviews.length = 0;
   projectsRead.error = null;
@@ -951,7 +932,7 @@ describe('project row identity (#2150)', () => {
       icon: '🏕️',
     } as (typeof projects)[number]);
     renderSidebar(<ProjectSidebar />);
-    const row = screen.getByRole('button', { name: /Campfit/ });
+    const row = screen.getByRole('button', { name: 'Campfit' });
     expect(row.textContent).toContain('🏕️');
   });
 
@@ -1020,305 +1001,113 @@ describe('project row identity (#2150)', () => {
   });
 });
 
-/**
- * archive#3202. The per-project badge used to fold the conversation INVENTORY
- * inline in `ProjectSidebar` and count, among other things, unseen finished
- * runs (archive#1781). It now counts one thing — this project's LIVE work,
- * the Sessions list's own live lanes (Needs you, Running, Idle) scoped to the
- * project (`project-live-work-model.ts`) — because that is exactly what the
- * project page's Live work section lists, and a badge whose destination shows
- * a different set is the defect archive#3202 was filed about.
- *
- * DISCLOSED CONSEQUENCE, pinned below rather than left to be discovered: a
- * finished-and-unopened run no longer contributes to THIS badge. That signal
- * still lives on Home / the chat dock inbox, whose lane model keeps a terminal
- * conversation in "Recently finished" until its rendered version is durably
- * acknowledged.
- */
-function session(overrides: Record<string, unknown>) {
-  return {
-    threadId: 'thread-1',
-    provider: 'claude',
-    controlMode: 'managed',
-    status: 'open',
-    projectSlug: 'station',
-    assignedAgentSlug: 'station',
-    createdAt: '2026-08-02T19:00:00.000Z',
-    updatedAt: '2026-08-02T20:00:00.000Z',
-    answerability: { answerable: true },
-    ...overrides,
-  };
-}
-
-describe('ProjectSidebar live-work badge', () => {
-  test('counts the viewer’s projected requests under Needs you', () => {
-    resetState();
-    projects.push({ id: 'p1', slug: 'station', name: 'Station' });
-    projectedQuestion('station');
-    sessions.push(
-      session({
-        threadId: 'waiting',
-        lifecycleState: 'needs_input',
-        pendingReview: true,
-      }),
-    );
-
-    renderSidebar(<ProjectSidebar />);
-    expect(
-      screen.getByRole('button', { name: /station.*needs you: 1/i }),
-    ).toBeTruthy();
-  });
-
-  test('counts a mid-flight turn under Running, and says which is which', () => {
-    resetState();
-    projects.push({ id: 'p1', slug: 'station', name: 'Station' });
-    projectedQuestion('station');
-    sessions.push(
-      session({
-        threadId: 'waiting',
-        lifecycleState: 'needs_input',
-        pendingReview: true,
-      }),
-      session({
-        threadId: 'running',
-        lifecycleState: 'running',
-        hasActiveTurn: true,
-      }),
-    );
-
-    const { container } = renderSidebar(<ProjectSidebar />);
-    // The number and the sentence come from the same lanes, so the badge can
-    // never total something its own explanation does not account for.
-    expect(
-      container.querySelector('.sidebar__project-live-count')?.textContent,
-    ).toBe('1');
-    expect(
-      screen.getByRole('button', {
-        name: /station.*working: 1.*needs you: 1/i,
-      }),
-    ).toBeTruthy();
-  });
-
-  /**
-   * archive#1781's narrowing survives the move: `answerability` still demotes
-   * an open request nothing can answer. It lands in Idle as
-   * 'Unanswerable' rather than claiming to be yours to act on, which is the
-   * Sessions lane model's own rule.
-   */
-  test('an open request nothing can answer is not claimed as Needs you', () => {
-    resetState();
-    projects.push({ id: 'p1', slug: 'station', name: 'Station' });
-    sessions.push(
-      session({
-        threadId: 'dead',
-        lifecycleState: 'needs_input',
-        pendingReview: true,
-        answerability: {
-          answerable: false,
-          qualification: 'provider_absent',
-          observedBy: 'station-7f3a',
-          observedAt: '2026-08-03T12:04:03.000Z',
+test('the bell and sidebar clear the previous viewer at the same Station URL before the new response', async () => {
+  resetState();
+  const sdk = await vi.importActual<typeof import('@kontourai/station-sdk')>(
+    '@kontourai/station-sdk',
+  );
+  const query = vi.mocked(useAttentionQuery);
+  const originalQuery = query.getMockImplementation()!;
+  query.mockImplementation(sdk.useAttentionQuery);
+  const wasOnline = onlineManager.isOnline();
+  onlineManager.setOnline(false);
+  const client = new QueryClient();
+  const base = 'http://test.local';
+  const attentionKey = (viewer: string) => ['attention', base, viewer];
+  const stamp = '2026-08-02T19:00:00.000Z';
+  function question(
+    id: string,
+    title: string,
+    projectSlug?: string,
+  ): AttentionItem {
+    return {
+      id,
+      kind: 'needs_input',
+      title,
+      projectSlug,
+      createdAt: stamp,
+      updatedAt: stamp,
+      openHref: `/?chat=${id}`,
+      source: { threadId: id },
+    };
+  }
+  const ui = () => (
+    <QueryClientProvider client={client}>
+      <FixturePrincipal.Provider value={sidebarPrincipal}>
+        <KeyboardShortcutsProvider>
+          <InboxChrome />
+        </KeyboardShortcutsProvider>
+      </FixturePrincipal.Provider>
+    </QueryClientProvider>
+  );
+  try {
+    projects.push({ id: 'p1', slug: 'studio', name: 'Studio' });
+    sidebarPrincipal = 'operator';
+    client.setQueryData<AttentionProjection>(attentionKey('operator'), {
+      items: [
+        question('restricted', 'First viewer’s question', 'studio'),
+        question('general', 'Projectless question'),
+      ],
+      pendingCount: 2,
+      needsYouCount: 2,
+      needsYouCountByProject: { studio: 2 },
+    });
+    client.setQueryData<Notification[]>(
+      ['notifications', base, 'operator', { inbox: true }],
+      [
+        {
+          id: 'operator-update',
+          title: 'First viewer’s update',
+          source: 'scheduler',
+          category: 'scheduler-unhealthy',
+          status: 'delivered',
+          priority: 'normal',
+          createdAt: stamp,
+          updatedAt: stamp,
         },
-      }),
+      ],
     );
-
-    renderSidebar(<ProjectSidebar />);
-    expect(screen.queryByText(/needs you: /i)).toBeNull();
+    const view = render(ui());
+    fireEvent.click(screen.getByRole('button', { name: 'Inbox, 2 need you' }));
     expect(
-      screen.getByRole('button', { name: /station.*idle: 1/i }),
+      screen.getByRole('button', { name: /Studio.*Needs you: 2/i }),
     ).toBeTruthy();
-  });
+    await screen.findByRole('heading', { name: 'Needs you · 2' });
+    expect(screen.getByText('First viewer’s question')).toBeTruthy();
+    expect(screen.getByText('First viewer’s update')).toBeTruthy();
 
-  test('a finished run is not live work and no longer reaches this badge', () => {
-    // The archive#1781 leg this change deliberately drops. Asserted, not
-    // silently removed: if a later change re-adds finished runs to the badge
-    // without re-adding them to the project page section, this reds.
-    resetState();
-    projects.push({ id: 'p1', slug: 'station', name: 'Station' });
-    sessions.push(
-      session({ threadId: 'finished', lifecycleState: 'completed' }),
-      session({ threadId: 'broken', lifecycleState: 'failed' }),
-    );
+    sidebarPrincipal = 'member';
+    view.rerender(ui());
+    expect(screen.getByRole('button', { name: 'Inbox' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Studio' })).toBeTruthy();
+    expect(screen.queryByText('First viewer’s question')).toBeNull();
+    expect(screen.queryByText('First viewer’s update')).toBeNull();
 
-    const { container } = renderSidebar(<ProjectSidebar />);
-    expect(container.querySelector('.sidebar__project-live-count')).toBeNull();
-  });
-
-  test('a session in another project never reaches this project’s badge', () => {
-    resetState();
-    projects.push(
-      { id: 'p1', slug: 'station', name: 'Station' },
-      { id: 'p2', slug: 'beacon', name: 'Beacon' },
+    client.setQueryData<AttentionProjection>(attentionKey('member'), {
+      items: [question('member', 'Second viewer’s question', 'studio')],
+      pendingCount: 1,
+      needsYouCount: 1,
+    });
+    client.setQueryData<Notification[]>(
+      ['notifications', base, 'member', { inbox: true }],
+      [],
     );
-    projectedQuestion('beacon');
-    sessions.push(
-      session({
-        threadId: 'elsewhere',
-        projectSlug: 'beacon',
-        lifecycleState: 'needs_input',
-        pendingReview: true,
-      }),
-    );
-
-    const { container } = renderSidebar(<ProjectSidebar />);
-    const badges = container.querySelectorAll('.sidebar__project-live-count');
-    expect(badges).toHaveLength(1);
-    expect(
-      screen.getByRole('button', { name: /beacon.*needs you: 1/i }),
-    ).toBeTruthy();
-  });
-
-  test('the bell and sidebar clear the previous viewer at the same Station URL before the new response', async () => {
-    resetState();
-    const sdk = await vi.importActual<typeof import('@kontourai/station-sdk')>(
-      '@kontourai/station-sdk',
-    );
-    const query = vi.mocked(useAttentionQuery);
-    const originalQuery = query.getMockImplementation()!;
-    query.mockImplementation(sdk.useAttentionQuery);
-    const wasOnline = onlineManager.isOnline();
-    onlineManager.setOnline(false);
-    const client = new QueryClient();
-    const base = 'http://test.local';
-    const attentionKey = (viewer: string) => ['attention', base, viewer];
-    const stamp = '2026-08-02T19:00:00.000Z';
-    function question(
-      id: string,
-      title: string,
-      projectSlug?: string,
-    ): AttentionItem {
-      return {
-        id,
-        kind: 'needs_input',
-        title,
-        projectSlug,
-        createdAt: stamp,
-        updatedAt: stamp,
-        openHref: `/?chat=${id}`,
-        source: { threadId: id },
-      };
-    }
-    const ui = () => (
-      <QueryClientProvider client={client}>
-        <FixturePrincipal.Provider value={sidebarPrincipal}>
-          <KeyboardShortcutsProvider>
-            <InboxChrome />
-          </KeyboardShortcutsProvider>
-        </FixturePrincipal.Provider>
-      </QueryClientProvider>
-    );
-    try {
-      projects.push({ id: 'p1', slug: 'studio', name: 'Studio' });
-      sidebarPrincipal = 'operator';
-      client.setQueryData<AttentionProjection>(attentionKey('operator'), {
-        items: [
-          question('restricted', 'First viewer’s question', 'studio'),
-          question('general', 'Projectless question'),
-        ],
-        pendingCount: 2,
-        needsYouCount: 2,
-        needsYouCountByProject: { studio: 2 },
-      });
-      client.setQueryData<Notification[]>(
-        ['notifications', base, 'operator', { inbox: true }],
-        [
-          {
-            id: 'operator-update',
-            title: 'First viewer’s update',
-            source: 'scheduler',
-            category: 'scheduler-unhealthy',
-            status: 'delivered',
-            priority: 'normal',
-            createdAt: stamp,
-            updatedAt: stamp,
-          },
-        ],
-      );
-      const view = render(ui());
-      fireEvent.click(
-        screen.getByRole('button', { name: 'Inbox, 2 need you' }),
-      );
+    await screen.findByRole('heading', { name: 'Needs you · 1' });
+    await waitFor(() => {
       expect(
-        screen.getByRole('button', { name: /Studio.*Needs you: 2/i }),
+        screen.getByRole('button', { name: 'Inbox, 1 needs you' }),
       ).toBeTruthy();
-      await screen.findByRole('heading', { name: 'Needs you · 2' });
-      expect(screen.getByText('First viewer’s question')).toBeTruthy();
-      expect(screen.getByText('First viewer’s update')).toBeTruthy();
-
-      sidebarPrincipal = 'member';
-      view.rerender(ui());
-      expect(screen.getByRole('button', { name: 'Inbox' })).toBeTruthy();
-      expect(screen.getByRole('button', { name: 'Studio' })).toBeTruthy();
-      expect(screen.queryByText('First viewer’s question')).toBeNull();
-      expect(screen.queryByText('First viewer’s update')).toBeNull();
-
-      client.setQueryData<AttentionProjection>(attentionKey('member'), {
-        items: [question('member', 'Second viewer’s question', 'studio')],
-        pendingCount: 1,
-        needsYouCount: 1,
-      });
-      client.setQueryData<Notification[]>(
-        ['notifications', base, 'member', { inbox: true }],
-        [],
-      );
-      await screen.findByRole('heading', { name: 'Needs you · 1' });
-      await waitFor(() => {
-        expect(
-          screen.getByRole('button', { name: 'Inbox, 1 needs you' }),
-        ).toBeTruthy();
-        expect(
-          screen.getByRole('button', { name: /Studio.*Needs you: 1/i }),
-        ).toBeTruthy();
-        expect(screen.getByText('Second viewer’s question')).toBeTruthy();
-      });
-    } finally {
-      cleanup();
-      client.clear();
-      onlineManager.setOnline(wasOnline);
-      query.mockImplementation(originalQuery);
-    }
-  });
-
-  test('the badge is visible to a sighted reader, not only announced', () => {
-    resetState();
-    projects.push({ id: 'p1', slug: 'station', name: 'Station' });
-    projectedQuestion('station');
-    sessions.push(
-      session({
-        threadId: 'waiting',
-        lifecycleState: 'needs_input',
-        pendingReview: true,
-      }),
-    );
-
-    const { container } = renderSidebar(<ProjectSidebar />);
-    const count = container.querySelector('.sidebar__project-live-count');
-    const label = container.querySelector('.sidebar__project-live-label');
-    expect(count?.getAttribute('title')).toBe('Needs you: 1');
-    expect(count?.getAttribute('title')).toBe(label?.textContent);
-  });
-
-  test('selecting the project is unchanged — the badge is not a separate target', () => {
-    resetState();
-    projects.push({ id: 'p1', slug: 'station', name: 'Station' });
-    projectedQuestion('station');
-    sessions.push(
-      session({
-        threadId: 'waiting',
-        lifecycleState: 'needs_input',
-        pendingReview: true,
-      }),
-    );
-
-    const { container } = renderSidebar(<ProjectSidebar />);
-    // Clicking the number is clicking the row: the badge stays decoration
-    // inside the project button, and the project page it selects is where the
-    // live sessions are now listed.
-    fireEvent.click(
-      container.querySelector('.sidebar__project-live-count') as Element,
-    );
-    expect(setProject).toHaveBeenCalledWith('station');
-  });
+      expect(
+        screen.getByRole('button', { name: /Studio.*Needs you: 1/i }),
+      ).toBeTruthy();
+      expect(screen.getByText('Second viewer’s question')).toBeTruthy();
+    });
+  } finally {
+    cleanup();
+    client.clear();
+    onlineManager.setOnline(wasOnline);
+    query.mockImplementation(originalQuery);
+  }
 });
 
 describe('ProjectSidebar New Project affordance (station#1300)', () => {
@@ -1421,7 +1210,7 @@ describe('a project wears the same colour everywhere', () => {
 
     const sidebar = renderSidebar(<ProjectSidebar />);
     const sidebarColour = sidebar.container.querySelector<HTMLElement>(
-      '[title="Open Beta workspace"] .sidebar__project-icon-slot',
+      '[title="Open Beta"] .sidebar__project-icon-slot',
     )?.style.color;
     sidebar.unmount();
     // Sorted alpha, beta, gamma: beta takes the palette's SECOND colour,

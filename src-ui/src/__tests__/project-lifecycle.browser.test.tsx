@@ -127,7 +127,7 @@ test('Pause banner, Schedules and Delete counts fit and stay usable in both them
         await dialog.getByText('27 Tasks').waitFor();
         await settled(page);
         expect(await dialog.textContent()).toContain(
-          'Project settings, 2 Layouts, 14 knowledge documents, 2 schedules',
+          'Project settings, saved views, 14 knowledge documents, 2 schedules',
         );
         await page.screenshot({
           path: `${output}/${width}-${theme}-delete.png`,

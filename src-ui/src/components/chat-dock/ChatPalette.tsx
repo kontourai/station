@@ -11,7 +11,10 @@ import { useCoarsePointer } from '../../hooks/useCoarsePointer';
 import { isComposingKeyEvent } from '../../lib/isComposingKeyEvent';
 import type { HomeWorkItem } from '../../views/home/home-view-model';
 import { Button } from '../Button';
-import { CommandPaletteOverlay, CommandPalettePanel } from '../CommandPalette';
+import {
+  CommandPaletteOverlay,
+  CommandPalettePanel,
+} from '../CommandPaletteSurface';
 import { NewChatGlyph, SearchGlyph } from '../icons/Glyph';
 import { Keycap } from '../Keycap';
 import { Empty, ErrorState, SkeletonBlock } from '../state';

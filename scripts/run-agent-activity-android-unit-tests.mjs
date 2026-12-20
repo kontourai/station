@@ -86,6 +86,15 @@ const REQUIRED_TEST_CASES = Object.freeze({
     'detachReleasesPendingGrantBeforeCapture',
     'activityContextCanBeWrapped',
   ],
+  // The native text-selection Cite item: availability, placement, dispatch.
+  'io.kontourai.station.mediaintake.SelectionCiteTest': [
+    'citeLeadsTheReadOnlySelectionToolbarOnlyWhileThePageSaysSo',
+    'editableFieldsAndBareCaretsNeverOfferCite',
+    'tappingCiteDispatchesToThePageAndClosesTheToolbarOnlyAfterItsListenersRan',
+    'aStaleTapAfterThePageWithdrewDispatchesNothing',
+    'foreignOriginsNeverSeeOrReceiveCite',
+    'aDetachedViewForgetsThePagesReport',
+  ],
   // The share receiver's adoption decision, URI guard and contract bounds.
   'io.kontourai.station.mediaintake.ImageIntakeTest': [
     'nonImageOrNonShareIntentsYieldNothing',

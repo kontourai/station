@@ -5,13 +5,16 @@ import type {
   SavedTerminalQuote,
 } from '../utils/answer-quotes';
 import {
-  composeQuotedReply,
+  citationAnchorIds,
+  isCitation,
   parseDraftQuote,
   parseSavedAnswerQuote,
   quoteFromHref,
   quoteHref,
   quoteMatchesSource,
 } from '../utils/answer-quotes';
+import type { SavedCitation } from '../utils/citation-model';
+import { composeQuotedReply } from '../utils/quote-composition';
 
 const quote: SavedAnswerQuote = {
   version: 1,
@@ -21,6 +24,22 @@ const quote: SavedAnswerQuote = {
   messageId: 'answer-a',
   revision: 'a'.repeat(64),
   excerpt: 'Selected **text**\n![bad](https://invalid.test/image)',
+};
+
+const citation: SavedCitation = {
+  version: 2,
+  kind: 'citation',
+  id: 'cite01abc',
+  origin: 'http://station.test',
+  source: 'answer',
+  sessionId: 'session-a',
+  turnId: 'turn-a',
+  messageId: 'answer-a',
+  revision: 'a'.repeat(64),
+  text: 'Selected text',
+  prefix: 'before ',
+  suffix: ' after',
+  start: 7,
 };
 
 beforeEach(() => {
@@ -66,23 +85,63 @@ test('requires the original Session, turn, message and text revision when compar
     );
 });
 
-test('draft quotes survive text edits and reload, and removal does not change words', async () => {
+test('draft citations survive text edits and reload, and removal does not change words', async () => {
   const { chatDraftsStore: store } = await import(
     '../contexts/chat-drafts-store'
   );
-  store.set('reply-a', 'existing words');
-  store.addQuote('reply-a', quote);
-  store.set('reply-a', 'edited words');
-  expect(store.getQuotes('reply-a')).toEqual([quote]);
+  store.set('reply-a', `existing words @[q:Selected text|${citation.id}] `);
+  store.addQuote('reply-a', citation);
+  store.set('reply-a', `edited words @[q:Selected text|${citation.id}] `);
+  expect(store.getQuotes('reply-a')).toEqual([citation]);
   vi.resetModules();
   const { chatDraftsStore: restored } = await import(
     '../contexts/chat-drafts-store'
   );
-  expect(restored.get('reply-a')).toBe('edited words');
-  expect(restored.getQuotes('reply-a')).toEqual([quote]);
+  expect(restored.get('reply-a')).toBe(
+    `edited words @[q:Selected text|${citation.id}] `,
+  );
+  expect(restored.getQuotes('reply-a')).toEqual([citation]);
   restored.removeQuote('reply-a', 0);
-  expect(restored.get('reply-a')).toBe('edited words');
+  expect(restored.get('reply-a')).toBe(
+    `edited words @[q:Selected text|${citation.id}] `,
+  );
   expect(restored.getQuotes('reply-a')).toEqual([]);
+});
+
+test('a v1 answer quote saved before citations reloads as an anchored citation', async () => {
+  localStorage.setItem(
+    'station:chat-drafts:v1',
+    JSON.stringify({
+      sessions: {
+        'reply-old': { text: 'my words', quotes: [quote], updatedAt: 1 },
+      },
+      activitySessions: {},
+      portable: [],
+    }),
+  );
+  const { chatDraftsStore: store } = await import(
+    '../contexts/chat-drafts-store'
+  );
+  const [migrated] = store.getQuotes('reply-old');
+  expect(migrated).toMatchObject({
+    kind: 'citation',
+    source: 'answer',
+    sessionId: quote.sessionId,
+    turnId: quote.turnId,
+    messageId: quote.messageId,
+    revision: quote.revision,
+    text: quote.excerpt,
+  });
+  expect(isCitation(migrated)).toBe(true);
+  const text = store.get('reply-old');
+  expect(text.startsWith('my words @[q:')).toBe(true);
+  expect(citationAnchorIds(text)).toEqual([
+    isCitation(migrated) ? migrated.id : '',
+  ]);
+  // It sends as a citation, not as the old link.
+  const sent = composeQuotedReply(text, store.getQuotes('reply-old'));
+  expect(sent).toContain('[quote 1](#station-cite=1)');
+  expect(sent).not.toContain('#station-quote=');
 });
 
 test('consuming a sent quote preserves a new quote added while delivery was pending', async () => {
@@ -100,19 +159,22 @@ test('consuming a sent quote preserves a new quote added while delivery was pend
   expect(store.getQuotes('reply-a')).toEqual([]);
 });
 
-test('quote-only drafts obey the existing store and per-draft budgets', async () => {
+test('terminal output keeps its three-per-draft budget while citations count apart', async () => {
   const { chatDraftsStore: store } = await import(
     '../contexts/chat-drafts-store'
   );
-  store.addQuote('first', quote);
-  store.addQuote('first', quote);
-  store.addQuote('first', quote);
-  expect(() => store.addQuote('first', quote)).toThrow('three quotes');
-  for (let n = 0; n < 30; n++) store.addQuote(`reply-${n}`, quote);
+  store.addQuote('first', terminalQuote);
+  store.addQuote('first', terminalQuote);
+  store.addQuote('first', terminalQuote);
+  expect(() => store.addQuote('first', terminalQuote)).toThrow('three');
+  for (let n = 0; n < 5; n++)
+    store.addQuote('first', { ...citation, id: `cite${n}abc` });
+  expect(store.getQuotes('first').filter(isCitation)).toHaveLength(5);
+  for (let n = 0; n < 30; n++) store.addQuote(`reply-${n}`, terminalQuote);
   expect(Object.keys(store.getSnapshot()).length).toBeLessThanOrEqual(20);
 });
 
-test('portable drafts retain quote metadata separately from the bounded plain-text field', async () => {
+test('portable drafts retain citations beside full-length words, anchors never cut off', async () => {
   const { chatDraftsStore: store } = await import(
     '../contexts/chat-drafts-store'
   );
@@ -123,8 +185,12 @@ test('portable drafts retain quote metadata separately from the bounded plain-te
     '../contexts/chat-drafts-store'
   );
   const draft = reloaded.getPortableSnapshot()[0];
-  expect(draft.text).toBe(words);
-  expect(draft.quotes).toEqual([quote]);
+  expect(draft.text.startsWith(words)).toBe(true);
+  const [migrated] = draft.quotes ?? [];
+  expect(migrated && isCitation(migrated)).toBe(true);
+  expect(citationAnchorIds(draft.text)).toEqual([
+    migrated && isCitation(migrated) ? migrated.id : 'missing',
+  ]);
 });
 
 const terminalQuote: SavedTerminalQuote = {
@@ -153,15 +219,45 @@ test('terminal output is sent as a literal block naming its directory', () => {
   expect(parseDraftQuote(quote)).toEqual(quote);
 });
 
-test('a terminal chip survives reload beside an answer quote', async () => {
+test('a terminal chip survives reload beside a citation', async () => {
   const { chatDraftsStore: store } = await import(
     '../contexts/chat-drafts-store'
   );
-  store.addQuote('reply-t', quote);
+  store.set('reply-t', `see @[q:Selected text|${citation.id}] `);
+  store.addQuote('reply-t', citation);
   store.addQuote('reply-t', terminalQuote);
   vi.resetModules();
   const { chatDraftsStore: restored } = await import(
     '../contexts/chat-drafts-store'
   );
-  expect(restored.getQuotes('reply-t')).toEqual([quote, terminalQuote]);
+  expect(restored.getQuotes('reply-t')).toEqual([citation, terminalQuote]);
+});
+
+test('removed citations give way before one the draft still anchors', async () => {
+  const { chatDraftsStore: store } = await import(
+    '../contexts/chat-drafts-store'
+  );
+  store.set('reply-e', `keep @[q:Selected text|${citation.id}] `);
+  store.addQuote('reply-e', citation);
+  // Forty more cites whose chips were removed again.
+  for (let n = 0; n < 40; n++)
+    store.addQuote('reply-e', {
+      ...citation,
+      id: `gone${String(n).padStart(2, '0')}x`,
+    });
+  const kept = store.getQuotes('reply-e').filter(isCitation);
+  expect(kept).toHaveLength(32);
+  expect(kept.some((saved) => saved.id === citation.id)).toBe(true);
+  expect(() =>
+    composeQuotedReply(store.get('reply-e'), store.getQuotes('reply-e')),
+  ).not.toThrow();
+});
+
+test('the saved draft leaves out an anchor the length cap would cut, never half of one', async () => {
+  const { chatDraftsStore: store } = await import(
+    '../contexts/chat-drafts-store'
+  );
+  const words = 'x'.repeat(19_990);
+  store.set('reply-c', `${words} @[q:Selected text|${citation.id}] tail`);
+  expect(store.get('reply-c')).toBe(`${words} `);
 });

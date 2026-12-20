@@ -41,10 +41,25 @@ interface ComposerPullRequestReference {
   displayEnd: number;
 }
 
+/**
+ * Where a citation sits in the draft. The label is the cited words; the
+ * citation itself (text, context, comment, source) is saved with the
+ * draft's quotes under `citationId`.
+ */
+export interface ComposerCitationAnchor {
+  label: string;
+  citationId: string;
+  canonicalStart: number;
+  canonicalEnd: number;
+  displayStart: number;
+  displayEnd: number;
+}
+
 export type ComposerToken =
   | ComposerMention
   | ComposerSessionReference
-  | ComposerPullRequestReference;
+  | ComposerPullRequestReference
+  | ComposerCitationAnchor;
 
 type PullRequestReferenceIdentity = Omit<
   ComposerPullRequestReference,
@@ -55,14 +70,16 @@ type MentionIdentity = Omit<
   ComposerMention,
   'canonicalStart' | 'canonicalEnd' | 'displayStart' | 'displayEnd'
 >;
-const COMPOSER_TOKEN = /@\[(m|r|p):([^\]]{1,49152})\]/gu;
+const COMPOSER_TOKEN = /@\[(m|r|p|q):([^\]]{1,49152})\]/gu;
 const MAX_MENTIONS = 64;
 const MAX_SESSION_REFERENCES = 8;
 export const MAX_PULL_REQUEST_REFERENCES = 16;
 const MAX_PULL_REQUEST_TITLE_CHARS = 300;
 const MAX_URL_CHARS = 2048;
 /** Every encoded token begins with one of these. */
-const COMPOSER_TOKEN_PREFIXES = ['@[m:', '@[r:', '@[p:'] as const;
+const COMPOSER_TOKEN_PREFIXES = ['@[m:', '@[r:', '@[p:', '@[q:'] as const;
+const MAX_CITATION_ANCHORS = 16;
+const MAX_CITATION_LABEL_CHARS = 64;
 
 export function hasComposerTokens(value: string): boolean {
   return COMPOSER_TOKEN_PREFIXES.some((prefix) => value.includes(prefix));
@@ -72,6 +89,30 @@ export function isPullRequestReferenceToken(
   token: ComposerToken,
 ): token is ComposerPullRequestReference {
   return 'repository' in token;
+}
+
+export function isCitationAnchorToken(
+  token: ComposerToken,
+): token is ComposerCitationAnchor {
+  return 'citationId' in token;
+}
+
+/** The glyph a citation shows in the draft and its chip. */
+export const CITATION_GLYPH = '“';
+
+/** The anchor for a citation saved with the draft under `citationId`. */
+function citationAnchorToken(input: {
+  label: string;
+  citationId: string;
+}): string {
+  if (
+    !input.label ||
+    input.label.length > MAX_CITATION_LABEL_CHARS ||
+    /[\]|\\]/u.test(input.label) ||
+    !/^[a-z0-9]{6,32}$/u.test(input.citationId)
+  )
+    throw new Error('Citation anchor requires a bounded label and id');
+  return `@[q:${input.label}|${input.citationId}]`;
 }
 
 /** The glyph a chat reference shows in the draft and its chip (#6606). */
@@ -84,6 +125,7 @@ export const CHAT_REFERENCE_GLYPH = '↗';
  */
 function composerTokenGlyph(token: ComposerToken): string {
   if (isPullRequestReferenceToken(token)) return '#';
+  if (isCitationAnchorToken(token)) return CITATION_GLYPH;
   return 'path' in token ? '@' : CHAT_REFERENCE_GLYPH;
 }
 
@@ -236,6 +278,7 @@ export function parseComposerTokens(value: string): ComposerToken[] {
   let mentionCount = 0;
   let referenceCount = 0;
   let pullRequestCount = 0;
+  let citationCount = 0;
   let hiddenBefore = 0;
   for (const match of value.matchAll(COMPOSER_TOKEN)) {
     if (match.index === undefined) continue;
@@ -247,8 +290,20 @@ export function parseComposerTokens(value: string): ComposerToken[] {
           'canonicalStart' | 'canonicalEnd' | 'displayStart' | 'displayEnd'
         >
       | PullRequestReferenceIdentity
+      | Pick<ComposerCitationAnchor, 'label' | 'citationId'>
       | null = null;
-    if (match[1] === 'm' && mentionCount < MAX_MENTIONS) {
+    if (match[1] === 'q' && citationCount < MAX_CITATION_ANCHORS) {
+      // Not percent-encoded: the label is already free of `]`, `|` and `\`.
+      if (
+        fields.length === 2 &&
+        fields[0] &&
+        fields[0].length <= MAX_CITATION_LABEL_CHARS &&
+        /^[a-z0-9]{6,32}$/u.test(fields[1])
+      ) {
+        identity = { label: fields[0], citationId: fields[1] };
+        citationCount += 1;
+      }
+    } else if (match[1] === 'm' && mentionCount < MAX_MENTIONS) {
       identity = decodeMentionFields(fields);
       if (identity) mentionCount += 1;
     } else if (
@@ -297,6 +352,66 @@ export function parseComposerMentions(value: string): ComposerMention[] {
   return parseComposerTokens(value).filter(
     (token): token is ComposerMention => 'path' in token,
   );
+}
+
+export function parseComposerCitationAnchors(
+  value: string,
+): ComposerCitationAnchor[] {
+  return parseComposerTokens(value).filter(isCitationAnchorToken);
+}
+
+/**
+ * Places a citation anchor at a display offset (the caret), with a space on
+ * each side unless one is already there. Unchanged at the anchor limit.
+ */
+export function insertComposerCitationAnchor(
+  value: string,
+  displayOffset: number,
+  anchor: Parameters<typeof citationAnchorToken>[0],
+): string {
+  const tokens = parseComposerTokens(value);
+  if (tokens.filter(isCitationAnchorToken).length >= MAX_CITATION_ANCHORS)
+    return value;
+  const at = displayToCanonical(displayOffset, true, tokens);
+  const before = value.slice(0, at);
+  const after = value.slice(at);
+  const lead = before.length === 0 || /\s$/u.test(before) ? '' : ' ';
+  const trail = /^\s/u.test(after) ? '' : ' ';
+  return `${before}${lead}${citationAnchorToken(anchor)}${trail}${after}`;
+}
+
+/** The draft's display offset just after the anchor for `citationId`. */
+export function citationAnchorDisplayEnd(
+  value: string,
+  citationId: string,
+): number | null {
+  const anchor = parseComposerCitationAnchors(value).find(
+    (token) => token.citationId === citationId,
+  );
+  return anchor
+    ? anchor.displayEnd + (value[anchor.canonicalEnd] === ' ' ? 1 : 0)
+    : null;
+}
+
+export const MAX_COMPOSER_CITATIONS = MAX_CITATION_ANCHORS;
+
+/**
+ * The draft without one token. A citation also takes the space its insert
+ * added after it, so removing it leaves the words as they were.
+ */
+export function removeComposerToken(
+  value: string,
+  token: ComposerToken,
+): string {
+  let end = token.canonicalEnd;
+  const before = value[token.canonicalStart - 1];
+  if (
+    isCitationAnchorToken(token) &&
+    value[end] === ' ' &&
+    (before === undefined || /\s/u.test(before))
+  )
+    end += 1;
+  return `${value.slice(0, token.canonicalStart)}${value.slice(end)}`;
 }
 
 export function parseComposerPullRequestReferences(
@@ -394,43 +509,108 @@ function displayToCanonical(
   return offset - hidden;
 }
 
+/**
+ * Puts back the tokens among `candidates` whose visible label appears in
+ * `text` exactly once and unambiguously: not a duplicate of another token's
+ * label, and not the start of a longer label found at the same place (so
+ * `foo` cannot take the place of `foo (2)`).
+ */
+function restoreTokensByLabel(
+  previous: string,
+  text: string,
+  candidates: readonly ComposerToken[],
+  allTokens: readonly ComposerToken[],
+): string {
+  const labels = allTokens.map(composerTokenDisplay);
+  const duplicates = new Set(
+    labels.filter((label, index) => labels.indexOf(label) !== index),
+  );
+  const placed: Array<{ token: ComposerToken; start: number; end: number }> =
+    [];
+  let searchFrom = 0;
+  for (const token of candidates) {
+    const label = composerTokenDisplay(token);
+    if (duplicates.has(label)) continue;
+    const start = text.indexOf(label, searchFrom);
+    if (start < 0 || text.indexOf(label, start + 1) >= 0) continue;
+    const longer = labels.some(
+      (other) =>
+        other !== label &&
+        other.startsWith(label) &&
+        text.startsWith(other, start),
+    );
+    if (longer) continue;
+    placed.push({ token, start, end: start + label.length });
+    searchFrom = start + label.length;
+  }
+  let out = text;
+  for (const { token, start, end } of placed.reverse())
+    out =
+      out.slice(0, start) +
+      previous.slice(token.canonicalStart, token.canonicalEnd) +
+      out.slice(end);
+  return out;
+}
+
+/**
+ * The canonical draft after the person edited its display text.
+ *
+ * With the caret known (every composer edit), the edit is located by
+ * position: the text before it is the shared prefix and the text after it is
+ * what follows the caret. Tokens wholly outside that span keep their
+ * identity by position, and a token the edit touched is dropped unless its
+ * label reappears, unambiguously, in the new text (a paste of the same
+ * chip). Without a caret, tokens are matched by label. Either way a label
+ * that is a duplicate or a prefix of another (`foo`, `foo (2)`, two
+ * `index.ts` files) cannot hand one token's identity to another.
+ */
 export function reconcileComposerDisplay(
   previous: string,
   nextDisplay: string,
+  caret?: number,
 ): string {
   if (!hasComposerTokens(previous)) return nextDisplay;
   const tokens = parseComposerTokens(previous);
-  const visibleLabels = tokens.map(composerTokenDisplay);
-  const duplicateLabels = new Set(
-    visibleLabels.filter(
-      (label, index) => visibleLabels.indexOf(label) !== index,
-    ),
+  const previousDisplay = composerDisplayValue(previous, tokens);
+  if (previousDisplay === nextDisplay) return previous;
+  if (
+    caret === undefined ||
+    caret < 0 ||
+    caret > nextDisplay.length ||
+    nextDisplay.length - caret > previousDisplay.length ||
+    !previousDisplay.endsWith(nextDisplay.slice(caret))
+  )
+    return restoreTokensByLabel(previous, nextDisplay, tokens, tokens);
+  const suffix = nextDisplay.length - caret;
+  let prefix = 0;
+  const limit = Math.min(caret, previousDisplay.length - suffix);
+  while (prefix < limit && previousDisplay[prefix] === nextDisplay[prefix])
+    prefix += 1;
+  const editEnd = previousDisplay.length - suffix;
+  // The canonical text for an untouched display range: tokens wholly inside
+  // it keep their encoding, the characters of one cut by the edit become
+  // plain text. Text between tokens reads the same in both forms.
+  const canonicalFor = (from: number, to: number) => {
+    let out = '';
+    let cursor = from;
+    for (const token of tokens) {
+      if (token.displayStart < from || token.displayEnd > to) continue;
+      out += previousDisplay.slice(cursor, token.displayStart);
+      out += previous.slice(token.canonicalStart, token.canonicalEnd);
+      cursor = token.displayEnd;
+    }
+    return out + previousDisplay.slice(cursor, to);
+  };
+  const touched = tokens.filter(
+    (token) => token.displayEnd > prefix && token.displayStart < editEnd,
   );
-  let searchFrom = 0;
-  const retained: Array<{ token: ComposerToken; start: number }> = [];
-  for (const [index, token] of tokens.entries()) {
-    const visible = visibleLabels[index];
-    // Two canonical tokens can render the same label (for example two
-    // `index.ts` mentions from different folders). Once display editing has
-    // collapsed those occurrences, ordered matching cannot prove which
-    // identity remains. Drop the ambiguous tokens rather than silently send
-    // the wrong file to the model; the user can stage the intended token
-    // again from the picker.
-    if (duplicateLabels.has(visible)) continue;
-    const start = nextDisplay.indexOf(visible, searchFrom);
-    if (start < 0) continue;
-    retained.push({ token, start });
-    searchFrom = start + visible.length;
-  }
-  let preserved = nextDisplay;
-  for (const { token, start } of retained.reverse()) {
-    const end = start + token.label.replaceAll(/\s/gu, ' ').length + 1;
-    preserved =
-      preserved.slice(0, start) +
-      previous.slice(token.canonicalStart, token.canonicalEnd) +
-      preserved.slice(end);
-  }
-  return preserved;
+  const middle = restoreTokensByLabel(
+    previous,
+    nextDisplay.slice(prefix, caret),
+    touched,
+    tokens,
+  );
+  return `${canonicalFor(0, prefix)}${middle}${canonicalFor(editEnd, previousDisplay.length)}`;
 }
 
 export function composerMentionWireLength(

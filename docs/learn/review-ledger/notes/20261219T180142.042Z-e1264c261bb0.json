@@ -1,0 +1,7 @@
+{
+  "revision": "2057b44f30b07e07481df3675ee6465920f95cb8",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Added 3.3 Citations: checked each claim against CitationSelectionToolbar (three offers, placement, Tab, settle and held press), CitationPill, citation-selection (visible-text read, skip controls/nested regions, cross-message refusal), citations.ts (selector, find order, limits, send block escaping, no origin), composer-mentions anchors and removal, ChatInputArea/CitationEditor (comment 2,000, preview gating, focus on pointer), SentCitations and citation-navigation (guarded reveal, turn load, highlight/pulse, changed-text notice), legacy QuoteSourceLink, and the named tests and e2e specs. HTML replies remain uncitable. Rest of the document unchanged by this work.","inputs":["docs/design/chat-composer.md"]}
+  ]
+}

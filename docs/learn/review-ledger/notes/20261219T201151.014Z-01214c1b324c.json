@@ -1,0 +1,7 @@
+{
+  "revision": "6750300631588c52e9d8838791810437a3f72fa8",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Rechecked 'Cite part of a message' after review fixes: floating Cite with a mouse, native menu and phone pill (preview-gated in code, described here as the default with the preview on), chip × removes, comment and go-to-source in the chip sheet, 16-citation limit.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat/chat.css","src-ui/src/components/chat/composer-mentions.ts","src-ui/src/hooks/useChatInput.ts","src-ui/src/components/chat/ChatInputArea.tsx"]}
+  ]
+}

@@ -13,7 +13,9 @@ import './review-detail.css';
  */
 export function SurveyFlowReviewDetail({
   review,
+  projectName,
 }: {
+  projectName?: string;
   review: SurveyFlowReviewItemVM;
 }) {
   return (
@@ -29,7 +31,7 @@ export function SurveyFlowReviewDetail({
         </div>
       </header>
       <div className="review-queue-detail__meta">
-        <span>Project {review.projectSlug}</span>
+        <span>Project {projectName ?? review.projectSlug}</span>
         {/* #2064 review MED-2: what the run is waiting for. `summary.unresolved`
             reads 0 for a session whose remaining items are all escalated. */}
         <span>{review.pendingDecisions} awaiting a decision</span>

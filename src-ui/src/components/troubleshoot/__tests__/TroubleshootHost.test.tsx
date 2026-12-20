@@ -15,8 +15,10 @@ import {
   waitFor,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { OPEN_REPORT_PROBLEM_EVENT } from '../../../lib/reportProblemEvents';
-import { requestTroubleshoot } from '../../../lib/troubleshootEvents';
+import {
+  OPEN_REPORT_PROBLEM_EVENT,
+  requestTroubleshoot,
+} from '../../../lib/troubleshootEvents';
 
 const mocks = vi.hoisted(() => ({
   agent: null as Record<string, unknown> | null,

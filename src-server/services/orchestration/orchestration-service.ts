@@ -16383,8 +16383,16 @@ export class OrchestrationService {
           const normalizeLifecycle = (
             candidate: CanonicalRuntimeEvent,
           ): CanonicalRuntimeEvent => {
+            // #6671: one bounded projection read serves both folds below. It
+            // is about twenty indexed lookups, and every consumed adapter
+            // event pays it; the two folds read the same synchronous state.
+            const projection =
+              this.options.eventStore
+                ?.listSessionProjectionEvents(adapterEvent.threadId)
+                .map((stored) => stored.payload) ?? [];
             const previousState = this.readCurrentLifecycleState(
               adapterEvent.threadId,
+              projection,
             );
             // archive#3581 review BLOCK 1: `turnIdentityAnchorForEvents`, NOT
             // `activeTurnIdForEvents` — this value is stamped onto the
@@ -16400,11 +16408,7 @@ export class OrchestrationService {
             // that clear, matching what the read-time folds
             // (`deriveLifecycleTransition`/`deriveAgentRunStatus`) compute over
             // the identical bounded projection.
-            const turnIdentityAnchor = turnIdentityAnchorForEvents(
-              this.options.eventStore
-                ?.listSessionProjectionEvents(adapterEvent.threadId)
-                .map((stored) => stored.payload) ?? [],
-            );
+            const turnIdentityAnchor = turnIdentityAnchorForEvents(projection);
             return normalizeCanonicalRuntimeEventLifecycle(
               withAdapterLifecycleStamp(candidate, adapterEvent),
               previousState,
@@ -20550,14 +20554,21 @@ export class OrchestrationService {
     );
   }
 
+  /**
+   * `projection` is the thread's bounded projection payloads when the caller
+   * has just read them; otherwise this reads them.
+   */
   private readCurrentLifecycleState(
     threadId: string,
+    projection?: CanonicalRuntimeEvent[],
   ): SessionLifecycleState | undefined {
     const session = this.sessionReadModel.get(threadId);
     if (!session) return undefined;
-    const events = this.options.eventStore
-      ?.listSessionProjectionEvents(threadId)
-      .map((event) => event.payload);
+    const events =
+      projection ??
+      this.options.eventStore
+        ?.listSessionProjectionEvents(threadId)
+        .map((event) => event.payload);
     return projectSessionLifecycle({ session, events: events ?? [] })
       .lifecycleState;
   }
