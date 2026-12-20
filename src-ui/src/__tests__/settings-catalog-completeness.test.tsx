@@ -2666,6 +2666,21 @@ describe('settings catalog completeness', () => {
     expect(screen.getByText('Available in the desktop app.')).toBeTruthy();
   });
 
+  test('a sharing highlight with its Feature Preview off strips itself as unavailable', async () => {
+    Element.prototype.scrollIntoView = vi.fn();
+    window.history.replaceState(
+      {},
+      '',
+      '/settings?view=system&highlight=project-sharing',
+    );
+    const { container } = await renderSettings();
+    await waitFor(() => expect(window.location.search).toBe('?view=system'));
+    expect(container.querySelector('#project-sharing')).toBeNull();
+    expect(
+      screen.getByText('That Settings target is no longer available.'),
+    ).toBeTruthy();
+  });
+
   test('repeats the same mounted leaf request and focuses its editable control', async () => {
     Element.prototype.scrollIntoView = vi.fn();
     window.history.replaceState(

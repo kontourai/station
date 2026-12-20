@@ -64,6 +64,7 @@ describe('settings catalog search', () => {
           experimentalTrustEnabled: true,
           experimentalStationRoutesEnabled: true,
           chatWorkspaceEnabled: true,
+          projectSharingSettingEnabled: true,
         }).map(({ id }) => id),
         entry.id,
       ).toContain(entry.id);
@@ -137,6 +138,8 @@ describe('settings catalog search', () => {
       'station-routes',
       'chat-return-behavior',
       'reply-signature',
+      // Rendered only while the Project sharing setting preview is on.
+      'project-sharing',
       // Hidden for the first release: shown only with Developer tools on.
       'device-setup',
       'device-hosts',
@@ -162,6 +165,20 @@ describe('settings catalog search', () => {
         chatWorkspaceEnabled: true,
       }).map(({ id }) => id),
     ).toEqual(['reply-signature']);
+    expect(
+      matchingSettingsRows('Project sharing with local accounts', {
+        projectSharingSettingEnabled: true,
+      }).map(({ id }) => id),
+    ).toEqual(['project-sharing']);
+    expect(
+      settingsPaletteCommands({
+        isMobile: false,
+        isDesktop: false,
+        projectSharingSettingEnabled: true,
+      }).find((command) => command.id === 'settings:project-sharing'),
+    ).toEqual(
+      expect.objectContaining({ view: 'system', highlight: 'project-sharing' }),
+    );
     expect(desktop.find((command) => command.id === 'settings:theme')).toEqual(
       expect.objectContaining({ view: 'appearance', highlight: 'theme' }),
     );
@@ -211,6 +228,7 @@ describe('settings catalog search', () => {
         experimentalTrustEnabled: true,
         experimentalStationRoutesEnabled: true,
         chatWorkspaceEnabled: true,
+        projectSharingSettingEnabled: true,
       },
       'en-XA',
       () => undefined,

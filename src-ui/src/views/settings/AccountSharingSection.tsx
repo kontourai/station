@@ -59,7 +59,7 @@ export function AccountSharingSection() {
     (preview) => preview.id === ACCOUNT_SHARING_PREVIEW_ID && preview.enabled,
   );
   return authority && offered ? (
-    <div id="project-sharing" tabIndex={-1}>
+    <div id="project-sharing" data-catalog-id="project-sharing" tabIndex={-1}>
       <SharingControls
         key={`${authority.apiBase}:${authority.authorityKey}`}
         authority={authority}

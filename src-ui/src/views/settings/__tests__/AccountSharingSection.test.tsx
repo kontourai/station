@@ -473,4 +473,5 @@ test('the System sharing highlight identifies the rendered sharing controls', as
     name: 'Project sharing with local accounts',
   });
   expect(target?.contains(control)).toBe(true);
+  expect(target?.dataset.catalogId).toBe(highlight);
 });

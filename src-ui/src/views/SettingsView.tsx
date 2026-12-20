@@ -326,6 +326,12 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
     previews.data?.some(
       ({ id, enabled }) => id === 'settings-overview' && enabled,
     ) === true;
+  // The System sharing row renders only while its Feature Preview is on.
+  const projectSharingSetting =
+    previews.data?.some(
+      ({ id, enabled }) => id === 'project-sharing-setting' && enabled,
+    ) === true;
+  const previewsPending = previews.data === undefined && previews.isPending;
   // Older hosts always report workload status but refuse writes while the
   // former preview is off. Drop this check when those hosts age out.
   const budgetEditorAvailable =
@@ -573,6 +579,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
         experimentalTrustEnabled: developerFeatures.trust,
         experimentalStationRoutesEnabled: stationRoutesEnabled,
         chatWorkspaceEnabled: chatWorkspace,
+        projectSharingSettingEnabled: projectSharingSetting,
       })
     : null;
   const matches =
@@ -620,10 +627,15 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
     const entry = SETTINGS_CATALOG.find(
       (candidate) => candidate.id === highlight,
     );
+    // Wait for the previews answer before calling a preview row unavailable.
+    if (entry?.conditional === 'project-sharing-setting' && previewsPending)
+      return;
     if (
       !highlight ||
       !entry ||
-      (entry.conditional === 'chat-workspace' && !chatWorkspace)
+      (entry.conditional === 'chat-workspace' && !chatWorkspace) ||
+      (entry.conditional === 'project-sharing-setting' &&
+        !projectSharingSetting)
     ) {
       if (highlight) {
         const url = new URL(window.location.href);
@@ -783,6 +795,8 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
     developerFeatures.trust,
     stationRoutesEnabled,
     chatWorkspace,
+    previewsPending,
+    projectSharingSetting,
   ]);
 
   // Reconciling the server snapshot with the form is a question about *time*,

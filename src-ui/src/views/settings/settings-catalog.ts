@@ -87,7 +87,8 @@ export interface SettingsCatalogEntry {
     | 'developer'
     | 'experimental-trust'
     | 'experimental-station-routes'
-    | 'chat-workspace';
+    | 'chat-workspace'
+    | 'project-sharing-setting';
   /**
    * Also shown only with Developer tools on, whatever `conditional` says. For
    * a target that needs two facts at once (the operator, and the developer
@@ -418,6 +419,8 @@ const SETTINGS_CATALOG_SOURCE = [
     id: 'project-sharing',
     title: 'Project sharing with local accounts',
     section: 'system',
+    // Rendered only while its Feature Preview is on (AccountSharingSection).
+    conditional: 'project-sharing-setting',
   },
   {
     id: 'local-accounts',
@@ -1584,6 +1587,7 @@ export function matchingSettingsRows(
     experimentalTrustEnabled?: boolean;
     experimentalStationRoutesEnabled?: boolean;
     chatWorkspaceEnabled?: boolean;
+    projectSharingSettingEnabled?: boolean;
   } = {},
 ): readonly SettingsCatalogEntry[] {
   const needle = query.trim().toLowerCase();
@@ -1605,6 +1609,11 @@ export function matchingSettingsRows(
     )
       return false;
     if (entry.conditional === 'chat-workspace' && !options.chatWorkspaceEnabled)
+      return false;
+    if (
+      entry.conditional === 'project-sharing-setting' &&
+      options.projectSharingSettingEnabled !== true
+    )
       return false;
     if (entry.conditional === 'operator' && options.isOperator !== true) {
       return false;
@@ -1653,6 +1662,7 @@ export function settingsPaletteCommands(options: {
   experimentalTrustEnabled?: boolean;
   experimentalStationRoutesEnabled?: boolean;
   chatWorkspaceEnabled?: boolean;
+  projectSharingSettingEnabled?: boolean;
 }): readonly SettingsPaletteCommand[] {
   // #2067: plugin visibility is deliberately NOT filtered by
   // `conditional: 'operator'` here. Filtering on an operator fact the palette
@@ -1678,7 +1688,9 @@ export function settingsPaletteCommands(options: {
       (entry.conditional !== 'experimental-station-routes' ||
         options.experimentalStationRoutesEnabled === true) &&
       (entry.conditional !== 'chat-workspace' ||
-        options.chatWorkspaceEnabled === true),
+        options.chatWorkspaceEnabled === true) &&
+      (entry.conditional !== 'project-sharing-setting' ||
+        options.projectSharingSettingEnabled === true),
   ).map((entry) => {
     const unavailable = unavailableSettingsPlatform(entry, options);
     return {
