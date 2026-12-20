@@ -25,6 +25,7 @@ const fixture = `
   css.textContent = \`
     .fixture-overlay { position: fixed; inset: 0; display: flex;
       flex-direction: column; justify-content: flex-end; }
+    .fixture-panel button { width: 100%; height: 44px; }
     .fixture-panel { height: 300px; max-height: 60vh; background: #fff; }
   \`;
   document.head.append(css);
@@ -84,7 +85,11 @@ async function mount(hash = '') {
   }, hash);
   await page.getByRole('dialog').or(page.getByRole('alertdialog')).waitFor();
   // Past the shared entrance animation, which translates the panel.
-  await page.waitForTimeout(300);
+  await page.locator('.fixture-panel').evaluate(async (panel) => {
+    await Promise.all(
+      panel.getAnimations().map((animation) => animation.finished),
+    );
+  });
 }
 
 /**
@@ -141,6 +146,36 @@ async function drag(deltaY: number) {
 }
 
 describe('sheet gesture preview', () => {
+  test.each(['no-preference', 'reduce'] as const)(
+    'the grip clears the first button label after entry (%s)',
+    async (reducedMotion) => {
+      await page.emulateMedia({ reducedMotion });
+      try {
+        await mount();
+        await expect
+          .poll(async () => {
+            return page
+              .getByRole('button', { name: 'Inside' })
+              .evaluate((button) => {
+                const grip = document.querySelector(
+                  '.responsive-sheet-handle__grip',
+                );
+                if (!grip) return null;
+                const label = document.createRange();
+                label.selectNodeContents(button);
+                return (
+                  label.getBoundingClientRect().top -
+                  grip.getBoundingClientRect().bottom
+                );
+              });
+          })
+          .toBeGreaterThanOrEqual(0);
+      } finally {
+        await page.emulateMedia({ reducedMotion: 'no-preference' });
+      }
+    },
+  );
+
   test('the handle sits centred on the docked panel’s top edge', async () => {
     await mount();
     const { panel, handle } = await geometry();
