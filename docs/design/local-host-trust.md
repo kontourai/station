@@ -12,8 +12,9 @@
 > to a local Station whose home has an identity key, and `station open` mints
 > its sign-in link there.
 > Under the [lifecycle decision](../decisions/desktop-host-lifecycle.md#l9-the-app-trusts-a-local-service-only-through-a-credential-it-was-given),
-> background connections and adoption of an existing service remain blocked.
-> App-only setup can ship separately with its existing startup proof.
+> background connections remain blocked. Adoption of an existing service is
+> built behind the `pinned-local-host` preview (#6689, #6698). App-only setup
+> can ship separately with its existing startup proof.
 >
 > **Evidence.** Every claim about current behavior below comes from reading
 > source at `origin/main` a5ac952d5, with the migration inventory refreshed at bd7dfcd1ed. None of it was exercised against a
