@@ -303,6 +303,7 @@ test('an unpaired reader can open exactly one chat answer until revocation or ex
         theme,
       );
       await operator
+        .getByRole('navigation', { name: 'Settings sections', exact: true })
         .getByRole('link', { name: 'Privacy & sharing', exact: true })
         .click();
       await expect(
