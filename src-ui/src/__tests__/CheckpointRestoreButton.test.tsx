@@ -113,6 +113,41 @@ test('confirms the exact preview and explains a proven pre-effect refusal', asyn
   );
 });
 
+test('a busy folder requires a fresh preview before another restore', async () => {
+  confirm.mockRejectedValueOnce(
+    Object.assign(new Error('Workspace checkpoint restore failed'), {
+      status: 409,
+      reason: 'workspace_has_active_turn',
+    }),
+  );
+  mount();
+  const open = () =>
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Restore workspace to here…' }),
+    );
+  const restore = () =>
+    screen.getByRole('button', {
+      name: 'Restore workspace',
+    }) as HTMLButtonElement;
+  open();
+  await screen.findByRole('alertdialog');
+  fireEvent.click(restore());
+  expect((await screen.findByRole('alert')).textContent).toBe(
+    'Wait for work in this folder to finish, then review a new preview. No files were changed.',
+  );
+  expect(restore().disabled).toBe(true);
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  const fresh = { ...result, previewId: 'preview-2' };
+  preview.mockResolvedValueOnce(fresh);
+  open();
+  await screen.findByRole('alertdialog');
+  expect(screen.queryByRole('alert')).toBeNull();
+  fireEvent.click(restore());
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+  expect(confirm).toHaveBeenCalledTimes(2);
+  expect(confirm.mock.calls[1]?.[3]).toEqual(fresh);
+});
+
 test('keeps an uncertain transport failure outcome unconfirmed', async () => {
   confirm.mockRejectedValueOnce(new TypeError('Failed to fetch'));
   mount();

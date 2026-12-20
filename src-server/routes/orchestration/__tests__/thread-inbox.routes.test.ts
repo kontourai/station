@@ -574,6 +574,40 @@ describe('POST /chat whenBusy queue (#3568)', () => {
     );
   });
 
+  test('blank inbox messages leave the key and queue available for a corrected submission', async () => {
+    const world = station();
+    await world.busy();
+    const expectedHead = world.inbox.currentHead(CONVERSATION);
+    const key = 'bf362e7c-7a19-4bc6-b80f-1dc1756ba11e';
+    const submit = (body: Record<string, unknown>) =>
+      world.app.request(
+        `/api/orchestration/conversations/${encodeURIComponent(CONVERSATION)}/inbox`,
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ key, message: ' \n\t ', ...body }),
+        },
+      );
+    for (const body of [
+      { kind: 'display' },
+      { kind: 'steer', expectedHead },
+      { kind: 'follow-up' },
+      { kind: 'promote', source: 'source', expectedTurn: 'turn' },
+      { kind: 'edit', previous: 'original' },
+    ]) {
+      expect((await submit(body)).status).toBe(400);
+    }
+    expect(world.inbox.list(CONVERSATION)).toEqual([]);
+    const valid = { kind: 'follow-up', message: '  keep this spacing\n' };
+    expect((await submit(valid)).status).toBe(202);
+    expect((await submit(valid)).status).toBe(202);
+    await world.inbox.idle();
+    expect(world.inbox.list(CONVERSATION)).toMatchObject([
+      { ...valid, state: 'queued' },
+    ]);
+    expect(world.adapter.turns).toHaveLength(1);
+  });
+
   test.each(['steer', 'follow-up'] as const)(
     '%s admission rejects a stale head and leaves the inbox empty',
     async (kind) => {

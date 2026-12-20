@@ -35,7 +35,7 @@ function restoreFailureMessage(cause: unknown): string {
       refusal.reason === 'workspace_changed'
         ? 'The workspace changed after the preview. Review a new preview.'
         : refusal.reason === 'workspace_has_active_turn'
-          ? 'Wait for the active workspace turn to finish, then review a new preview.'
+          ? 'Wait for work in this folder to finish, then review a new preview.'
           : refusal.reason === 'checkpoint_missing' ||
               refusal.reason === 'checkpoint_pruned'
             ? 'That checkpoint is no longer available. Choose another checkpoint.'
@@ -153,7 +153,7 @@ export function CheckpointRestoreButton({
               <button
                 type="button"
                 className="button button--danger"
-                disabled={busy}
+                disabled={busy || Boolean(error)}
                 onClick={() => {
                   const operation = ++generation.current;
                   const capturedPreview = preview;
