@@ -137,7 +137,7 @@ On a phone: The project bar becomes a scrolling tab strip with Settings as a tab
 3. **"Docs Site is ready": three real next steps. The list goes away after the first chat or task.** Replaces "Add repository" (already added), the unopened Room and the "Open workspace" disclosure. _(layout; slice 3.4)_
 4. **The Folder card shows where, the branch, changes, and how chats use the folder.** _(layout; slice 3.4)_
 5. **The "New chats start on" card shows engine and model, provider and account, and approvals, with Change.** It makes the default visible, which Home lacks. The default drifts today. _(layout; slice 3.4)_
-6. **A "Project created" toast.** It replaces a silent landing. UI only. Not shown on phone, where it would cover the cards. _(new screen state; slice 3.4)_
+6. **A "Project created" toast where the landing does not say so.** A Project that opens on its Overview is confirmed by the ready card (item 3), so no toast covers the aside cards' actions there. A Project created from a chat draft or opened on a settings section gets the toast. UI only. Never shown on phone, where it would cover the cards. _(new screen state; slice 3.4)_
 7. **In the sidebar, the new project is expanded to its views.** Channels appear after the Room exists, when the project is shared, or when this Station serves the enabled Room coordinator preview. _(layout; slice 3.3)_
 
 ### `projects-07` Project overview

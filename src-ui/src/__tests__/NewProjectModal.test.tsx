@@ -392,6 +392,7 @@ vi.mock('../components/PathAutocomplete', async (importOriginal) => {
 
 import { ContinueInProjectDialog } from '../components/chat-dock/ContinueInProjectDialog';
 import { NewProjectModal } from '../components/modals/NewProjectModal';
+import { toastStore } from '../contexts/ToastContext';
 import {
   readProjectContinuation,
   stageProjectContinuation,
@@ -700,10 +701,34 @@ describe('NewProjectModal', () => {
           },
         ),
       );
+      // A settings section does not say the Project was created; the toast does.
+      await waitFor(() =>
+        expect(
+          toastStore.getSnapshot().map((toast) => toast.message),
+        ).toContain('Project created'),
+      );
       expect(createProjectMock).not.toHaveBeenCalled();
       expect(applyProjectLayoutMock).not.toHaveBeenCalled();
     },
   );
+
+  test('a Project that opens on its Overview gets no created toast over the Overview cards', async () => {
+    toastStore.clear();
+    render(<NewProjectModal isOpen onClose={onCloseMock} />);
+    fireEvent.change(screen.getByLabelText('Name'), {
+      target: { value: 'Workspace' },
+    });
+    fireEvent.click(screen.getByRole('radio', { name: /^Start empty/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create project' }));
+    await waitFor(() =>
+      expect(setProjectMock).toHaveBeenCalledWith('my-project'),
+    );
+    await waitFor(() => expect(onCloseMock).toHaveBeenCalled());
+    expect(navigateMock).not.toHaveBeenCalled();
+    expect(
+      toastStore.getSnapshot().map((toast) => toast.message),
+    ).not.toContain('Project created');
+  });
 
   test('repository setup requires a checkout while the blank workspace needs only a name', async () => {
     render(<NewProjectModal isOpen onClose={onCloseMock} />);

@@ -71,7 +71,7 @@ function Harness({
   startIntent = 'workspace',
 }: {
   empty?: boolean;
-  complete: (slug: string, intent?: ProjectStartIntent) => void;
+  complete: (slug: string, intent?: ProjectStartIntent) => boolean | undefined;
   startIntent?: ProjectStartIntent;
 }) {
   const submission = useNewProjectSubmit({
