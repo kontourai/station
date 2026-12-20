@@ -140,14 +140,15 @@ test('an unpaired reader can open exactly one chat answer until revocation or ex
     await draft.getByRole('button', { name: 'Start', exact: true }).click();
     await ensureChatDockOpen(operator);
     const chat = operator.locator('#chat-dock');
-    await expect(
-      chat.getByText('Launch on Friday', { exact: true }),
-    ).toBeVisible({ timeout: 30_000 });
+    const answer = chat.getByRole('article').filter({
+      has: operator.getByText('Launch on Friday', { exact: true }),
+    });
+    await expect(answer).toBeVisible({ timeout: 30_000 });
     for (const marker of [PROMPT, INSTRUCTION]) {
       expect(prompts.some((request) => request.includes(marker))).toBe(true);
     }
-    await chat.locator('.turn-footer').hover();
-    await chat.getByRole('button', { name: 'More answer actions' }).click();
+    await answer.hover();
+    await answer.getByRole('button', { name: 'More answer actions' }).click();
     await operator.getByRole('menuitem', { name: 'Answer details' }).click();
     const dialog = operator.getByRole('dialog', { name: 'Provenance' });
     const share = dialog.getByRole('button', { name: /^Share answer \(turn / });
