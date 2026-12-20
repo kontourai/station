@@ -325,7 +325,7 @@ export const PR_BROWSER_SMOKE_CONTRACT = {
     {
       path: 'tests/chat-inventory-drilldown-mobile.spec.ts',
       journey:
-        'Chat inventory item drill-down at 390x844: a real authored input read back and measured on a phone',
+        'Chat Details at 390x844: a real authored input read back and measured on a phone',
     },
     {
       path: 'tests/terminal-mobile-keyboard.spec.ts',
@@ -674,7 +674,7 @@ export const e2eManifest = [
     tierTarget: 'full',
     primary: true,
     rationale:
-      'The inventory item drill-down shipped broken on phones with its only browser coverage in the dispatch-only extended bucket. A real chat (one turn through a local model fixture) in a real isolated Station; at 390x844 the Chat inventory reader opens from the dock header, the authored input is drilled into, its text must return from the exact input read, and the layout is measured: no horizontal overflow, a label-wide classification chip, the title and its View details cue on one 44px row, and 44px actions below the body. Listed in PR_BROWSER_SMOKE_CONTRACT.journeys so it runs on every PR.',
+      'The inventory item drill-down shipped broken on phones with its only browser coverage in the dispatch-only extended bucket. A real chat (one turn through a local model fixture) in a real isolated Station; at 390x844 Details opens from the dock header, the authored input is drilled into, its text must return from the exact input read, and the layout is measured: no horizontal overflow, a label-wide classification chip, the title and its View details cue on one 44px row, and 44px actions below the body. Listed in PR_BROWSER_SMOKE_CONTRACT.journeys so it runs on every PR.',
     exceptions: [],
   },
   {
@@ -2118,7 +2118,7 @@ export const e2eManifest = [
     tierTarget: 'full',
     primary: false,
     rationale:
-      "#3882: a real chat (one turn through a local model fixture) in a wide bottom dock opens Chat inventory from the session context card at 1600px and 1440px and measures the dock: the inventory aside sits flush against the transcript (no dead gutter), the transcript keeps its 640px floor, the card gives way to the inventory (its chip remains) and returns when the inventory closes. Opened with Enter and closed with Close or Escape, focus moves into the panel and returns to the card's Chat inventory button, never the page.",
+      "#3882: a fixture chat opens Details from the dock header at 1600px and 1440px and measures the transcript width. Opening Details preserves the transcript's 640px floor and closing it returns keyboard focus to the header. The narrow dock and phone can still read the authored input.",
     exceptions: [],
   },
   {

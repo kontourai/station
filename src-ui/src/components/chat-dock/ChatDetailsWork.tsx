@@ -1,22 +1,32 @@
+import { SessionInventory } from '@kontourai/station-basis-pane/session-inventory';
 import {
   buildSessionInventoryViewModel,
+  mergeSessionInventoryGroupPages,
+  type SessionInventorySelection,
   type SessionInventoryViewItem,
 } from '@kontourai/station-basis-pane/session-inventory-view';
 import type {
+  AnySessionInventoryGroupPage,
   SessionInventoryScope,
   SessionInventoryV2GroupId,
 } from '@kontourai/station-contracts/session-inventory';
 import type { StationBasisProjection } from '@kontourai/station-contracts/task-basis';
 import type { TurnChangedFile } from '@kontourai/station-contracts/turn-changed-files';
 import type { ApiRequestScope } from '@kontourai/station-sdk/client';
-import { useSessionInventoryQuery } from '@kontourai/station-sdk/session-inventory';
+import {
+  useSessionInventoryGroupPage,
+  useSessionInventoryQuery,
+} from '@kontourai/station-sdk/session-inventory';
 import { buildBasisPanelViewModel } from '@kontourai/surface/basis/view';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { StationConnection } from '../../connections/station-connection';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import type { ChatMessage } from '../../types';
 import { formatDateTime } from '../../utils/relativeTime';
 import { KeepAnswerInTask } from '../../workspace-panes/KeepAnswerInTask';
+import { SessionInventoryItemDetails } from '../../workspace-panes/SessionInventoryItemDetails';
+import '../../workspace-panes/SessionInventory.css';
+import { ActionOverflowMenu } from '../ActionOverflowMenu';
 import { Button } from '../Button';
 import { Count } from '../Count';
 import {
@@ -115,6 +125,7 @@ function ProducedRow({
   projectId?: string;
 }) {
   const [inspecting, setInspecting] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const row = item.row;
   const output =
     row?.kind === 'station-session-output' ? row.output : undefined;
@@ -123,7 +134,13 @@ function ProducedRow({
   const turnId = output?.turnId ?? work?.turnId ?? '';
   const answer = useSessionInventoryQuery(
     { kind: 'current-answer', sessionId, turnId },
-    { enabled: false, requestScope },
+    {
+      enabled:
+        menuOpen &&
+        Boolean(projectId && sessionId && turnId) &&
+        requestScope.isCurrent(),
+      requestScope,
+    },
   );
   const binding = answer.data?.basisBinding;
   const canKeep = Boolean(
@@ -137,31 +154,41 @@ function ProducedRow({
   );
   return (
     <li>
-      <bdi>{item.label}</bdi>{' '}
-      <Button
-        size="sm"
-        variant="ghost"
-        aria-expanded={inspecting}
-        onClick={() => setInspecting((open) => !open)}
-      >
-        Inspect
-      </Button>
+      <bdi>{item.label}</bdi> {item.status && <Tag>{item.status}</Tag>}
+      <KeepAnswerInTask
+        key={JSON.stringify([sessionId, turnId])}
+        sessionId={sessionId}
+        turnId={turnId}
+        currentProjectId={projectId}
+        requestScope={requestScope}
+        renderTrigger={(openPicker) => (
+          <ActionOverflowMenu
+            label={`Actions for ${item.label}`}
+            onOpenChange={setMenuOpen}
+            actions={[
+              {
+                key: 'inspect',
+                label: inspecting ? 'Hide details' : 'Inspect',
+                onSelect: () => setInspecting((open) => !open),
+              },
+              ...(canKeep
+                ? [
+                    {
+                      key: 'keep-in-task',
+                      label: 'Keep in Task',
+                      haspopup: 'dialog' as const,
+                      onSelect: (trigger: HTMLElement) => {
+                        if (requestScope.isCurrent()) openPicker(trigger);
+                      },
+                    },
+                  ]
+                : []),
+            ]}
+          />
+        )}
+      />
       {inspecting && (
-        <p>
-          {output?.descriptor.kind === 'workspace-file' ? (
-            <bdi>{output.descriptor.relativePath}</bdi>
-          ) : (
-            item.relation
-          )}
-        </p>
-      )}
-      {canKeep && (
-        <KeepAnswerInTask
-          sessionId={sessionId}
-          turnId={turnId}
-          currentProjectId={projectId}
-          requestScope={requestScope}
-        />
+        <SessionInventoryItemDetails item={item} requestScope={requestScope} />
       )}
     </li>
   );
@@ -318,6 +345,7 @@ export function ChatDetailsWork({
   answer,
   answerRecord,
   onOpenChanges,
+  onCloseDetails,
 }: {
   sessionId?: string;
   messages: readonly ChatMessage[];
@@ -331,6 +359,7 @@ export function ChatDetailsWork({
   answer?: ChatDetailsIntent['answer'];
   answerRecord?: ChatDetailsIntent['answerRecord'];
   onOpenChanges?: () => void;
+  onCloseDetails?: () => void;
 }) {
   const transcript = readTranscript?.();
   const messages = transcript?.messages ?? liveMessages;
@@ -389,8 +418,7 @@ export function ChatDetailsWork({
     enabled: canRead,
     requestScope: authority ?? undefined,
   });
-  const projection =
-    canRead && inventory.isSuccess ? inventory.data : undefined;
+  const projection = canRead ? inventory.data : undefined;
   const model =
     projection &&
     buildSessionInventoryViewModel(
@@ -442,24 +470,21 @@ export function ChatDetailsWork({
     />
   );
 
-  if (list && listGroup) {
+  if (list && listGroup && projection && authority) {
     return (
-      <section>
-        <Button variant="ghost" onClick={() => setList(undefined)}>
-          ‹ Work
-        </Button>
-        <h4>
-          {listGroup.label} {listGroup.count}
-        </h4>
-        <ul className="chat-details-work__list">
-          {listGroup.items.map((item) => (
-            <li key={item.key}>
-              <bdi>{item.label}</bdi> {item.status}
-            </li>
-          ))}
-        </ul>
-        {listGroup.continuation && <p>More items were recorded.</p>}
-      </section>
+      <WorkGroupList
+        key={JSON.stringify([
+          scope,
+          list,
+          authority.apiBase,
+          authority.authorityKey,
+        ])}
+        projection={projection}
+        initial={{ scope, groupId: list }}
+        requestScope={authority}
+        onBack={() => setList(undefined)}
+        onCloseDetails={onCloseDetails}
+      />
     );
   }
   return (
@@ -571,6 +596,11 @@ export function ChatDetailsWork({
               {files}
             </>
           )}
+          {group('inputs')?.items.length ? (
+            <Button variant="ghost" onClick={() => setList('inputs')}>
+              Messages
+            </Button>
+          ) : null}
           {group('sources')?.items.length ? (
             <Button variant="ghost" onClick={() => setList('sources')}>
               Sources
@@ -641,7 +671,7 @@ export function ChatDetailsWork({
                       variant="secondary"
                       onClick={() => setList(id)}
                     >
-                      {entry.label} {entry.count}
+                      {id === 'inputs' ? 'Messages' : entry.label} {entry.count}
                     </Button>
                   )
                 );
@@ -664,6 +694,82 @@ export function ChatDetailsWork({
           />
         )}
     </div>
+  );
+}
+
+function WorkGroupList({
+  projection,
+  initial,
+  requestScope,
+  onBack,
+  onCloseDetails,
+}: {
+  projection: NonNullable<ReturnType<typeof useSessionInventoryQuery>['data']>;
+  initial: SessionInventorySelection;
+  requestScope: ApiRequestScope;
+  onBack: () => void;
+  onCloseDetails?: () => void;
+}) {
+  const [selection, setSelection] = useState(initial);
+  const [continuation, setContinuation] = useState<string>();
+  const [pages, setPages] = useState<
+    ReadonlyMap<string, AnySessionInventoryGroupPage>
+  >(() => new Map());
+  const page = useSessionInventoryGroupPage(
+    selection.scope,
+    selection.groupId,
+    continuation,
+    { enabled: continuation !== undefined, requestScope },
+  );
+  useEffect(() => {
+    const next = page.data;
+    if (continuation === undefined || !next) return;
+    setPages((current) =>
+      current.has(continuation)
+        ? current
+        : new Map(current).set(continuation, next),
+    );
+  }, [continuation, page.data]);
+  const merged = mergeSessionInventoryGroupPages(
+    projection,
+    [...pages.values()],
+    selection.scope,
+  );
+  const model = buildSessionInventoryViewModel(
+    merged ?? projection,
+    selection,
+    'full',
+  );
+  return (
+    <section>
+      <Button variant="ghost" onClick={onBack}>
+        ‹ Work
+      </Button>
+      <SessionInventory
+        groupOnly
+        model={model}
+        onSelect={setSelection}
+        onLoadMore={(_group, cursor) => setContinuation(cursor)}
+        renderDetails={(item) => (
+          <SessionInventoryItemDetails
+            key={item.key}
+            item={item}
+            requestScope={requestScope}
+            onDismiss={onCloseDetails}
+          />
+        )}
+      />
+      {continuation && page.isLoading && (
+        <SkeletonBlock label="Loading more items" />
+      )}
+      {page.isError && (
+        <ErrorState
+          variant="compact"
+          title="Couldn’t load more items"
+          action={<Button onClick={() => void page.refetch()}>Retry</Button>}
+        />
+      )}
+    </section>
   );
 }
 

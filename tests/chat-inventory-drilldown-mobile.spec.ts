@@ -12,7 +12,10 @@ import {
   test,
 } from './helpers/authenticated-request';
 import { monitorBrowserHealth } from './helpers/browser-health';
-import { phoneChatInventoryControls } from './helpers/chat-inventory';
+import {
+  openChatDetailsInputs,
+  phoneChatDetailsControls,
+} from './helpers/chat-inventory';
 import {
   closeFixtureServer,
   startOllamaFixture,
@@ -21,7 +24,7 @@ import { closeRunSetup, runSetupControl } from './helpers/run-setup';
 import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
 
 /**
- * Chat inventory's item drill-down on a phone. A real chat (one turn through
+ * Chat Details' authored input drill-down on a phone. A real chat (one turn through
  * a local model fixture) in a real isolated Station; at 390x844 the reader
  * opens from the dock header, the authored input is drilled into, and its
  * text must come back from the exact input read and render. Then the layout
@@ -94,18 +97,13 @@ function overflowingElements(page: Page, selector: string) {
  * first row of the inventory (its description and Scope) is wholly inside it.
  */
 async function expectOneTitleAndNoOverlap(reader: Locator) {
-  await expect(reader.getByText('Chat inventory', { exact: true })).toHaveCount(
-    1,
-  );
-  const body = reader.locator('.station-dialog__body');
-  await body.evaluate((node) => {
+  await expect(reader.getByText('Details', { exact: true })).toHaveCount(1);
+  await reader.evaluate((node) => {
     node.scrollTop = 0;
   });
-  const headerBox = await box(reader.locator('.station-dialog__header'));
-  const bodyBox = await box(body);
+  const headerBox = await box(reader.locator('.responsive-dialog-header'));
+  const bodyBox = await box(reader.locator('.session-context-card--sheet'));
   expect(headerBox.y + headerBox.height).toBeLessThanOrEqual(bodyBox.y + 0.5);
-  const firstRow = await box(reader.locator('.session-inventory__header'));
-  expect(firstRow.y).toBeGreaterThanOrEqual(bodyBox.y - 0.5);
 }
 
 test.describe('Chat inventory item drill-down on a phone', () => {
@@ -221,18 +219,18 @@ test.describe('Chat inventory item drill-down on a phone', () => {
 
     // The header stays one row: Back, the menu, New chat and the size control
     // are 44px targets inside it, clear of each other and of the chat title,
-    // and Chat inventory is a row of the Chat actions sheet rather than a
+    // and Details is a row of the Chat actions sheet rather than a
     // fourth bar control (#4192: it wrapped above ⋯ as a floating pill).
     // 320px is the narrowest phone the header supports; 390px is this journey's.
-    const { chatActions, inventoryRow } = phoneChatInventoryControls(page);
-    // Measured once Chat inventory is available (the row appears when the
+    const { chatActions, detailsRow } = phoneChatDetailsControls(page);
+    // Measured once Details is available (the row appears when the
     // chat's inventory is ready), since that is when it used to wrap the bar.
     await chatActions.click();
-    await expect(inventoryRow).toBeVisible({ timeout: 15_000 });
+    await expect(detailsRow).toBeVisible({ timeout: 15_000 });
     await page
       .getByRole('button', { name: 'Close actions menu', exact: true })
       .click();
-    await expect(inventoryRow).toHaveCount(0);
+    await expect(detailsRow).toHaveCount(0);
     for (const width of [320, WIDTH]) {
       await page.setViewportSize({ width, height: HEIGHT });
       await expect(async () => {
@@ -304,11 +302,8 @@ test.describe('Chat inventory item drill-down on a phone', () => {
     }
 
     await chatActions.click();
-    await inventoryRow.click();
-    const reader = page.getByRole('dialog', {
-      name: 'Chat inventory',
-      exact: true,
-    });
+    await detailsRow.click();
+    const reader = await openChatDetailsInputs(page);
     await expect(reader).toBeVisible();
     const toggle = reader.getByRole('button', {
       name: /^Authored message (View|Hide) details$/,

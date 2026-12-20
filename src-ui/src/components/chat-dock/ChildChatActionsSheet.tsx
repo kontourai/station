@@ -1,5 +1,5 @@
 import { useOrchestrationSessionsQuery } from '@kontourai/station-sdk';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { Button } from '../Button';
 import { LazyBoundary } from '../LazyBoundary';
@@ -10,25 +10,28 @@ import {
 import type { ChildChatTarget } from './ChildChatNavigationContext';
 import { MobileSheetPending } from './MobileSheetPending';
 
-const loadInventory = () =>
-  import('./SessionInventoryEntryPoint').then((module) => ({
-    default: module.SessionInventoryEntryPoint,
+const loadDetails = () =>
+  import('./SessionContextSheet').then((module) => ({
+    default: module.SessionContextSheet,
+  }));
+const loadWork = () =>
+  import('./ChatDetailsWork').then((module) => ({
+    default: module.ChatDetailsWork,
   }));
 
 export function ChildChatActionsSheet({
   entry,
   trigger,
-  fullscreen,
   onInbox,
   onClose,
 }: {
   entry: ChildChatTarget;
   trigger: HTMLElement | null;
-  fullscreen: boolean;
   onInbox(): void;
   onClose(): void;
 }) {
-  const [inventory, setInventory] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const anchorRef = useRef<HTMLElement | null>(trigger);
   const host = useHostRequestAuthorityScope();
   const { connection, threadId } = entry;
   const local =
@@ -51,28 +54,41 @@ export function ChildChatActionsSheet({
     !entry.childId &&
     sessions.isSuccess &&
     sessions.data.some((session) => session.threadId === threadId);
-  if (inventory && canReadInventory)
+  if (detailsOpen && canReadInventory)
     return (
       <LazyBoundary
-        load={loadInventory}
+        load={loadDetails}
         pending={
           <MobileSheetPending
-            label="Chat inventory"
+            label="Details"
             onClose={onClose}
             returnFocusTarget={trigger}
           />
         }
         componentProps={{
-          launch: {
-            activeSessionId: threadId,
-            executionSessionId: threadId,
-            executionRead: 'present',
-            trigger,
-            full: true,
+          anchorRef,
+          returnFocusTarget: trigger,
+          workspace: null,
+          gitStatus: undefined,
+          status: null,
+          backgroundTasksRunning: 0,
+          pendingMessages: 0,
+          conversationId: null,
+          details: {
+            target: { intent: { section: 'work' }, revision: 0 },
+            work: (
+              <LazyBoundary
+                load={loadWork}
+                componentProps={{
+                  sessionId: threadId,
+                  messages: [],
+                  conversationCanMutate: false,
+                  onCloseDetails: onClose,
+                }}
+                pending={null}
+              />
+            ),
           },
-          isMobile: true,
-          dockMode: 'bottom',
-          fullscreen,
           onClose,
         }}
       />
@@ -102,9 +118,9 @@ export function ChildChatActionsSheet({
           role="menuitem"
           className="composer-actions-menu__item"
           disabled={!canReadInventory}
-          onClick={() => setInventory(true)}
+          onClick={() => setDetailsOpen(true)}
         >
-          Chat inventory
+          Details
         </Button>
         {!canReadInventory && (
           <small>
@@ -112,7 +128,7 @@ export function ChildChatActionsSheet({
               ? 'This subagent reports a transcript only.'
               : sessions.isFetching
                 ? 'Checking this session…'
-                : 'Inventory unavailable for this session.'}
+                : 'Details are unavailable for this chat.'}
           </small>
         )}
         <Button

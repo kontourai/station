@@ -1093,6 +1093,7 @@ export default function CommandPalette({
         label: row.label,
         detail: row.disabledReason ?? row.hint,
         disabled: row.disabled,
+        canExecute: row.disabled ? () => false : undefined,
         shortcut: row.key === 'fresh-context' ? '/fresh' : row.shortcut,
         keywords:
           row.key === 'fresh-context'

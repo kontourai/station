@@ -1,5 +1,5 @@
 import type { ApiRequestScope } from '@kontourai/station-sdk/client';
-import { lazy, Suspense, useRef, useState } from 'react';
+import { lazy, type ReactNode, Suspense, useState } from 'react';
 import { Button } from '../components/Button';
 import { SkeletonBlock } from '../components/state';
 
@@ -15,38 +15,47 @@ export function KeepAnswerInTask({
   turnId,
   currentProjectId,
   requestScope,
+  renderTrigger,
 }: {
   sessionId: string;
   turnId: string;
   currentProjectId?: string;
   requestScope: ApiRequestScope;
+  renderTrigger?: (open: (trigger: HTMLElement) => void) => ReactNode;
 }) {
   const [target, setTarget] = useState<{
-    sessionId: string;
-    turnId: string;
-    requestScope: ApiRequestScope;
+    answer: {
+      sessionId: string;
+      turnId: string;
+      requestScope: ApiRequestScope;
+    };
+    trigger: HTMLElement;
   } | null>(null);
-  const trigger = useRef<HTMLButtonElement>(null);
   const [keptTask, setKeptTask] = useState<string | null>(null);
+  const open = (trigger: HTMLElement) =>
+    setTarget({ answer: { sessionId, turnId, requestScope }, trigger });
   return (
     <>
-      <Button
-        ref={trigger}
-        size="sm"
-        aria-label="Keep in Task: this answer"
-        onClick={() => setTarget({ sessionId, turnId, requestScope })}
-      >
-        Keep in Task
-      </Button>
+      {renderTrigger ? (
+        renderTrigger(open)
+      ) : (
+        <Button
+          size="sm"
+          aria-label="Keep in Task: this answer"
+          onClick={(event) => open(event.currentTarget)}
+        >
+          Keep in Task
+        </Button>
+      )}
       {keptTask ? (
         <span role="status">Answer kept in Task “{keptTask}”.</span>
       ) : null}
       {target ? (
         <Suspense fallback={<SkeletonBlock count={1} label="Loading Tasks" />}>
           <Picker
-            target={target}
+            target={target.answer}
             currentProjectId={currentProjectId}
-            returnFocusTarget={trigger.current}
+            returnFocusTarget={target.trigger}
             onClose={() => setTarget(null)}
             onKept={setKeptTask}
           />

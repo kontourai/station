@@ -1,9 +1,8 @@
 /**
  * @vitest-environment jsdom
  *
- * The answer-scoped Chat inventory: what a per-answer Basis entry opens in the
- * dock. Real SDK query, real contract parser, real view model; only `fetch`
- * and the authority hook are replaced.
+ * Answer-scoped Work uses the SDK and the contract parser. The fixture
+ * supplies the Station response to the exact answer read.
  *
  * `partial` is the exact projection a real Station returned for a real
  * colon-shaped session id while Surface could not resolve the answer: its
@@ -34,12 +33,17 @@ const authority = vi.hoisted(() => ({
   isCurrent: () => true,
 }));
 
+vi.mock('../../../contexts/useShowSurface', () => ({
+  useShowSurface: () => vi.fn(),
+}));
+
 vi.mock('../../../contexts/ApiBaseContext', async (original) => ({
   ...(await original<typeof import('../../../contexts/ApiBaseContext')>()),
   useHostRequestAuthorityScope: () => authority,
 }));
 
-const { SessionInventoryCompact } = await import('../SessionInventoryCompact');
+const { ChatDetailsWork } = await import('../ChatDetailsWork');
+const { SessionContextSheet } = await import('../SessionContextSheet');
 
 const scope = {
   kind: 'current-answer' as const,
@@ -103,23 +107,24 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function renderCompact(client = new QueryClient()) {
-  render(
-    <QueryClientProvider client={client}>
-      <SessionInventoryCompact
-        scope={scope}
-        density="aside"
-        chatStoreId={scope.sessionId}
-        onClose={() => {}}
-        onOpenFull={() => {}}
-      />
-    </QueryClientProvider>,
+function work() {
+  return (
+    <ChatDetailsWork
+      sessionId={scope.sessionId}
+      messages={[]}
+      conversationCanMutate={false}
+      answer={scope}
+    />
   );
+}
+
+function renderWork(client = new QueryClient()) {
+  render(<QueryClientProvider client={client}>{work()}</QueryClientProvider>);
   return client;
 }
 
-describe('SessionInventoryCompact, current-answer scope', () => {
-  test('Escape closes inventory without also firing the real parent navigation shortcut', async () => {
+describe('Work, current-answer scope', () => {
+  test('Escape closes Details without also firing the real parent navigation shortcut', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async () => ok(accepted())),
@@ -142,18 +147,25 @@ describe('SessionInventoryCompact, current-answer scope', () => {
       <KeyboardShortcutsProvider>
         <ParentNavigation />
         <QueryClientProvider client={new QueryClient()}>
-          <SessionInventoryCompact
-            scope={scope}
-            density="aside"
-            chatStoreId={scope.sessionId}
+          <SessionContextSheet
+            anchorRef={{ current: null }}
+            workspace={null}
+            gitStatus={undefined}
+            status={null}
+            backgroundTasksRunning={0}
+            pendingMessages={0}
+            conversationId={null}
             onClose={close}
-            onOpenFull={() => {}}
+            details={{
+              target: { intent: { section: 'work' }, revision: 0 },
+              work: work(),
+            }}
           />
         </QueryClientProvider>
       </KeyboardShortcutsProvider>,
     );
-    await screen.findByRole('heading', { name: 'Chat inventory' });
-    fireEvent.keyDown(screen.getByLabelText('Chat inventory'), {
+    await screen.findByRole('button', { name: 'Messages' });
+    fireEvent.keyDown(screen.getByRole('dialog', { name: 'Details' }), {
       key: 'Escape',
     });
     expect(close).toHaveBeenCalledOnce();
@@ -162,23 +174,24 @@ describe('SessionInventoryCompact, current-answer scope', () => {
     expect(navigateParent).toHaveBeenCalledOnce();
   });
 
-  test('a colon-shaped session id renders its inventory after the first read', async () => {
+  test('a colon-shaped session id renders its Work after the first read', async () => {
     expect(scope.sessionId).toMatch(/^[a-z]+:\d+$/);
     vi.stubGlobal(
       'fetch',
       vi.fn(async () => ok(accepted())),
     );
-    renderCompact();
+    renderWork();
 
     expect(
-      await screen.findByRole('heading', { name: 'Chat inventory' }),
+      await screen.findByRole('button', { name: 'Messages' }),
     ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Messages' }));
     expect(
-      screen.getByRole('region', { name: 'Inventory highlights' }).textContent,
-    ).toContain('Inputs');
+      screen.getByRole('button', { name: 'Authored message View details' }),
+    ).toBeTruthy();
   });
 
-  test('a background refetch keeps the loaded inventory on screen', async () => {
+  test('a background refetch keeps the loaded Work on screen', async () => {
     let release: (() => void) | undefined;
     const fetchMock = vi
       .fn()
@@ -190,8 +203,8 @@ describe('SessionInventoryCompact, current-answer scope', () => {
           }),
       );
     vi.stubGlobal('fetch', fetchMock);
-    const client = renderCompact();
-    await screen.findByRole('heading', { name: 'Chat inventory' });
+    const client = renderWork();
+    await screen.findByRole('button', { name: 'Messages' });
 
     act(() => {
       void client.invalidateQueries({ queryKey: ['session-inventory'] });
@@ -199,14 +212,10 @@ describe('SessionInventoryCompact, current-answer scope', () => {
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
 
     // In flight: the inventory stays; no skeleton replaces it.
-    expect(
-      screen.getByRole('heading', { name: 'Chat inventory' }),
-    ).toBeTruthy();
-    expect(screen.queryByLabelText('Loading Chat inventory')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Messages' })).toBeTruthy();
+    expect(screen.queryByLabelText('Loading chat work')).toBeNull();
     await act(async () => release?.());
-    expect(
-      screen.getByRole('heading', { name: 'Chat inventory' }),
-    ).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Messages' })).toBeTruthy();
   });
 
   test("an unavailable Basis answer keeps the scope's other groups (#3853)", async () => {
@@ -215,24 +224,25 @@ describe('SessionInventoryCompact, current-answer scope', () => {
       'fetch',
       vi.fn(async () => ok(partial)),
     );
-    renderCompact();
+    renderWork();
 
     expect(
-      await screen.findByRole('heading', { name: 'Chat inventory' }),
+      await screen.findByRole('button', { name: 'Messages' }),
     ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Messages' }));
     expect(
-      screen.getByRole('region', { name: 'Inventory highlights' }).textContent,
-    ).toContain('Inputs');
-    expect(screen.queryByText('Chat inventory is unavailable.')).toBeNull();
+      screen.getByRole('button', { name: 'Authored message View details' }),
+    ).toBeTruthy();
+    expect(screen.queryByText('Couldn’t read this chat’s work')).toBeNull();
   });
 
   test('a refused projection settles as unavailable, with Retry, after one read', async () => {
     const fetchMock = vi.fn(async () => ok(refused()));
     vi.stubGlobal('fetch', fetchMock);
-    renderCompact();
+    renderWork();
 
     expect(
-      await screen.findByText('Chat inventory is unavailable.'),
+      await screen.findByText('Couldn’t read this chat’s work'),
     ).toBeTruthy();
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 300));
@@ -241,15 +251,5 @@ describe('SessionInventoryCompact, current-answer scope', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
-  });
-
-  test('the loading state is the same sized aside as the loaded one', () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(() => new Promise<Response>(() => {})),
-    );
-    renderCompact();
-    const loading = screen.getByLabelText('Chat inventory');
-    expect(loading.className).toContain('session-inventory-compact--aside');
   });
 });

@@ -29,6 +29,7 @@ import {
   within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { CommandPaletteHost } from '../components/CommandPaletteHost';
 import { ChatWorkspacePane } from '../components/chat-dock/ChatDock';
 import { DockShell } from '../components/chat-dock/DockShell';
 import {
@@ -48,6 +49,7 @@ const fixture = vi.hoisted(() => ({
   inbox: [] as unknown[],
   backgroundRunning: 0,
   chatWorkspace: false,
+  chatDetails: false,
   surfaceWidth: 0,
   // Width taken from the transcript's column by something beside it in the
   // surface, as an open Chat inventory aside takes it (#3882).
@@ -92,6 +94,7 @@ vi.mock('@kontourai/station-connect', () => ({
 const showSurfaceStub = vi.hoisted(() => vi.fn());
 vi.mock('../contexts/useShowSurface', () => ({
   useShowSurface: () => showSurfaceStub,
+  useShowSurfacePage: () => showSurfaceStub,
 }));
 
 vi.mock('../contexts/ApiBaseContext', () => ({
@@ -341,27 +344,6 @@ vi.mock('../components/conversation-stats/ConversationStats', () => ({
   ContextPercentage: () => null,
 }));
 
-// The inventory's lazily loaded entry, reduced to the one decision under test:
-// which presentation the REAL resolver picks from the props the dock's host
-// handed it. The chunk itself is another lane's surface.
-vi.mock('../components/chat-dock/SessionInventoryEntryPoint', async () => {
-  const { resolveSessionInventoryCompactHost } = await import(
-    '../components/chat-dock/sessionInventoryCompactHost'
-  );
-  return {
-    SessionInventoryEntryPoint: (props: {
-      isMobile: boolean;
-      dockMode: 'bottom' | 'right';
-      fullscreen: boolean;
-    }) => (
-      <div
-        data-testid="inventory-entry"
-        data-host={resolveSessionInventoryCompactHost(props)}
-      />
-    ),
-  };
-});
-
 vi.mock(
   '../components/pull-requests/useConversationPullRequestLinks',
   async (importOriginal) => {
@@ -392,9 +374,12 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => {
     useAcknowledgeConversationMutation: () => ({ mutate: () => {} }),
     useEngineConnectionsQuery: () => ({ data: [] }),
     useFeaturePreviewsQuery: () => ({
-      data: fixture.chatWorkspace
-        ? [{ id: 'chat-workspace', enabled: true }]
-        : [],
+      data: [
+        ...(fixture.chatWorkspace
+          ? [{ id: 'chat-workspace', enabled: true }]
+          : []),
+        ...(fixture.chatDetails ? [{ id: 'chat-details', enabled: true }] : []),
+      ],
     }),
     useConversationInventoryQuery: () => ({ data: [] }),
     useGenerateSessionSummaryMutation: () => ({ mutate: () => {} }),
@@ -500,6 +485,7 @@ beforeEach(() => {
   fixture.inbox = [inboxRow({})];
   fixture.backgroundRunning = 2;
   fixture.chatWorkspace = false;
+  fixture.chatDetails = false;
   fixture.surfaceWidth = 1200;
   fixture.besideTranscript = 0;
   fixture.authority = undefined;
@@ -547,12 +533,14 @@ afterEach(() => {
 
 function renderDock(
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+  withPalette = false,
 ) {
   render(
     <QueryClientProvider client={client}>
       <KeyboardShortcutsProvider>
         <NavigationProvider>
           <DockedChat />
+          {withPalette && <CommandPaletteHost />}
         </NavigationProvider>
       </KeyboardShortcutsProvider>
     </QueryClientProvider>,
@@ -1657,5 +1645,120 @@ describe('on a phone', () => {
     expect(
       await screen.findByRole('dialog', { name: 'Active work files' }),
     ).not.toBeNull();
+  });
+});
+
+describe('This chat in the command palette', () => {
+  const readOnly: ChatSession['conversationOpenState'] = {
+    status: 'resolved',
+    conversation: {
+      id: 'conversation-1',
+      source: 'runtime',
+      agentSlug: SESSION.agentSlug,
+      title: 'Fix the parser',
+      createdAt: '2026-12-20T12:00:00Z',
+      updatedAt: '2026-12-20T12:00:00Z',
+      messageCount: 0,
+      mutable: false,
+      answerability: { answerable: true },
+    },
+    currentSessionId: 'thread-1',
+    transcript: { available: true, owner: 'runtime', messageCount: 0 },
+    canContinue: false,
+    answerability: { answerable: true },
+    recoveryActions: [],
+  };
+
+  test.each<[string, Partial<ChatSession>, boolean]>([
+    ['writable host', {}, true],
+    ['read-only host', { conversationOpenState: readOnly }, false],
+    [
+      'relay',
+      {
+        stationBinding: {
+          version: 1,
+          environmentId: 'peer',
+          stationName: 'Peer Station',
+          affinity: {
+            kind: 'peer',
+            sourceEnvironmentId: 'host',
+            sourceConnectionId: 'host-route',
+            principalNamespace: 'peer-principal',
+          },
+        },
+      },
+      false,
+    ],
+    [
+      'replay',
+      { replay: { sourceThreadId: 'thread-1', tapeEventCount: 1 } },
+      false,
+    ],
+  ])(
+    'publishes only the visible Rename action for a %s',
+    async (_label, session, writable) => {
+      fixture.chatWorkspace = true;
+      fixture.chatDetails = true;
+      fixture.authority = AUTHORITY;
+      fixture.session = { ...SESSION, ...session };
+      renderDock(undefined, true);
+      const more = await screen.findByRole('button', {
+        name: 'More',
+        exact: true,
+      });
+      fireEvent.click(more);
+      const menu = screen.getByRole('menu', { name: 'More' });
+      expect(
+        Boolean(
+          within(menu).queryByRole('menuitem', { name: 'Rename', exact: true }),
+        ),
+      ).toBe(writable);
+      fireEvent.keyDown(menu, { key: 'Escape' });
+      await waitFor(() =>
+        expect(screen.queryByRole('menu', { name: 'More' })).toBeNull(),
+      );
+      act(() => window.dispatchEvent(new CustomEvent('open-command-palette')));
+      const palette = await screen.findByRole('dialog', {
+        name: 'Command palette',
+      });
+      const details = await within(palette).findByRole('option', {
+        name: /^Details\b/,
+      });
+      expect(details.closest('ul')?.parentElement?.textContent).toContain(
+        'This chat',
+      );
+      expect(
+        Boolean(within(palette).queryByRole('option', { name: /^Rename\b/ })),
+      ).toBe(writable);
+      if (!writable)
+        expect(
+          within(palette).queryByRole('option', {
+            name: /^New chat from latest answer/,
+          }),
+        ).toBeNull();
+    },
+  );
+
+  test('closes a previously visible command after the captured authority expires', async () => {
+    let current = true;
+    fixture.chatWorkspace = true;
+    fixture.chatDetails = true;
+    fixture.authority = { ...AUTHORITY, isCurrent: () => current };
+    renderDock(undefined, true);
+    act(() => window.dispatchEvent(new CustomEvent('open-command-palette')));
+    const palette = await screen.findByRole('dialog', {
+      name: 'Command palette',
+    });
+    const details = await within(palette).findByRole('option', {
+      name: /^Details\b/,
+    });
+    current = false;
+    fireEvent.click(details);
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', { name: 'Command palette' }),
+      ).toBeNull(),
+    );
+    expect(screen.queryByRole('dialog', { name: 'Details' })).toBeNull();
   });
 });

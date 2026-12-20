@@ -59,7 +59,7 @@ export function SessionContextSheet({
               ),
             }
           }
-          inventoryTrigger={returnFocusTarget}
+          returnFocusTarget={returnFocusTarget}
           wrap={(action) => {
             onClose();
             action();

@@ -2,7 +2,6 @@ import type { GitStatusResult } from '@kontourai/station-sdk';
 import type { SessionWorktreeSettlementRead } from '@kontourai/station-sdk/worktree-settlement';
 import {
   type ReactNode,
-  type Ref,
   useId,
   useLayoutEffect,
   useRef,
@@ -69,14 +68,6 @@ export interface SessionContextCardProps {
   worktreeFacts?: SessionWorktreeSettlementRead;
   /** Chat details, where the linked pull requests are managed. */
   onOpenChatDetails?: () => void;
-  /**
-   * Chat inventory, offered only once its host has registered: a host that
-   * never arrives (no authority yet, a chunk that failed) leaves no footer,
-   * rather than a "loading" label that may never resolve.
-   */
-  inventory?: {
-    onOpen: (trigger: HTMLElement) => void;
-  };
   /**
    * Where this chat came from (a delegating Task), as the dock words it. A
    * fact, not a command, so it is a row here rather than a disabled row of
@@ -354,21 +345,14 @@ export function SessionContextRows({
   chatAgent,
   worktreeFacts,
   onOpenChatDetails,
-  inventory,
   origin,
   copyActions,
   wrap = (action) => action(),
-  inventoryTrigger,
-  inventoryButtonRef,
+  returnFocusTarget,
   details,
 }: SessionContextCardProps & {
   wrap?: (action: () => void) => void;
-  /**
-   * The element the inventory returns focus to. The sheet's own button
-   * unmounts as the sheet closes, so the sheet names its chip instead.
-   */
-  inventoryTrigger?: HTMLElement | null;
-  inventoryButtonRef?: Ref<HTMLButtonElement>;
+  returnFocusTarget?: HTMLElement | null;
 }) {
   const switchReasonId = useId();
   const changed = gitStatus?.isRepo ? gitStatus.changes.length : 0;
@@ -602,23 +586,8 @@ export function SessionContextRows({
           wrap={wrap}
         />
       ) : null}
-      {!details?.redesigned && (inventory || copyActions?.length) ? (
+      {!details?.redesigned && copyActions?.length ? (
         <div className="session-context-card__footer">
-          {inventory ? (
-            <button
-              type="button"
-              className="session-context-card__link"
-              aria-haspopup="dialog"
-              ref={inventoryButtonRef}
-              data-kind={details ? 'copy' : undefined}
-              onClick={(event) => {
-                const trigger = inventoryTrigger ?? event.currentTarget;
-                wrap(() => inventory.onOpen(trigger));
-              }}
-            >
-              Chat inventory
-            </button>
-          ) : null}
           {copyActions?.map((action) => (
             <button
               key={action.key}
@@ -626,7 +595,7 @@ export function SessionContextRows({
               className="session-context-card__link"
               data-kind="copy"
               onClick={(event) => {
-                const trigger = inventoryTrigger ?? event.currentTarget;
+                const trigger = returnFocusTarget ?? event.currentTarget;
                 wrap(() => action.onSelect(trigger));
               }}
             >

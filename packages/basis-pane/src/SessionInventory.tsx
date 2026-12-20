@@ -153,6 +153,7 @@ export function SessionInventory({
   onScopeChange,
   focusGroupToken,
   titleOwner = 'pane',
+  groupOnly = false,
 }: {
   model: SessionInventoryViewModel;
   onSelect(selection: SessionInventorySelection): void;
@@ -175,6 +176,7 @@ export function SessionInventory({
    * title under it (#4176); the pane keeps its description and Scope.
    */
   titleOwner?: 'pane' | 'host';
+  groupOnly?: boolean;
 }) {
   const selected =
     model.groups.find((group) => group.selected) ?? model.groups[0]!;
@@ -186,6 +188,157 @@ export function SessionInventory({
     if (!repairFocus && focusGroupToken === undefined) return;
     headingRefs.current.get(selected.id)?.focus();
   }, [focusGroupToken, repairFocus, selected.id]);
+  const detail = (
+    <section
+      className="session-inventory__detail"
+      aria-labelledby={headingId(selected.id)}
+    >
+      <header className="session-inventory__detail-header">
+        <div>
+          <p className="session-inventory__eyebrow">
+            {selected.id.replace(/-/g, ' ')}
+          </p>
+          <h3
+            ref={(node) => {
+              if (node) headingRefs.current.set(selected.id, node);
+              else headingRefs.current.delete(selected.id);
+            }}
+            id={headingId(selected.id)}
+            tabIndex={-1}
+          >
+            {selected.label}
+          </h3>
+          <p>
+            {selected.count === null
+              ? 'Count unavailable for this group.'
+              : `${countAnnouncement(selected)} reported for this scope.`}
+          </p>
+        </div>
+        <span className="session-inventory__state" data-state={selected.state}>
+          {stateLabel(selected)}
+        </span>
+      </header>
+      {selected.stateCopy ? (
+        <section
+          className="session-inventory__empty-state"
+          data-state={selected.state}
+          aria-label={`${selected.label} state`}
+        >
+          <strong>
+            {selected.state === 'empty'
+              ? 'Nothing was recorded here'
+              : stateLabel(selected)}
+          </strong>
+          <p>{selected.stateCopy}</p>
+        </section>
+      ) : null}
+      {selected.gaps.length ? (
+        <section className="session-inventory__gaps" aria-label="Owner gaps">
+          <h4>Needs review</h4>
+          <ul>
+            {selected.gaps.map((gap, index) => (
+              <li key={`${gap}:${index}`}>{gap}</li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+      {selected.items.length ? (
+        <ul className="session-inventory__items">
+          {selected.items.map((item) => (
+            <li
+              key={item.key}
+              className={
+                item.classification === 'kept'
+                  ? 'session-inventory__item session-inventory__item--kept'
+                  : 'session-inventory__item'
+              }
+              data-selected={selected.selectedItemKey === item.key || undefined}
+            >
+              <div className="session-inventory__item-heading">
+                <span className="session-inventory__classification">
+                  {item.classification === 'kept' ? 'Kept' : 'Current'}
+                </span>
+                {item.status ? (
+                  // Neutral: an outcome nobody observed is neither a
+                  // success nor a failure.
+                  <StatusBadge
+                    status={item.status}
+                    tone="neutral"
+                    className="session-inventory__item-status"
+                  />
+                ) : null}
+                <button
+                  type="button"
+                  aria-pressed={
+                    renderDetails
+                      ? undefined
+                      : selected.selectedItemKey === item.key
+                  }
+                  aria-expanded={
+                    renderDetails
+                      ? selected.selectedItemKey === item.key
+                      : undefined
+                  }
+                  onClick={() =>
+                    // An expanded drill-down closes on a second press,
+                    // so its "Hide details" cue tells the truth.
+                    onSelect(
+                      renderDetails && selected.selectedItemKey === item.key
+                        ? { scope: model.scope, groupId: selected.id }
+                        : {
+                            scope: model.scope,
+                            groupId: selected.id,
+                            itemKey: item.key,
+                          },
+                    )
+                  }
+                >
+                  <bdi className="session-inventory__label">{item.label}</bdi>
+                  {renderDetails ? (
+                    <>
+                      {' '}
+                      <span className="session-inventory__item-cue">
+                        {selected.selectedItemKey === item.key
+                          ? 'Hide details'
+                          : 'View details'}
+                      </span>
+                    </>
+                  ) : null}
+                </button>
+              </div>
+              <p className="session-inventory__relation">
+                {item.classification === 'kept'
+                  ? 'Kept in Task'
+                  : 'Current Session'}{' '}
+                · {item.relation}
+              </p>
+              {selected.selectedItemKey === item.key
+                ? renderDetails?.(item)
+                : null}
+              {item.actions.length ? (
+                <div className="session-inventory__item-actions">
+                  {item.actions.map((action) => (
+                    <span key={action}>{renderAction?.({ action, item })}</span>
+                  ))}
+                </div>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {selected.continuation ? (
+        <button
+          type="button"
+          onClick={() => onLoadMore?.(selected.id, selected.continuation!)}
+        >
+          Load more {selected.label}
+        </button>
+      ) : null}
+    </section>
+  );
+  if (groupOnly) {
+    return <div className="session-inventory">{detail}</div>;
+  }
   return (
     <section
       className="session-inventory"
@@ -340,164 +493,7 @@ export function SessionInventory({
             })}
           </nav>
         </div>
-        <section
-          className="session-inventory__detail"
-          aria-labelledby={headingId(selected.id)}
-        >
-          <header className="session-inventory__detail-header">
-            <div>
-              <p className="session-inventory__eyebrow">
-                {selected.id.replace(/-/g, ' ')}
-              </p>
-              <h3
-                ref={(node) => {
-                  if (node) headingRefs.current.set(selected.id, node);
-                  else headingRefs.current.delete(selected.id);
-                }}
-                id={headingId(selected.id)}
-                tabIndex={-1}
-              >
-                {selected.label}
-              </h3>
-              <p>
-                {selected.count === null
-                  ? 'Count unavailable for this group.'
-                  : `${countAnnouncement(selected)} reported for this scope.`}
-              </p>
-            </div>
-            <span
-              className="session-inventory__state"
-              data-state={selected.state}
-            >
-              {stateLabel(selected)}
-            </span>
-          </header>
-          {selected.stateCopy ? (
-            <section
-              className="session-inventory__empty-state"
-              data-state={selected.state}
-              aria-label={`${selected.label} state`}
-            >
-              <strong>
-                {selected.state === 'empty'
-                  ? 'Nothing was recorded here'
-                  : stateLabel(selected)}
-              </strong>
-              <p>{selected.stateCopy}</p>
-            </section>
-          ) : null}
-          {selected.gaps.length ? (
-            <section
-              className="session-inventory__gaps"
-              aria-label="Owner gaps"
-            >
-              <h4>Needs review</h4>
-              <ul>
-                {selected.gaps.map((gap, index) => (
-                  <li key={`${gap}:${index}`}>{gap}</li>
-                ))}
-              </ul>
-            </section>
-          ) : null}
-          {selected.items.length ? (
-            <ul className="session-inventory__items">
-              {selected.items.map((item) => (
-                <li
-                  key={item.key}
-                  className={
-                    item.classification === 'kept'
-                      ? 'session-inventory__item session-inventory__item--kept'
-                      : 'session-inventory__item'
-                  }
-                  data-selected={
-                    selected.selectedItemKey === item.key || undefined
-                  }
-                >
-                  <div className="session-inventory__item-heading">
-                    <span className="session-inventory__classification">
-                      {item.classification === 'kept' ? 'Kept' : 'Current'}
-                    </span>
-                    {item.status ? (
-                      // Neutral: an outcome nobody observed is neither a
-                      // success nor a failure.
-                      <StatusBadge
-                        status={item.status}
-                        tone="neutral"
-                        className="session-inventory__item-status"
-                      />
-                    ) : null}
-                    <button
-                      type="button"
-                      aria-pressed={
-                        renderDetails
-                          ? undefined
-                          : selected.selectedItemKey === item.key
-                      }
-                      aria-expanded={
-                        renderDetails
-                          ? selected.selectedItemKey === item.key
-                          : undefined
-                      }
-                      onClick={() =>
-                        // An expanded drill-down closes on a second press,
-                        // so its "Hide details" cue tells the truth.
-                        onSelect(
-                          renderDetails && selected.selectedItemKey === item.key
-                            ? { scope: model.scope, groupId: selected.id }
-                            : {
-                                scope: model.scope,
-                                groupId: selected.id,
-                                itemKey: item.key,
-                              },
-                        )
-                      }
-                    >
-                      <bdi className="session-inventory__label">
-                        {item.label}
-                      </bdi>
-                      {renderDetails ? (
-                        <>
-                          {' '}
-                          <span className="session-inventory__item-cue">
-                            {selected.selectedItemKey === item.key
-                              ? 'Hide details'
-                              : 'View details'}
-                          </span>
-                        </>
-                      ) : null}
-                    </button>
-                  </div>
-                  <p className="session-inventory__relation">
-                    {item.classification === 'kept'
-                      ? 'Kept in Task'
-                      : 'Current Session'}{' '}
-                    · {item.relation}
-                  </p>
-                  {selected.selectedItemKey === item.key
-                    ? renderDetails?.(item)
-                    : null}
-                  {item.actions.length ? (
-                    <div className="session-inventory__item-actions">
-                      {item.actions.map((action) => (
-                        <span key={action}>
-                          {renderAction?.({ action, item })}
-                        </span>
-                      ))}
-                    </div>
-                  ) : null}
-                </li>
-              ))}
-            </ul>
-          ) : null}
-          {selected.continuation ? (
-            <button
-              type="button"
-              onClick={() => onLoadMore?.(selected.id, selected.continuation!)}
-            >
-              Load more {selected.label}
-            </button>
-          ) : null}
-        </section>
+        {detail}
       </div>
     </section>
   );

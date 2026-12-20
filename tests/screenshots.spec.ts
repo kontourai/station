@@ -48,8 +48,9 @@ import { buildLongSessionTurns } from './fixtures/long-session';
 import { assertGalleryScreenSourcesCover } from './gallery-screen-sources.mjs';
 import { createAuthenticatedE2ERequest } from './helpers/authenticated-request';
 import {
-  openDesktopChatInventory,
-  phoneChatInventoryControls,
+  desktopChatDetailsTrigger,
+  openChatDetailsInputs,
+  phoneChatDetailsControls,
 } from './helpers/chat-inventory';
 import { contrastRatio } from './helpers/color-contrast';
 import {
@@ -2917,20 +2918,15 @@ function inventoryDrilldownScreens(): Screen[] {
             await expect(
               page.getByText('Inventory fixture answered.', { exact: true }),
             ).toBeVisible({ timeout: 20_000 });
-            // Both layouts open the full reader through conversation overflow;
-            // the context card's button opens compact answer inspection.
             if (viewport === MOBILE) {
-              const { chatActions, inventoryRow } =
-                phoneChatInventoryControls(page);
+              const { chatActions, detailsRow } =
+                phoneChatDetailsControls(page);
               await chatActions.click();
-              await inventoryRow.click();
+              await detailsRow.click();
             } else {
-              await openDesktopChatInventory(page);
+              await desktopChatDetailsTrigger(page).click();
             }
-            const reader = page.getByRole('dialog', {
-              name: 'Chat inventory',
-              exact: true,
-            });
+            const reader = await openChatDetailsInputs(page);
             await expect(reader).toBeVisible();
             const toggle = reader.getByRole('button', {
               name: /^Authored message (View|Hide) details$/,

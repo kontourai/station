@@ -5536,15 +5536,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       onSelect: handleReplayConversation,
     });
   }
-  if (
-    hostConversation &&
-    conversationCanMutate &&
-    activeSession?.conversationId &&
-    !showNewChatModal &&
-    !showOpeningIdentity &&
-    !importedSessionId &&
-    chatWorkspace
-  )
+  if (workspaceConversation && !importedSessionId && chatWorkspace)
     menuActions.unshift({
       key: 'rename',
       label: 'Rename',
@@ -5804,6 +5796,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                   ? detailsTarget.intent.answerRecord
                   : undefined,
               onOpenChanges: sessionContextCardProps?.onOpenChanges,
+              onCloseDetails: () => setIsSessionContextSheetOpen(false),
             }}
           />
         ),

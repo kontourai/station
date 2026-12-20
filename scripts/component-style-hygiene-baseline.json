@@ -527,12 +527,6 @@
       "legacy-token:--success-text": 1,
       "legacy-token:--status-error": 1
     },
-    "src-ui/src/components/chat-dock/SessionInventoryCompact.css": {
-      "legacy-token:--text-muted": 1,
-      "legacy-token:--text-secondary": 2,
-      "legacy-token:--border-primary": 2,
-      "legacy-token:--accent-primary": 2
-    },
     "src-ui/src/components/chat-dock/SessionScheduledSection.css": {
       "legacy-token:--bg-tertiary": 1
     },

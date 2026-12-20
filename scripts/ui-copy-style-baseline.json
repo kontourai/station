@@ -264,9 +264,6 @@
       "title-case": 1,
       "em-dash": 1
     },
-    "src-ui/src/components/chat-dock/SessionInventoryCompact.tsx": {
-      "title-case": 3
-    },
     "src-ui/src/components/chat-dock/backgroundTaskRows.tsx": {
       "em-dash": 1
     },

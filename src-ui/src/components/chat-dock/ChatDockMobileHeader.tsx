@@ -502,7 +502,6 @@ export function ChatDockMobileHeader({
           componentProps={{
             entry: currentChild,
             trigger: chatActionsTriggerRef.current,
-            fullscreen: !!extentToggle?.maximized,
             onInbox: onToggleInbox,
             onClose: () => setIsOverflowOpen(false),
           }}
