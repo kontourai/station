@@ -94,11 +94,10 @@ async function fetchReadiness(
   const response = await authenticatedFetch(
     `${apiBase}/api/projects/${encodeURIComponent(projectSlug)}/readiness${refresh ? '?refresh=true' : ''}`,
   );
-  const result = await response.json();
-  if (!result.success) {
-    throw new Error(apiErrorMessage(result, 'Failed to load merge readiness'));
-  }
-  return result.data as ReadinessSnapshotVM;
+  return readEnvelopeData<ReadinessSnapshotVM>(
+    response,
+    'Failed to load merge readiness',
+  );
 }
 
 export function useReadinessQuery(
@@ -175,4 +174,4 @@ export function useInitReadinessMutation(projectSlug: string) {
 }
 
 import { apiErrorMessage } from '../api-core';
-import { authenticatedFetch } from '../client/http';
+import { authenticatedFetch, readEnvelopeData } from '../client/http';

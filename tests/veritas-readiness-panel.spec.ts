@@ -177,7 +177,9 @@ test.describe('Veritas readiness panel in Project Files', () => {
     await expect(panel.getByText('Ready to merge')).toBeVisible();
     await refresh.click();
     const alert = panel.getByRole('alert');
-    await expect(alert).toContainText('Readiness unavailable');
+    await expect(alert).toContainText(
+      'Readiness unavailable: Station refused this device access.',
+    );
     for (const theme of ['dark', 'light']) {
       await page.evaluate((value) => {
         document.documentElement.dataset.theme = value;

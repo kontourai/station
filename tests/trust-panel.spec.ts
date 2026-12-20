@@ -154,6 +154,30 @@ test.describe('Surface trust panel in Project Files', () => {
     ).toBeVisible();
   });
 
+  test('a refused inventory read explains the denial and retries on request', async ({
+    page,
+  }) => {
+    let denied = true;
+    await page.route('**/api/projects/dev/trust-bundles', (route) =>
+      denied
+        ? route.fulfill({
+            status: 403,
+            json: { success: false, error: 'Access denied' },
+          })
+        : route.fulfill({ json: { success: true, data: [] } }),
+    );
+    await openProjectPane(page, 'dev', 'Trust');
+    const panel = page.getByRole('region', { name: 'Trust bundles' });
+    await panel.getByRole('button', { name: 'Show' }).click();
+    const refusal = panel.getByText('Station refused this device access.');
+    await expect(refusal).toBeVisible();
+    await expect(panel.getByText('No trust bundles yet')).toHaveCount(0);
+    denied = false;
+    await panel.getByRole('button', { name: 'Retry' }).click();
+    await expect(panel.getByText('No trust bundles yet')).toBeVisible();
+    await expect(refusal).toHaveCount(0);
+  });
+
   test('shows the empty state when the project has no trust bundles', async ({
     page,
   }) => {

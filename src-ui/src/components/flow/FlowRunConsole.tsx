@@ -415,7 +415,11 @@ function RunDetail({
       <ErrorState
         variant="compact"
         title="Couldn't load run"
-        description={describeStationFailure(error).body}
+        description={
+          describeStationFailure(error, undefined, undefined, undefined, {
+            kind: 'read',
+          }).body
+        }
         onRetry={() => void refetch()}
         retrying={isFetching}
       />
@@ -730,7 +734,11 @@ function EnabledFlowRunConsole({
           <ErrorState
             variant="compact"
             title="Couldn't load Flow runs"
-            description={describeStationFailure(error).body}
+            description={
+              describeStationFailure(error, undefined, undefined, undefined, {
+                kind: 'read',
+              }).body
+            }
             onRetry={() => void refetch()}
             retrying={isFetching}
           />

@@ -276,7 +276,15 @@ export function TrustPanel({ projectSlug }: { projectSlug: string }) {
             <ErrorState
               variant="compact"
               title="Couldn't load trust bundles"
-              description={describeStationFailure(bundlesError).body}
+              description={
+                describeStationFailure(
+                  bundlesError,
+                  undefined,
+                  undefined,
+                  undefined,
+                  { kind: 'read' },
+                ).body
+              }
               onRetry={() => void reloadBundles()}
               retrying={scanning}
             />
@@ -322,7 +330,13 @@ export function TrustPanel({ projectSlug }: { projectSlug: string }) {
               }
               description={
                 reportError
-                  ? describeStationFailure(reportError).body
+                  ? describeStationFailure(
+                      reportError,
+                      undefined,
+                      undefined,
+                      undefined,
+                      { kind: 'read' },
+                    ).body
                   : 'Reload the bundle to see its current evidence.'
               }
               onRetry={() => {

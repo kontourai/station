@@ -5871,6 +5871,8 @@ hold the previous Project's data while the next read loads. Check
 `isPlaceholderData` before using a displayed value to start setup or select
 a report. Label held data with its previous scope. A failed refresh must
 withdraw the earlier verdict, even if the query still has cached data.
+Readiness, trust bundle and Flow run queries preserve the HTTP status on
+`StationHttpError` so callers can distinguish denied access from a failed connection.
 
 `useRefreshReadinessMutation(projectSlug)`, `useInitReadinessMutation(projectSlug)`
 and `useInitFlowMutation(projectSlug)` bind each operation to the Project

@@ -262,6 +262,31 @@ test.describe('Flow run console layout', () => {
     ).toBeVisible();
   });
 
+  test('a refused run detail explains the denial and retries the selected run', async ({
+    page,
+  }) => {
+    let denied = true;
+    await page.route(
+      '**/api/projects/dev/flow/runs/dogfood-005-trust-surfaces/console',
+      (route) =>
+        denied
+          ? route.fulfill({
+              status: 403,
+              json: { success: false, error: 'Access denied' },
+            })
+          : route.fallback(),
+    );
+    await openFlowConsole(page);
+    const refusal = page.getByText('Station refused this device access.');
+    const gate = page.getByRole('region', { name: 'Gate implement-gate' });
+    await expect(refusal).toBeVisible();
+    await expect(gate).toHaveCount(0);
+    denied = false;
+    await page.getByRole('button', { name: 'Retry', exact: true }).click();
+    await expect(gate).toBeVisible();
+    await expect(refusal).toHaveCount(0);
+  });
+
   test('selecting a run shows its evidence, verdicts, and report path', async ({
     page,
   }) => {

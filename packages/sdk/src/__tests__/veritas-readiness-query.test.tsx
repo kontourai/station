@@ -52,57 +52,61 @@ test('a late refresh updates only the Project that requested it', async () => {
   }
 });
 
-test('a refused refresh stays failed across remount until a successful retry', async () => {
-  _setApiBase('http://station.test');
-  const client = new QueryClient({
-    defaultOptions: { queries: { refetchOnMount: false, retry: false } },
-  });
-  const key = ['veritas-readiness', 'dev'];
-  client.setQueryData(key, { configured: true, overall: 'ready' });
-  const next = { configured: true, overall: 'not-ready' };
-  const fetchMock = vi
-    .fn()
-    .mockResolvedValueOnce(
-      Response.json(
-        { success: false, error: 'Access denied' },
-        { status: 403 },
-      ),
-    )
-    .mockResolvedValueOnce(Response.json({ success: true, data: next }));
-  vi.stubGlobal('fetch', fetchMock);
-  const wrapper = ({ children }: { children: ReactNode }) => (
-    <QueryClientProvider client={client}>{children}</QueryClientProvider>
-  );
-  const mount = () =>
-    renderHook(
-      () => ({
-        read: useReadinessQuery('dev'),
-        refresh: useRefreshReadinessMutation('dev'),
-      }),
-      { wrapper },
+test.each([
+  { success: false, error: 'Access denied' },
+  { success: true, data: { configured: true, overall: 'ready' } },
+])(
+  'a refused refresh (success=$success) stays failed across remount until a successful retry',
+  async (body) => {
+    _setApiBase('http://station.test');
+    const client = new QueryClient({
+      defaultOptions: { queries: { refetchOnMount: false, retry: false } },
+    });
+    const key = ['veritas-readiness', 'dev'];
+    client.setQueryData(key, { configured: true, overall: 'ready' });
+    const next = { configured: true, overall: 'not-ready' };
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json(body, { status: 403 }))
+      .mockResolvedValueOnce(Response.json({ success: true, data: next }));
+    vi.stubGlobal('fetch', fetchMock);
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
     );
-  let view = mount();
-  try {
-    expect(view.result.current.read.data?.overall).toBe('ready');
-    await act(async () => {
-      await expect(view.result.current.refresh.mutateAsync()).rejects.toThrow();
-    });
-    view.unmount();
-    view = mount();
-    expect(client.getQueryState(key)?.status).toBe('error');
-    expect(view.result.current.read.isError).toBe(true);
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    await act(async () => {
-      await expect(view.result.current.refresh.mutateAsync()).resolves.toEqual(
-        next,
+    const mount = () =>
+      renderHook(
+        () => ({
+          read: useReadinessQuery('dev'),
+          refresh: useRefreshReadinessMutation('dev'),
+        }),
+        { wrapper },
       );
-    });
-    await waitFor(() => expect(view.result.current.read.data).toEqual(next));
-    expect(view.result.current.read.isError).toBe(false);
-    expect(client.getQueryData(key)).toEqual(next);
-    expect(fetchMock).toHaveBeenCalledTimes(2);
-  } finally {
-    view.unmount();
-    client.clear();
-  }
-});
+    let view = mount();
+    try {
+      expect(view.result.current.read.data?.overall).toBe('ready');
+      await act(async () => {
+        await expect(
+          view.result.current.refresh.mutateAsync(),
+        ).rejects.toMatchObject({ status: 403 });
+      });
+      view.unmount();
+      view = mount();
+      expect(client.getQueryState(key)?.status).toBe('error');
+      expect(view.result.current.read.isError).toBe(true);
+      expect(view.result.current.read.error).toMatchObject({ status: 403 });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      await act(async () => {
+        await expect(
+          view.result.current.refresh.mutateAsync(),
+        ).resolves.toEqual(next);
+      });
+      await waitFor(() => expect(view.result.current.read.data).toEqual(next));
+      expect(view.result.current.read.isError).toBe(false);
+      expect(client.getQueryData(key)).toEqual(next);
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    } finally {
+      view.unmount();
+      client.clear();
+    }
+  },
+);

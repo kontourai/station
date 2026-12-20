@@ -290,7 +290,12 @@ export function ReadinessPanel({
       )}
       {!isLoading && error && (
         <p className="readiness-panel__error" role="alert">
-          Readiness unavailable: {describeStationFailure(error).body}
+          Readiness unavailable:{' '}
+          {
+            describeStationFailure(error, undefined, undefined, undefined, {
+              kind: 'read',
+            }).body
+          }
         </p>
       )}
       {!isLoading && !error && data && (
