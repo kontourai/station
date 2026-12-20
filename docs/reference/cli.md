@@ -4744,8 +4744,11 @@ the payload explicitly contains:
 ```
 
 Start Station with `--log` (optionally `--log=<path>`) to include recent server
-logs in the bundle. Log text and JSON-encoded configuration values pass through
-the same diagnostic redaction boundary. A bundle with log text includes a
+logs in the bundle. If the 256 KiB cutoff splits a line, Station reads up to
+64 KiB farther back to find its start before redacting it. If the start is
+still missing, Station leaves out that fragment. Log text and JSON-encoded
+configuration values pass through the same diagnostic redaction boundary.
+A bundle with log text includes a
 `sharingWarning`. Before sharing, review the logs for private host names,
 file paths and tokens in third-party error text that redaction may miss.
 

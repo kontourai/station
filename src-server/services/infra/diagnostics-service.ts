@@ -112,10 +112,19 @@ async function readLogTail(path: string, maxBytes: number): Promise<string> {
   const file = await open(path, 'r');
   try {
     const { size } = await file.stat();
-    const length = Math.min(size, maxBytes);
+    // Keep the start of the line crossing the tail boundary so the sanitizer
+    // sees the field name. If even this bounded lookback starts mid-line,
+    // discard that fragment instead of sharing an unlabelled value.
+    const length = Math.min(size, maxBytes + 64 * 1024);
     const buffer = Buffer.alloc(length);
-    await file.read(buffer, 0, length, size - length);
-    return lastBytes(buffer.toString('utf8'), maxBytes);
+    const { bytesRead } = await file.read(buffer, 0, length, size - length);
+    if (bytesRead !== length) throw new Error('Log changed while reading');
+    if (length <= maxBytes) return buffer.toString('utf8');
+    const boundary = buffer.lastIndexOf(0x0a, length - maxBytes - 1);
+    if (boundary >= 0 || length === size)
+      return buffer.toString('utf8', boundary + 1);
+    const next = buffer.indexOf(0x0a);
+    return next < 0 ? '' : buffer.toString('utf8', next + 1);
   } finally {
     await file.close();
   }
