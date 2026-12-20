@@ -125,11 +125,13 @@ export function createRegionPaneHostDocument(
   selectedSurfaceId?: string,
   context: RegionPaneContext = PROJECTLESS_CONTEXT,
 ): WorkspacePaneHostDocumentV1 | null {
+  let selected: WorkspacePaneInstance['instanceId'] | undefined;
   const instances = surfaceIds.flatMap((surfaceId) => {
     const pane = regionSurfacePane(surfaceId);
     if (!pane)
       throw new Error(`Region surface "${surfaceId}" has no built-in pane`);
     const instance = pane.instance(context);
+    if (surfaceId === selectedSurfaceId) selected = instance?.instanceId;
     return instance ? [instance] : [];
   });
   if (instances.length === 0) return null;
@@ -140,15 +142,10 @@ export function createRegionPaneHostDocument(
   );
   if (!document)
     throw new Error(`Invalid built-in region host document "${documentId}"`);
-  const selected =
-    selectedSurfaceId === undefined
-      ? undefined
-      : regionSurfacePane(selectedSurfaceId)?.instanceId;
   if (
     selected === undefined ||
     selected === document.activeInstanceId ||
-    document.root.type !== 'tabs' ||
-    !instances.some((instance) => instance.instanceId === selected)
+    document.root.type !== 'tabs'
   )
     return document;
   return {
@@ -532,35 +529,19 @@ export function RegionPaneHost({
     layerOpener?.source.kind === 'files' ? null : layerOpener?.label;
   const region = regionId && model ? model.regions[regionId] : undefined;
   const regionPanes = region?.panes;
-  // The panes with a built-in pane entry, in the region's tab order; an id
-  // without one (a fixture the model admits to a dock region) has nothing
-  // to render and is left out. `region.panes` keeps its identity while the
-  // set is unchanged (`updateRegion`), so this is stable across selection
-  // and visibility writes.
-  const panes = useMemo(
-    () =>
-      regionPanes
-        ? regionPanes.filter((surfaceId) => regionSurfacePane(surfaceId))
-        : ['chat'],
-    [regionPanes],
-  );
-  // The inventory entry per pane, resolved once per pane set. An
-  // instance-keyed entry is minted per call and a file preview's is derived
-  // from persisted state (#2049), so resolving it inside the render's three
-  // readers — document, strip, selection — would read storage three times a
-  // render for the same answer.
+  // Resolve the tab inventory once in arrangement order. A preview entry
+  // reads persisted state, so filtering the ids first would read it twice.
   const paneEntries = useMemo(
     () =>
-      panes.flatMap((surfaceId) => {
+      (regionPanes ?? ['chat']).flatMap((surfaceId) => {
         const pane = regionSurfacePane(surfaceId);
         return pane ? [[surfaceId, pane] as const] : [];
       }),
-    [panes],
+    [regionPanes],
   );
-  const selected =
-    region?.occupant && panes.includes(region.occupant)
-      ? region.occupant
-      : panes[0];
+  const panes = useMemo(() => paneEntries.map(([id]) => id), [paneEntries]);
+  const selectedIndex = Math.max(0, panes.indexOf(region?.occupant ?? ''));
+  const selected = panes[selectedIndex];
   const documentId = regionPaneHostDocumentId(regionId);
   // The dock's project, for the panes that bind one (#2047). A change here
   // is a new authority fingerprint for the inner host (the instances'
@@ -580,15 +561,9 @@ export function RegionPaneHost({
         : null,
     [context, documentId, panes, selected],
   );
-  // Whether the SELECTED pane has an instance under this context. A pane the
-  // dock cannot supply keeps its tab and renders the placeholder in place of
-  // the host: mounting the host with another pane active would show a pane
-  // the strip does not say is selected.
-  const selectedEntry = selected
-    ? paneEntries.find(([surfaceId]) => surfaceId === selected)?.[1]
-    : undefined;
-  const selectedSupplied =
-    selectedEntry !== undefined && selectedEntry.instance(context) != null;
+  // When a Project binding is missing, the document falls back to a
+  // different pane. Keep the selected tab and show its placeholder.
+  const selectedInstanceId = paneEntries[selectedIndex]?.[1].instanceId;
   // Before the inner host's first read of the region key (its controller
   // hydrates in its own state initialiser), so the adopted or reconciled
   // document is what it finds. Once per mount: a region host mounts when its
@@ -622,7 +597,6 @@ export function RegionPaneHost({
   const [liveActiveInstanceId, setLiveActiveInstanceId] = useState<
     string | null
   >(null);
-  const selectedInstanceId = selectedEntry?.instanceId;
   useEffect(() => {
     if (!openAction || !selectedInstanceId || liveActiveInstanceId === null)
       return;
@@ -680,13 +654,7 @@ export function RegionPaneHost({
   const groupId = `region:${documentId}`;
   // What the placeholders call the selected pane: the same title its tab
   // carries, so a reader is never told about a pane under a second name.
-  const selectedTitle =
-    selected === undefined
-      ? ''
-      : (selectedEntry?.title ??
-        layoutTitles.get(selected) ??
-        resolveRegionSurface(selected)?.title ??
-        selected);
+  const selectedTitle = tabs[selectedIndex]?.title ?? '';
   const selectTab = useCallback(
     (surfaceId: string) => {
       if (regionId && model) model.selectPane(regionId, surfaceId);
@@ -865,7 +833,7 @@ export function RegionPaneHost({
               variant="inline"
               pending={projectPending}
             />
-          ) : document && selectedSupplied ? (
+          ) : document && document.activeInstanceId === selectedInstanceId ? (
             <WorkspacePaneHost
               document={document}
               presentation="dock"
