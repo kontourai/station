@@ -41,10 +41,6 @@ interface ChatSettingsPanelProps {
   chatFontSize: number;
   setChatFontSize: (fn: (prev: number) => number) => void;
   defaultFontSize: number;
-  showReasoning: boolean;
-  setShowReasoning: (show: boolean) => void;
-  showToolDetails: boolean;
-  setShowToolDetails: (show: boolean) => void;
   autoHideEnabled: boolean;
   setAutoHideEnabled: (v: boolean) => void;
   /**
@@ -73,10 +69,6 @@ export function ChatSettingsPanel({
   chatFontSize,
   setChatFontSize,
   defaultFontSize,
-  showReasoning,
-  setShowReasoning,
-  showToolDetails,
-  setShowToolDetails,
   autoHideEnabled,
   setAutoHideEnabled,
   sessionSummary,
@@ -84,8 +76,6 @@ export function ChatSettingsPanel({
   replayCaptureSource,
 }: ChatSettingsPanelProps) {
   const returnBehaviorId = useId();
-  const reasoningId = useId();
-  const toolsId = useId();
   const autoHideId = useId();
   const autoFloatId = useId();
   const autoFloatHintId = useId();
@@ -203,30 +193,6 @@ export function ChatSettingsPanel({
         >
           How replies appear while streaming.
         </p>
-      </div>
-
-      <div className="chat-settings__section">
-        <label className="chat-settings__checkbox" htmlFor={reasoningId}>
-          <Toggle
-            id={reasoningId}
-            checked={showReasoning}
-            onChange={setShowReasoning}
-            size="sm"
-          />
-          <span>Show reasoning</span>
-        </label>
-      </div>
-
-      <div className="chat-settings__section">
-        <label className="chat-settings__checkbox" htmlFor={toolsId}>
-          <Toggle
-            id={toolsId}
-            checked={showToolDetails}
-            onChange={setShowToolDetails}
-            size="sm"
-          />
-          <span>Show tool details</span>
-        </label>
       </div>
 
       <div className="chat-settings__section">

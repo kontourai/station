@@ -11,7 +11,10 @@ import { useBackgroundStatusReconciliation } from '../../hooks/useBackgroundStat
 import type { StagedHandoffAttempt } from '../../lib/staged-handoff-attempt-store';
 import { stagedHandoffRecovery } from '../../lib/staged-handoff-recovery';
 import type { ChatSession } from '../../types';
-import { describeStationFailure } from '../../utils/stationFailure';
+import {
+  describeFailedAction,
+  describeStationFailure,
+} from '../../utils/stationFailure';
 import type {
   StagedAgentComposer,
   StagedAgentSelection,
@@ -437,7 +440,10 @@ export function useStagedAgentChange({
       report(
         attempt.current
           ? 'Station has not confirmed the Agent change. Send again to retry the same request.'
-          : describeStationFailure(error).body,
+          : describeFailedAction(
+              'Agent not changed.',
+              describeStationFailure(error),
+            ),
       );
     } finally {
       sending.current = false;
@@ -473,7 +479,12 @@ export function useStagedAgentChange({
         );
       }
     } catch (error) {
-      report(describeStationFailure(error).body);
+      report(
+        describeFailedAction(
+          "Couldn't withdraw the Agent change.",
+          describeStationFailure(error),
+        ),
+      );
     } finally {
       sending.current = false;
       setAttemptState({ key, sending: false });

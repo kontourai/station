@@ -34,7 +34,6 @@ function renderPart(
       textContent=""
       chatFontSize={14}
       showReasoning={false}
-      showToolDetails={false}
       isStreamingMessage={false}
     />,
   );
@@ -103,7 +102,6 @@ describe('MessageContent projected runtime-error translation (#765 A1)', () => {
       textContent: '',
       chatFontSize: 14,
       showReasoning: false,
-      showToolDetails: false,
       isStreamingMessage: false,
     };
     const { container, rerender } = render(<MessageContent {...props} />);

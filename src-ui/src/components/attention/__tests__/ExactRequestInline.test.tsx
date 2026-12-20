@@ -116,6 +116,84 @@ test('Allow once answers the exact request once, through the guarded path', asyn
   });
 });
 
+test('a session grant from the "Allow for this session" menu answers the exact request with its scope', async () => {
+  const fetch = vi.fn(async (_url: unknown, init?: RequestInit) =>
+    init?.method === 'POST'
+      ? ok(null, {
+          receipt: {
+            commandId: 'receipt-a',
+            status: 'accepted',
+            threadId: reference.threadId,
+            commandType: 'respondToRequest',
+          },
+        })
+      : ok({
+          ...open,
+          allowedDecisions: approvalDecisions({
+            sessionGrantLabel: 'Allow all Bash commands for this session',
+            allGrantLabel: 'Allow everything for this session',
+          }),
+        }),
+  );
+  vi.stubGlobal('fetch', fetch);
+  wrap(<ExactRequestInline reference={reference} openHref="/?chat=a" />);
+
+  const once = await screen.findByRole('button', { name: 'Allow once' });
+  await waitFor(() => expect((once as HTMLButtonElement).disabled).toBe(false));
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Allow for this session' }),
+  );
+  expect(
+    (await screen.findAllByRole('menuitem')).map((item) => item.textContent),
+  ).toEqual([
+    'Allow all Bash commands for this session',
+    'Allow everything for this session',
+  ]);
+  fireEvent.click(
+    screen.getByRole('menuitem', { name: 'Allow everything for this session' }),
+  );
+
+  expect(await screen.findByText(/Allowed for this session\./)).toBeTruthy();
+  // It answers in place.
+  expect(openConversation).not.toHaveBeenCalled();
+  const writes = fetch.mock.calls.filter((call) => call[1]?.method === 'POST');
+  expect(writes).toHaveLength(1);
+  expect(JSON.parse(String(writes[0]?.[1]?.body))).toMatchObject({
+    expectedRequestEventId: 'event-a',
+    decision: 'acceptForSession',
+    sessionGrantScope: 'all',
+  });
+});
+
+test('a conversation row folds the request to one line until Review unfolds its decision', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () =>
+      ok({
+        ...open,
+        body: 'node - <<EOF\nconsole.log(1)\nEOF',
+        toolName: 'Shell',
+        preview: 'node - <<EOF (+2 lines)',
+      }),
+    ),
+  );
+  wrap(<ExactRequestInline reference={reference} conversationRow />);
+
+  const review = await screen.findByRole('button', { name: 'Review' });
+  expect(review.getAttribute('aria-expanded')).toBe('false');
+  expect(screen.getByText('Shell · node - <<EOF (+2 lines)')).toBeTruthy();
+  // Folded, the row holds no decision and none of the request's other lines.
+  expect(screen.queryByRole('button', { name: 'Approve once' })).toBeNull();
+  expect(screen.queryByText(/console\.log/)).toBeNull();
+
+  fireEvent.click(review);
+  expect(review.getAttribute('aria-expanded')).toBe('true');
+  expect(
+    await screen.findByRole('button', { name: 'Approve once' }),
+  ).toBeTruthy();
+  expect(screen.getByText(/console\.log\(1\)/)).toBeTruthy();
+});
+
 test('the command is visible before Details opens its metadata', async () => {
   vi.stubGlobal(
     'fetch',
@@ -398,7 +476,8 @@ describe('an approval answered away from a chat an automation rule started (#586
   test('a chat Station says is not held shows none', async () => {
     const holdReads = stubStation(false);
     wrap(<ExactRequestInline reference={ruleReference} conversationRow />);
-    await screen.findByRole('button', { name: 'Approve once' });
+    // A conversation row is folded to its one line until Review.
+    await screen.findByRole('button', { name: 'Review' });
     await waitFor(() => expect(holdReads).toHaveLength(1));
     await act(async () => {});
     expect(screen.queryByTestId('automation-chat-marker')).toBeNull();
@@ -409,7 +488,7 @@ describe('an approval answered away from a chat an automation rule started (#586
   test('a chat with no Task is never asked about a hold', async () => {
     const holdReads = stubStation(true, reference);
     wrap(<ExactRequestInline reference={reference} conversationRow />);
-    await screen.findByRole('button', { name: 'Approve once' });
+    await screen.findByRole('button', { name: 'Review' });
     await act(async () => {});
     expect(holdReads).toEqual([]);
     expect(screen.queryByTestId('automation-chat-marker')).toBeNull();

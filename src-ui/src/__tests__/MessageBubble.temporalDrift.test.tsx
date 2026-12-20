@@ -91,7 +91,6 @@ describe('MessageBubble temporal-drift regression (station#1424 M1)', () => {
         }}
         fontSize={14}
         showReasoning
-        showToolDetails
       />,
     );
 
@@ -134,7 +133,6 @@ describe('MessageBubble temporal-drift regression (station#1424 M1)', () => {
         }}
         fontSize={14}
         showReasoning
-        showToolDetails
         owner={{ id: 'casey', label: 'Casey Example' }}
       />,
     );
@@ -171,7 +169,6 @@ describe('MessageBubble temporal-drift regression (station#1424 M1)', () => {
         activeSession={session(['req-1'])}
         fontSize={14}
         showReasoning
-        showToolDetails
       />,
     );
     expect(screen.getByText(/Awaiting tool approval \(1/)).toBeTruthy();
@@ -184,7 +181,6 @@ describe('MessageBubble temporal-drift regression (station#1424 M1)', () => {
         activeSession={session([])}
         fontSize={14}
         showReasoning
-        showToolDetails
       />,
     );
     expect(

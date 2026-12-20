@@ -3,10 +3,6 @@ import {
   WORKSPACE_BASIS_PANE_DESCRIPTOR,
   WORKSPACE_BASIS_PANE_DESCRIPTOR_ID,
 } from '@kontourai/station-basis-pane/workspace-basis-pane';
-import {
-  BUILTIN_CODING_LAYOUT,
-  BUILTIN_REVIEW_LAYOUT,
-} from '@kontourai/station-contracts/layout';
 import { WORKSPACE_BROWSER_PREVIEW_PANE_DESCRIPTOR_ID } from '@kontourai/station-contracts/workspace-browser-preview';
 import { WORKSPACE_CODING_DIFF_PANE_DESCRIPTOR_ID } from '@kontourai/station-contracts/workspace-coding-panels';
 import type { WorkspacePaneInstance } from '@kontourai/station-contracts/workspace-pane';
@@ -40,15 +36,10 @@ import {
 } from '../components/coding-layout/codingStackPage';
 import { LazyBoundary } from '../components/LazyBoundary';
 import { StationExtensionsAccess } from '../components/registry/StationExtensionsAccess';
-import {
-  Empty,
-  ErrorState,
-  SkeletonList,
-  useRetainedReadFailure,
-} from '../components/state';
+import { Empty, ErrorState, SkeletonList } from '../components/state';
 import { TroubleshootAction } from '../components/troubleshoot/TroubleshootAction';
+import { useNavigationActions } from '../contexts/NavigationContext';
 import { navigationStore } from '../contexts/navigation-store';
-import { useDeveloperFeatures } from '../hooks/useDeveloperFeatures';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { LayoutRenderer } from '../layouts';
 import {
@@ -82,7 +73,6 @@ import { PluginWorkspacePaneSDKBoundary } from '../workspace-panes/PluginWorkspa
 import { ProjectWorkspacePaneModal } from '../workspace-panes/ProjectWorkspacePaneCatalog';
 import { relatedPaneCaller } from '../workspace-panes/relatedPanesHost';
 import { useResolvedWorkspacePaneCatalog } from '../workspace-panes/resolvedWorkspacePaneCatalog';
-import { WorkspacePaneFrame } from '../workspace-panes/WorkspacePaneFrame';
 import { WorkspacePaneHost } from '../workspace-panes/WorkspacePaneHost';
 import type {
   WorkspacePaneHostCatalogRequest,
@@ -110,25 +100,16 @@ import {
 import { WorkspacePaneHostRuntime } from '../workspace-panes/workspacePaneHostRuntime';
 import { createWorkspacePaneOperationalEventContext } from '../workspace-panes/workspacePaneOperationalEvents';
 import { resolveClientTrustedPluginLayout } from '../workspace-panes/workspacePaneRendererSelection';
-import {
-  type BuiltinCodingStackControls,
-  builtinCodingStackControls,
-  resolveBuiltinCodingStack,
-} from './builtinCodingStack';
 import { reconcileCodingWorkspaceDocument } from './codingWorkspaceDocument';
-import { isUnplacedLayoutRecord } from './layout-record-absent';
 import { layoutTypeRegistry } from './layoutRegistry';
-import {
-  type LayoutStackDrillInOutcome,
-  resolveDeclaredStackDrillIns,
-} from './layoutStackDrillIns';
+import { resolveDeclaredStackDrillIns } from './layoutStackDrillIns';
 import {
   isBuiltinCodingLayout,
   resolveLayoutChatPlacement,
   resolveLayoutDeclaration,
   resolveProjectLayoutRendererKind,
 } from './project-layout-kind';
-import { useDockedCodingTerminal } from './useDockedCodingTerminal';
+import { legacyCodingChatPath } from './routing';
 
 const loadProjectBasisMcpWorkspacePane = () =>
   import('../workspace-panes/BasisMcpWorkspacePane').then(
@@ -353,12 +334,6 @@ function retainWorkspacePaneHostDocument(
  * the same standing the chromeless host gives a pane: inline is the only
  * display mode, and the pane is told so.
  */
-const LOWER_PANE_PRESENTATION: WorkspacePaneHostPanePresentation = {
-  displayMode: 'inline',
-  availableDisplayModes: ['inline'],
-  requestDisplayMode: (mode) => mode === 'inline',
-};
-
 /** A layout record as the stack host reads it: its identity and declaration. */
 type LayoutStackRecord = Parameters<
   typeof withWorkspacePaneInstanceLayoutBinding
@@ -377,19 +352,14 @@ type LayoutStackRecord = Parameters<
  * same renderer seam as any placed pane — built-in, plugin or MCP — so the
  * host grants nothing a pane's own availability does not.
  *
- * `builtinCoding` adds built-in Coding's own composition (its occurrence
- * gate, Files/Diff/Terminal/evidence through their composition controls, the
- * Browser launcher); `ProjectLayoutRenderer` passes it only for the built-in
- * record. Without it the drill-ins are exactly the layout's declared ones.
  */
-export function LayoutStackHost({
+function LayoutStackHost({
   projectSlug,
   projectName,
   layoutSlug,
   layout,
   drillIns: declaredDrillIns,
   stackName,
-  builtinCoding,
 }: {
   projectSlug: string;
   projectName?: string;
@@ -399,15 +369,12 @@ export function LayoutStackHost({
   drillIns: readonly string[];
   /** What the stack is called in its navigation and chords ("Coding"). */
   stackName: string;
-  /** Built-in Coding's own composition; the built-in record only. */
-  builtinCoding?: BuiltinCodingStackControls;
 }) {
   /** One UI-local runtime owns renderer callback results for this mounted host. */
   const workspacePaneRuntime = useRef<WorkspacePaneHostRuntime | null>(null);
   if (!workspacePaneRuntime.current)
     workspacePaneRuntime.current = new WorkspacePaneHostRuntime();
   const catalog = useResolvedWorkspacePaneCatalog(projectSlug);
-  const developerFeatures = useDeveloperFeatures();
   const projectId = catalog.projectId;
   const compact = useIsMobile();
   const popOut = useBuiltinCodingPanePopOut({
@@ -475,7 +442,6 @@ export function LayoutStackHost({
   // Past the wide fold a pane opens beside the centre's Chat (#3040) — only
   // where the centre HAS Chat; a bottom-only device keeps the drill-in.
   const wide = useCodingWide() && centerChat;
-  const dockedTerminal = useDockedCodingTerminal(projectSlug);
   /**
    * The host's panes render once the reader has drilled in during this mount,
    * and stay mounted (hidden) after, so a pane keeps its state across the
@@ -803,11 +769,6 @@ export function LayoutStackHost({
         WORKSPACE_BROWSER_PREVIEW_PANE_DESCRIPTOR_ID &&
       isCanonicalBuiltinBrowserPreviewDescriptor(candidate.descriptor),
   );
-  // Built-in Coding's copy is unchanged; any other stack names its layout.
-  const workspaceName = builtinCoding
-    ? 'coding workspace'
-    : `${stackName} workspace`;
-
   /**
    * Every state before the host can mount — the catalog loading or failing,
    * an unavailable Coding occurrence, a composition or document that cannot
@@ -852,7 +813,7 @@ export function LayoutStackHost({
   );
   if (catalog.isLoading) {
     return chatOnly(
-      <SkeletonList count={1} label={`Loading ${workspaceName} panes`} />,
+      <SkeletonList count={1} label={`Loading ${stackName} workspace panes`} />,
       true,
     );
   }
@@ -861,7 +822,7 @@ export function LayoutStackHost({
   if (catalog.isError && catalog.data === undefined) {
     return chatOnly(
       <ErrorState
-        title={`Couldn't load ${workspaceName}`}
+        title={`Couldn't load ${stackName} workspace`}
         action={
           <button type="button" onClick={() => void catalog.refetch()}>
             Retry
@@ -876,47 +837,27 @@ export function LayoutStackHost({
   // catalog instance becomes an admitted renderer-facing occurrence.
   const bindToLayout = (instance: WorkspacePaneInstance) =>
     withWorkspacePaneInstanceLayoutBinding(instance, layout);
-  const declared =
-    !builtinCoding && projectId
-      ? resolveDeclaredStackDrillIns({
-          entries: catalog.entries,
-          projectId,
-          drillIns: declaredDrillIns,
-          bind: bindToLayout,
-        })
-      : null;
-  const outcome: LayoutStackDrillInOutcome = builtinCoding
-    ? resolveBuiltinCodingStack({
+  const stack = projectId
+    ? resolveDeclaredStackDrillIns({
         entries: catalog.entries,
-        registeredEntries: catalog.registeredEntries,
         projectId,
+        drillIns: declaredDrillIns,
         bind: bindToLayout,
-        layoutId: layout.id,
-        controls: builtinCoding,
-        developerFeatures,
-        onRetry: () => void catalog.refetch(),
       })
-    : declared
-      ? { state: 'ready', drillIns: declared }
-      : {
-          state: 'blocked',
-          notice: (
-            <ErrorState
-              title={`${stackName} workspace unavailable`}
-              description={
-                projectId
-                  ? 'Station could not bind its pane occurrences to this layout.'
-                  : 'Station could not read this Project’s identity.'
-              }
-            />
-          ),
-        };
-  if (outcome.state === 'blocked' || !projectId) {
-    return chatOnly(outcome.state === 'blocked' ? outcome.notice : null);
+    : null;
+  if (!stack || !projectId) {
+    return chatOnly(
+      <ErrorState
+        title={`${stackName} workspace unavailable`}
+        description={
+          projectId
+            ? 'Station could not bind its pane occurrences to this layout.'
+            : 'Station could not read this Project’s identity.'
+        }
+      />,
+    );
   }
-  const stack = outcome.drillIns;
   const drillInInstances = stack.instances;
-  const terminalInstance = stack.terminal;
   const hostScope = {
     kind: 'project' as const,
     projectId,
@@ -927,8 +868,7 @@ export function LayoutStackHost({
       ? retainWorkspacePaneHostDocument(
           publishedDocument,
           createWorkspacePaneHostBaselineDocument(
-            // Built-in Coding keeps the id its saved documents carry.
-            `${builtinCoding ? 'builtin-coding' : 'layout-stack'}-${layoutSlug}`,
+            `layout-stack-${layoutSlug}`,
             hostScope,
             drillInInstances,
           ),
@@ -953,7 +893,7 @@ export function LayoutStackHost({
   if (drillInInstances.length > 0 && !document) {
     return chatOnly(
       <ErrorState
-        title={`${builtinCoding ? 'Coding' : stackName} workspace cannot mount`}
+        title={`${stackName} workspace cannot mount`}
         description="Station could not create the required workspace pane host."
       />,
     );
@@ -1024,14 +964,7 @@ export function LayoutStackHost({
         : instance.descriptorId === FILE_PREVIEW_PANE_DESCRIPTOR.id
           ? FILE_PREVIEW_PANE_DESCRIPTOR
           : stack.descriptorFor(instance.descriptorId));
-    const Pane =
-      descriptor &&
-      getBuiltinWorkspacePaneRenderer(
-        descriptor,
-        instance.descriptorId === stack.occurrenceDescriptorId
-          ? instance
-          : undefined,
-      );
+    const Pane = descriptor && getBuiltinWorkspacePaneRenderer(descriptor);
     if (paneEntry && paneEntry.availability.state !== 'available') {
       const presentation = presentWorkspacePaneAvailability(
         paneEntry.availability,
@@ -1051,7 +984,7 @@ export function LayoutStackHost({
                 size="sm"
                 onClick={() =>
                   navigationStore.navigate(
-                    `/projects/${encodeURIComponent(projectSlug)}?section=sources`,
+                    `/projects/${encodeURIComponent(projectSlug)}/files`,
                   )
                 }
               >
@@ -1241,30 +1174,10 @@ export function LayoutStackHost({
       scope={hostScope}
       instances={hostInstances ?? document?.instances ?? []}
       hostDocument={() => liveHostDocument.current ?? document!}
-      terminal={
-        terminalInstance
-          ? {
-              instance: terminalInstance,
-              docked: dockedTerminal.docked,
-              undock: dockedTerminal.undock,
-              render: () => (
-                <WorkspacePaneFrame
-                  instanceId={terminalInstance.instanceId}
-                  paneName={stackPaneLabel(terminalInstance)}
-                  onRetry={() => true}
-                  fill
-                >
-                  {renderCodingPane(terminalInstance, LOWER_PANE_PRESENTATION)}
-                </WorkspacePaneFrame>
-              ),
-            }
-          : undefined
-      }
       paneLabel={stackPaneLabel}
       paneDetail={stackPaneDetail}
       hostOpen={hostOpen}
       onOpenCatalog={requestCatalog}
-      browserPreviewAvailability={stack.browserPreviewAvailability}
       badges={railBadges}
       popOut={popOut}
       persistence={document ? hostPersistence : 'owned'}
@@ -1275,7 +1188,6 @@ export function LayoutStackHost({
         )
       }
     >
-      {stack.notices}
       {document ? (
         <WorkspacePaneHost
           document={document}
@@ -1301,26 +1213,9 @@ export function LayoutStackHost({
           onInstanceRemoved={onInstanceRemoved}
           presentationLabel={presentationLabel}
           renderPane={(instance, presentation) =>
-            hostRendersCodingPane(
-              wide,
-              renderPanes,
-              instance.instanceId,
-              terminalInstance?.instanceId ?? null,
-            ) ? (
-              instance.instanceId === terminalInstance?.instanceId &&
-              dockedTerminal.docked ? (
-                <Empty
-                  label="Terminal is open in the dock"
-                  action={
-                    <Button size="sm" onClick={dockedTerminal.undock}>
-                      Move here
-                    </Button>
-                  }
-                />
-              ) : (
-                renderCodingPane(instance, presentation)
-              )
-            ) : null
+            hostRendersCodingPane(wide, renderPanes, instance.instanceId, null)
+              ? renderCodingPane(instance, presentation)
+              : null
           }
         />
       ) : null}
@@ -1383,63 +1278,20 @@ export function ProjectLayoutRenderer({
   layoutSlug: string;
 }) {
   const layoutQuery = useProjectLayoutQuery(projectSlug, layoutSlug);
-  const persistedLayout = layoutQuery.data;
-  // Re-checking the 404 resets the query to loading; reading the retained
-  // failure keeps the substituted workbench mounted instead of swapping it
-  // out and back on every refetch.
-  const layoutFailure = useRetainedReadFailure(layoutQuery);
+  const layoutConfig = layoutQuery.data;
+  const { navigate } = useNavigationActions();
+  const builtinCoding = layoutConfig && isBuiltinCodingLayout(layoutConfig);
+  useEffect(() => {
+    if (!builtinCoding) return;
+    const chat = new URLSearchParams(window.location.search).get('chat');
+    navigate(
+      legacyCodingChatPath(chat),
+      { project: projectSlug, ...(chat && { chat: null }) },
+      { replace: true },
+    );
+  }, [builtinCoding, navigate, projectSlug]);
 
-  /**
-   * #2065: a builtin layout kind whose configuration is empty needs no
-   * persisted record to render.
-   *
-   * Nothing materializes the builtins — a project only gains
-   * `layouts/review.json` after someone runs Add layout — so a fresh project
-   * has `coding.json` and nothing else. Without this, every link the inbox,
-   * Starter work and the retired `/review-queue` redirect mint into Review
-   * would land on `LayoutView`'s "Layout not found", for a route the global
-   * queue served on every project. Resolving the definition here is what
-   * keeps that promise WITHOUT writing a file: nothing is placed, so the
-   * project's layout chips still list only what someone actually added.
-   *
-   * Deliberately `review` alone rather than every builtin. `coding` and
-   * `tasks` read persisted configuration (composition controls, filters), so
-   * for them an absent record is not the same thing as an empty one and
-   * substituting a default would answer a question the project never
-   * answered; `session-board` is reached by its own route. Review reads no
-   * persisted configuration at all and takes its owner from the route, so
-   * there is no question an absent record leaves unanswered.
-   *
-   * Gated on `isUnplacedLayoutRecord` and not merely on `!persistedLayout`:
-   * before the first answer, or when it failed for any other reason, this
-   * must not run (a re-check of an already-answered 404 keeps it, above) — a
-   * placed plugin layout that happens to be called
-   * `review` still owns its own rendering, and flashing the builtin over it
-   * is exactly the hijack `project-layout-kind.ts` exists to prevent. That
-   * predicate also excludes the 404 that means the PROJECT is missing, which
-   * would otherwise render an empty Review workbench for a Project that does
-   * not exist.
-   *
-   * The empty `config` is not read off `BUILTIN_REVIEW_LAYOUT` — that
-   * descriptor declares no `config` field. `{}` is what the apply path
-   * persists for a non-plugin builtin (`projects.ts`, the
-   * `resolved.pluginName ? {...} : {}` branch), so the `config` this
-   * synthesizes is the value that path would have written, without writing
-   * it. Only `config` matches: the apply path persists eleven fields and
-   * this record carries two, which is enough because the only readers are
-   * the dispatch (`type`, `config`, `catalogContribution`) and the review
-   * renderer (`projectSlug`, `layoutSlug`, `config`). A consumer that starts
-   * reading `id` or `name` off a layout record needs more than this.
-   */
-  const unplacedBuiltinReview =
-    layoutSlug === BUILTIN_REVIEW_LAYOUT.slug &&
-    isUnplacedLayoutRecord(layoutFailure?.error, false);
-  const layoutConfig =
-    persistedLayout ??
-    (unplacedBuiltinReview
-      ? ({ type: BUILTIN_REVIEW_LAYOUT.type, config: {} } as const)
-      : undefined);
-
+  if (builtinCoding) return null;
   if (!layoutConfig) {
     return <LayoutView projectSlug={projectSlug} layoutSlug={layoutSlug} />;
   }
@@ -1461,7 +1313,6 @@ export function ProjectLayoutRenderer({
   if (rendererKind === 'stack') {
     // The host is chosen by the declaration (`presentation: 'stack'`); only
     // the built-in record also brings Coding's own composition.
-    const builtinCoding = isBuiltinCodingLayout(layoutConfig);
     return (
       <LayoutStackHost
         projectSlug={projectSlug}
@@ -1469,16 +1320,7 @@ export function ProjectLayoutRenderer({
         layoutSlug={layoutSlug}
         layout={layoutConfig}
         drillIns={resolveLayoutDeclaration(layoutConfig).drillIns ?? []}
-        stackName={
-          builtinCoding
-            ? BUILTIN_CODING_LAYOUT.name
-            : typeof layoutConfig.name === 'string' && layoutConfig.name.trim()
-              ? layoutConfig.name.trim()
-              : 'Layout'
-        }
-        {...(builtinCoding
-          ? { builtinCoding: builtinCodingStackControls(config) }
-          : {})}
+        stackName={layoutConfig.name.trim() || 'Layout'}
       />
     );
   }

@@ -241,3 +241,24 @@
     grid-template-columns: 1fr;
   }
 }
+
+.review-layout .split-pane:not([data-has-detail]) > .split-pane__left {
+  flex: 1;
+  max-width: none;
+  border-inline-end: 0;
+}
+
+.review-layout
+  .split-pane:not([data-has-detail], .split-pane--collapsed)
+  > :is(.split-pane__divider, .split-pane__detail-inline-host) {
+  display: none;
+}
+
+.project-detail:has(.review-layout .split-pane--mobile-sheet-open)
+  > .inline-link {
+  display: none;
+}
+
+.project-detail .review-layout .split-pane__right--sheet {
+  position: static;
+}

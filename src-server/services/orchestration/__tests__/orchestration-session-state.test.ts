@@ -1976,6 +1976,33 @@ describe('orchestration-session-state', () => {
     expect(summary.cwd).toBe('/Users/me/dev/github/kontourai/station');
   });
 
+  test('a legacy Automation run session is titled by its automation, not Station’s preamble', () => {
+    const summary = buildOrchestrationSessionSummary({
+      answerability: OBSERVATION,
+      persisted: {
+        provider: 'opencode',
+        threadId: 'automation-thread',
+        status: 'ready',
+        createdAt: '2026-11-27T00:00:00.000Z',
+        updatedAt: '2026-11-27T00:00:00.000Z',
+      },
+      events: [
+        {
+          provider: 'opencode',
+          threadId: 'automation-thread',
+          eventId: 'automation-1',
+          createdAt: '2026-11-27T00:00:00.000Z',
+          method: 'turn.started',
+          turnId: 'turn-1',
+          prompt:
+            '[Station] The automation "stale-pull-requests" is running. This message is from Station, not the person.\n\nList stale PRs.',
+        },
+      ] as any,
+    });
+
+    expect(summary.displayTitle).toBe('stale-pull-requests');
+  });
+
   test('room titles use the human message instead of the appended Task brief', () => {
     const summary = buildOrchestrationSessionSummary({
       answerability: OBSERVATION,
@@ -3560,6 +3587,68 @@ describe('orchestration-session-state', () => {
       status: 'waiting_for_approval',
       retryEligible: false,
     });
+  });
+
+  test('a lost terminal outranks an unavailable request until this invocation settles', () => {
+    const turn = {
+      provider: 'claude',
+      threadId: 'approval-with-loss',
+      turnId: 'native',
+      invocationId: 'current',
+      createdAt: OBSERVATION.observedAt,
+    } as const;
+    const events: CanonicalRuntimeEvent[] = [
+      { ...turn, method: 'turn.started', eventId: 'start' },
+      {
+        ...turn,
+        method: 'request.opened',
+        eventId: 'request',
+        requestId: 'approval',
+        requestType: 'approval',
+        title: 'Allow command',
+      },
+    ];
+    const read = () =>
+      buildAgentRunSummary({
+        loaded: {
+          provider: turn.provider,
+          threadId: turn.threadId,
+          createdAt: turn.createdAt,
+          updatedAt: turn.createdAt,
+          status: 'running',
+        },
+        answerability: { ...OBSERVATION, providerRegistered: false },
+        events,
+      });
+    expect(read().status).toBe('request_unavailable');
+    events.push({
+      ...turn,
+      method: 'session.state-changed',
+      eventId: 'loss',
+      sessionId: turn.threadId,
+      from: 'running',
+      to: 'review_pending',
+      sessionState: 'blocked',
+      transitionSource: 'system_recovery',
+      turnObservationLost: {
+        boundaryId: 'turn-boundary:current',
+        providerTurnId: turn.turnId,
+        invocationId: turn.invocationId,
+      },
+    });
+    expect(read()).toMatchObject({
+      status: 'outcome_unknown',
+      retryEligible: false,
+    });
+    events.push({
+      ...turn,
+      method: 'turn.completed',
+      invocationId: 'earlier',
+      eventId: 'stale',
+    });
+    expect(read().status).toBe('outcome_unknown');
+    events.push({ ...turn, method: 'turn.completed', eventId: 'confirmed' });
+    expect(read().status).toBe('completed');
   });
 
   test('buildAgentRunSummary lets terminal failures override stale open requests', () => {

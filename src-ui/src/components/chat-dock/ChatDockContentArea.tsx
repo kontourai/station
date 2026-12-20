@@ -78,8 +78,6 @@ interface ChatDockContentAreaProps {
   dockHeight: number;
   /** Whether the composer shows the context meter for this chat. */
   showContextMeter?: boolean;
-  showReasoning: boolean;
-  showToolDetails: boolean;
   modelSupportsAttachments: boolean;
   fileAttachmentsSupported: boolean;
   modelProviderLabel?: string;
@@ -154,8 +152,6 @@ function ChatDockContentAreaImpl({
   chatFontSize,
   dockHeight,
   showContextMeter = false,
-  showReasoning,
-  showToolDetails,
   modelSupportsAttachments,
   fileAttachmentsSupported,
   modelProviderLabel,
@@ -299,8 +295,6 @@ function ChatDockContentAreaImpl({
               chatFontSize={chatFontSize}
               dockHeight={dockHeight}
               showContextMeter={showContextMeter}
-              showReasoning={showReasoning}
-              showToolDetails={showToolDetails}
               modelSupportsAttachments={modelSupportsAttachments}
               fileAttachmentsSupported={fileAttachmentsSupported}
               modelProviderLabel={modelProviderLabel}

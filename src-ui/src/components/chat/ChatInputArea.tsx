@@ -12,7 +12,13 @@ import {
 } from '@kontourai/station-contracts/tool';
 import type { STTState as VoiceState } from '@kontourai/station-sdk';
 import { CHAT_INPUT_MAX_CHARS } from '@shared/chat-input-limits';
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview';
 import { useAccountPreferences } from '../../contexts/AccountPreferencesContext';
 import { useDeviceSettings } from '../../contexts/DeviceSettingsContext';
@@ -41,7 +47,7 @@ import type {
   FileAttachment,
 } from '../../types';
 import type { AdvertisedAcpMode } from '../../utils/acpSessionMode';
-import type { DraftQuote } from '../../utils/answer-quotes';
+import { type DraftQuote, isCitation } from '../../utils/answer-quotes';
 import {
   type ApprovalMode,
   approvalModeKnobSupported,
@@ -50,6 +56,7 @@ import {
 } from '../../utils/approvalMode';
 import { filesFromDataTransfer } from '../../utils/attachment-file-transfer';
 import type { RefusedAttachment } from '../../utils/chatAttachments';
+import type { SavedCitation } from '../../utils/citations';
 import {
   type EffectiveModelSource,
   modelResetSourceLabel,
@@ -57,7 +64,9 @@ import {
 } from '../../utils/execution';
 import {
   type ModelProviderOption,
+  modelOptionLabel,
   type SelectableModel,
+  shortModelLabel,
 } from '../../utils/modelCapabilities';
 import { ActionOverflowMenu } from '../ActionOverflowMenu';
 import type {
@@ -84,6 +93,7 @@ import { AgentIcon } from '../icons/AgentIcon';
 import { SendGlyph, SendModeGlyph, TrashGlyph } from '../icons/Glyph';
 import { ResponsiveDialogSurface } from '../ResponsiveDialogSurface';
 import { VoiceOrb } from '../voice/VoiceOrb';
+import { ComposerVoice } from '../voice/voiceCallEntry';
 import type { ChildReplyRun } from './ChildWorkInstructionPanel';
 import { ComposerIconAction } from './ComposerIconAction';
 import { ComposerMessageField } from './ComposerMessageField';
@@ -94,6 +104,7 @@ import {
   insertComposerMention,
   insertComposerPullRequestReference,
   insertComposerSessionReference,
+  isCitationAnchorToken,
   parseComposerTokens,
   reconcileComposerDisplay,
   sessionReferenceBlockReason,
@@ -168,6 +179,11 @@ const ModelSelectorAutocomplete = React.lazy(() =>
     default: module.ModelSelectorAutocomplete,
   })),
 );
+const CitationEditor = React.lazy(() =>
+  import('./CitationEditor').then((module) => ({
+    default: module.CitationEditor,
+  })),
+);
 const ComposerMentionChips = React.lazy(() =>
   import('./ComposerMentionChips').then((module) => ({
     default: module.ComposerMentionChips,
@@ -184,7 +200,6 @@ function isPortableDraftShortcut(event: {
 
 interface ChatInputAreaProps {
   activity?: React.ReactNode;
-  activityRef?: React.Ref<HTMLDivElement>;
   layoutReservationRef?: React.RefObject<(() => void) | null>;
   /**
    * The context-window meter for the chat on screen, shown beside the model
@@ -214,6 +229,17 @@ interface ChatInputAreaProps {
   queueEditSaving?: boolean;
   queueEditTargetRef?: (node: HTMLDivElement | null) => void;
   quoteContext?: readonly DraftQuote[];
+  /**
+   * The citation editor: which citation's editor is open (by anchor id),
+   * whether comments are offered (Citations preview), and its actions.
+   */
+  citationEditor?: {
+    openId: string | null;
+    comments: boolean;
+    onOpen: (citationId: string) => void;
+    onClose: () => void;
+    onSave: (citation: SavedCitation) => void;
+  };
   input: string;
   workingDirectory?: string | null;
   /**
@@ -475,6 +501,11 @@ interface ChatInputAreaProps {
    * just attach + mic + model + Send.
    */
   secondaryActions?: ComposerActionsMenuProps;
+  /**
+   * The menu is withheld only until the chat's open read answers: its slot is
+   * held so the controls beside it do not move when it arrives.
+   */
+  secondaryActionsPending?: boolean;
   /** The visible, context-preserving Agent handoff entry point. */
   agentLabel?: string;
   agentIcon?: React.ReactNode;
@@ -520,10 +551,10 @@ const RETRY_ACTION_MIN_TRANSCRIPT_CONTENT_PX = 44;
 
 /**
  * What keeps the status row in the composer however much room there is: text
- * with no surface of its own, and Scroll to bottom (chat.css names the same).
+ * with no surface of its own (chat.css names the same).
  */
 const STATUS_ROW_STAYS =
-  '.chat-input__next-turn-notice, .chat-input__composer-notice, .agent-schedule-notes, .chat-check-backs, .chat-scroll-to-bottom';
+  '.chat-input__next-turn-notice, .chat-input__composer-notice, .agent-schedule-notes, .chat-check-backs';
 
 /**
  * The status row floats over the transcript's end (`data-status-floats` on
@@ -534,13 +565,24 @@ const STATUS_ROW_STAYS =
  * card or its controls.
  *
  * The end keeps the row's room (`data-status-room`) wherever the row could
- * float, including while what it holds keeps it in the composer: Scroll to
- * bottom appears as the reader leaves the end, and taking the room away then
- * would move the rows under them (a phone moved them by the room's height).
+ * float, including while what it holds keeps it in the composer: a notice
+ * arriving there must not move the rows of a reader away from the end (a
+ * phone moved them by the room's height).
+ *
+ * A phone composer's box reaches up over a floating row so its clip holds the
+ * row (control-surfaces.css). It reaches only while the row shows something
+ * (`data-status-reach` on the composer): an appearance that paints the
+ * composer drew the empty room as a band above every idle draft. Returns
+ * whether the reach changed: the composer's reserved height counts it, so
+ * the caller reserves again.
  */
 function placeStatusRow(body: HTMLElement, composer: HTMLElement) {
+  // A conversation still opening (the empty transcript's busy status, which
+  // the transcript replaces in place) decides as its transcript will: the
+  // room is then already kept when the rows arrive, instead of arriving a
+  // frame after them and lifting every row by its height.
   const transcript = body.querySelector<HTMLElement>(
-    ':scope > .chat-messages[data-surface="transcript"]',
+    ':scope > .chat-messages:is([data-surface="transcript"], .chat-messages--empty[aria-busy="true"])',
   );
   let floats =
     transcript !== null &&
@@ -593,6 +635,13 @@ function placeStatusRow(body: HTMLElement, composer: HTMLElement) {
     body.toggleAttribute('data-status-room', room);
   if (floats !== body.hasAttribute('data-status-floats'))
     body.toggleAttribute('data-status-floats', floats);
+  // Read after the attribute: a floating row is out of flow, so its height
+  // is its content's whether or not the composer reaches over it.
+  const reach =
+    floats && row !== null && row.getBoundingClientRect().height > 0;
+  if (reach === composer.hasAttribute('data-status-reach')) return false;
+  composer.toggleAttribute('data-status-reach', reach);
+  return true;
 }
 
 const draftMeasurementMirrors = new WeakSet<Node>();
@@ -804,8 +853,10 @@ function sizeDraft(
       mirror.style.setProperty(name, textMetrics[index] ?? ''),
     );
   }
-  if (mirror.placeholder !== textarea.placeholder)
-    mirror.placeholder = textarea.placeholder;
+  // The twin takes no placeholder: an empty draft is one line tall whatever
+  // its placeholder says. A placeholder that wraps counts toward
+  // `scrollHeight`, and gave a phone's empty field a second line, or one the
+  // resting field cut through.
   mirror.value = textarea.value;
   // Only the intrinsic two-row minimum is independent of the draft and
   // wrapping width. Measure text at one row on every key, including deletes
@@ -849,11 +900,18 @@ function sizeDraft(
   return floor;
 }
 
+/**
+ * A phone's draft rests at one line while the reader is away from the end of
+ * the transcript beside it (`data-reader-away`, which ChatMessageList sets,
+ * calling `layoutReservationRef` when it changes).
+ */
 function draftIsResting(root: HTMLElement, textarea: HTMLTextAreaElement) {
   return (
     root.hasAttribute('data-rest-while-reading') &&
     document.activeElement !== textarea &&
-    root.querySelector('.chat-scroll-to-bottom') !== null
+    root.parentElement?.querySelector(
+      ':scope > .chat-messages[data-reader-away]',
+    ) != null
   );
 }
 
@@ -951,7 +1009,6 @@ function approvalModeShown({
 function ChatInputAreaContent({
   childReply,
   activity,
-  activityRef,
   layoutReservationRef,
   contextMeter,
   autopilot,
@@ -969,6 +1026,7 @@ function ChatInputAreaContent({
   queueEditSaving = false,
   queueEditTargetRef,
   quoteContext,
+  citationEditor,
   attachments = [],
   textareaRef,
   onEnabledChange,
@@ -1077,6 +1135,7 @@ function ChatInputAreaContent({
   onVoiceStart,
   onVoiceStop,
   secondaryActions,
+  secondaryActionsPending = false,
   agentLabel,
   agentIcon,
   agentIconEngine,
@@ -1505,7 +1564,9 @@ function ChatInputAreaContent({
                     : 'Send at a safe boundary…'
                   : 'Queue a follow-up…'
               : phoneCompact
-                ? 'Type a message…'
+                ? // A phone's field is too narrow for the hints, and its +
+                  // menu lists files and commands.
+                  'Type a message…'
                 : mentionAutocompleteAvailable
                   ? 'Type a message — @ to mention, / for commands…'
                   : 'Type a message — / for commands…');
@@ -1513,6 +1574,24 @@ function ChatInputAreaContent({
     modelQuery !== null &&
     (Boolean(pendingModel) || !input.startsWith('/model '));
   const composerTokens = childReply ? [] : parseComposerTokens(input);
+  const draftCitations = useMemo(
+    () =>
+      new Map(
+        (quoteContext ?? [])
+          .filter(isCitation)
+          .map((citation) => [citation.id, citation] as const),
+      ),
+    [quoteContext],
+  );
+  const openCitation = citationEditor?.openId
+    ? draftCitations.get(citationEditor.openId)
+    : undefined;
+  const openCitationAnchor = openCitation
+    ? composerTokens.find(
+        (token) =>
+          isCitationAnchorToken(token) && token.citationId === openCitation.id,
+      )
+    : undefined;
   const displayInput = childReply
     ? input
     : composerDisplayValue(input, composerTokens);
@@ -1641,8 +1720,8 @@ function ChatInputAreaContent({
     const before = displayInput.slice(0, caret);
     const separator = before.length === 0 || /\s$/u.test(before) ? '' : ' ';
     const nextDisplay = `${before}${separator}@${displayInput.slice(caret)}`;
-    const next = reconcileComposerDisplay(input, nextDisplay);
     const nextCaret = caret + separator.length + 1;
+    const next = reconcileComposerDisplay(input, nextDisplay, nextCaret);
     onInputChange(next);
     requestAnimationFrame(() => {
       textarea.focus();
@@ -1781,7 +1860,10 @@ function ChatInputAreaContent({
     // shrink (chips, messages, controls). Without this the dock squeezed the
     // composer itself and the controls row painted over the draft; with it,
     // the banner and the transcript give way instead.
-    const reserve = () => {
+    //
+    // `again`: this pass follows a changed status-row reach and does not
+    // start another, so two passes are the most one change costs.
+    const reserve = (again = false) => {
       reserveWhenShown = !rendered();
       if (reserveWhenShown) return;
       // A sideways cover leaves little room beside Send. Stack actions when
@@ -1954,16 +2036,23 @@ function ChatInputAreaContent({
       textarea.style.minHeight = `${Math.max(0, floor - (needed - granted))}px`;
       const next = `${granted}px`;
       root.style.minHeight = saved[0] === next ? saved[0] : next;
-      placeStatusRow(body, root);
+      if (placeStatusRow(body, root) && !again) reserve(true);
     };
     reserve();
 
     // A burst of observer callbacks (and the keystroke) measures once a frame.
     let frame = 0;
     let disposed = false;
+    // A changed reach is reserved for before this frame paints: the old
+    // reservation would take the difference from the transcript until the
+    // next one, and its rows would move.
     const placeNow = () => {
-      if (body?.classList.contains('chat-dock__body') && rendered())
-        placeStatusRow(body, root);
+      if (
+        body?.classList.contains('chat-dock__body') &&
+        rendered() &&
+        placeStatusRow(body, root)
+      )
+        reserve(true);
     };
     const flushReserve = () => {
       if (frame) cancelAnimationFrame(frame);
@@ -1996,6 +2085,7 @@ function ChatInputAreaContent({
       body?.removeAttribute('data-status-room');
       body?.removeAttribute('data-laptop-blocked');
       root.removeAttribute('data-stack-actions');
+      root.removeAttribute('data-status-reach');
       root.style.minHeight = '';
       textarea.style.minHeight = '';
     };
@@ -2402,7 +2492,7 @@ function ChatInputAreaContent({
             />
           </React.Suspense>
         )}
-        <div className="chat-input__activity" ref={activityRef}>
+        <div className="chat-input__activity">
           {activity}
           {phoneCompact &&
             autopilotSummary?.active &&
@@ -2604,9 +2694,25 @@ function ChatInputAreaContent({
                 }}
                 onFocusInput={() => textareaRef.current?.focus()}
                 tokens={composerTokens}
+                citations={draftCitations}
+                onOpenCitation={citationEditor?.onOpen}
               />
             </React.Suspense>
           )}
+          {!startPending &&
+            citationEditor &&
+            openCitation &&
+            openCitationAnchor && (
+              <React.Suspense fallback={null}>
+                <CitationEditor
+                  key={openCitation.id}
+                  citation={openCitation}
+                  commentsEnabled={citationEditor.comments}
+                  onSave={citationEditor.onSave}
+                  onClose={citationEditor.onClose}
+                />
+              </React.Suspense>
+            )}
           {!startPending && mentionQuery && mentionAutocompleteAvailable && (
             <React.Suspense fallback={null}>
               <MentionAutocomplete
@@ -2832,7 +2938,11 @@ function ChatInputAreaContent({
               mentionGeneration.current += 1;
               const next = childReply
                 ? e.target.value
-                : reconcileComposerDisplay(input, e.target.value);
+                : reconcileComposerDisplay(
+                    input,
+                    e.target.value,
+                    e.target.selectionEnd ?? undefined,
+                  );
               onInputChange(next);
               const caret = e.target.selectionStart ?? e.target.value.length;
               lastSyncedCaret.current = { value: next, caret };
@@ -3120,32 +3230,50 @@ function ChatInputAreaContent({
               />
             </React.Suspense>
           )}
-          {voiceCall}
-          {voiceState !== undefined &&
-            onVoiceStart &&
-            onVoiceStop &&
-            (!phoneCompact || !hasSendableDraft) && (
-              <VoiceOrb
-                state={voiceState}
-                supported={voiceSupported ?? false}
-                unsupportedReason={voiceUnsupportedReason}
-                // Dictation only writes the draft, so a running turn is no
-                // reason to refuse it.
-                disabled={
-                  startPending || (disabled && !allowDraftWhileDisabled)
+          {/* A phone row has one voice control: Talk folds behind the mic. */}
+          <ComposerVoice
+            fold={phoneCompact && Boolean(onVoiceStart && onVoiceStop)}
+            call={voiceCall}
+          >
+            {(call) =>
+              voiceState !== undefined &&
+              onVoiceStart &&
+              onVoiceStop &&
+              (!phoneCompact || !hasSendableDraft) && (
+                <VoiceOrb
+                  state={voiceState}
+                  supported={voiceSupported ?? false}
+                  unsupportedReason={voiceUnsupportedReason}
+                  // Dictation only writes the draft, so a running turn is no
+                  // reason to refuse it.
+                  disabled={
+                    startPending || (disabled && !allowDraftWhileDisabled)
+                  }
+                  onStart={onVoiceStart}
+                  onStop={onVoiceStop}
+                  call={call}
+                />
+              )
+            }
+          </ComposerVoice>
+          {!phoneCompact &&
+            !startPending &&
+            (secondaryActions ? (
+              <ComposerActionsMenu
+                {...secondaryActions}
+                onStartMention={
+                  mentionAutocompleteAvailable ? startMention : undefined
                 }
-                onStart={onVoiceStart}
-                onStop={onVoiceStop}
               />
-            )}
-          {!phoneCompact && !startPending && secondaryActions && (
-            <ComposerActionsMenu
-              {...secondaryActions}
-              onStartMention={
-                mentionAutocompleteAvailable ? startMention : undefined
-              }
-            />
-          )}
+            ) : (
+              secondaryActionsPending && (
+                <span
+                  aria-hidden="true"
+                  className="composer-actions-menu__held"
+                  style={{ flex: 'none', inlineSize: 44, blockSize: 44 }}
+                />
+              )
+            ))}
           {!startPending && (
             <React.Suspense fallback={null}>
               <PortableDraftsMenu
@@ -3232,7 +3360,14 @@ function ChatInputAreaContent({
                   ? undefined
                   : sessionEngineId
               }
-              model={modelLabel}
+              // The trigger shows the model without its route
+              // ("zai-coding-plan/GLM-5.4" reads "GLM-5.4"), as the start
+              // composer and the chat header do; the accessible name, the
+              // description and the picker keep it whole.
+              model={shortModelLabel(
+                modelLabel,
+                availableModels.map((option) => modelOptionLabel(option)),
+              )}
               effort={effortLabel}
               label={modelAccessibleLabel}
               description={modelDescription}

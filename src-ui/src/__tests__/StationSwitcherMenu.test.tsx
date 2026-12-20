@@ -31,6 +31,10 @@ import {
 } from '../../../tests/helpers/css-cascade-fixture';
 import { StationSwitcherMenu } from '../components/header/StationSwitcherMenu';
 
+const previews = vi.hoisted(() => new Set<string>());
+vi.mock('../hooks/useSurfaceVisibilityFlags', () => ({
+  useSurfaceVisibilityFlags: () => previews,
+}));
 // #4519: the managed limit, set per test.
 const managed = vi.hoisted(() => ({
   limit: undefined as ManagedPolicySummary | undefined,
@@ -228,6 +232,7 @@ beforeEach(() => {
   vi.stubGlobal('fetch', fetchMock);
   window.localStorage.clear();
   navigation.navigate.mockClear();
+  previews.clear();
   access.grant = undefined;
   access.hold = false;
   access.release = undefined;
@@ -477,7 +482,38 @@ test('a Station this page cannot probe shows no state it has not learned', () =>
   expect(fetchMock).not.toHaveBeenCalled();
 });
 
-test('offers Connect a device and Manage Station, and nothing else beside the Stations', async () => {
+test('Manage fleet opens the current Station’s Fleet without switching profiles', () => {
+  previews.add('station-fleet-dashboard');
+  const { close, select } = openMenu([station]);
+  fireEvent.click(row('Manage fleet'));
+  expect(navigationStore.getSnapshot().pathname).toBe('/station/fleet');
+  expect(close).toHaveBeenCalledOnce();
+  expect(select).not.toHaveBeenCalled();
+});
+
+test('Manage fleet explains why it kept a draft on Home', () => {
+  previews.add('station-fleet-dashboard');
+  const toast = vi.spyOn(toastStore, 'upsert');
+  const block = (event: WindowEventMap['station:manage-fleet']) => {
+    event.preventDefault();
+    event.detail.blocked = 'project';
+  };
+  window.addEventListener('station:manage-fleet', block);
+  try {
+    openMenu([station]);
+    const before = navigationStore.getSnapshot().pathname;
+    fireEvent.click(row('Manage fleet'));
+    expect(navigationStore.getSnapshot().pathname).toBe(before);
+    expect(toast).toHaveBeenCalledWith({
+      message: 'Check the Project for this draft before opening Fleet.',
+    });
+  } finally {
+    window.removeEventListener('station:manage-fleet', block);
+    toast.mockRestore();
+  }
+});
+
+test('with Fleet off, offers only Connect a device and Manage Station beside the Stations', async () => {
   const connect = vi.fn();
   access.grant = { kind: 'operator' };
   // The test now waits for the eligibility answer, long enough for the Laptop

@@ -166,7 +166,11 @@ export function NotificationHistoryItem({
           onOpen?.();
         }}
       >
-        {target.params?.chat || target.params?.session ? 'Open chat' : 'Open'}
+        {target.params?.session && context.some((part) => part.remote)
+          ? 'Open task'
+          : target.params?.chat || target.params?.session
+            ? 'Open chat'
+            : 'Open'}
       </a>
     );
   } else if (typeof threadId === 'string' && threadId) {

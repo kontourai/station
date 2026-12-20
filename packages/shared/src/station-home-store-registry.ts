@@ -38,7 +38,7 @@
  * `__tests__/station-home-store-registry.test.ts` fails CI when Station's own
  * source names a home root that is missing here.
  *
- * Both backup kinds omit `live` roots and re-acquirable `media-tools`. Full
+ * Both backup kinds omit `live` roots and downloads in `media-tools` and `engines`. Full
  * home backups still include other in-home external content; update snapshots
  * omit all external paths.
  */

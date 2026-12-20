@@ -1,14 +1,10 @@
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import type { ConversationTurnActivity } from '@kontourai/station-contracts/orchestration';
-import {
-  type StationToolPhase,
-  stationToolOf,
-  stationToolPhrase,
-} from '@kontourai/station-contracts/station-tool-phrases';
+import type { StationToolPhase } from '@kontourai/station-contracts/station-tool-phrases';
 import { useElapsedClock } from '../../hooks/useElapsedClock';
-import { formatToolName } from '../../utils/chat-progress';
 import { parseEpochMs } from '../../utils/parseEpochMs';
 import { formatDuration } from '../../utils/relativeTime';
+import { toolNameWords } from '../../utils/tool-name-phrases';
 
 const OUTCOME_WORDS: Record<
   NonNullable<ConversationTurnActivity['lastTool']>['outcome'],
@@ -37,18 +33,18 @@ type TurnActivityProgressParts = {
   silence?: string;
 };
 
-/** #3418: a Station tool by its argument-free phrase; others keep their name. */
+/** #3418: a tool by its argument-free phrase (Station's, an engine
+ * built-in's or another server's); others keep their name. */
 function toolLine(
   name: string,
   phase: StationToolPhase,
   lead: string,
   tail: string,
 ): ToolLine {
-  const tool = stationToolOf(name);
-  const phrase = tool && stationToolPhrase(tool.tool, phase);
-  return phrase
-    ? { lead: lead === 'Running ' ? '' : lead, name: phrase, tail }
-    : { lead, name: formatToolName(name), tail };
+  const words = toolNameWords(name, phase);
+  return words.phrase
+    ? { lead: lead === 'Running ' ? '' : lead, name: words.text, tail }
+    : { lead, name: words.text, tail };
 }
 
 /**

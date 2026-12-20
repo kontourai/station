@@ -71,7 +71,6 @@ function list(onReaderPlaceChange: (place: ReaderPlace) => void) {
         activeSession={session}
         fontSize={14}
         showReasoning={false}
-        showToolDetails={false}
         preserveReading
         onReaderPlaceChange={onReaderPlaceChange}
       />

@@ -21,6 +21,7 @@ import { Button } from '../Button';
 import { InlineLink } from '../InlineLink';
 import { Empty, ErrorState, SkeletonBlock } from '../state';
 import { Tabs, tabElementId, tabPanelElementId } from '../Tabs';
+import { DelegatedRuns, useDelegatedRunsEnabled } from './DelegatedRuns';
 import { EstimatedCostsSetting } from './EstimatedCostsSetting';
 import { OutsideEngineUsage, usageCostSource } from './OutsideEngineUsage';
 import { UsageViewChart } from './UsageViewChart';
@@ -77,6 +78,7 @@ function StationUsageViews({
   personOnStation?: string;
 }) {
   const tabId = useId();
+  const fleet = useDelegatedRunsEnabled();
   const stationName = useActiveStationName();
   const { projects } = useProjects();
   const showEstimates = useShowEstimatedCosts();
@@ -96,7 +98,9 @@ function StationUsageViews({
     (draft.groupBy === 'agent' ||
       selected === 'agent' ||
       saved.some((view) => view.id === selected && view.groupBy === 'agent'));
-  const active = agentHidden ? 'day' : selected;
+  const active =
+    agentHidden || (!fleet && selected === 'delegated') ? 'day' : selected;
+  const delegated = active === 'delegated';
   const activeSaved = saved.find((view) => view.id === active);
   const config =
     active !== selected
@@ -122,6 +126,7 @@ function StationUsageViews({
       ? [{ key: 'new', label: 'New view' }]
       : []),
   ];
+  if (fleet) tabs.splice(1, 0, { key: 'delegated', label: 'Delegated runs' });
   const select = (key: string) => {
     const stored = saved.find((view) => view.id === key);
     setSelected(key);
@@ -129,7 +134,7 @@ function StationUsageViews({
       stored ?? {
         ...defaultUsageView,
         days: draft.days,
-        groupBy: key as UsageGroup,
+        groupBy: key === 'delegated' ? 'station' : (key as UsageGroup),
       },
     );
     setName(stored?.name ?? '');
@@ -176,13 +181,14 @@ function StationUsageViews({
           <h2>Usage</h2>
           <p>Recorded on {stationName || 'this Station'}.</p>
         </div>
-        <EstimatedCostsSetting />
+        {!delegated && <EstimatedCostsSetting />}
         <fieldset className="usage-views__period" aria-label="Period">
           {usagePeriods.map((days) => (
             <Button
               key={days}
               size="sm"
               variant="secondary"
+              active={config.days === days}
               aria-pressed={config.days === days}
               onClick={() => edit({ days })}
             >
@@ -200,9 +206,11 @@ function StationUsageViews({
           onSelect={select}
           activation="manual"
         />
-        <Button size="sm" onClick={startCustom} disabled={!personOnStation}>
-          New view
-        </Button>
+        {!delegated && (
+          <Button size="sm" onClick={startCustom} disabled={!personOnStation}>
+            New view
+          </Button>
+        )}
       </div>
       <div
         className="usage-views__panel"
@@ -210,126 +218,138 @@ function StationUsageViews({
         id={tabPanelElementId(tabId, active)}
         aria-labelledby={tabElementId(tabId, active)}
       >
-        <div className="usage-views__controls">
-          <Field label="Show" htmlFor={`${tabId}-measure`}>
-            <Select
-              id={`${tabId}-measure`}
-              value={config.measure}
-              onChange={(event) =>
-                edit({ measure: event.target.value as UsageMeasure })
-              }
-            >
-              {(Object.keys(usageMeasures) as UsageMeasure[])
-                .filter(
-                  (measure) => showEstimates || measure !== 'estimatedCost',
-                )
-                .map((measure) => (
-                  <option key={measure} value={measure}>
-                    {usageMeasures[measure]}
+        {delegated ? (
+          <DelegatedRuns days={config.days} />
+        ) : (
+          <>
+            <div className="usage-views__controls">
+              <Field label="Show" htmlFor={`${tabId}-measure`}>
+                <Select
+                  id={`${tabId}-measure`}
+                  value={config.measure}
+                  onChange={(event) =>
+                    edit({ measure: event.target.value as UsageMeasure })
+                  }
+                >
+                  {(Object.keys(usageMeasures) as UsageMeasure[])
+                    .filter(
+                      (measure) => showEstimates || measure !== 'estimatedCost',
+                    )
+                    .map((measure) => (
+                      <option key={measure} value={measure}>
+                        {usageMeasures[measure]}
+                      </option>
+                    ))}
+                </Select>
+              </Field>
+              <Field label="Over" htmlFor={`${tabId}-over`}>
+                <Select
+                  id={`${tabId}-over`}
+                  value={config.groupBy}
+                  onChange={(event) =>
+                    edit({ groupBy: event.target.value as UsageGroup })
+                  }
+                >
+                  {allowedGroups.map((group) => (
+                    <option key={group} value={group}>
+                      {groupLabels[group]}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              <Field label="Split by" htmlFor={`${tabId}-split`}>
+                <Select
+                  id={`${tabId}-split`}
+                  value={config.splitBy}
+                  onChange={(event) =>
+                    edit({
+                      splitBy:
+                        event.target.value === 'provider' ? 'provider' : '',
+                    })
+                  }
+                >
+                  <option value="">None</option>
+                  <option value="provider">Engine</option>
+                </Select>
+              </Field>
+              <Field label="Filter" htmlFor={`${tabId}-filter`}>
+                <Select
+                  id={`${tabId}-filter`}
+                  value={config.projectSlug}
+                  onChange={(event) =>
+                    edit({ projectSlug: event.target.value })
+                  }
+                >
+                  <option value="">All projects</option>
+                  {config.projectSlug &&
+                    !projects.some(
+                      (project) => project.slug === config.projectSlug,
+                    ) && (
+                      <option value={config.projectSlug}>
+                        {config.projectSlug}
+                      </option>
+                    )}
+                  {projects.map((project) => (
+                    <option key={project.slug} value={project.slug}>
+                      {project.name}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              <Field label="Chart" htmlFor={`${tabId}-chart`}>
+                <Select
+                  id={`${tabId}-chart`}
+                  value={config.chart}
+                  onChange={(event) =>
+                    edit({
+                      chart: event.target.value === 'table' ? 'table' : 'bars',
+                    })
+                  }
+                >
+                  <option value="bars">
+                    {config.splitBy && config.groupBy !== 'provider'
+                      ? 'Stacked bars'
+                      : 'Bars'}
                   </option>
-                ))}
-            </Select>
-          </Field>
-          <Field label="Over" htmlFor={`${tabId}-over`}>
-            <Select
-              id={`${tabId}-over`}
-              value={config.groupBy}
-              onChange={(event) =>
-                edit({ groupBy: event.target.value as UsageGroup })
-              }
-            >
-              {allowedGroups.map((group) => (
-                <option key={group} value={group}>
-                  {groupLabels[group]}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field label="Split by" htmlFor={`${tabId}-split`}>
-            <Select
-              id={`${tabId}-split`}
-              value={config.splitBy}
-              onChange={(event) =>
-                edit({
-                  splitBy: event.target.value === 'provider' ? 'provider' : '',
-                })
-              }
-            >
-              <option value="">None</option>
-              <option value="provider">Engine</option>
-            </Select>
-          </Field>
-          <Field label="Filter" htmlFor={`${tabId}-filter`}>
-            <Select
-              id={`${tabId}-filter`}
-              value={config.projectSlug}
-              onChange={(event) => edit({ projectSlug: event.target.value })}
-            >
-              <option value="">All projects</option>
-              {config.projectSlug &&
-                !projects.some(
-                  (project) => project.slug === config.projectSlug,
-                ) && (
-                  <option value={config.projectSlug}>
-                    {config.projectSlug}
-                  </option>
+                  <option value="table">Table</option>
+                </Select>
+              </Field>
+            </div>
+            {(creating || activeSaved) && active === selected && (
+              <form
+                className="usage-views__controls"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  save();
+                }}
+              >
+                <Field label="View name" htmlFor={`${tabId}-name`}>
+                  <Input
+                    id={`${tabId}-name`}
+                    value={name}
+                    maxLength={80}
+                    onChange={(event) => setName(event.target.value)}
+                    required
+                  />
+                </Field>
+                <Button type="submit" size="sm">
+                  {activeSaved ? 'Save changes to view' : 'Save view'}
+                </Button>
+                {saveError && (
+                  <ErrorState
+                    variant="compact"
+                    title="Couldn't save this view"
+                  />
                 )}
-              {projects.map((project) => (
-                <option key={project.slug} value={project.slug}>
-                  {project.name}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field label="Chart" htmlFor={`${tabId}-chart`}>
-            <Select
-              id={`${tabId}-chart`}
-              value={config.chart}
-              onChange={(event) =>
-                edit({
-                  chart: event.target.value === 'table' ? 'table' : 'bars',
-                })
-              }
-            >
-              <option value="bars">
-                {config.splitBy && config.groupBy !== 'provider'
-                  ? 'Stacked bars'
-                  : 'Bars'}
-              </option>
-              <option value="table">Table</option>
-            </Select>
-          </Field>
-        </div>
-        {(creating || activeSaved) && active === selected && (
-          <form
-            className="usage-views__controls"
-            onSubmit={(event) => {
-              event.preventDefault();
-              save();
-            }}
-          >
-            <Field label="View name" htmlFor={`${tabId}-name`}>
-              <Input
-                id={`${tabId}-name`}
-                value={name}
-                maxLength={80}
-                onChange={(event) => setName(event.target.value)}
-                required
-              />
-            </Field>
-            <Button type="submit" size="sm">
-              {activeSaved ? 'Save changes to view' : 'Save view'}
-            </Button>
-            {saveError && (
-              <ErrorState variant="compact" title="Couldn't save this view" />
+              </form>
             )}
-          </form>
+            <UsageViewResults
+              scope={scope}
+              config={config}
+              showEstimates={showEstimates}
+            />
+          </>
         )}
-        <UsageViewResults
-          scope={scope}
-          config={config}
-          showEstimates={showEstimates}
-        />
       </div>
       <footer>
         What goes to Kontour is set in{' '}

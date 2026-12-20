@@ -450,7 +450,13 @@
 
     "src-ui/src/components/chat-dock/InboxDetailsActions.tsx",
 
-    "src-ui/src/components/conversation/ConversationComposer.tsx"
+    "src-ui/src/components/conversation/ConversationComposer.tsx",
+
+    "src-ui/src/views/station/station-health.ts",
+
+    "src-ui/src/components/chat-start/StartStationMenu.css",
+
+    "src-ui/src/components/chat-start/StartFileThumbnail.tsx"
   ],
 
   "checks": [

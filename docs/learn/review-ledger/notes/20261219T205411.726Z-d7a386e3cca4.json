@@ -1,0 +1,7 @@
+{
+  "revision": "ed0e9f658b3d5add692e20ab205908175a694564",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked chatStatus.ts: the only change drops the export keyword from CHAT_APPROVAL_LABEL ('Approval needed'), used only in that file. The pill wording this document describes is unchanged.","inputs":["docs/design/chat-composer.md","src-ui/src/components/status/chatStatus.ts"]}
+  ]
+}

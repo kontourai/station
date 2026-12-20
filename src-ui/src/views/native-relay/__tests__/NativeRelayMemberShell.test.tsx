@@ -293,6 +293,7 @@ it('reads published task content through the real member SDK without starting op
   expect(
     screen.queryByRole('navigation', { name: 'Shared Projects' }),
   ).toBeNull();
+  fireEvent.click(screen.getByRole('tab', { name: 'Tasks' }));
   fireEvent.click(
     await screen.findByRole('button', {
       name: 'Read shared item: Published task',

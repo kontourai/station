@@ -41,6 +41,7 @@ import {
   sanitizeRuntimeOptionsForModel,
   updateModelRuntimeOption,
 } from '../../utils/modelCapabilities';
+import { peerRefusal } from '../../views/station/station-health';
 import { AgentModelChip } from '../agent-model/AgentModelChip';
 import { AgentModelPicker } from '../agent-model/AgentModelPicker';
 import { Button } from '../Button';
@@ -810,7 +811,10 @@ export function ConversationStationChoice({
           name: string;
           unavailableReason?: string;
         },
-        ...paired,
+        ...paired.map((station) => ({
+          ...station,
+          unavailableReason: peerRefusal(station.readiness),
+        })),
       ].map((station) => (
         <label key={station.id} className="conversation-handoff-dialog__agent">
           <input

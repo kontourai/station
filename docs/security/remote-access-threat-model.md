@@ -2919,6 +2919,12 @@ the first for one nonce.
   the plain, Wi-Fi, terminal, voice and consent listeners and through any
   proxy it is refused as an unknown credential, including on a listener
   opened while a pinned request was being handled.
+- The `browser` purpose issues no credential. It mints the same
+  single-use launcher sign-in token as the local-grant secret's
+  `pairing/mint-ui-bootstrap`, into the same slot, and the browser redeems
+  it on the ordinary route with its distinct UI-bootstrap mint kind. It
+  needs the same proof of home access, so it gives a caller nothing the
+  local-grant secret did not.
 - The accepted same-user boundary is unchanged: a program running as the
   Station OS user can read the Station home and could enroll. The preview removes the standing secret a
   passive reader could copy and authenticates the listener; it does not

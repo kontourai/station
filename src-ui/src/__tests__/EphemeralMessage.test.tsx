@@ -49,7 +49,7 @@ test('a completion outside loaded history uses the shared subagent disclosure wi
   fireEvent.click(disclosure);
   expect(disclosure.getAttribute('aria-expanded')).toBe('true');
   expect(await screen.findByText('The check passed.')).toBeTruthy();
-  expect(screen.getByText('Via Build Station')).toBeTruthy();
+  expect(screen.getByText('Build Station')).toBeTruthy();
 });
 
 test.each([

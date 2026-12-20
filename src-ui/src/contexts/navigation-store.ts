@@ -1373,8 +1373,10 @@ class NavigationStore {
     } catch {}
   }
 
-  setProject(slug: string) {
-    this.navigate(`/projects/${slug}`);
+  setProject(slug: string, options?: { page?: 'files' }) {
+    this.navigate(
+      `/projects/${encodeURIComponent(slug)}${options?.page === 'files' ? '/files' : ''}`,
+    );
   }
 
   /** #6116: the saved connection whose place the URL currently is. */

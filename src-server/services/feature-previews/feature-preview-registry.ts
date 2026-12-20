@@ -147,6 +147,12 @@ export class FeaturePreviewRegistry {
         'Send from the chat dock and keep a fresh draft open with the same setup.',
     });
     this.rememberConsumer({
+      id: 'citations',
+      label: 'Citations',
+      description:
+        'Cite any chat message or tool output, add a comment to a quote, and cite from the phone selection menu.',
+    });
+    this.rememberConsumer({
       id: 'draft-references',
       label: 'Draft references',
       description:

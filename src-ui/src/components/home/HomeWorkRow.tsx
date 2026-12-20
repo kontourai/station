@@ -4,7 +4,7 @@ import type { SessionIconAgent } from '../../utils/sessionDisplay';
 import type { HomeLaneItem } from '../../views/home/home-lane-model';
 import { useObservedWorkStatus } from '../../views/home/useObservedWorkStatus';
 import type { WorkFacts, WorkFactsById } from '../../views/home/work-facts';
-import { InboxRow } from '../chat-dock/ChatDockInboxRows';
+import { InboxRow, type InboxRowProps } from '../chat-dock/ChatDockInboxRows';
 import { rowProjectMarks } from '../inbox-row/row-project-marks';
 import { WorkItemFamily } from '../inbox-row/WorkItemFamily';
 import { LazyBoundary, LazyBoundaryPlacementProvider } from '../LazyBoundary';
@@ -34,6 +34,8 @@ interface HomeWorkRowProps {
   discardDraft?: boolean;
   /** `slim` for the settled tail; every other lane renders the full card. */
   size?: 'card' | 'slim';
+  /** What this row leads with in place of a title it shares (`InboxRow.headline`). */
+  headline?: InboxRowProps['headline'];
   /** The lanes' own clock and the status facts derived beside the items. */
   context: HomeRowContext;
 }
@@ -89,6 +91,7 @@ export function renderHomeWorkRow({
   onSnooze,
   discardDraft = false,
   size = 'card',
+  headline,
   context,
 }: HomeWorkRowProps) {
   const taskRootId = task.id;
@@ -137,6 +140,8 @@ export function renderHomeWorkRow({
               isSnoozed={false}
               now={context.now}
               facts={context.workFacts?.get(task.id)}
+              // The folded root's own headline, never its work chats'.
+              headline={task.id === taskRootId ? headline : undefined}
               detailsOpen={context.detailsFor === task.id}
               onDetailsOpenChange={(open) =>
                 context.setDetailsFor(open ? task.id : null)

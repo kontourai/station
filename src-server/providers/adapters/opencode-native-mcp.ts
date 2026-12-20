@@ -32,6 +32,8 @@ import type { AcpAdapterOptions } from './acp-adapter.js';
 import {
   acpLaunchToolServerIds,
   acpLaunchToolServerResolver,
+  acpStationControlAuthIsBounded,
+  acpStationControlToolSelection,
 } from './acp-launch-tool-servers.js';
 import { resolveAcpPassthroughMcpServers } from './acp-mcp-passthrough.js';
 
@@ -173,6 +175,25 @@ export async function resolveOpenCodeNativeMcp(
   ) => {
     if (!requested.includes(id) || !fn) return undefined;
     const derived = authored(id)?.coordinatorDerived === true;
+    // #6067: the default orchestration set, bound by the credential itself.
+    const defaultTools =
+      id === 'station-control'
+        ? acpStationControlToolSelection(authored(id))
+        : undefined;
+    if (defaultTools) {
+      const auth = fn(
+        input.threadId,
+        input.tenantExecutionContext,
+        undefined,
+        defaultTools,
+      );
+      if (auth && !acpStationControlAuthIsBounded(auth, defaultTools)) {
+        // Not held to the list: never delivered, as the ACP adapter refuses.
+        options.revokeStationControlMcpAuth?.(input.threadId);
+        return undefined;
+      }
+      return auth;
+    }
     return derived
       ? fn(
           input.threadId,

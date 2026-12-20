@@ -2,6 +2,7 @@ import { PEER_CHAT_UPLOAD_GRANT_HEADER } from '@kontourai/station-contracts/peer
 import { expect } from '@playwright/test';
 import {
   captureConnectionState,
+  expectChatStation,
   startConnectionChat,
   stationJson,
   test,
@@ -35,7 +36,7 @@ test('owner Device chats through a real Station delegation and keeps target refu
   await expect(transcript).toContainText(
     'Receiver streamed this before completion.',
   );
-  await expect(page.getByText('Via Receiver', { exact: true })).toBeVisible();
+  await expectChatStation(page, 'Receiver');
   await expect(
     page.getByRole('status', {
       name: "Reading this chat's record",

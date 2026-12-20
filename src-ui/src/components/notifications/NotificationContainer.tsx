@@ -73,6 +73,7 @@ function ToastCard({
   swipeToDismiss = false,
   queueKey,
   onMenuOpenChange,
+  onOpenedChat,
 }: {
   notification: Notification;
   dismissToast: (id: string) => void;
@@ -85,7 +86,10 @@ function ToastCard({
   onLeaveReview?: () => void;
   compact?: boolean;
   project?: string;
-  /** Transient toasts only: a touch swipe sideways dismisses the card. */
+  /**
+   * A touch swipe sideways dismisses the card: transient toasts, and approval
+   * cards in the queue (the alert goes; the request stays open in its chat).
+   */
   swipeToDismiss?: boolean;
   /**
    * Approval queue only: the requests in the queue. A change closes an open
@@ -95,6 +99,8 @@ function ToastCard({
   queueKey?: string;
   /** Approval queue only: whether this card's session-grant menu is open. */
   onMenuOpenChange?: (open: boolean) => void;
+  /** Approval queue only: the card took the person to its chat. */
+  onOpenedChat?: () => void;
 }) {
   const reviewing = Boolean(onLeaveReview);
   const isApproval = notification.type === 'tool-approval';
@@ -107,10 +113,19 @@ function ToastCard({
       : isTurn
         ? 'Agent turn'
         : null;
-  // Notifications with decision actions hold custom CSS off while shown.
+  // A notification that carries a command, and a pairing request, hold custom
+  // CSS off while shown. An action that only opens a destination ("Open" on a
+  // finished turn) grants nothing, so it does not pause a person's appearance
+  // or its preview; the destination registers its own decision.
   useDecisionSurface(
     'approval-toast',
-    isApproval || (notification.actions?.length ?? 0) > 0,
+    isApproval ||
+      notification.metadata?.surface === 'connections:pairing' ||
+      (notification.actions ?? []).some(
+        (action) =>
+          !action.opensDestination &&
+          action.onClick !== notification.onNavigate,
+      ),
   );
   const cardRef = useRef<HTMLElement>(null);
   const swipe = useSwipeToDismiss(swipeToDismiss, () =>
@@ -180,8 +195,11 @@ function ToastCard({
     if (!action || !toastStore.isCurrentScope(notification.stationScope))
       return;
     if (isApproval) {
+      // A decision answers in place; only an action that opens the chat
+      // (Review) leaves the queue.
       action.onClick();
       dismissToast(notification.id);
+      if (action.opensDestination) onOpenedChat?.();
     } else {
       if (action.opensDestination || action.onClick === notification.onNavigate)
         onLeaveReview?.();
@@ -328,6 +346,30 @@ function ToastCard({
 
   const clickable = !isApproval && (Boolean(onReview) || hasDestination);
   const activate = hasDestination ? navigate : onReview;
+  // An approval card's body opens the chat that asked. Its decision buttons
+  // and menu answer in place, and the alert stays until it is answered or
+  // dismissed: the request is still open in that chat.
+  const approvalDestination =
+    isApproval && !reviewing
+      ? (notification.onNavigate ??
+        (notification.metadata?.navigateTo != null
+          ? () =>
+              handleNavigateTo(
+                notification.metadata as Record<string, unknown>,
+                notification.id,
+              )
+          : undefined))
+      : undefined;
+  const openApprovalChat = () => {
+    if (
+      !approvalDestination ||
+      notification.pendingAction !== undefined ||
+      !toastStore.isCurrentScope(notification.stationScope)
+    )
+      return;
+    approvalDestination();
+    onOpenedChat?.();
+  };
   return (
     <article
       className={[
@@ -377,6 +419,15 @@ function ToastCard({
           disabled={notification.pendingAction !== undefined}
           aria-label={`${hasDestination ? 'Open' : 'Details for'} ${headline}`}
           onClick={activate}
+        />
+      )}
+      {approvalDestination && (
+        <button
+          type="button"
+          className="toast-card__body"
+          disabled={notification.pendingAction !== undefined}
+          aria-label={`Open chat: ${headline}`}
+          onClick={openApprovalChat}
         />
       )}
       <div className="toast-card__header">
@@ -891,7 +942,7 @@ export function NotificationContainer({
               className="notification-approval-queue__pulse"
               aria-hidden="true"
             />
-            <span>Approval needed</span>
+            <span>Needs approval</span>
             <span className="notification-approval-queue__count">
               {approvals.length}
             </span>
@@ -911,6 +962,8 @@ export function NotificationContainer({
                 handleNavigateTo={handleNavigateTo}
                 queueKey={approvalQueueKey}
                 onMenuOpenChange={trackToastMenu}
+                onOpenedChat={closeApprovalQueue}
+                swipeToDismiss={notification.pendingAction === undefined}
               />
             ))}
           </section>

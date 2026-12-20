@@ -1723,3 +1723,219 @@ describe("Station's own tools (#3418)", () => {
     ).toBe('Used mcp station-control brand new tool');
   });
 });
+
+describe('engine built-ins and other servers read the same on every engine', () => {
+  const plan = (status: string) => ({ status });
+  const call = (id: string, overrides: Partial<ToolCallLike>) =>
+    toolCall({ toolCallId: id, ...overrides });
+
+  test("Claude's, Codex's and OpenCode's plan tools share one label", () => {
+    const todos = [plan('completed'), plan('in_progress')];
+    const labels = [
+      call('a', { toolName: 'TodoWrite', args: { todos } }),
+      call('b', {
+        toolName: 'update_plan',
+        args: {
+          plan: [
+            { step: 'x', status: 'completed' },
+            { step: 'y', status: 'pending' },
+          ],
+        },
+      }),
+      call('c', { toolName: 'todowrite', args: { todos } }),
+    ].map((part) => classifyFirstRun([part]).calls[0]?.label);
+    expect(labels).toEqual([
+      'Updated the plan · 1 of 2 done',
+      'Updated the plan · 1 of 2 done',
+      'Updated the plan · 1 of 2 done',
+    ]);
+  });
+
+  test('a built-in is never worded by the raw name a generic verb would show', () => {
+    expect(
+      classifyFirstRun([
+        call('a', {
+          toolName: 'WebFetch',
+          args: { url: 'https://docs.anthropic.com/x', prompt: 'p' },
+        }),
+      ]).calls[0]?.label,
+    ).toBe('Fetched docs.anthropic.com');
+    // ToolSearch takes no row (see below); its label is still a sentence
+    // wherever one is shown, such as a failed load.
+    expect(
+      callLabel(
+        'other',
+        'ToolSearch',
+        { query: 'select:WebFetch,Monitor' },
+        'done',
+      ),
+    ).toBe('Loaded tools WebFetch, Monitor');
+    expect(
+      classifyFirstRun([
+        call('a', { toolName: 'Skill', args: { skill: 'code-review' } }),
+      ]).calls[0]?.label,
+    ).toBe('Used skill “code-review”');
+  });
+
+  test("another server's tool is worded by its name on Claude and Codex alike", () => {
+    const args = { title: 'Fix tool labels', body: 'b' };
+    for (const toolName of [
+      'mcp__github__create_pull_request',
+      'github/create_pull_request',
+    ]) {
+      expect(
+        classifyFirstRun([call('a', { toolName, args })]).calls[0]?.label,
+      ).toBe('Created pull request · Fix tool labels');
+    }
+    expect(
+      classifyFirstRun([
+        call('a', { toolName: 'create_pull_request', server: 'github', args }),
+      ]).calls[0]?.label,
+    ).toBe('Created pull request · Fix tool labels');
+  });
+
+  test('a proposed or failed external call never reads as done', () => {
+    expect(
+      callLabel(
+        'other',
+        'mcp__github__delete_branch',
+        { name: 'main' },
+        'proposed',
+      ),
+    ).toBe('Delete branch · main');
+    expect(
+      callLabel('other', 'mcp__github__delete_branch', { name: 'x' }, 'failed'),
+    ).toBe('Delete branch · x');
+    expect(
+      callLabel(
+        'other',
+        'mcp__github__delete_branch',
+        { name: 'x' },
+        'running',
+      ),
+    ).toBe('Deleting branch · x');
+  });
+
+  test('a file tool on another server keeps its file verb', () => {
+    expect(
+      classifyFirstRun([
+        call('a', {
+          toolName: 'mcp__filesystem__read_file',
+          args: { path: '/repo/a.ts' },
+        }),
+      ]).calls[0]?.label,
+    ).toBe('Read a.ts');
+  });
+
+  test('the batch summary names activities and servers instead of "tools"', () => {
+    const group = classifyFirstRun([
+      call('a', { toolName: 'Bash', args: { command: 'git status' } }),
+      call('b', { toolName: 'TodoWrite', args: { todos: [] } }),
+      call('c', { toolName: 'WebFetch', args: { url: 'https://a.dev' } }),
+      call('d', { toolName: 'WebFetch', args: { url: 'https://b.dev' } }),
+      call('e', { toolName: 'mcp__linear__list_issues', args: {} }),
+      call('f', { toolName: 'mcp__github__get_issue', args: { number: 3 } }),
+      call('g', { toolName: 'mystery_tool', args: {} }),
+    ]);
+    expect(group.aggregateSummary).toBe(
+      'Ran 1 command, updated the plan, fetched 2 pages, used GitHub, used Linear, used 1 tool',
+    );
+  });
+
+  test("an engine's tool loading takes no row and no place in the summary", () => {
+    const group = classifyFirstRun([
+      call('a', { toolName: 'Bash', args: { command: 'ls' } }),
+      call('b', {
+        toolName: 'ToolSearch',
+        args: { query: 'select:WebFetch' },
+      }),
+      call('c', { toolName: 'WebFetch', args: { url: 'https://a.dev' } }),
+    ]);
+    expect(group.calls.map((entry) => entry.part.toolCallId)).toEqual([
+      'a',
+      'c',
+    ]);
+    expect(group.aggregateSummary).toBe('Ran 1 command, fetched 1 page');
+    // One that failed is still shown.
+    const failed = classifyFirstRun([
+      call('a', { toolName: 'Bash', args: { command: 'ls' } }),
+      call('b', {
+        toolName: 'ToolSearch',
+        args: { query: 'select:Nope' },
+        state: 'error',
+        error: 'No such tool',
+      }),
+    ]);
+    expect(failed.calls.map((entry) => entry.part.toolCallId)).toEqual([
+      'a',
+      'b',
+    ]);
+    // So is one a person denied, one cancelled, and one with no outcome.
+    for (const outcome of [
+      { approvalStatus: 'user-denied' },
+      { cancelled: true },
+      { state: 'unresolved' },
+    ]) {
+      const shown = classifyFirstRun([
+        call('a', { toolName: 'Bash', args: { command: 'ls' } }),
+        call('b', { toolName: 'ToolSearch', args: {}, ...outcome }),
+      ]);
+      expect(shown.calls.map((entry) => entry.part.toolCallId)).toEqual([
+        'a',
+        'b',
+      ]);
+    }
+  });
+
+  test('an http request that changes something never reads as a page fetch', () => {
+    const group = classifyFirstRun([
+      call('a', {
+        toolName: 'http_request',
+        args: { method: 'DELETE', url: 'https://api.example.com/users/42' },
+      }),
+      call('b', {
+        toolName: 'http_request',
+        args: { url: 'https://example.com/page' },
+      }),
+    ]);
+    expect(group.calls.map((entry) => entry.label)).toEqual([
+      'Used http request',
+      'Fetched example.com',
+    ]);
+    expect(group.aggregateSummary).toBe('Fetched 1 page, used 1 tool');
+  });
+
+  test("another server's tool uses the engine's own names when it sent them", () => {
+    const group = classifyFirstRun([
+      call('a', {
+        toolName: 'mcp__claude_ai_Firecrawl__firecrawl_map',
+        toolTitle: 'Firecrawl site map',
+        toolServerTitle: 'Firecrawl Web',
+        args: {},
+      }),
+    ]);
+    expect(group.calls[0]?.label).toBe('Used Firecrawl site map');
+    expect(group.calls[0]?.activity).toBe('server:Firecrawl Web');
+  });
+
+  test('repeated calls to one server keep their count', () => {
+    const group = classifyFirstRun(
+      ['a', 'b', 'c'].map((id) =>
+        call(id, { toolName: 'github/get_issue', args: {} }),
+      ),
+    );
+    expect(group.aggregateSummary).toBe('Used GitHub 3 times');
+  });
+
+  test('a running batch takes the noun inventory for activities too', () => {
+    const group = classifyFirstRun([
+      call('a', {
+        toolName: 'mcp__github__create_issue',
+        args: {},
+        state: 'running',
+      }),
+      call('b', { toolName: 'WebFetch', args: { url: 'https://a.dev' } }),
+    ]);
+    expect(group.aggregateSummary).toBe('1 page fetch, 1 GitHub call');
+  });
+});

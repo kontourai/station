@@ -25,7 +25,6 @@ import {
 import { effectiveExecutionStationId } from '../../hooks/useExecutionStationCatalog';
 import { useNewChatSelectionModel } from '../../hooks/useNewChatSelectionModel';
 import { useProjectAccents } from '../../hooks/useProjectAccents';
-import { useProjectIcons } from '../../hooks/useProjectIcons';
 import { usePromptLinkActions } from '../../hooks/usePromptLinkActions';
 import {
   useHomeStartProject,
@@ -34,6 +33,8 @@ import {
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import {
   dispatchNewChatIntent,
+  type FleetRequest,
+  MANAGE_FLEET_EVENT,
   type NewChatHandoff,
   type NewChatIntent,
   type NewChatStartBinding,
@@ -43,6 +44,7 @@ import {
   startBindingRefusal,
 } from '../../lib/newChatIntent';
 import type { ApprovalMode } from '../../utils/approvalMode';
+import { subscriptionName } from '../../views/providers/provider-rows';
 import type { AgentFixRoute } from '../AgentReadinessCell';
 import { agentRunnability } from '../agent-runnability';
 import { Button } from '../Button';
@@ -54,7 +56,7 @@ import {
 } from '../chat-start/StartComposer';
 import type { StartPickerMenu } from '../chat-start/StartPickerMenus';
 import {
-  StartStationControl,
+  StationChoiceTrigger,
   useStartStationChoice,
 } from '../chat-start/StartStationControl';
 import { useAgentEnable } from '../chat-start/useAgentEnable';
@@ -62,6 +64,7 @@ import {
   appendDictation,
   useStartDictation,
 } from '../chat-start/useStartDictation';
+import { storedProjectIcon } from '../icons/ProjectIcon';
 import {
   GLOBAL_CONTEXT,
   NO_PROJECT_LABEL,
@@ -187,6 +190,21 @@ export function reloadHeldHomeDraftsForTests() {
  * With no Agent to offer at all (a fresh install), Start still goes: the
  * dock's automatic start prepares an engine, as Home's Start always did.
  */
+export type ProjectStartDefaults = {
+  agent: ReturnType<
+    typeof useNewChatSelectionModel
+  >['defaultSelection']['agent'];
+  engineLabel?: string;
+  modelLabel?: string;
+  providerLabel?: string;
+  engineConnectionId?: string;
+  approvals: Pick<
+    Extract<StartAgentChip, { status: 'ready' }>,
+    | 'approvalProjectDefault'
+    | 'approvalProjectDefaultUnavailable'
+    | 'approvalConnections'
+  >;
+};
 export function HomeStartComposer({
   compact = false,
   firstSession = false,
@@ -194,6 +212,10 @@ export function HomeStartComposer({
   allowSetupHandoff = true,
   lede,
   projectSlug,
+  projectPrompt,
+  projectFocus,
+  onShapeTask,
+  renderProjectLayout,
 }: {
   compact?: boolean;
   firstSession?: boolean;
@@ -208,6 +230,13 @@ export function HomeStartComposer({
   lede?: string;
   /** A Project page fixes its context without rebinding Home or the dock. */
   projectSlug?: string;
+  projectPrompt?: string;
+  projectFocus?: number;
+  onShapeTask?: (prompt: string) => void;
+  renderProjectLayout?: (
+    composer: React.ReactNode,
+    defaults?: ProjectStartDefaults,
+  ) => React.ReactNode;
 }) {
   const { namespace, status } = useAuthorityPersistence();
   const currentStationKey = useHomeAutopilotStation();
@@ -305,6 +334,7 @@ export function HomeStartComposer({
     setupError,
     refreshSetup,
     agentConnections,
+    modelConnections,
     selectedContextResolved,
   } = selection;
   const baseStart = useStartSelection(selection, context);
@@ -343,15 +373,9 @@ export function HomeStartComposer({
   // The field's current text, readable synchronously by a draft that comes
   // back while a dispatch is still running.
   const promptRef = useRef('');
-  const setPrompt = (next: string | ((current: string) => string)): void => {
-    // Written now, not in the updater: inside a dispatch React may defer the
-    // updater, and a clearSent in the same tick must see a restored draft.
-    if (typeof next === 'string') promptRef.current = next;
-    setPromptState((current) => {
-      const value = typeof next === 'function' ? next(current) : next;
-      promptRef.current = value;
-      return value;
-    });
+  const setPrompt = (next: string) => {
+    promptRef.current = next;
+    setPromptState(next);
   };
   // Files go to the dock with the prompt and leave this field only once a
   // chat started with them; a dismissed start keeps them here.
@@ -367,7 +391,7 @@ export function HomeStartComposer({
     setAutopilot((current) => (current === autopilot ? undefined : current));
   };
   const startVoice = useStartDictation((text) =>
-    setPrompt((current) => appendDictation(current, text)),
+    setPrompt(appendDictation(promptRef.current, text)),
   );
   const held = useSyncExternalStore(
     draftStore.subscribe,
@@ -376,22 +400,40 @@ export function HomeStartComposer({
   );
   const [heldAnnouncement, setHeldAnnouncement] = useState('');
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  useEffect(() => {
+    if (projectFocus === undefined) return;
+    const frame = requestAnimationFrame(() =>
+      textareaRef.current?.focus({ preventScroll: true }),
+    );
+    return () => cancelAnimationFrame(frame);
+  }, [projectFocus]);
   /** What happened to a draft sent to the dock, in a sentence. */
   const [notice, setNotice] = useState<{
     text: string;
     tone: 'status' | 'alert';
   } | null>(null);
+  const restoreDraft = (first: string, rest: string[]) => {
+    // Publish the new value before the synchronous store notification,
+    // so another waiting draft cannot replace the one being restored.
+    setPrompt(first);
+    draftStore.set(rest);
+    setNotice({
+      text: 'Your draft is back from the chat dock.',
+      tone: 'status',
+    });
+  };
   // A draft that comes back goes into the field only while the field is
   // empty; otherwise it waits behind "Restore your earlier draft", so the
   // text being typed is never overwritten. On mount (a Home remounted after
   // setup left the page) an empty field takes the oldest one back.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: setPrompt only writes a stable state setter and a ref; the subscription is for the component's life.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: restoreDraft writes stable setters and the subscribed store.
   useEffect(() => {
     let heldCount = draftStore.snapshot().length;
     const restoreIfEmpty = () => {
-      const grew = draftStore.snapshot().length > heldCount;
-      heldCount = draftStore.snapshot().length;
-      const [first, ...rest] = draftStore.snapshot();
+      const drafts = draftStore.snapshot();
+      const grew = drafts.length > heldCount;
+      heldCount = drafts.length;
+      const [first, ...rest] = drafts;
       if (first === undefined) {
         setHeldAnnouncement('');
         return;
@@ -404,12 +446,7 @@ export function HomeStartComposer({
           );
         return;
       }
-      draftStore.set(rest);
-      setPrompt(first);
-      setNotice({
-        text: 'Your draft is back from the chat dock.',
-        tone: 'status',
-      });
+      restoreDraft(first, rest);
     };
     restoreIfEmpty();
     return draftStore.subscribe(restoreIfEmpty);
@@ -479,16 +516,8 @@ export function HomeStartComposer({
   const clearSent = (sent: string) => {
     if (promptRef.current !== sent) return;
     const [first, ...rest] = draftStore.snapshot();
-    if (first === undefined) {
-      setPrompt('');
-      return;
-    }
-    draftStore.set(rest);
-    setPrompt(first);
-    setNotice({
-      text: 'Your draft is back from the chat dock.',
-      tone: 'status',
-    });
+    if (first === undefined) setPrompt('');
+    else restoreDraft(first, rest);
   };
 
   const noDock = () =>
@@ -558,6 +587,7 @@ export function HomeStartComposer({
         status: 'ready',
         agent,
         modelLabel,
+        offeredModels: effectiveChoice?.offered,
         effortLabel: effectiveChoice?.effortLabel,
         executionAgent:
           agents.find(
@@ -605,7 +635,7 @@ export function HomeStartComposer({
       };
   // The sidebar's colours, from the one project list it shows.
   const accents = useProjectAccents();
-  const icons = useProjectIcons();
+  const selectedProject = viewModel.selectedProject;
   // #4389: where a No project chat runs on this Station.
   const noProjectChatFolder = useConfig()?.noProjectChatFolder ?? 'private';
   const option = viewModel.currentContextOption;
@@ -625,7 +655,7 @@ export function HomeStartComposer({
         label: option?.label ?? (isGlobal ? NO_PROJECT_LABEL : context),
         isGlobal,
         accent: isGlobal ? undefined : accents.get(context),
-        icon: isGlobal ? undefined : icons.get(context),
+        icon: selectedProject ? storedProjectIcon(selectedProject) : undefined,
         folder: workspaceHintText(workspaceHint),
         folderIsHelp: workspaceHint.kind === 'managed',
         folderTitle:
@@ -663,6 +693,43 @@ export function HomeStartComposer({
     !composerHidden && Boolean(worktreeBaseNote),
     selection.refetchProjectChatDefaults,
   );
+  const starting = pending || Boolean(firstRun?.pendingStart);
+  const stationChoiceDisabled =
+    starting ||
+    contextPending ||
+    fixedProjectMissing ||
+    !selectedContextResolved;
+  // Keep a hidden Home draft under its original authority without replacing
+  // the open chat. The held-draft store can only keep verified text.
+  const takeDraftToFleet = useEffectEvent(
+    (event: CustomEvent<FleetRequest>) => {
+      if (event.defaultPrevented || !(prompt || startFiles.length)) return;
+      if (
+        composerHidden &&
+        !starting &&
+        !startFiles.length &&
+        status === 'verified' &&
+        namespace?.trim()
+      ) {
+        draftStore.hold(prompt);
+        return;
+      }
+      event.preventDefault();
+      if (composerHidden || stationChoiceDisabled)
+        event.detail.blocked = starting
+          ? 'starting'
+          : composerHidden
+            ? 'hidden'
+            : 'project';
+      else handOff({ kind: 'fleet' });
+    },
+  );
+  useEffect(() => {
+    window.addEventListener(MANAGE_FLEET_EVENT, takeDraftToFleet);
+    return () =>
+      window.removeEventListener(MANAGE_FLEET_EVENT, takeDraftToFleet);
+  }, []);
+
   const canStart =
     !worktreeBaseNote &&
     Boolean(prompt.trim()) &&
@@ -676,7 +743,7 @@ export function HomeStartComposer({
     (Boolean(signInTarget) ||
       (agent ? agentRunnability(agent).runnable : canHandOffSetup));
 
-  const { choosable: stationChoosable } = useStartStationChoice({
+  const stationChoice = useStartStationChoice({
     environmentId: agent
       ? start.modelChoiceFor(agent)?.environmentId
       : undefined,
@@ -908,13 +975,52 @@ export function HomeStartComposer({
     firstSession && !chooseEngineFirst
       ? 'Start your first conversation'
       : undefined;
+  const defaultAgent = defaultSelection.agent;
+  const defaultConnection = agentConnections.find(
+    ({ id }) => id === defaultAgent?.execution?.agentConnectionId,
+  );
+  const proxyId = defaultConnection?.config.proxyConnectionId;
+  const providerId =
+    typeof proxyId === 'string' && proxyId
+      ? proxyId
+      : (defaultAgent?.execution?.runtimeOptions?.providerId ??
+        defaultAgent?.execution?.modelConnectionId);
+  const providerLabel = providerId
+    ? modelConnections.find(({ id }) => id === providerId)?.name
+    : defaultConnection
+      ? subscriptionName(defaultConnection.type)
+      : undefined;
+  const projectDefaults: ProjectStartDefaults | undefined =
+    !loading && renderProjectLayout
+      ? {
+          agent: defaultAgent,
+          engineLabel: defaultConnection?.name,
+          modelLabel: defaultSelection.effectiveModel.id
+            ? defaultSelection.effectiveModel.label
+            : undefined,
+          providerLabel,
+          engineConnectionId: providerId ? undefined : defaultConnection?.id,
+          approvals: {
+            approvalProjectDefault:
+              selection.projectChatDefaults?.approvalMode.resolved,
+            approvalProjectDefaultUnavailable:
+              selection.projectChatDefaultsUnavailable,
+            approvalConnections: acpConnections,
+          },
+        }
+      : undefined;
   const startSurface = (
     <div hidden={composerHidden}>
       <StartComposer
         compact={compact}
+        placeholder={projectPrompt}
+        hideLocation={
+          Boolean(projectSlug) || (firstSession && !stationChoice.choosable)
+        }
+        startLabel={onShapeTask ? 'Create task' : 'Start'}
         heading={firstHeading}
         headingLevel={firstSession ? 1 : 2}
-        hideHeading={chooseEngineFirst}
+        hideHeading={chooseEngineFirst || Boolean(projectPrompt)}
         startBlockedReason={
           chooseEngineFirst ? 'Choose an engine above to start' : undefined
         }
@@ -924,7 +1030,6 @@ export function HomeStartComposer({
         }
         lede={firstSession ? lede : undefined}
         firstRun={firstSession}
-        hideLocation={firstSession && !stationChoosable}
         textareaRef={textareaRef}
         prompt={prompt}
         onPromptChange={(value) => {
@@ -937,20 +1042,9 @@ export function HomeStartComposer({
           setMenu({ kind: 'model', trigger, agentSlug: agent?.slug })
         }
         stationControl={
-          <StartStationControl
-            environmentId={
-              agent ? start.modelChoiceFor(agent)?.environmentId : undefined
-            }
-            defaultEnvironment={viewModel.selectedProject?.defaultEnvironment}
-            canChoose={Boolean(agent)}
-            projectSelected={Boolean(viewModel.selectedProject)}
-            hideWhenFixed={firstSession}
-            disabled={
-              pending ||
-              contextPending ||
-              fixedProjectMissing ||
-              !selectedContextResolved
-            }
+          <StationChoiceTrigger
+            {...stationChoice}
+            disabled={stationChoiceDisabled}
             onOpen={(trigger) =>
               setMenu({ kind: 'station', trigger, agentSlug: agent?.slug })
             }
@@ -983,8 +1077,8 @@ export function HomeStartComposer({
           },
           ...promptLinkActions,
         ]}
-        canStart={canStart}
-        pending={pending || Boolean(pendingStart)}
+        canStart={onShapeTask ? Boolean(prompt.trim()) : canStart}
+        pending={starting}
         files={{
           list: startFiles,
           onAdd: (files) => setStartFiles((current) => [...current, ...files]),
@@ -1001,6 +1095,10 @@ export function HomeStartComposer({
               : startVoice
         }
         onStart={() => {
+          if (onShapeTask) {
+            onShapeTask(prompt.trim());
+            return;
+          }
           // An engine that needs a sign-in: sign in first; the message starts
           // on that engine once it can run, and stays here until then.
           if (signInTarget && firstRun) {
@@ -1012,7 +1110,7 @@ export function HomeStartComposer({
           }
           startWith(agent);
         }}
-        signInFirst={Boolean(signInTarget)}
+        signInFirst={!onShapeTask && Boolean(signInTarget)}
         note={signInNote}
       >
         {fixedProjectMissing && (
@@ -1114,17 +1212,21 @@ export function HomeStartComposer({
             search={agentSearch}
             onSearch={setAgentSearch}
             onFeedbackClear={() => setFeedback(null)}
-            onSetup={() => handOff({ kind: 'connections' })}
+            onSetup={(kind) => handOff({ kind })}
             onRepair={repair}
             enablePending={enabler.inFlight}
             onChooseProject={chooseProject}
-            canCreateProject={
-              effectiveExecutionStationId(
-                agent ? start.modelChoiceFor(agent)?.environmentId : undefined,
-                viewModel.selectedProject?.defaultEnvironment,
-              ) === 'current'
+            canCreateProject={stationFor(agent) === 'current'}
+            icons={
+              new Map(
+                menu.kind === 'project'
+                  ? projects.flatMap((project) => {
+                      const icon = storedProjectIcon(project);
+                      return icon ? [[project.slug, icon] as const] : [];
+                    })
+                  : [],
+              )
             }
-            icons={icons}
             accents={accents}
           />
         </React.Suspense>
@@ -1136,7 +1238,9 @@ export function HomeStartComposer({
       {firstHeading && !projectSlug && dockHoldsComposer && (
         <h1>{firstHeading}</h1>
       )}
-      {startSurface}
+      {renderProjectLayout
+        ? renderProjectLayout(startSurface, projectDefaults)
+        : startSurface}
     </>
   );
 }

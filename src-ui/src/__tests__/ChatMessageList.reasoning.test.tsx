@@ -46,6 +46,7 @@ vi.mock('../components/icons/UserIcon', () => ({
 
 import { ChatMessageList } from '../components/chat/ChatMessageList';
 import { __resetReasoningDisclosureIntents } from '../components/chat/ReasoningSection';
+import { preloadToolCallBatch } from '../components/chat/ToolCallBatchBoundary';
 import { activeChatsStore } from '../contexts/active-chats-store';
 
 const SESSION = 'reasoning-streaming';
@@ -103,7 +104,6 @@ function renderStreamingRow({
         }}
         fontSize={14}
         showReasoning={showReasoning}
-        showToolDetails
       />
     </QueryClientProvider>,
   );
@@ -143,20 +143,22 @@ describe('the streaming row renders reasoning through ReasoningSection', () => {
     await waitFor(() =>
       expect(screen.getByText('Here is the answer.')).toBeTruthy(),
     );
-    expect(
-      screen
-        .getByRole('button', { name: 'Reasoning · 9 words' })
-        .getAttribute('aria-expanded'),
-    ).toBe('false');
-    expect(screen.queryByText(REASONING)).toBeNull();
+    // Closed, the row leads with the step's headline (here all of it).
+    const closed = screen.getByRole('button', {
+      name: `Reasoning: ${REASONING} · 9 words`,
+    });
+    expect(closed.getAttribute('aria-expanded')).toBe('false');
+    expect(document.querySelector('.reasoning-section__body')).toBeNull();
   });
 
   test('on a phone reasoning stays collapsed until opened', () => {
     viewport.isMobile = true;
     renderStreamingRow({ parts: [reasoningPart], showReasoning: true });
-    const summary = screen.getByRole('button', { name: 'Reasoning · 9 words' });
+    const summary = screen.getByRole('button', {
+      name: `Reasoning: ${REASONING} · 9 words`,
+    });
     expect(summary.getAttribute('aria-expanded')).toBe('false');
-    expect(screen.queryByText(REASONING)).toBeNull();
+    expect(document.querySelector('.reasoning-section__body')).toBeNull();
   });
 
   test('the show-reasoning setting off hides it', () => {
@@ -164,5 +166,86 @@ describe('the streaming row renders reasoning through ReasoningSection', () => {
 
     expect(screen.queryByRole('button', { name: /Reasoning/ })).toBeNull();
     expect(screen.queryByText(REASONING)).toBeNull();
+  });
+
+  test('between calls, the live batch keeps the latest thought on screen', async () => {
+    await preloadToolCallBatch();
+    const call = (id: string): ChatContentPart =>
+      ({
+        type: 'tool-invocation',
+        toolCallId: id,
+        toolName: 'Bash',
+        args: { command: `step ${id}` },
+        state: 'completed',
+        result: 'ok',
+      }) as ChatContentPart;
+    // Every call has finished; the agent is thinking about what to do next.
+    renderStreamingRow({
+      parts: [
+        call('a'),
+        { type: 'reasoning', content: 'Checking the output. Then more.' },
+        call('b'),
+      ] as ChatContentPart[],
+      showReasoning: true,
+    });
+    await waitFor(() =>
+      expect(
+        document.querySelector('.tool-call-batch__thought')?.textContent,
+      ).toBe('Checking the output.'),
+    );
+  });
+
+  test('only the batch at the live edge keeps the thought; an earlier one does not', async () => {
+    await preloadToolCallBatch();
+    const call = (id: string): ChatContentPart =>
+      ({
+        type: 'tool-invocation',
+        toolCallId: id,
+        toolName: 'Bash',
+        args: { command: `step ${id}` },
+        state: 'completed',
+        result: 'ok',
+      }) as ChatContentPart;
+    renderStreamingRow({
+      parts: [
+        { type: 'reasoning', content: 'Looking around first.' },
+        call('a'),
+        { type: 'text', content: 'Found it.' },
+        { type: 'reasoning', content: 'Now checking the fix.' },
+        call('b'),
+      ] as ChatContentPart[],
+      showReasoning: true,
+    });
+    await waitFor(() =>
+      expect(
+        [...document.querySelectorAll('.tool-call-batch__thought')].map(
+          (caption) => caption.textContent,
+        ),
+      ).toEqual(['Now checking the fix.']),
+    );
+  });
+
+  test('a batch the answer already follows shows no thought', async () => {
+    await preloadToolCallBatch();
+    renderStreamingRow({
+      parts: [
+        { type: 'reasoning', content: 'Looking around first.' },
+        {
+          type: 'tool-invocation',
+          toolCallId: 'a',
+          toolName: 'Bash',
+          args: { command: 'ls' },
+          state: 'completed',
+          result: 'ok',
+        },
+        { type: 'text', content: 'Here is the answer.' },
+      ] as ChatContentPart[],
+      showReasoning: true,
+    });
+    await waitFor(() =>
+      expect(screen.getByText('Here is the answer.')).toBeTruthy(),
+    );
+    expect(document.querySelector('.tool-call-batch__summary')).not.toBeNull();
+    expect(document.querySelector('.tool-call-batch__thought')).toBeNull();
   });
 });

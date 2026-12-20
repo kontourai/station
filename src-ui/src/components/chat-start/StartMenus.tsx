@@ -2,8 +2,13 @@ import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/mode
 import type { ConnectionConfig } from '@kontourai/station-contracts/tool';
 import React, { useCallback, useRef, useState } from 'react';
 import type { AgentData } from '../../contexts/AgentsContext';
-import { type ExecutionStation } from '../../hooks/useExecutionStationCatalog';
+import { useCoarseNow } from '../../hooks/useCoarseNow';
+import {
+  type ExecutionStation,
+  STATION_READINESS_WATCH_MS,
+} from '../../hooks/useExecutionStationCatalog';
 import { useStationModelCatalog } from '../../hooks/useStationModelCatalog';
+import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { isComposingKeyEvent } from '../../lib/isComposingKeyEvent';
 import { modelChoiceKey } from '../../settings/modelPickerSelection';
 import {
@@ -14,11 +19,18 @@ import type {
   NewChatModelChoice,
   SelectableModel,
 } from '../../utils/modelCapabilities';
+import {
+  peerHealth,
+  peerRefusal,
+  stationHealthBadges,
+} from '../../views/station/station-health';
+import { STATION_FLEET_PREVIEW } from '../../views/station/station-sections';
 import { type AgentFixRoute, agentFixRoute } from '../AgentReadinessCell';
 import { AgentModelPicker } from '../agent-model/AgentModelPicker';
 import { agentRunnability } from '../agent-runnability';
 import { Button } from '../Button';
 import {
+  BranchGlyph,
   CheckGlyph,
   MonitorGlyph,
   PlusGlyph,
@@ -39,6 +51,7 @@ import {
   ResponsiveDialogSurface,
   ResponsiveSurfaceActions,
 } from '../ResponsiveDialogSurface';
+import { StatusChipFrame } from '../StatusChipFrame';
 import {
   describeReadFailure,
   Empty,
@@ -52,6 +65,7 @@ import { ContextPickerOptions, CwdBreadcrumb } from './ContextPickerOptions';
 import '../chat/chat.css';
 import '../control-surfaces.css';
 import './StartComposer.css';
+import './StartStationMenu.css';
 
 /**
  * The layer a chip menu opens on. Home's menus belong to their trigger
@@ -350,23 +364,28 @@ export function StartProjectMenu({
   );
 }
 
-const STATION_KIND_DETAIL: Record<ExecutionStation['kind'], string> = {
-  current: 'This Station',
-  ssh: 'SSH',
-  paired: 'Paired Station',
-};
+function stationBadge(
+  station: ExecutionStation,
+  now: number,
+  updatedAt: number,
+  checking: boolean,
+) {
+  if (station.kind !== 'paired') return;
+  const status = peerHealth(station.readiness, now, updatedAt);
+  return checking && status === 'unchecked'
+    ? { label: 'Checking…', tone: 'active' as const }
+    : stationHealthBadges[status];
+}
 
-/**
- * The Station list behind "Runs on …": it only chooses where this start
- * runs. Start still starts it; on another Station that is a task there,
- * after its engine is chosen (see `StartPickerMenus`).
- */
 export function StartStationMenu({
   anchor,
   layer,
   stations,
   selectedId,
   stationsUnavailable,
+  onManageFleet,
+  checkingPeers = false,
+  peerListUpdatedAt = 0,
   onRetry,
   onChoose,
   onClose,
@@ -376,11 +395,18 @@ export function StartStationMenu({
   stations: ExecutionStation[];
   selectedId: string;
   stationsUnavailable: boolean;
+  onManageFleet?: () => void;
+  checkingPeers?: boolean;
+  peerListUpdatedAt?: number;
   onRetry?: () => void;
   onChoose: (station: ExecutionStation) => void;
   onClose: () => void;
 }) {
   const anchorRef = useRef<HTMLElement | null>(anchor);
+  const fleet = useSurfaceVisibilityFlags().has(STATION_FLEET_PREVIEW);
+  const now = useCoarseNow(undefined, {
+    intervalMs: STATION_READINESS_WATCH_MS,
+  });
   return (
     <ResponsiveDialogSurface
       layer={layer}
@@ -398,60 +424,79 @@ export function StartStationMenu({
         closeLabel="Close Station list"
         onClose={onClose}
       />
-      <p className="start-menu__hint">
-        Work on another Station runs there as a Task.
-      </p>
-      <div className="start-menu__list">
+      <div className="start-menu__list station-choices">
         {stations.map((station) => {
           const selected = station.id === selectedId;
-          // A Station that cannot take work now stays listed, greyed, with
-          // its reason; a disabled row is skipped by Tab and Enter. The
-          // current choice stays enabled so choosing it again just closes.
-          const unavailable = Boolean(station.unavailableReason) && !selected;
-          const note = station.unavailableReason ?? station.notice;
-          const reasonId = note
-            ? `start-station-${station.id}-unavailable`
-            : undefined;
+          const badge = stationBadge(
+            station,
+            now,
+            peerListUpdatedAt,
+            checkingPeers,
+          );
+          // The chip already names the state. Keep just the explanation below it.
+          const refusal = peerRefusal(station.readiness);
+          const note = station.sshDisconnected
+            ? 'Disconnected · reconnects when used'
+            : refusal?.split(' · ').at(-1);
+          const reasonId =
+            note && note !== badge?.label
+              ? `start-station-${station.id}-unavailable`
+              : undefined;
           return (
             <button
               type="button"
               key={station.id}
-              className={`new-chat-modal__dropdown-item ${selected ? 'new-chat-modal__dropdown-item--active' : ''} ${station.unavailableReason ? 'start-menu__station--unavailable' : ''}`}
+              className="new-chat-modal__dropdown-item station-choice"
               aria-current={selected ? 'true' : undefined}
               aria-describedby={reasonId}
-              disabled={unavailable}
-              title={note}
+              disabled={Boolean(refusal) && !selected}
               onClick={() => onChoose(station)}
             >
-              <span className="new-chat-modal__dropdown-item-main">
-                <span className="new-chat-modal__dropdown-item-label">
-                  <span className="start-menu__mark">
-                    <MonitorGlyph />
-                  </span>
-                  <span>{station.name}</span>
-                </span>
-                <span className="start-menu__detail" id={reasonId}>
-                  {note ?? STATION_KIND_DETAIL[station.kind]}
-                </span>
+              <span className="start-menu__mark">
+                {selected ? <CheckGlyph /> : <MonitorGlyph />}
               </span>
-              {selected && (
-                <span className="start-menu__mark">
-                  <CheckGlyph />
+              <span className="station-choice__summary">
+                <bdi className="station-choice__name">{station.name}</bdi>
+                {badge ? (
+                  <StatusChipFrame tone={badge.tone}>
+                    {badge.label}
+                  </StatusChipFrame>
+                ) : (
+                  <span className="station-choice__note">
+                    {station.kind === 'ssh'
+                      ? 'SSH'
+                      : station.name !== 'This Station' && 'This Station'}
+                  </span>
+                )}
+              </span>
+              {reasonId && (
+                <span
+                  className="station-choice__note station-choice__explanation"
+                  id={reasonId}
+                >
+                  {note}
                 </span>
               )}
             </button>
           );
         })}
+        {stationsUnavailable && (
+          <ErrorState
+            variant="compact"
+            title="Couldn’t list other Stations"
+            description="Check this device’s access and the host Station’s version."
+            action={
+              onRetry ? <Button onClick={onRetry}>Retry</Button> : undefined
+            }
+          />
+        )}
       </div>
-      {stationsUnavailable && (
-        <ErrorState
-          variant="compact"
-          title="Couldn’t list other Stations"
-          description="Check this device’s access and the host Station’s version."
-          action={
-            onRetry ? <Button onClick={onRetry}>Retry</Button> : undefined
-          }
-        />
+      {fleet && onManageFleet && (
+        <ResponsiveSurfaceActions className="station-choices__manage">
+          <Button onClick={onManageFleet}>
+            <BranchGlyph /> Manage fleet
+          </Button>
+        </ResponsiveSurfaceActions>
       )}
     </ResponsiveDialogSurface>
   );

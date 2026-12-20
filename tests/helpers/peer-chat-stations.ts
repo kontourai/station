@@ -342,6 +342,9 @@ export const test = mergeTests(authenticatedTest, auditedTest).extend<{
             undefined,
             undefined,
             (stream, body) => {
+              // Station acknowledges a turn once the model stream opens. Flush
+              // its headers now, keeping the answer and tool calls under test control.
+              stream.text('');
               const request = body as {
                 tools?: Array<{ function?: { name?: string } }>;
               };
@@ -498,6 +501,17 @@ export const test = mergeTests(authenticatedTest, auditedTest).extend<{
       throw new AggregateError(errors, 'Station qualification failed');
   },
 });
+
+export async function expectChatStation(page: Page, name: string) {
+  const header = page.locator(
+    '[data-surface="chat-header"], .chat-dock__active-identity, .chat-dock__mobile-header',
+  );
+  await expect(
+    header
+      .getByTitle(`Station: ${name}`, { exact: true })
+      .getByText(name, { exact: true }),
+  ).toBeVisible();
+}
 
 export async function startConnectionChat(
   page: Page,

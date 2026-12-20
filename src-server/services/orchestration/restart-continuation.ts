@@ -35,6 +35,7 @@ import {
 } from '@kontourai/station-contracts/runtime-events';
 import type { TaskStatus } from '@kontourai/station-contracts/task-graph';
 import {
+  isStationRestartContinuationTurn,
   turnInterruptedContinueBoundaryId,
   turnInterruptedContinueClientTurnId,
 } from '@kontourai/station-shared/conversation-message';
@@ -97,19 +98,22 @@ export type RestartContinuationOutcome =
     };
 
 export interface RestartContinuationPorts {
-  /** The preview's current choice, read once per boot pass. */
+  /** Read at boot and again when a queued continuation can start. */
   enabled(): boolean;
   readonly eventStore: Pick<
     EventStore,
-    | 'listEventsByMethods'
+    | 'latestOwnTurnStarted'
+    | 'latestEventByMethod'
     | 'conversationForSession'
     | 'readProjectTaskRoomExecutionBinding'
   >;
   currentConversationSessionId(conversationId: string): string;
   sessionRecordedOwnerId(threadId: string): string | undefined;
-  readTask(
-    taskId: string,
-  ): { readonly status: TaskStatus; readonly createdAt: string } | null;
+  readTask(taskId: string): {
+    readonly status: TaskStatus;
+    readonly createdAt: string;
+    readonly resumes?: readonly { readonly previousSessionId?: string }[];
+  } | null;
   submit(input: {
     readonly conversationId: string;
     readonly clientTurnId: string;
@@ -135,6 +139,7 @@ interface Candidate {
  */
 export function restartContinuationEntry(input: {
   readonly conversationId: string;
+  readonly threadId: string;
   readonly boundaryId: string;
   readonly owner: string;
   readonly origin: TurnDispatchOrigin;
@@ -148,18 +153,13 @@ export function restartContinuationEntry(input: {
     clientTurnId: turnInterruptedContinueClientTurnId(input.boundaryId),
     payload: {
       message: TURN_INTERRUPTED_CONTINUE_PROMPT,
+      expectedInboxSessionId: input.threadId,
       actor: { userId: input.owner },
       clientOrigin: RESTART_CONTINUATION_CLIENT_ORIGIN,
       automaticBackground: true,
       dispatchOrigin: input.origin,
     },
   };
-}
-
-function record(value: unknown): Record<string, unknown> | undefined {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : undefined;
 }
 
 export class RestartContinuation {
@@ -200,29 +200,75 @@ export class RestartContinuation {
     return outcomes;
   }
 
+  /** Capacity waits can outlive the Task, the interruption or the preview. */
+  placementRefusal({
+    conversationId,
+    clientTurnId,
+    payload,
+  }: {
+    conversationId: string;
+    clientTurnId: string;
+    payload: ThreadInboxPayload;
+  }) {
+    if (
+      !isStationRestartContinuationTurn({
+        clientTurnId,
+        clientOrigin: payload.clientOrigin,
+      })
+    )
+      return undefined;
+    const stale = {
+      reasonCode: 'restart_continuation_stale',
+      reason:
+        'Station skipped automatic continuation because the work or restart settings changed.',
+    };
+    const threadId = payload.expectedInboxSessionId;
+    if (!threadId || !this.ports.enabled()) return stale;
+    const state = this.ports.eventStore.latestEventByMethod(
+      threadId,
+      'session.state-changed',
+    );
+    if (state?.payload.method !== 'session.state-changed') return stale;
+    const boundary = state.payload.interruptedTurnBoundary;
+    if (
+      !boundary ||
+      turnInterruptedContinueClientTurnId(boundary.boundaryId) !== clientTurnId
+    )
+      return stale;
+    const start = this.ports.eventStore.latestOwnTurnStarted(threadId);
+    if (!start?.turnId || start.sequence >= state.sequence) return stale;
+    const candidate = this.candidate(
+      {
+        threadId,
+        turnId: boundary.providerTurnId ?? start.turnId,
+        boundaryId: boundary.boundaryId,
+      },
+      start,
+    );
+    if (
+      'reason' in candidate ||
+      candidate.conversationId !== conversationId ||
+      candidate.owner !== payload.actor.userId ||
+      candidate.origin !== payload.dispatchOrigin
+    )
+      return stale;
+    return undefined;
+  }
+
   private candidate(
     turn: RecoveredInterruptedTurn,
+    start = this.ports.eventStore.latestOwnTurnStarted(turn.threadId),
   ): Candidate | Extract<RestartContinuationOutcome, { kind: 'skipped' }> {
     const skip = (reason: RestartContinuationSkip) =>
       ({ kind: 'skipped', threadId: turn.threadId, reason }) as const;
-    const starts = this.ports.eventStore
-      .listEventsByMethods(turn.threadId, ['turn.started'])
-      .map((event) => record(event.payload))
-      .filter((payload): payload is Record<string, unknown> => !!payload);
-    const own = starts.find((payload) => payload.turnId === turn.turnId);
-    if (!own) return skip('no-turn');
+    const own = start?.payload;
+    if (own?.method !== 'turn.started') return skip('no-turn');
+    if (own.turnId !== turn.turnId) return skip('moved-on');
     const origin = turnDispatchOrigin(own);
     if (!CONTINUED_ORIGINS.has(origin)) return skip('origin');
-    if (
-      turnInterruptedContinueBoundaryId(
-        typeof own.clientTurnId === 'string' ? own.clientTurnId : undefined,
-      ) !== undefined
-    )
+    if (turnInterruptedContinueBoundaryId(own.clientTurnId) !== undefined)
       return skip('continuation');
-    if (starts.at(-1)?.turnId !== turn.turnId) return skip('moved-on');
-    const conversationId =
-      this.ports.eventStore.conversationForSession(turn.threadId)
-        ?.conversationId ?? turn.threadId;
+    const conversationId = this.conversationOf(turn.threadId);
     if (
       this.ports.currentConversationSessionId(conversationId) !== turn.threadId
     )
@@ -234,6 +280,15 @@ export class RestartContinuation {
     if (binding && !task) return skip('task-unavailable');
     if (task && CLOSED_TASK_STATUSES.has(task.status))
       return skip('task-closed');
+    // Resume clears the lead, but its room binding remains as history.
+    if (
+      task?.resumes?.some(
+        ({ previousSessionId }) =>
+          previousSessionId &&
+          this.conversationOf(previousSessionId) === conversationId,
+      )
+    )
+      return skip('moved-on');
     const owner = this.ports.sessionRecordedOwnerId(turn.threadId);
     if (!owner) return skip('no-owner');
     return {
@@ -241,16 +296,22 @@ export class RestartContinuation {
       conversationId,
       owner,
       origin,
-      order:
-        task?.createdAt ??
-        (typeof own.createdAt === 'string' ? own.createdAt : ''),
+      order: task?.createdAt ?? own.createdAt,
     };
+  }
+
+  private conversationOf(sessionId: string): string {
+    return (
+      this.ports.eventStore.conversationForSession(sessionId)?.conversationId ??
+      sessionId
+    );
   }
 
   private submit(candidate: Candidate): RestartContinuationOutcome {
     const { turn } = candidate;
     const entry = restartContinuationEntry({
       conversationId: candidate.conversationId,
+      threadId: turn.threadId,
       boundaryId: turn.boundaryId,
       owner: candidate.owner,
       origin: candidate.origin,

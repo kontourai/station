@@ -209,6 +209,7 @@ describe('useDerivedSessions — ChatDock identity stability (station#726)', () 
     // window it loaded starts mid-conversation.
     activeChatsStore.updateChat(SESSION_A, {
       title: 'Fix the dock header',
+      conversationId: 'conversation-a',
       orchestrationSessionStarted: true,
       messages: [
         { role: 'user', content: 'Continue' },
@@ -218,6 +219,7 @@ describe('useDerivedSessions — ChatDock identity stability (station#726)', () 
     // One the server has not named: the window still never names it.
     activeChatsStore.updateChat(SESSION_B, {
       title: 'New chat',
+      conversationId: 'conversation-b',
       orchestrationSessionStarted: true,
       messages: [{ role: 'user', content: 'Also the footer' }],
     });
@@ -228,6 +230,48 @@ describe('useDerivedSessions — ChatDock identity stability (station#726)', () 
     expect(titleOf(SESSION_B)).toBe('New chat');
   });
 
+  test('a just-started chat keeps its first prompt as the title once the engine session starts, before Station answers the send', () => {
+    // The first send, as `sendMessage` writes it: the optimistic bubble, no
+    // conversation yet.
+    activeChatsStore.updateChat(SESSION_A, {
+      title: 'New chat',
+      status: 'sending',
+      messages: [{ role: 'user', content: 'Clean up my chat inbox' }],
+    });
+    const { result } = renderHook(() => useDerivedSessions('', null, null));
+    const title = () =>
+      result.current.find((session) => session.id === SESSION_A)?.title;
+    expect(title()).toBe('Clean up my chat inbox');
+    // `session.started` reaches the chat before the send's own answer does.
+    act(() => {
+      activeChatsStore.updateChat(SESSION_A, {
+        orchestrationSessionStarted: true,
+      });
+    });
+    expect(title()).toBe('Clean up my chat inbox');
+    // The answer names the conversation and keeps the title (#4266).
+    act(() => {
+      activeChatsStore.assignConversationId(SESSION_A, 'conversation-a');
+    });
+    expect(title()).toBe('Clean up my chat inbox');
+    expect(activeChatsStore.getSnapshot()[SESSION_A]?.title).toBe(
+      'Clean up my chat inbox',
+    );
+  });
+
+  test('a legacy Automation chat cached under Station’s run preamble reads as its automation', () => {
+    activeChatsStore.updateChat(SESSION_A, {
+      title:
+        '[Station] The automation "stale-pull-requests" is running. This message is…',
+      orchestrationSessionStarted: true,
+      messages: [],
+    });
+    const { result } = renderHook(() => useDerivedSessions('', null, null));
+    expect(
+      result.current.find((session) => session.id === SESSION_A)?.title,
+    ).toBe('stale-pull-requests');
+  });
+
   test('#4266: an orchestration chat titled "Continue" reads as untitled, so the dock header takes the server title', () => {
     // The issue's live case: the chat's own title was "Continue" while the
     // conversation's root prompt named it. ChatDock substitutes the active
@@ -235,6 +279,7 @@ describe('useDerivedSessions — ChatDock identity stability (station#726)', () 
     // "New chat" (its D3 fallback), so the derived title must be exactly that.
     activeChatsStore.updateChat(SESSION_A, {
       title: 'Continue',
+      conversationId: 'conversation-a',
       orchestrationSessionStarted: true,
       messages: [{ role: 'user', content: 'Continue' }],
     });

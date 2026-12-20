@@ -88,7 +88,7 @@ export function AgentProjectAvailability({
         control={
           <InlineLink
             className="agent-page__tool-action"
-            to={`/projects/${encodeURIComponent(project.slug)}/edit#agents`}
+            to={`/projects/${encodeURIComponent(project.slug)}/settings?section=agents`}
           >
             Project settings
           </InlineLink>

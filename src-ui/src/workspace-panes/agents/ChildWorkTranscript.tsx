@@ -206,7 +206,6 @@ export function ChildWorkTranscript({
             emptyState={null}
             fontSize={14}
             showReasoning={false}
-            showToolDetails
             suppressStreamingRow
             hasOlderMessages={hasPreviousPage}
             historyLoading={isFetchingPreviousPage}

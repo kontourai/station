@@ -78,6 +78,7 @@ import {
   TASK_ROOM_DOCUMENT_PLAIN_TEXT_CAPACITY,
   taskRoomDocumentSeedFits,
 } from '../../domain/task-room-document-capacity.js';
+import { agentAttributableRequest } from '../../security/person-authorship.js';
 import { resolveClientOriginForRequest } from '../../security/runtime-request-security.js';
 import type { AutomationChatHoldReader } from '../../services/automation/automation-chat-hold.js';
 import {
@@ -453,6 +454,9 @@ const taskBasisAppRevokeSchema = z
   .object({ occurrenceId: z.string().regex(/^[A-Za-z0-9_-]{24,128}$/) })
   .strict();
 
+/** The refusal of an agent's request to change a Task's status. */
+const TASK_STATUS_PERSON_ONLY_CODE = 'task_status_person_only';
+
 export function createTaskRoutes(
   taskGraphService: TaskGraphService,
   options: {
@@ -522,6 +526,7 @@ export function createTaskRoutes(
      * reads use this host's own forge logins.
      */
     pullRequestProviders?: () => IPullRequestProvider[];
+    mergeQueueRepository?: (projectSlug: string) => string | undefined;
     /**
      * A kept pull request's agent feedback for the board, as this request
      * may see it (undefined unless it may read the chat that gets it).
@@ -1033,6 +1038,7 @@ export function createTaskRoutes(
       canRead: (sessionId) =>
         Boolean(authority && options.canReadSession?.(sessionId, authority)),
       providers: options.pullRequestProviders ?? (() => []),
+      mergeQueueRepository: options.mergeQueueRepository?.(projectId),
       feedbackFor: (identity, taskSessionId) =>
         options.pullRequestFeedbackFor?.(identity, c.req.raw, taskSessionId),
     });
@@ -2927,6 +2933,22 @@ export function createTaskRoutes(
   );
 
   app.patch('/:taskId/status', validate(taskStatusSchema), async (c) => {
+    // A Task's status is a person's to change
+    // (`docs/design/tracker-backed-tasks.md`). No Station Control tool names
+    // this route, so the central guard already refuses Station's internal
+    // principal; this is the route's own check, for the requests that guard
+    // does not decide: one that carries Station's agent-tool marker under a
+    // person's credential, and another Station's delegation device.
+    if (agentAttributableRequest(c.req.raw))
+      return c.json(
+        {
+          success: false,
+          code: TASK_STATUS_PERSON_ONLY_CODE,
+          error:
+            'A person changes a Task’s status. Ask the person to do it in Station.',
+        },
+        403,
+      );
     try {
       const service = serviceForRequest(c.req.raw);
       if (!service) return hostedNotFound(c);

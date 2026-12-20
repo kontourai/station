@@ -1,8 +1,12 @@
+import type { SavedCitation } from '../../utils/citations';
 import { AgentSessionLink } from './agent-message/AgentSessionLink';
 import {
   CHAT_REFERENCE_GLYPH,
+  CITATION_GLYPH,
   type ComposerToken,
+  isCitationAnchorToken,
   isPullRequestReferenceToken,
+  removeComposerToken,
 } from './composer-mentions';
 import './ComposerMentionChips.css';
 
@@ -16,21 +20,62 @@ export function ComposerMentionChips({
   onChange,
   onFocusInput,
   tokens,
+  citations,
+  onOpenCitation,
 }: {
   value: string;
   onChange: (value: string) => void;
   onFocusInput: () => void;
   tokens: ComposerToken[];
+  /** The draft's saved citations by id, for the chips their anchors show. */
+  citations?: ReadonlyMap<string, SavedCitation>;
+  onOpenCitation?: (citationId: string) => void;
 }) {
   const remove = (token: ComposerToken) => {
-    onChange(
-      `${value.slice(0, token.canonicalStart)}${value.slice(token.canonicalEnd)}`,
-    );
+    onChange(removeComposerToken(value, token));
     onFocusInput();
   };
   return (
     <ul className="composer-mentions" aria-label="Composer references">
       {tokens.map((token) => {
+        if (isCitationAnchorToken(token)) {
+          const citation = citations?.get(token.citationId);
+          return (
+            <li
+              key={`citation:${token.canonicalStart}`}
+              className="composer-mentions__reference composer-mentions__citation"
+            >
+              <button
+                type="button"
+                className="composer-mentions__chip composer-mentions__open"
+                title={citation?.text}
+                aria-label={
+                  citation
+                    ? `Quote “${token.label}”${citation.comment ? ', with a comment' : ''}. Open`
+                    : `Quote “${token.label}” lost its source`
+                }
+                disabled={!citation || !onOpenCitation}
+                onClick={() => onOpenCitation?.(token.citationId)}
+              >
+                <span aria-hidden="true">{CITATION_GLYPH}</span>
+                <span className="composer-mentions__name">{token.label}</span>
+                {citation?.comment && (
+                  <span className="composer-mentions__note" aria-hidden="true">
+                    · note
+                  </span>
+                )}
+              </button>
+              <button
+                type="button"
+                className="composer-mentions__remove"
+                aria-label={`Remove quote “${token.label}”`}
+                onClick={() => remove(token)}
+              >
+                <span aria-hidden="true">×</span>
+              </button>
+            </li>
+          );
+        }
         if (isPullRequestReferenceToken(token) || 'path' in token) {
           const chip = isPullRequestReferenceToken(token)
             ? {

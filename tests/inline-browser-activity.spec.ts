@@ -7,6 +7,7 @@ import {
   encodeLiveSurfaceRecord,
   LIVE_SURFACE_FRAMES_CONTENT_TYPE,
 } from '@kontourai/station-contracts/live-surface';
+import { approvalDecisions } from '@kontourai/station-shared/input-request';
 import { expect, type Page, type TestInfo } from '@playwright/test';
 import { agentConnectionFixture } from './helpers/connection-fixtures';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
@@ -666,10 +667,13 @@ test('a mixed tool run and pending permission stay available', async ({
       title: 'Approve permissions',
       description: 'Needs network access',
       payload: { toolName: 'shell_exec' },
+      // Station stamps the published choices on every approval it publishes;
+      // the queue offers only those (#6104).
+      allowedDecisions: approvalDecisions(),
     },
   });
   const approval = page.getByRole('button', {
-    name: 'Needs you — show the request',
+    name: 'Needs approval · Review',
     exact: true,
   });
   await expect(approval).toBeVisible();

@@ -14,9 +14,19 @@
  * lookup, so a caller that cannot write to the home can neither be issued a
  * credential nor use up the limits and lock the owner out. The limits (five
  * reservations a minute, three pending) apply to proven requests.
+ *
+ * The `browser` purpose issues no credential. It mints the single-use
+ * browser sign-in link `station open` prints, into the same slots the
+ * per-boot secret's `pairing/mint-ui-bootstrap` exchange uses, so the
+ * browser redeems it on the ordinary `pairing/ui-bootstrap` route and never
+ * holds a host-enrolled bearer.
  */
 
-import { PUBLIC_HOST_ENROLLMENT_REQUESTS_PATH } from '@kontourai/station-contracts/environment-security';
+import {
+  PUBLIC_DEVICE_PAIRING_UI_BOOTSTRAP_PATH,
+  PUBLIC_HOST_ENROLLMENT_REQUESTS_PATH,
+} from '@kontourai/station-contracts/environment-security';
+import type { HostEnrollmentPurpose } from '@kontourai/station-shared/host-enrollment';
 import type { Context } from 'hono';
 import { readBoundedRequestBody } from '../../security/bounded-request-body.js';
 import type {
@@ -25,6 +35,7 @@ import type {
 } from '../../security/host-enrollment-requests.js';
 import { pinnedHostScopePin } from '../../security/pinned-host-scope.js';
 import { classifyRuntimePeer } from '../../security/runtime-request-security.js';
+import type { UiBootstrapCapabilities } from '../../security/ui-bootstrap-capabilities.js';
 import {
   PINNED_LOCAL_HOST_PREVIEW,
   type PinnedHostListener,
@@ -54,7 +65,7 @@ export interface HostEnrollmentAuditRecord {
   readonly event:
     | 'station.host_enrollment.issued'
     | 'station.host_enrollment.refused';
-  readonly purpose?: 'desktop' | 'cli';
+  readonly purpose?: HostEnrollmentPurpose;
   readonly reason?: string;
   readonly deviceId?: string;
   readonly timestamp: number;
@@ -64,6 +75,11 @@ export interface HostEnrollmentRouteOptions {
   pairing: DevicePairingService;
   /** The runtime's pinned listener, absent until the runtime has one. */
   listener: () => PinnedHostListener | undefined;
+  /**
+   * Where the `browser` purpose mints its sign-in link. Without it that
+   * purpose is refused.
+   */
+  uiBootstrap?: UiBootstrapCapabilities;
   audit?: (record: HostEnrollmentAuditRecord) => void;
   /** Told of every credential issued, so the person can be notified. */
   issued?: (event: {
@@ -139,7 +155,10 @@ export function configureHostEnrollmentRoutes(
   const refuse = (
     c: Context,
     reason: HostEnrollmentRefusal,
-    detail: { purpose?: 'desktop' | 'cli'; retryAfterSeconds?: number } = {},
+    detail: {
+      purpose?: HostEnrollmentPurpose;
+      retryAfterSeconds?: number;
+    } = {},
   ): Response => {
     options.audit?.({
       event: 'station.host_enrollment.refused',
@@ -198,6 +217,27 @@ export function configureHostEnrollmentRoutes(
         return refuse(c, completion.reason);
       }
       const { transcript } = completion;
+      if (transcript.purpose === 'browser') {
+        if (!options.uiBootstrap) {
+          return refuse(c, 'enrollment_refused', { purpose: 'browser' });
+        }
+        // A fresh link replaces any unspent launcher link, as the
+        // per-boot secret's mint does.
+        const token = options.uiBootstrap.mint('launcher');
+        options.audit?.({
+          event: 'station.host_enrollment.issued',
+          purpose: 'browser',
+          timestamp: now(),
+        });
+        return c.json(
+          {
+            environmentId: options.pairing.environmentId(),
+            token,
+            path: PUBLIC_DEVICE_PAIRING_UI_BOOTSTRAP_PATH,
+          },
+          200,
+        );
+      }
       const listener = options.listener();
       const port = listener?.port();
       if (!listener || port === undefined) {

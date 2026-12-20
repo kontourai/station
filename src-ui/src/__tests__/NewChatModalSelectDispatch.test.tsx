@@ -74,9 +74,6 @@ const stationResolver = vi.hoisted(() => ({
 vi.mock('../connections/StationConnectionsContext', () => ({
   useStationConnectionsOptional: () => stationResolver.current,
 }));
-vi.mock('../components/chat-start/StartStationControl', () => ({
-  StartStationControl: () => <span>Runs on this Station</span>,
-}));
 
 function render(ui: ReactElement) {
   const client = new QueryClient({
@@ -281,8 +278,6 @@ vi.mock('../hooks/useExecutionStationCatalog', async (importOriginal) => ({
       { id: 'peer-kontour', name: 'Kontour' },
     ],
     nameFor: (id: string) =>
-      id === 'peer-kontour' ? 'Kontour' : 'This Station',
-    knownNameFor: (id: string) =>
       id === 'peer-kontour' ? 'Kontour' : 'This Station',
     stationsUnavailable: false,
   }),

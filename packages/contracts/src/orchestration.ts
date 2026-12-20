@@ -28,7 +28,10 @@ import type {
   SessionFailureClassification,
 } from './provider-failure.js';
 import type { RunFailureKind, RunStatus } from './runs.js';
-import type { CanonicalRuntimeEvent } from './runtime-events.js';
+import type {
+  CanonicalRuntimeEvent,
+  TurnObservationLoss,
+} from './runtime-events.js';
 import type {
   SessionLifecycleState,
   SessionTransitionReason,
@@ -1600,6 +1603,8 @@ export interface OrchestrationSessionSummary extends ProviderSession {
   transitionReason?: SessionTransitionReason;
   transitionSource?: SessionTransitionSource;
   pendingReview?: boolean;
+  /** Current turn only. A matching committed terminal supersedes the loss. */
+  turnObservationLost?: TurnObservationLoss;
   blockedReason?: string;
   failureCode?: string;
   /**
@@ -2334,16 +2339,10 @@ export interface AgentRunSummary {
    */
   engineExecution: 'station' | 'external' | 'unknown';
   /**
-   * The THIRD sibling wire shape ADR 0012 names.
-   *
-   * `status` here is folded from the same raw events as `lifecycleState`:
-   * `deriveAgentRunStatus` returns `waiting_for_approval` for any still-open
-   * `request.opened`. On `main` the boot pass converged that at runtime by
-   * writing a synthetic `request.resolved`; nothing is written now, so a run
-   * whose request nothing can answer reads `waiting_for_approval` forever.
-   * Carrying the decoration is what gives a consumer of `/api/orchestration/
-   * runs` a wire-level way to know that. Teaching `status` itself is a
-   * behaviour change and is NOT done here — see archive#1798.
+   * The serving process's observation (ADR 0012). A blocking request that
+   * would otherwise be waiting_for_approval reads request_unavailable when
+   * answerable is false. This can change on the next read without a decision
+   * or a terminal event.
    */
   answerability: RequestAnswerability;
   status: AgentRunStatus;
@@ -2532,6 +2531,14 @@ export interface ConversationListItem {
     forkedTo: ConversationForkProvenance[];
   };
   /**
+   * The Automation that owns this conversation: its dedicated target runs
+   * every time here. `name` is its slug (`/automations/<name>`), `label` the
+   * name a person gave it. Absent for any other conversation (including one
+   * an automation only targets), from older hosts, and when the scheduler
+   * could not be read.
+   */
+  automation?: ConversationOwningAutomation;
+  /**
    * Server-derived admission for exposing this row's metadata in another
    * conversation. Hosted/shared deployments remain refused until their
    * destination visibility contract can prove the exposure is permitted.
@@ -2539,6 +2546,12 @@ export interface ConversationListItem {
   referenceEligibility?:
     | { eligible: true; visibility: 'personal-private' }
     | { eligible: false; reason: 'destination-visibility-unavailable' };
+}
+
+/** See {@link ConversationListItem.automation}. */
+export interface ConversationOwningAutomation {
+  name: string;
+  label: string;
 }
 
 /**

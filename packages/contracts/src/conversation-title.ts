@@ -105,3 +105,24 @@ export function isLowContentPrompt(text: string | undefined): boolean {
   if (words.every((word) => FILLER_WORDS.has(word))) return true;
   return STATION_CONTINUATION_PROMPTS.has(words.join(' '));
 }
+
+/**
+ * Station frames every Automation run's message with its own words, naming
+ * the automation (`automationRunMessage`). Before #5863 that first message
+ * doubled as the chat's title, and an older wording said the automation "is
+ * running". A title derived from such a prompt is the automation's name, so
+ * a chat never reads "[Station] The automation "…" is running. This message
+ * is…". The name is quoted and never holds a line break.
+ */
+const AUTOMATION_RUN_PREAMBLE =
+  /^\s*\[Station\] (?:This is a run of the automation|The automation) "([^"\r\n]{1,200})"/;
+
+/** The automation an Automation run's framed prompt names, if it is one. */
+export function automationRunPromptName(
+  text: string | undefined,
+): string | undefined {
+  const name = text
+    ? AUTOMATION_RUN_PREAMBLE.exec(text)?.[1]?.trim()
+    : undefined;
+  return name || undefined;
+}

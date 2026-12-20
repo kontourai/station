@@ -392,7 +392,20 @@ export interface SessionApprovalReviewerObservedEvent
   reviewer: EngineApprovalReviewer;
 }
 
+/**
+ * Station observed a terminal for this accepted turn but could not commit it.
+ * Only an engine-opened turn has no originating invocation. This receipt is
+ * neither a terminal result nor permission to repeat the turn.
+ */
+export interface TurnObservationLoss {
+  boundaryId: string;
+  providerTurnId: string;
+  invocationId?: string;
+}
+
 export interface SessionStateChangedEvent extends CanonicalRuntimeEventBase {
+  /** Station-owned. Never inferred from an adapter stream warning. */
+  turnObservationLost?: TurnObservationLoss;
   method: 'session.state-changed';
   sessionId: string;
   from: SessionState;
@@ -807,6 +820,13 @@ export interface ToolStartedEvent extends CanonicalRuntimeEventBase {
   toolName: string;
   /** See {@link EngineToolKind}. Absent when the engine reported no kind. */
   toolKind?: EngineToolKind;
+  /**
+   * The engine's own display name for the tool ("Firecrawl scrape") and its
+   * server ("Firecrawl"), when it sent them (Claude Code's `tool_use_meta`
+   * for claude.ai connectors). Bounded, untrusted engine text: display only.
+   */
+  toolTitle?: string;
+  toolServerTitle?: string;
   arguments?: unknown;
   /** Bounded, untrusted model-stated intent; never approval evidence. */
   purpose?: string;
@@ -993,8 +1013,13 @@ export interface ToolCompletedEvent extends CanonicalRuntimeEventBase {
 export interface RequestOpenedEvent extends CanonicalRuntimeEventBase {
   /** Host-authored choices. Absent on older peers means unavailable. */
   allowedDecisions?: AllowedApprovalDecision[];
-  /** Set by Station's own log reader. Adapter events cannot set this. */
-  approvalOrigin?: 'server-log';
+  /**
+   * Set by Station itself, never by an adapter: its own log reader
+   * (`server-log`), or the question it puts to a person before a chat's
+   * default tools start work the chat was not given (`default-tools-target`,
+   * #6067).
+   */
+  approvalOrigin?: 'server-log' | 'default-tools-target';
   method: 'request.opened';
   requestId: string;
   /** False for an asynchronous question; absent retains blocking behavior. */

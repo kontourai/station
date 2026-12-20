@@ -671,7 +671,13 @@ reads the decision through the same operator's session. See the
 `@kontourai/station-sdk/tool-library` exposes `ToolLibraryClient` with explicit
 `apiBase`, optional principal pin, and request authority options. It provides
 `useOwnToolAccess`, `useToolLibrary`, `useToolRequests`,
-`useProjectAuthoredAgents`, and `useToolLibraryChange`. Hosts supply a React Query
+`useProjectAuthoredAgents`, and `useToolLibraryChange`.
+`useAgentStationTools(client, slug, draft?)` reads what a new chat on an Agent
+gets from its Station tools server (`AgentStationToolsView`), with an editor's
+unsaved choices as `draft`; `null` means the Station cannot answer (it
+predates the read or has no such Agent), so a caller hides the row rather
+than showing a failure. `readAgentStationTools` is the same read without a
+hook. Hosts supply a React Query
 client; account-bound hosts pin the current principal. Queries partition the
 request authority and supplied principal independently. Updating the principal
 pin retires the previous person's cached results and keeps a late response in
@@ -3194,7 +3200,10 @@ and account. Calls without a scope invalidate `['projects']` on success.
 
 ### `useDeleteProjectMutation()`
 
-Deletes a project. Invalidates `['projects']` on success.
+Deletes a Project. A running chat can prevent deletion after Station has
+put the Project on hold. The mutation invalidates `['projects']` and
+`['scheduler']` on success or failure and removes the Project's cached
+details only on success.
 
 ### `useProjectLifecycleMutation(slug: string)`
 
@@ -7268,6 +7277,12 @@ current authority. Its query key includes the
 host-captured authority; cached data is withheld until the fresh read finishes.
 The imperative `inspectAttentionRequest` is also exported from the React-free
 client entry. Neither API chooses a replacement request automatically.
+An `open` inspection's `allowedDecisions` lists every choice the engine offers
+this viewer except `cancel`, session grants included, with the single answer
+labelled "Allow once". Its optional `toolName` and `preview` are one bounded
+line each (the parser refuses more than 512 characters): the gated tool, and
+the command or file the call touches. The preview helps a person recognise the
+call; it is not a full disclosure of it.
 
 ```ts
 import { inspectAttentionRequest, respondToRequest } from '@kontourai/station-sdk/client';
@@ -7501,17 +7516,23 @@ and a SHA-256 text revision. Reads recheck current access and do not load the
 whole Session. Missing and denied answers are indistinguishable; an oversized
 answer is refused. A text revision detects changes, not evidence standing.
 
-The Station composer retains up to three selected excerpts, each at most 4,096
-UTF-16 code units, with its existing local draft. Sending serializes the user's copied text and source references
-into the ordinary user message; it creates no capability or trust grant.
-Inspecting a saved reference reads its original answer under current access
-on the selected Station. No network request is made to an origin supplied by
-an untrusted quote link. The saved quotation and a changed current source
-remain visibly distinct.
+The Station composer cites an answer by reading it back here first, which
+rechecks access and records the answer's revision at that moment. A draft holds up to 16 citations, each at most
+4,096 UTF-16 code units with 32 characters of context on each side. Sending
+serializes them into the ordinary user message as `[quote N]` links and a
+trailing `<station_citations>` JSON block; it creates no capability or trust
+grant, and the Station's address is not included. Opening a citation reads its
+chat under current access on the selected Station. Older `#station-quote=`
+links still open a source inspection that reads the original answer under
+current access. No network request is made to an origin supplied by an
+untrusted quote link. The saved quotation and a changed current source remain
+visibly distinct. See [Citations](../design/chat-composer.md#33-citations).
 
 See the [SDK reader](../../packages/sdk/src/client/quote-source.ts),
 [turn-query owner](../../src-server/services/orchestration/session-query-module.ts),
-[quote serializer](../../src-ui/src/utils/answer-quotes.ts), and
+[draft quotes](../../src-ui/src/utils/answer-quotes.ts),
+[reply composition](../../src-ui/src/utils/quote-composition.ts),
+[citation format](../../src-ui/src/utils/citations.ts), and
 [source-inspection UI](../../src-ui/src/components/chat/QuoteSourceLink.tsx).
 
 ## In-app pull-request review

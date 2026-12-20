@@ -1227,7 +1227,7 @@ const engineCases = [
   ['copilot-sdk', true, false],
   ['muse', true, 'tool'],
   ['ollama', false, false],
-  ['opencode', true, false],
+  ['opencode', true, 'tool'],
   ['remote-task', false, false],
   ['station-agent', true, false],
 ] as const;
@@ -1250,6 +1250,8 @@ interface ApprovalMatrixCase {
   session: boolean;
   payload: Record<string, unknown> & { toolName?: string };
   unknown?: true;
+  /** Also offers "Allow everything for this session" where a surface lists each session choice. */
+  all?: true;
 }
 
 const command = { toolName: 'Bash', toolInput: { command: 'echo fixture' } };
@@ -1283,7 +1285,9 @@ requestCases.push(
     provider: 'acp',
     kind: 'governed OpenCode edit',
     once: true,
-    session: false,
+    // The ACP adapter keeps it as the session's edit grant (#3924).
+    session: true,
+    all: true,
     payload: {
       approvalDecisionEngine: 'opencode',
       toolName: 'edit',
@@ -1308,7 +1312,8 @@ requestCases.push(
     provider: 'acp',
     kind: 'OpenCode command identified by the ACP adapter',
     once: true,
-    session: false,
+    session: true,
+    all: true,
     payload: {
       ...command,
       approvalDecisionEngine: 'opencode',
@@ -1372,7 +1377,7 @@ test.each(
   ),
 )(
   '$surface offers the shared choices for a $kind $provider approval',
-  async ({ surface, provider, once, session, kind, payload, unknown }) => {
+  async ({ surface, provider, once, session, kind, payload, unknown, all }) => {
     const stored: import('@kontourai/station-contracts/runtime-events').RequestOpenedEvent =
       {
         method: 'request.opened',
@@ -1397,6 +1402,8 @@ test.each(
     const expected = [
       ...(once ? ['accept'] : []),
       ...(session ? ['acceptForSession'] : []),
+      // The command line and operate name each decision once.
+      ...(session && all && !bulk && !terminal ? ['acceptForSession'] : []),
       ...(terminal && !unknown ? ['cancel'] : []),
       ...(bulk || unknown ? [] : ['decline']),
     ];
@@ -1486,9 +1493,11 @@ test.each(
           event.requestId,
           event,
         );
-        const decisions = (event.allowedDecisions ?? []).map(
-          ({ decision }) => decision,
-        );
+        const decisions = [
+          ...new Set(
+            (event.allowedDecisions ?? []).map(({ decision }) => decision),
+          ),
+        ];
         expect(hint).toBe(
           unknown
             ? 'Open the request in Station.'

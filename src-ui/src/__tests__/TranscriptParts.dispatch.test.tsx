@@ -264,7 +264,6 @@ describe('transcript dispatch and child work', () => {
           textContent=""
           chatFontSize={14}
           showReasoning={false}
-          showToolDetails={false}
           isStreamingMessage={false}
           foldWork={foldWork}
         />

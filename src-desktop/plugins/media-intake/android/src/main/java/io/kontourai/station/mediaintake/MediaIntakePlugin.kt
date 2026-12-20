@@ -13,6 +13,7 @@ import android.provider.Settings
 import android.util.Base64
 import android.webkit.WebView
 import app.tauri.annotation.Command
+import app.tauri.annotation.InvokeArg
 import app.tauri.annotation.TauriPlugin
 import app.tauri.plugin.Invoke
 import app.tauri.plugin.JSArray
@@ -25,6 +26,16 @@ import java.util.concurrent.Executors
 import org.json.JSONObject
 
 internal const val SHARED_IMAGES_EVENT = "sharedImages"
+
+/**
+ * A missing `available` reads as false: Cite stays hidden. A missing or
+ * unusable `label` shows the fallback title (see [SelectionCite.label]).
+ */
+@InvokeArg
+class CiteAvailabilityArgs {
+  var available: Boolean = false
+  var label: String? = null
+}
 private const val TAKEN_PREFERENCES = "station_media_intake"
 private const val TAKEN_KEYS = "taken_shares"
 
@@ -126,6 +137,7 @@ class MediaIntakePlugin(private var activity: Activity) : Plugin(activity) {
   override fun onDestroy(activity: AppCompatActivity) {
     if (intakeView?.context?.let(::owningActivity) === activity) {
       intakeView?.let(KeyboardImageIntake::uninstall)
+      intakeView?.let(SelectionCite::reset)
       intakeView = null
     }
     // Tauri retains this plugin across activity recreation; the next view rebinds it.
@@ -162,6 +174,25 @@ class MediaIntakePlugin(private var activity: Activity) : Plugin(activity) {
       is PendingShare.None -> invoke.resolve(filesResult(emptyList()))
       is PendingShare.Refused -> invoke.reject(share.message)
       is PendingShare.Streams -> readOffMainThread(invoke, "shared-image") { share.streams }
+    }
+  }
+
+  /**
+   * Whether the page's current selection is citable; see [SelectionCite].
+   * The ACL admits only the bundled app origin, and [SelectionCite] checks the
+   * view's origin again before it shows or dispatches anything.
+   */
+  @Command
+  fun setCiteAvailable(invoke: Invoke) {
+    // Malformed arguments hide Cite and still fail the call.
+    val args = try {
+      invoke.parseArgs(CiteAvailabilityArgs::class.java)
+    } catch (_: Exception) {
+      null
+    }
+    activity.runOnUiThread {
+      intakeView?.let { SelectionCite.setAvailable(it, args?.available == true, args?.label) }
+      if (args == null) invoke.reject("Cite availability must be a boolean.") else invoke.resolve()
     }
   }
 

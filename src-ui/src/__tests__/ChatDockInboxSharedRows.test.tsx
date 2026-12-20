@@ -1,7 +1,7 @@
 import { groupMobileActivity } from '../components/chat-dock/mobile-activity-groups';
 import {
   useInboxNeedsYouCount,
-  useInboxWorkingCount,
+  useInboxWorking,
 } from '../components/chat-dock/useInboxGroups';
 import { ToastProvider, toastStore } from '../contexts/ToastContext';
 import { writeSnooze } from '../utils/activity-snooze-store';
@@ -104,7 +104,7 @@ function WorkingChatCount({
 }) {
   return (
     <output aria-label="Working chats">
-      {useInboxWorkingCount(items, NOW, facts)}
+      {useInboxWorking(items, NOW, facts).size}
     </output>
   );
 }
@@ -515,7 +515,7 @@ describe('shared inbox rows render in both hosts (station#3312)', () => {
       />
     );
     try {
-      act(() => navigationStore.navigate('/projects/alpha/layouts/coding'));
+      act(() => navigationStore.navigate('/projects/alpha/layouts/workbench'));
       const mounted = render(panel());
       const scope = () =>
         screen.getByRole('combobox', {

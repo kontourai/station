@@ -38,6 +38,7 @@ const APPROVAL_REFERENCE = {
   requestEventId: 'approval-open-event-1',
 };
 const APPROVAL_BODY = 'Allow the agent to write the report to pricing.txt.';
+const APPROVAL_SUMMARY = 'Write · pricing.txt';
 
 /** The 64-row Inbox both profiles open: the stored, writable conversation first. */
 function inboxSessions() {
@@ -475,9 +476,38 @@ for (const [mode, width, theme, decision] of [
               requestType: 'approval',
               provider: 'bedrock',
               title: 'Allow file write',
-              ...(mode === 'missing body' ? {} : { body: APPROVAL_BODY }),
+              ...(mode === 'missing body'
+                ? {}
+                : {
+                    body: APPROVAL_BODY,
+                    toolName: 'Write',
+                    preview: 'pricing.txt',
+                  }),
               answerability: { answerable: true },
               canRespond: mode !== 'read-only',
+              allowedDecisions: [
+                {
+                  id: 'allow-once',
+                  label: 'Allow once',
+                  effect: 'allow',
+                  scope: 'once',
+                  decision: 'accept',
+                },
+                {
+                  id: 'allow-session',
+                  label: 'Allow all Write calls for this session',
+                  effect: 'allow',
+                  scope: 'session',
+                  decision: 'acceptForSession',
+                },
+                {
+                  id: 'deny',
+                  label: 'Deny',
+                  effect: 'deny',
+                  scope: 'once',
+                  decision: 'decline',
+                },
+              ],
             },
           }),
         );
@@ -498,7 +528,7 @@ for (const [mode, width, theme, decision] of [
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     if (mode !== 'permitted') {
       await expect(
-        row.getByRole('button', { name: /Approve once|Deny/ }),
+        row.getByRole('button', { name: /Allow once|Deny|Review/ }),
       ).toHaveCount(0);
       await expect(row.getByText(APPROVAL_BODY)).toHaveCount(0);
       await row
@@ -511,16 +541,25 @@ for (const [mode, width, theme, decision] of [
       expect(attempted).toBe(0);
       return;
     }
-    await expect(row.getByText(APPROVAL_BODY)).toBeVisible();
+    // Folded: one fixed-height line (summary and Review), no request body
+    // and no decisions, so the row's height does not depend on the request.
+    const review = row.getByRole('button', { name: 'Review', exact: true });
+    await expect(
+      row.getByText(APPROVAL_SUMMARY, { exact: true }),
+    ).toBeVisible();
+    await expect(row.getByText(APPROVAL_BODY)).toHaveCount(0);
+    await expect(
+      row.getByRole('button', { name: /Allow once|Deny/ }),
+    ).toHaveCount(0);
+    await expect(review).toHaveAttribute('aria-expanded', 'false');
     if (width === 390) {
       const primary = row.getByRole('button', { name: /^Station session/ });
       const box = await primary.boundingBox();
-      const approvalBox = await row
-        .getByRole('button', { name: 'Approve once', exact: true })
-        .boundingBox();
+      const reviewBox = await review.boundingBox();
       expect(box).not.toBeNull();
-      expect(approvalBox).not.toBeNull();
-      expect(box!.y + box!.height).toBeLessThanOrEqual(approvalBox!.y);
+      expect(reviewBox).not.toBeNull();
+      expect(box!.y + box!.height).toBeLessThanOrEqual(reviewBox!.y);
+      expect(reviewBox!.height).toBeGreaterThanOrEqual(44);
     }
     const screenshot = await row.screenshot();
     await testInfo.attach('approval-row', {
@@ -570,13 +609,22 @@ for (const [mode, width, theme, decision] of [
       await menu.press('Escape');
       await expect(trigger).toBeFocused();
     }
+    await review.click();
+    await expect(review).toHaveAttribute('aria-expanded', 'true');
+    await expect(row.getByText(APPROVAL_BODY)).toBeVisible();
+    await expect(
+      row.getByRole('button', { name: 'Allow for this session' }),
+    ).toBeVisible();
     await row
       .getByRole('button', {
-        name: decision === 'accept' ? 'Approve once' : 'Deny',
+        name: decision === 'accept' ? 'Allow once' : 'Deny',
         exact: true,
       })
       .click();
-    await expect(row.getByText('Decision sent.')).toBeVisible();
+    // In place: the decision does not navigate away from the Inbox.
+    await expect(
+      row.getByText(decision === 'accept' ? 'Allowed once.' : 'Denied.'),
+    ).toBeVisible();
     expect(attempted).toBe(1);
   });
 }

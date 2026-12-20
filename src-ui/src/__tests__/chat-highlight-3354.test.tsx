@@ -138,7 +138,6 @@ describe('persisted: settled messages keep highlighting (station#3354 defect 3)'
         textContent=""
         chatFontSize={14}
         showReasoning={false}
-        showToolDetails={false}
         isStreamingMessage={false}
       />,
     );

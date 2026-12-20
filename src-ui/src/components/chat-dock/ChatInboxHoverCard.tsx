@@ -614,7 +614,10 @@ function ChatInboxCardBody({
               className="chat-dock-inbox-hover-card__status-word"
               data-tone={status.tone}
             >
-              <InboxRowStatusGlyph rung={status.rung} />
+              <InboxRowStatusGlyph
+                status={status}
+                animate={status.tone === 'active'}
+              />
               {/* A failure's cause is the notice below, in full, not a
                   second copy on this line. */}
               {status.rung === 'failed' ? (

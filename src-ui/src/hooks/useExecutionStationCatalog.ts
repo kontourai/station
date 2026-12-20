@@ -1,6 +1,6 @@
 import {
   PAIRING_SCOPE_ORCHESTRATION_OPERATE,
-  stationReadinessReason,
+  type PeerStationReadiness,
 } from '@kontourai/station-contracts/environment-security';
 import type { EnvironmentRef } from '@kontourai/station-contracts/execution-target';
 import {
@@ -24,31 +24,9 @@ export type ExecutionStation = {
   id: string;
   name: string;
   kind: 'current' | 'ssh' | 'paired';
-  /**
-   * Set when the Station is listed but cannot take work right now (a paired
-   * Station that is not `online`). The picker shows it greyed with this
-   * reason instead of hiding it.
-   */
-  unavailableReason?: string;
-  /**
-   * Something worth knowing that does not stop the Station being chosen: an
-   * SSH Station whose last connection failed reconnects when work is sent,
-   * so it stays choosable and says so.
-   */
-  notice?: string;
+  readiness?: PeerStationReadiness;
+  sshDisconnected?: boolean;
 };
-
-/**
- * A note for a saved SSH Station whose last connection failed. It is not a
- * refusal: launching work there reconnects it (`remote-station-forwarder`),
- * and the error phase stays until something reconnects, so greying it out
- * would leave no way to choose it from here.
- */
-function sshNotice(state: { phase: string }): string | undefined {
-  return state.phase === 'error'
-    ? 'Disconnected · reconnects when used'
-    : undefined;
-}
 
 /**
  * The Stations this caller may choose to run work on, as the server reports
@@ -70,9 +48,9 @@ function sshNotice(state: { phase: string }): string | undefined {
  * before it is known.
  *
  * A Station that is offered but not ready to take work right now (a paired
- * Station whose handshake is not `online`) stays listed with
- * `unavailableReason`, so the picker can grey it out and say why. An SSH
- * Station whose last connection failed stays choosable with a `notice`,
+ * Station whose handshake is not `online`) stays listed with its readiness,
+ * so the picker can grey it out and say why. An SSH
+ * Station whose last connection failed stays choosable with a notice,
  * because choosing it reconnects.
  *
  * A paired Station whose id is also a saved SSH profile is that SSH profile:
@@ -136,13 +114,13 @@ export function useExecutionStations({
   const paired = peers.isSuccess
     ? selectablePeerStations(peers.data, saved)
     : [];
-  const current: ExecutionStation = {
-    id: 'current',
-    name: device?.hostName ?? 'This Station',
-    kind: 'current',
-  };
   const listed: Array<ExecutionStation & { offered: boolean }> = [
-    { ...current, offered: true },
+    {
+      id: 'current',
+      name: device?.hostName ?? 'This Station',
+      kind: 'current',
+      offered: true,
+    },
     ...saved.flatMap((entry) =>
       entry.profile.environmentId
         ? [
@@ -150,7 +128,7 @@ export function useExecutionStations({
               id: entry.profile.environmentId,
               name: entry.profile.name,
               kind: 'ssh' as const,
-              notice: sshNotice(entry.state),
+              sshDisconnected: entry.state.phase === 'error',
               offered:
                 canStartTasks &&
                 sshPlacementRefusals(entry.profile, projectSelected).length ===
@@ -163,27 +141,16 @@ export function useExecutionStations({
       id: entry.environmentId,
       name: peerStationLabel(entry),
       kind: 'paired' as const,
-      // An older host reports no readiness: unknown is not unavailable.
-      unavailableReason: entry.readiness
-        ? stationReadinessReason(entry.readiness)
-        : undefined,
+      readiness: entry.readiness,
       offered: canStartTasks && peerPlacementRefusals(entry).length === 0,
     })),
   ];
   const stations: ExecutionStation[] = listed
     .filter((station) => station.offered)
-    .map(({ offered: _offered, unavailableReason, notice, ...station }) => ({
-      ...station,
-      ...(unavailableReason ? { unavailableReason } : {}),
-      ...(notice ? { notice } : {}),
-    }));
+    .map(({ offered: _offered, ...station }) => station);
   return {
     enabled,
     stations,
-    knownNameFor: (id: string) =>
-      id === 'current'
-        ? device?.hostName
-        : listed.find((station) => station.id === id)?.name,
     /** A listed Station's name, offered or not (a remembered choice). */
     nameFor: (id: string) => listed.find((station) => station.id === id)?.name,
     settled:
@@ -191,6 +158,7 @@ export function useExecutionStations({
       (environments.isSuccess || environments.isError) &&
       (peers.isSuccess || peers.isError) &&
       (authority.isSuccess || authority.isError),
+    peers,
     stationsUnavailable: environments.isError || peers.isError,
     retryStations: () =>
       Promise.all([

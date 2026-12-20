@@ -1,0 +1,7 @@
+{
+  "revision": "22dbcd77f6dff466d656112d48fee8416f12290f",
+
+  "notes": [
+    {"path":"docs/guides/self-configuring-agent.md","note":"Re-checked the Home work-row references against work-facts.ts: the running tool is now named in words via toolNameWords; the self-configuring agent flow and its reads are unchanged.","inputs":["docs/guides/self-configuring-agent.md","src-ui/src/views/home/work-facts.ts"]}
+  ]
+}

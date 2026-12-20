@@ -1,0 +1,7 @@
+{
+  "revision": "881e054ab060d28a4e158087c3f6e712dd2f44f6",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Re-checked the activity paragraphs against MessageContent (live-edge caption), tool-call-runs (ToolSearch folded unless troubled), tool-call-groups/labels (server tag rules, http_request GET-only fetch wording), chatStatus and work-facts (lazy phrase loading); prose already describes these.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat/ToolCallBatch.tsx","src-ui/src/components/chat/message-bubble/MessageContent.tsx","src-ui/src/components/chat/tool-call-groups.ts","src-ui/src/components/chat/tool-call-labels.ts","src-ui/src/components/chat/tool-call-runs.ts","src-ui/src/components/status/chatStatus.ts","src-ui/src/contexts/active-chats-state.ts","src-ui/src/views/home/work-facts.ts"]}
+  ]
+}

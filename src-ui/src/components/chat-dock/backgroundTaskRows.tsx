@@ -1,4 +1,5 @@
 import type { StationConnection } from '../../connections/station-connection';
+import { StationRunLabel } from '../StationRunLabel';
 // #2050: the row every background-task list renders, lifted out of
 // `BackgroundTasksSheet.tsx` so the sheet and the Agents pane show ONE row
 // rather than two that drift. The class names and the stylesheet stay the
@@ -347,9 +348,10 @@ export function TaskRow({
             {entry.title}
           </strong>
           {station && (
-            <span className="background-tasks-sheet__meta">
-              Via {station.stationName}
-            </span>
+            <StationRunLabel
+              className="background-tasks-sheet__meta"
+              label={station.stationName}
+            />
           )}
           <BackgroundTaskActivity
             entry={entry}

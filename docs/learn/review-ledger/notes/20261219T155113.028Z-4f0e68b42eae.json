@@ -1,0 +1,17 @@
+{
+  "revision": "f5735ce92ca384b10837b0003897174f289d92fc",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Only the Working glyph's data-animate changed (now true for the working kind). None of the citing documents describe row glyph motion; motion.md owns that claim and was updated.","inputs":["src-ui/src/components/inbox-row/InboxRowStatus.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Only the Working glyph's data-animate changed (now true for the working kind). None of the citing documents describe row glyph motion; motion.md owns that claim and was updated.","inputs":["src-ui/src/components/inbox-row/InboxRowStatus.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Only the Working glyph's data-animate changed (now true for the working kind). None of the citing documents describe row glyph motion; motion.md owns that claim and was updated.","inputs":["src-ui/src/components/inbox-row/InboxRowStatus.tsx"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Only the Working glyph's data-animate changed (now true for the working kind). None of the citing documents describe row glyph motion; motion.md owns that claim and was updated.","inputs":["src-ui/src/components/inbox-row/InboxRowStatus.tsx"]},
+
+    {"path":"docs/reference/contracts.md","note":"Only the Working glyph's data-animate changed (now true for the working kind). None of the citing documents describe row glyph motion; motion.md owns that claim and was updated.","inputs":["src-ui/src/components/inbox-row/InboxRowStatus.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Only the Working glyph's data-animate changed (now true for the working kind). None of the citing documents describe row glyph motion; motion.md owns that claim and was updated.","inputs":["src-ui/src/components/inbox-row/InboxRowStatus.tsx"]}
+  ]
+}

@@ -3,8 +3,9 @@
  */
 
 import { randomUUID } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, lstatSync, readFileSync, realpathSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import { agentId } from '@kontourai/station-contracts/agent-identity';
 import {
   PAIRING_SCOPE_ORCHESTRATION_OPERATE,
@@ -18,6 +19,7 @@ import {
 import {
   assertNoRetiredLayoutKeys,
   BUILTIN_SESSION_BOARD_LAYOUT,
+  BUILTIN_TASKS_LAYOUT,
   type LayoutConfig,
   type LayoutMetadataReadView,
   type LayoutReadView,
@@ -61,6 +63,7 @@ import {
   MAX_PULL_REQUEST_FIX_ATTEMPTS,
   parseProjectPullRequestWatchSettings,
 } from '@kontourai/station-contracts/pull-request-watch';
+import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
 import { BROWSER_PANE_DEPLOYMENT_CAPABILITY } from '@kontourai/station-contracts/workspace-browser-pane';
 import { WORKSPACE_BROWSER_PREVIEW_PANE_DESCRIPTOR_ID } from '@kontourai/station-contracts/workspace-browser-preview';
 import {
@@ -68,6 +71,7 @@ import {
   WORKSPACE_CODING_FILE_BROWSER_PANE_DESCRIPTOR_ID,
   WORKSPACE_CODING_TERMINAL_PANE_DESCRIPTOR_ID,
 } from '@kontourai/station-contracts/workspace-coding-panels';
+import { WORKSPACE_PLUGIN_DRAFT_PANE_DESCRIPTOR_ID } from '@kontourai/station-contracts/workspace-plugin-draft-pane';
 import { type Context, Hono } from 'hono';
 import { z } from 'zod/v3';
 import {
@@ -296,7 +300,13 @@ async function registerPluginNamespaces(
   });
 }
 
+type ProjectSchedule = Pick<
+  SchedulerJob,
+  'name' | 'provider' | 'unattendedPrincipal'
+>;
+
 interface ProjectRouteDeps {
+  projectSharingEnabled?: (slug: string) => boolean;
   repositoryAcquisitions?: RepositoryAcquisitionService;
   repositoryDiscoveryCurrent?: (request: Request) => boolean;
   identityMutationCurrent?: (
@@ -354,9 +364,7 @@ interface ProjectRouteDeps {
    */
   projectLifecycle?: ProjectLifecycleService;
   /**
-   * The `project-pause-archive` preview: off refuses starting a Pause or an
-   * Archive. Resume and Unarchive stay available, so a hold made while it
-   * was on can always be lifted.
+   * The `project-pause-archive` preview gates only Pause.
    */
   projectLifecyclePreview?: FeaturePreviewSelector;
   /**
@@ -366,9 +374,8 @@ interface ProjectRouteDeps {
   roomCoordinatorPreview?: FeaturePreviewSelector;
   /** #5070: the scheduled jobs that belong to a Project. */
   projectSchedules?: {
-    count(projectId: string): Promise<number>;
-    /** Deletes them and returns how many it deleted. */
-    removeAll(projectId: string): Promise<number>;
+    list(projectId: string): Promise<ProjectSchedule[]>;
+    remove(job: ProjectSchedule): Promise<void>;
   };
   /** #5069: what Delete keeps, for its confirmation. */
   countProjectTasks?: (projectId: string) => number;
@@ -561,7 +568,9 @@ export function createProjectCatalogueReader(
   projectService: Pick<ProjectService, 'listProjects'>,
   deps: Pick<
     ProjectRouteDeps,
-    'memberProjectAdmissions' | 'projectCatalogueCurrent'
+    | 'memberProjectAdmissions'
+    | 'projectCatalogueCurrent'
+    | 'projectSharingEnabled'
   >,
 ): (c: Context) => Promise<Response> {
   return async (c) => {
@@ -609,7 +618,11 @@ export function createProjectCatalogueReader(
                   )!;
                   return memberProjectView(project, admission.actions);
                 })
-            : displayProjects,
+            : displayProjects.map((project) =>
+                deps.projectSharingEnabled?.(project.slug)
+                  ? { ...project, sharingEnabled: true }
+                  : project,
+              ),
       });
       if (!allowed || !currentReadable || !readable || !currentScopes)
         return response;
@@ -799,6 +812,21 @@ export function createProjectRoutes(
    * always 404s the request, and the swallow only made the code *look* like
    * it had a resilience it did not have.
    */
+  function projectPluginManifestPresence(project: {
+    workingDirectory?: string;
+  }) {
+    const directory = expandTilde(project.workingDirectory?.trim() ?? '');
+    if (!directory) return 'missing' as const;
+    try {
+      const root = realpathSync(resolve(directory));
+      return lstatSync(join(root, 'plugin.json')).isFile()
+        ? ('present' as const)
+        : ('missing' as const);
+    } catch {
+      return 'missing' as const;
+    }
+  }
+
   function projectWorkingDirectory(slug: string): string | undefined {
     return storageAdapter.getProject(slug).workingDirectory;
   }
@@ -1440,6 +1468,8 @@ export function createProjectRoutes(
         });
       }
       const displayProject = await withDiscoveredProjectIcon(project);
+      if (deps.projectSharingEnabled?.(slug))
+        displayProject.sharingEnabled = true;
       const knownAgents = await readKnownAgents();
       const diagnostics = knownAgents
         ? validateProjectAgentScope(project, {
@@ -1616,7 +1646,7 @@ export function createProjectRoutes(
           action: (typeof PROJECT_LIFECYCLE_ACTIONS)[number];
         };
         if (
-          (action === 'pause' || action === 'archive') &&
+          action === 'pause' &&
           deps.projectLifecyclePreview?.select({
             enabled: () => false,
             disabled: () => true,
@@ -1625,7 +1655,7 @@ export function createProjectRoutes(
           return c.json(
             new FeaturePreviewDisabledError(
               'project-pause-archive',
-              'Pause and archive Projects',
+              'Pause Projects',
             ).refusal,
             404,
           );
@@ -1652,7 +1682,8 @@ export function createProjectRoutes(
         removes: {
           layouts: storageAdapter.listLayouts(slug).length,
           knowledgeDocuments: storageAdapter.listDocuments(slug).length,
-          schedules: (await deps.projectSchedules?.count(project.id)) ?? 0,
+          schedules:
+            (await deps.projectSchedules?.list(project.id))?.length ?? 0,
         },
         stops: {
           runningSessions:
@@ -1670,24 +1701,43 @@ export function createProjectRoutes(
     }
   });
 
-  // Delete project. #5069: first holds the Project and stops its running
-  // turns (as Pause does), then deletes its schedules, then the Project.
+  // Stop work before removal. A failed revision check must leave schedules intact.
   app.delete('/:slug', async (c) => {
     try {
       const slug = param(c, 'slug');
-      let projectId: string | undefined;
-      try {
-        projectId = storageAdapter.getProject(slug).id;
-      } catch {
-        // The delete below reports the missing Project.
-      }
-      if (projectId && deps.projectLifecycle)
-        await deps.projectLifecycle.apply(slug, 'pause');
-      if (projectId && deps.projectSchedules)
-        await deps.projectSchedules.removeAll(projectId);
-      await projectService.deleteProject(slug);
+      if ((await deps.memberProjectAdmission?.(c, slug)) !== undefined)
+        return c.json({ success: false, error: 'Project not found' }, 404);
+      const held = deps.projectLifecycle
+        ? await deps.projectLifecycle.hold(slug, 'paused')
+        : undefined;
+      const revision = storageAdapter.projectRevision(slug);
+      if (held && !isDeepStrictEqual(revision.value, held))
+        throw new FileStorageConflictError('Project changed while pausing');
+      const projectId = revision.value.id;
+      const stop = await deps.projectLifecycle?.stopProjectTurns(slug);
+      if (stop?.stillRunning)
+        return c.json(
+          {
+            success: false,
+            error:
+              'Some chats are still running. The Project is on hold. Try deleting it again when they stop.',
+          },
+          409,
+        );
+      const schedules = await deps.projectSchedules?.list(projectId);
+      await projectService.deleteProject(revision);
       deps.projectLifecycle?.forget(slug);
       projectOps.add(1, { op: 'delete' });
+      // Missing Projects hold their jobs. A cleanup failure cannot undo Delete.
+      for (const job of schedules ?? []) {
+        try {
+          await deps.projectSchedules?.remove(job);
+        } catch (error) {
+          logger.error("Removing a deleted Project's schedule failed", {
+            error: errorMessage(error),
+          });
+        }
+      }
       // The Project is gone either way; a shell that will not end is logged,
       // not reported as a failed delete.
       if (projectId && deps.endProjectTerminals)
@@ -1919,6 +1969,48 @@ export function createProjectRoutes(
     }
   });
 
+  function defaultTasksLayout(project: ProjectConfig): LayoutConfig {
+    const { slug, name, type, icon, description } = BUILTIN_TASKS_LAYOUT;
+    return {
+      id: `${project.id}:${slug}`,
+      projectSlug: project.slug,
+      slug,
+      name,
+      type,
+      icon,
+      description,
+      config: {},
+      createdAt: project.createdAt,
+      updatedAt: project.createdAt,
+    };
+  }
+
+  function readProjectLayout(
+    project: ProjectConfig,
+    layoutSlug: string,
+  ): LayoutConfig {
+    try {
+      return storageAdapter.getLayout(project.slug, layoutSlug);
+    } catch (error) {
+      if (
+        layoutSlug !== BUILTIN_TASKS_LAYOUT.slug ||
+        !(error instanceof FileStorageNotFoundError)
+      )
+        throw error;
+      return { ...defaultTasksLayout(project), origin: 'builtin' };
+    }
+  }
+
+  async function layoutResponseDirectory(
+    c: Context,
+    slug: string,
+    layout: LayoutConfig,
+  ) {
+    if ((await deps.memberProjectAdmission?.(c, slug)) !== undefined)
+      return undefined;
+    return derivedLayoutWorkingDirectory(slug, layout);
+  }
+
   // List layouts
   app.get('/:slug/layouts', async (c) => {
     try {
@@ -1928,7 +2020,22 @@ export function createProjectRoutes(
       // `LayoutMetadata`, which carries no `config` at all, so the list has
       // never exposed a working directory (stale or derived) and adding one
       // would change the response shape rather than correct it.
+      const project = storageAdapter.getProject(slug);
       const layouts = storageAdapter.listLayouts(slug);
+      const tasks = layouts.some(
+        (layout) => layout.slug === BUILTIN_TASKS_LAYOUT.slug,
+      )
+        ? undefined
+        : defaultTasksLayout(project);
+      if (tasks) {
+        const {
+          config: _config,
+          createdAt: _createdAt,
+          updatedAt: _updatedAt,
+          ...metadata
+        } = tasks;
+        layouts.unshift({ ...metadata, origin: 'builtin' });
+      }
       // #2103 — each row carries the stored `config.plugin`. Withholding that
       // name on the DETAIL read while handing it over here in one request
       // would make the detail route's withholding theatre, so the same
@@ -1952,7 +2059,10 @@ export function createProjectRoutes(
         // its row is withheld and states `tabs`.
         let record: LayoutDeclarationRecord | undefined;
         try {
-          record = storageAdapter.getLayout(slug, layout.slug);
+          record =
+            layout.origin === 'builtin'
+              ? tasks
+              : storageAdapter.getLayout(slug, layout.slug);
         } catch {
           record = undefined;
         }
@@ -1970,8 +2080,18 @@ export function createProjectRoutes(
     } catch (error: unknown) {
       const message = errorMessage(error);
       return c.json(
-        { success: false, error: message },
-        message.startsWith('Invalid ') ? 400 : 500,
+        {
+          success: false,
+          error:
+            error instanceof FileStorageNotFoundError
+              ? 'Project not found'
+              : message,
+        },
+        error instanceof FileStorageNotFoundError
+          ? 404
+          : message.startsWith('Invalid ')
+            ? 400
+            : 500,
       );
     }
   });
@@ -2031,7 +2151,15 @@ export function createProjectRoutes(
                         candidate.descriptor.id ===
                           WORKSPACE_CODING_TERMINAL_PANE_DESCRIPTOR_ID
                       ? { context: projectWorkspacePaneContext(project) }
-                      : {},
+                      : candidate.descriptor.id ===
+                          WORKSPACE_PLUGIN_DRAFT_PANE_DESCRIPTOR_ID
+                        ? {
+                            context: {
+                              pluginManifest:
+                                projectPluginManifestPresence(project),
+                            },
+                          }
+                        : {},
                 recordTelemetry: (event) =>
                   workspacePaneAvailabilityResolutions.add(
                     1,
@@ -2267,7 +2395,7 @@ export function createProjectRoutes(
       const persisted = withoutPersistedWorkingDirectory({
         ...withoutClientLayoutOwner(
           withoutClientCatalogContribution(
-            withoutClientLayoutDeclaration(body),
+            withoutClientLayoutDeclaration(withoutPaneReferences(body)),
           ),
         ),
         id: randomUUID(),
@@ -2311,7 +2439,8 @@ export function createProjectRoutes(
       const layoutSlug = param(c, 'layoutSlug');
       assertSafeLayoutPathSegment('project slug', slug);
       assertSafeLayoutPathSegment('layout slug', layoutSlug);
-      let layout = storageAdapter.getLayout(slug, layoutSlug);
+      const project = storageAdapter.getProject(slug);
+      let layout = readProjectLayout(project, layoutSlug);
       const storedForDeclaration = layout;
 
       // #2103 — this route was an enumeration oracle: `config` is
@@ -2375,19 +2504,15 @@ export function createProjectRoutes(
       // without any rewrite of existing installs.
       const derived = withDerivedWorkingDirectory(
         layout,
-        await derivedLayoutWorkingDirectory(slug, layout),
+        await layoutResponseDirectory(c, slug, layout),
       );
 
       const knownAgents = await readKnownAgents();
       const diagnostics = knownAgents
-        ? validateLayoutAgentReferences(
-            storageAdapter.getProject(slug),
-            derived,
-            {
-              knownAgents,
-              severity: 'warning',
-            },
-          )
+        ? validateLayoutAgentReferences(project, derived, {
+            knownAgents,
+            severity: 'warning',
+          })
         : [];
       // Typed against the contract, and ASSIGNED rather than spread, so the
       // wire key is really checked (#2090 review). Naming the extra member
@@ -2436,8 +2561,19 @@ export function createProjectRoutes(
         const body = getBody(c);
         assertSafeLayoutPathSegment('project slug', slug);
         assertSafeLayoutPathSegment('layout slug', layoutSlug);
-        const revision = storageAdapter.layoutRevision(slug, layoutSlug);
-        const stored = revision.value;
+        const projectRevision = storageAdapter.projectRevision(slug);
+        let revision: ReturnType<IStorageAdapter['layoutRevision']> | undefined;
+        try {
+          revision = storageAdapter.layoutRevision(slug, layoutSlug);
+        } catch (error) {
+          if (
+            layoutSlug !== BUILTIN_TASKS_LAYOUT.slug ||
+            !(error instanceof FileStorageNotFoundError)
+          )
+            throw error;
+        }
+        const stored =
+          revision?.value ?? defaultTasksLayout(projectRevision.value);
         const existing = layoutUsesRepositoryWorkspace(stored)
           ? { ...stored, workspaceBinding: 'repository' as const }
           : stored;
@@ -2539,7 +2675,8 @@ export function createProjectRoutes(
         const persisted = withoutPersistedWorkingDirectory(
           withheld ? withPluginBindingRestored(merged, existing) : merged,
         );
-        await revision.replace(persisted);
+        if (revision) await revision.replace(persisted);
+        else await projectRevision.createLayout(layoutSlug, persisted);
         // The write's own answer is projected exactly as the read is: a
         // response that handed back the plugin name the GET withheld would
         // reopen the same oracle one verb over.
@@ -2553,7 +2690,12 @@ export function createProjectRoutes(
           ? withoutPluginBinding(persisted)
           : persisted;
         const data: LayoutReadView = {
-          ...withDerivedWorkingDirectory(answered, derived),
+          ...withDerivedWorkingDirectory(
+            answered,
+            (await deps.memberProjectAdmission?.(c, slug)) === undefined
+              ? derived
+              : undefined,
+          ),
           ...layoutReadDeclaration(
             persisted,
             layoutPluginBindingWithheld(persisted, { canSeePlugin: canSee }),
@@ -2581,6 +2723,18 @@ export function createProjectRoutes(
       const layoutSlug = param(c, 'layoutSlug');
       assertSafeLayoutPathSegment('project slug', slug);
       assertSafeLayoutPathSegment('layout slug', layoutSlug);
+      if (layoutSlug === BUILTIN_TASKS_LAYOUT.slug) {
+        const project = storageAdapter.getProject(slug);
+        if (readProjectLayout(project, layoutSlug).origin === 'builtin') {
+          return c.json(
+            {
+              success: false,
+              error: 'Tasks is built in. Hide it in Settings › Views.',
+            },
+            409,
+          );
+        }
+      }
       await storageAdapter.deleteLayout(slug, layoutSlug);
       projectOps.add(1, { op: 'remove_layout' });
       return c.json({ success: true }, 200);
@@ -2603,7 +2757,12 @@ export function createProjectRoutes(
       return c.json({
         success: true,
         data: projectLayoutCatalogItems(
-          layoutCatalog.listLayouts(),
+          layoutCatalog
+            .listLayouts()
+            .filter(
+              (item) =>
+                item.id !== 'builtin:coding' && item.id !== 'builtin:review',
+            ),
           deps.canSeePlugin
             ? (pluginId: string) => deps.canSeePlugin!(c, pluginId)
             : undefined,
@@ -2765,6 +2924,29 @@ export function createProjectRoutes(
             403,
           );
         const slug = param(c, 'slug');
+        if (layoutId === 'builtin:tasks' && !creationRequestId) {
+          const layout = readProjectLayout(
+            storageAdapter.getProject(slug),
+            BUILTIN_TASKS_LAYOUT.slug,
+          );
+          const withheld = layoutPluginBindingWithheld(layout, {
+            canSeePlugin: viewerPluginSight(c),
+          });
+          const visible = withheld ? withoutPluginBinding(layout) : layout;
+          return c.json(
+            {
+              success: true,
+              data: {
+                ...withDerivedWorkingDirectory(
+                  visible,
+                  await layoutResponseDirectory(c, slug, visible),
+                ),
+                ...layoutReadDeclaration(layout, withheld),
+              },
+            },
+            200,
+          );
+        }
         const layout = creationRequestId
           ? await creationRequests.applyStarter(
               creationRequestId,
@@ -2905,8 +3087,8 @@ function withoutClientLayoutOwner<T extends Record<string, unknown>>(
  */
 function withoutPaneReferences<T extends Record<string, unknown>>(
   value: T,
-): Omit<T, 'paneReferences'> {
-  const { paneReferences: _paneReferences, ...rest } = value;
+): Omit<T, 'paneReferences' | 'origin'> {
+  const { paneReferences: _paneReferences, origin: _origin, ...rest } = value;
   return rest;
 }
 

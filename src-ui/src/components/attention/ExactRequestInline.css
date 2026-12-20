@@ -96,3 +96,92 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 4;
 }
+
+/* A conversation row's approval: one line under the row's own lines, the
+   same height whatever the request holds. Review unfolds the rest below. */
+.exact-request.exact-request--row {
+  gap: var(--k-space-2);
+  margin-top: 0;
+}
+
+.chat-row > .exact-request--row {
+  padding: 0 var(--chat-row-padding) var(--chat-row-padding);
+}
+
+.exact-request__summary {
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-2);
+  min-width: 0;
+  block-size: max(var(--k-space-5), var(--touch-target-min, 0px));
+  font-size: var(--k-text-sm);
+}
+
+.exact-request__glyph {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--k-space-4);
+  block-size: var(--k-space-4);
+  border-radius: 50%;
+  background: var(--st-accent);
+  color: var(--st-on-accent);
+  font-size: var(--k-text-sm);
+  font-weight: var(--st-w-strong);
+  line-height: 1;
+}
+
+.exact-request__preview {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--k-text-muted);
+  font-family: var(--k-font-mono);
+  font-size: var(--k-text-sm);
+  white-space: pre;
+  text-overflow: ellipsis;
+}
+
+.exact-request__review {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--k-space-1);
+  block-size: 100%;
+  padding: 0 var(--k-space-1);
+  border: none;
+  border-radius: var(--k-radius-sm);
+  background: none;
+  color: var(--k-action);
+  cursor: pointer;
+  font: inherit;
+  font-weight: var(--st-w-strong);
+}
+
+.exact-request__review:hover {
+  text-decoration: underline;
+}
+
+.exact-request__review:focus-visible {
+  outline: 2px solid var(--k-action);
+  outline-offset: -2px;
+}
+
+.exact-request__caret {
+  inline-size: 12px;
+  block-size: 12px;
+  transition: transform var(--motion-base) var(--ease-standard);
+}
+
+.exact-request__review[aria-expanded="true"] .exact-request__caret {
+  transform: rotate(180deg);
+}
+
+.exact-request__review-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-2);
+  min-width: 0;
+  font-size: var(--k-text-sm);
+}

@@ -1,5 +1,9 @@
 import { expect, type Page, test } from '@playwright/test';
-import { mockShellRecoveryStatus } from './helpers/station-shell-fixtures';
+import {
+  enableChatWorkspacePreview,
+  fulfillStationShellRead,
+  mockShellRecoveryStatus,
+} from './helpers/station-shell-fixtures';
 import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
 
 function json(body: unknown, status = 200) {
@@ -360,17 +364,97 @@ async function seedProjectRoutes(page: Page) {
       return;
     }
 
+    if (path === '/api/attention' && (await fulfillStationShellRead(route)))
+      return;
     await route.fulfill(json({ success: true, data: [] }));
   });
   await mockShellRecoveryStatus(page);
 }
+
+test('project tabs remain reachable at 390px and open canonical Files and Settings', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await seedProjectRoutes(page);
+  await page.goto('/projects/demo');
+  const tabs = page.getByRole('tablist', { name: 'Demo Project views' });
+  const files = tabs.getByRole('tab', { name: 'Files' });
+  await expect(files).toBeVisible();
+  expect((await files.boundingBox())?.height).toBeGreaterThanOrEqual(
+    MIN_TOUCH_TARGET_PX,
+  );
+  await expect(page.getByRole('button', { name: 'Add a view' })).toHaveCount(0);
+
+  const tabOffset = () =>
+    tabs.evaluate((strip) => {
+      const route = strip.closest('.customize-shell__main')?.firstElementChild;
+      if (!route) throw new Error('Project route frame is missing');
+      return (
+        strip.getBoundingClientRect().top - route.getBoundingClientRect().top
+      );
+    });
+  const overviewTabsOffset = await tabOffset();
+  await files.click();
+  await expect.poll(tabOffset).toBeCloseTo(overviewTabsOffset, 0);
+  await expect(page).toHaveURL(/\/projects\/demo\/files$/);
+  const addPane = page.getByRole('button', { name: 'Add a pane' });
+  await expect(addPane).toBeVisible();
+  expect((await addPane.boundingBox())?.x).toBeGreaterThanOrEqual(16);
+  await expect(
+    page.locator('.app-toolbar__breadcrumb--project').getByText('Demo Project'),
+  ).toBeVisible();
+  await tabs.getByRole('tab', { name: 'Settings' }).click();
+  await expect(page).toHaveURL(/\/projects\/demo\/settings$/);
+  await expect(page.locator('.project-settings__name-input')).toHaveValue(
+    'Demo Project',
+  );
+  await expect(
+    page.locator('.app-toolbar__breadcrumb--project').getByText('Demo Project'),
+  ).toBeVisible();
+
+  await test.step('The retired Coding address opens the Project dock with the preview off', async () => {
+    await page.goto('/projects/demo/layouts/coding/files');
+    await expect(page).toHaveURL(/\/projects\/demo\?dock=open$/);
+    const dock = page.locator('#chat-dock');
+    await expect(dock).toBeVisible();
+    await expect(dock).not.toHaveClass(/\bis-collapsed\b/);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/projects\/demo\/settings$/);
+  });
+
+  await test.step('Back leaves the retired Coding address', async () => {
+    await enableChatWorkspacePreview(page);
+    await page.goto('/projects/demo/layouts/coding/files');
+    await expect(page.locator('#chat-workspace-pane')).toBeVisible();
+    await expect(page).toHaveURL(/\/chats\?project=demo$/);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/projects\/demo\/settings$/);
+  });
+
+  await test.step('Missing Overview and Settings show the same access error', async () => {
+    for (const path of [
+      '/projects/unknown-fixture',
+      '/projects/unknown-fixture/settings',
+    ]) {
+      await page.goto(path);
+      await expect(
+        page
+          .getByRole('alert')
+          .getByText('This Project is unavailable or your access has changed.'),
+      ).toBeVisible();
+      await expect(
+        page.getByRole('button', { name: 'Retry', exact: true }),
+      ).toBeVisible();
+    }
+  });
+});
 
 test('Project workspace path suggestions dismiss before leaving settings on a phone', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await seedProjectRoutes(page);
-  await page.goto('/projects/demo/edit?section=workspace');
+  await page.goto('/projects/demo/settings?section=workspace');
 
   const directory = page.getByRole('textbox', {
     name: 'Working Directory',
@@ -385,9 +469,7 @@ test('Project workspace path suggestions dismiss before leaving settings on a ph
     );
   }
 
-  await page
-    .getByRole('button', { name: 'Back to project', exact: true })
-    .click();
+  await page.getByRole('tab', { name: 'Overview', exact: true }).click();
   const guard = page.getByRole('dialog', {
     name: 'Unsaved Changes',
     exact: true,
@@ -453,11 +535,15 @@ test.describe('Project lifecycle', () => {
     });
     await expect(create).toBeInViewport({ ratio: 1 });
     await create.click();
-    const select = dialog.getByRole('button', { name: 'Select Project' });
+    const recovery = page.getByRole('dialog', { name: 'Finish setup' });
+    const select = recovery.getByRole('button', {
+      name: 'Select project',
+      exact: true,
+    });
     await expect(select).toBeEnabled();
     blockCatalog = false;
     await select.click();
-    await expect(dialog).toHaveCount(0);
+    await expect(recovery).toHaveCount(0);
     expect(creations).toBe(1);
     await expect(page).toHaveURL(/\/$/);
     await expect(
@@ -525,6 +611,13 @@ test.describe('Project lifecycle', () => {
       .click();
 
     await expect(page).toHaveURL(/\/projects\/git-project$/);
+    const notice = page.getByText('Project created', { exact: true });
+    await expect(notice).toBeVisible();
+    await page
+      .locator('.project-frame__bar')
+      .getByRole('button', { name: 'Settings', exact: true })
+      .click({ trial: true });
+    await expect(notice).toBeVisible();
     expect(applyBodies).toEqual([]);
     expect(pageErrors).toEqual([]);
     expect(consoleErrors).toEqual([]);
@@ -533,8 +626,10 @@ test.describe('Project lifecycle', () => {
   test('project settings guards unsaved navigation and surfaces failed saves', async ({
     page,
   }) => {
-    await page.goto('/projects/demo/edit');
-    await expect(page).toHaveURL(/\/projects\/demo\/edit$/);
+    await page.goto('/projects/demo/edit?section=basic-info');
+    await expect(page).toHaveURL(
+      /\/projects\/demo\/settings\?section=basic-info$/,
+    );
 
     await page
       .getByRole('navigation', { name: 'Project settings sections' })
@@ -548,9 +643,7 @@ test.describe('Project lifecycle', () => {
     await nameInput.fill('Draft Project Name');
     await expect(page.getByText('unsaved')).toBeVisible();
 
-    await page
-      .getByRole('button', { name: 'Back to project', exact: true })
-      .click();
+    await page.getByRole('tab', { name: 'Overview' }).click();
     await expect(page.getByRole('dialog')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).not.toBeVisible();
@@ -564,6 +657,8 @@ test.describe('Project lifecycle', () => {
         .getByText('Name rejected by policy', { exact: true }),
     ).toBeVisible();
     await expect(nameInput).toHaveValue('Reject Save');
-    await expect(page).toHaveURL(/\/projects\/demo\/edit\?section=basic-info$/);
+    await expect(page).toHaveURL(
+      /\/projects\/demo\/settings\?section=basic-info$/,
+    );
   });
 });

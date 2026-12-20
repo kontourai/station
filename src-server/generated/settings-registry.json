@@ -795,24 +795,6 @@
       "configKey": "featureSettings"
     },
     {
-      "id": "chat-show-reasoning",
-      "label": "Show reasoning",
-      "help": "Chat messages in your interface include the model’s reasoning steps.",
-      "scope": "account",
-      "section": "chat",
-      "route": "/settings?view=chat&highlight=chat-show-reasoning",
-      "configKey": "chatShowReasoning"
-    },
-    {
-      "id": "chat-show-tool-details",
-      "label": "Show tool details",
-      "help": "Tool calls in chat in your interface can be expanded to read their arguments and results.",
-      "scope": "account",
-      "section": "chat",
-      "route": "/settings?view=chat&highlight=chat-show-tool-details",
-      "configKey": "chatShowToolDetails"
-    },
-    {
       "id": "show-estimated-costs",
       "label": "Show estimated costs",
       "help": "Show estimated costs alongside reported costs on this device.",

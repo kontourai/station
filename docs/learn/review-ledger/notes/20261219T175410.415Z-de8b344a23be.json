@@ -1,0 +1,7 @@
+{
+  "revision": "881e054ab060d28a4e158087c3f6e712dd2f44f6",
+
+  "notes": [
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Re-checked the Claude Skill capture row: assistant tool_use still maps to tool.started with the same name and input; the optional titles only appear when Claude Code sends tool_use_meta.","inputs":["docs/reference/agent-smoke-confidence.md","src-server/providers/__tests__/claude-adapter-events.test.ts","src-server/providers/adapters/claude-adapter-events.ts"]}
+  ]
+}

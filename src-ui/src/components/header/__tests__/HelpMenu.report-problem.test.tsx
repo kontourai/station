@@ -4,7 +4,7 @@
 
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { OPEN_REPORT_PROBLEM_EVENT } from '../../../lib/reportProblemEvents';
+import { OPEN_REPORT_PROBLEM_EVENT } from '../../../lib/troubleshootEvents';
 import { HelpMenu } from '../HelpMenu';
 
 afterEach(() => {
@@ -13,10 +13,6 @@ afterEach(() => {
 
 describe('HelpMenu — Report a problem entry point (#766 item 4)', () => {
   test('dispatches the exact event the ReportProblemHost listens on, then closes', () => {
-    // HelpMenu deliberately inlines the event-name literal instead of
-    // importing `reportProblemEvents` (bundle-chunk reasoning at the call
-    // site). This test is what keeps that literal and the shared constant
-    // from drifting apart: it listens on the CONSTANT and clicks the button.
     const listener = vi.fn();
     window.addEventListener(OPEN_REPORT_PROBLEM_EVENT, listener);
     const onClose = vi.fn();

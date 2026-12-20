@@ -114,7 +114,7 @@ describe('ProjectLifecycleSection', () => {
     expect(mocks.lifecycle).toHaveBeenLastCalledWith('unarchive');
   });
 
-  it('with the preview off, offers no Pause or Archive but still lifts a hold', () => {
+  it('with the preview off, offers Archive and still lifts a Pause', () => {
     const { rerender } = render(
       <ProjectLifecycleSection
         slug="atlas"
@@ -125,7 +125,7 @@ describe('ProjectLifecycleSection', () => {
       />,
     );
     expect(screen.queryByRole('button', { name: 'Pause' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Archive' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Archive' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Delete Project' })).toBeTruthy();
     rerender(
       <ProjectLifecycleSection
@@ -154,7 +154,7 @@ describe('ProjectLifecycleSection', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Delete Project' }));
     const dialog = await screen.findByRole('alertdialog');
     expect(dialog.textContent).toContain(
-      'Project settings, 2 Layouts, 1 knowledge document, 3 schedules',
+      'Project settings, saved views, 1 knowledge document, 3 schedules',
     );
     expect(dialog.textContent).toContain('4 running chats');
     expect(dialog.textContent).toContain(

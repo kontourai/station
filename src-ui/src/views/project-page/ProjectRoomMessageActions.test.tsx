@@ -8,6 +8,7 @@ import {
 } from '@kontourai/station-contracts/environment-security';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -52,6 +53,8 @@ type Message = Record<string, unknown> & {
 };
 let messages: Message[];
 let supported: boolean;
+/** Handshakes answered: the host's message-action support arrives on one. */
+let handshakes: number;
 let calls: { path: string; body: Record<string, unknown> }[];
 let failReaction: number | undefined;
 /** When set, an upload answers only after it settles. */
@@ -76,7 +79,8 @@ function fixture() {
       const path = url.pathname;
       const body = init?.body ? JSON.parse(String(init.body)) : undefined;
       const ok = (data: unknown) => Response.json({ success: true, data });
-      if (path === '/.well-known/station/v1')
+      if (path === '/.well-known/station/v1') {
+        handshakes += 1;
         return Response.json({
           schemaVersion: PUBLIC_HANDSHAKE_SCHEMA_VERSION,
           environmentId: 'room-actions',
@@ -96,6 +100,7 @@ function fixture() {
           },
           capabilities: supported ? { projectRoomMessageActions: true } : {},
         });
+      }
       if (body) calls.push({ path, body });
       if (path === '/api/projects/team/channels')
         return ok({
@@ -207,13 +212,49 @@ function mount() {
     </QueryClientProvider>,
   );
 }
-const row = async (text: string) =>
-  (await screen.findByText(text)).closest('.room-row') as HTMLElement;
+/**
+ * The room row showing `text`, found whole on every retry. Two other things
+ * can show the same text, so the lookup never holds the text node itself:
+ * - a message body that mounted before the Markdown renderer chunk arrived is
+ *   replaced when it does, and that can happen while `findByText` hands its
+ *   match back, leaving a detached element with no row around it;
+ * - the composer holds an edited message's text, and React mirrors a
+ *   textarea's value into its text content.
+ */
+const row = (text: string) =>
+  waitFor(() => {
+    const found = screen
+      .getByText(text, { selector: '.room-row *' })
+      .closest<HTMLElement>('.room-row');
+    if (!found) throw new Error(`No room row shows "${text}".`);
+    return found;
+  });
+/**
+ * Waits until the room offers message actions. The handshake that turns them
+ * on can answer after the rows render, and until it does a pill is disabled
+ * and there is no React, Edit or Delete, no Up to edit and no file picker. The
+ * composer's Attach files arrives in the same render as the rest.
+ */
+const actionsOn = () => screen.findByRole('button', { name: 'Attach files' });
+/**
+ * Sends once Send is enabled. A staged file is still being read for a moment
+ * after its preview shows, and a refused upload settles after its error, so
+ * Send can still be disabled when the test reaches it.
+ */
+const sendWhenReady = async () =>
+  fireEvent.click(
+    await waitFor(() => {
+      const send = screen.getByRole('button', { name: 'Send message' });
+      expect(send.matches(':disabled')).toBe(false);
+      return send;
+    }),
+  );
 beforeEach(() => {
   sessionStorage.clear();
   localStorage.clear();
   resetPublicStationCapabilities();
   supported = true;
+  handshakes = 0;
   calls = [];
   failReaction = undefined;
   uploadGate = undefined;
@@ -244,6 +285,7 @@ afterEach(() => {
 
 test('a pill shows the count and the reader’s own state, and a tap takes the reaction back', async () => {
   mount();
+  await actionsOn();
   const pill = await screen.findByRole('button', { name: '👍 2: Jo and You' });
   expect(pill.getAttribute('aria-pressed')).toBe('true');
   expect(pill.textContent).toBe('👍2');
@@ -261,9 +303,10 @@ test('a pill shows the count and the reader’s own state, and a tap takes the r
 test('the picker searches by name and reacts with the emoji picked', async () => {
   mount();
   fireEvent.click(
-    within(await row('Two numbers differ from the plan.')).getByRole('button', {
-      name: 'React to Scout',
-    }),
+    await within(await row('Two numbers differ from the plan.')).findByRole(
+      'button',
+      { name: 'React to Scout' },
+    ),
   );
   const picker = await screen.findByRole('dialog', { name: 'Add reaction' });
   expect(within(picker).getByRole('heading', { name: 'Recent' })).toBeTruthy();
@@ -284,6 +327,7 @@ test('the picker searches by name and reacts with the emoji picked', async () =>
 test('a refused reaction says why', async () => {
   failReaction = 429;
   mount();
+  await actionsOn();
   fireEvent.click(
     await screen.findByRole('button', { name: '👍 2: Jo and You' }),
   );
@@ -294,6 +338,7 @@ test('a refused reaction says why', async () => {
 
 test('only your own person messages offer Edit and Delete', async () => {
   mount();
+  await actionsOn();
   for (const text of [
     'Pricing copy is ready.',
     'Two numbers differ from the plan.',
@@ -321,6 +366,7 @@ test('Up in an empty composer edits your last message, saves it as an edit, and 
     name: 'Message the project',
   });
   await row('Good catch, updating now.');
+  await actionsOn();
   fireEvent.keyDown(field, { key: 'ArrowUp' });
   expect(await screen.findByText('Editing message')).toBeTruthy();
   expect((field as HTMLTextAreaElement).value).toBe(
@@ -350,6 +396,7 @@ test('Up with a draft keeps the draft, and Escape cancels an edit without saving
     name: 'Message the project',
   });
   await row('Good catch, updating now.');
+  await actionsOn();
   fireEvent.change(field, { target: { value: 'half a thought' } });
   fireEvent.keyDown(field, { key: 'ArrowUp' });
   expect(screen.queryByText('Editing message')).toBe(null);
@@ -363,6 +410,7 @@ test('Up with a draft keeps the draft, and Escape cancels an edit without saving
 
 test('Delete asks first, and a confirmed delete leaves a tombstone', async () => {
   mount();
+  await actionsOn();
   const own = await row('Good catch, updating now.');
   fireEvent.click(within(own).getByRole('button', { name: 'Delete message' }));
   const confirm = await screen.findByRole('alertdialog', {
@@ -401,9 +449,7 @@ test('a pasted image uploads, then the message names it, and history shows it', 
     clipboardData: { types: ['Files'], files: [file], items: [] },
   });
   expect(await screen.findByRole('img', { name: 'screen.png' })).toBeTruthy();
-  const send = screen.getByRole('button', { name: 'Send message' });
-  await waitFor(() => expect(send.matches(':disabled')).toBe(false));
-  fireEvent.click(send);
+  await sendWhenReady();
   const writes = () => calls.filter((call) => !call.path.endsWith('/presence'));
   await waitFor(() =>
     expect(writes().map((call) => call.path)).toEqual([
@@ -434,6 +480,10 @@ test('a host without message actions keeps the room as it was', async () => {
   supported = false;
   mount();
   const own = await row('Good catch, updating now.');
+  // Nothing on screen shows the answer "no", so the checks below wait for the
+  // handshake that carries it, then for what it rendered.
+  await waitFor(() => expect(handshakes).toBeGreaterThan(0));
+  await act(async () => {});
   expect(
     within(own).getByRole('button', { name: 'Reply to Ada' }),
   ).toBeTruthy();
@@ -470,6 +520,7 @@ function emulatePhone() {
 test('on a touch phone, ⋯ opens a labelled menu: focus moves in, Delete is destructive, Esc returns to ⋯', async () => {
   emulatePhone();
   mount();
+  await actionsOn();
   const own = await row('Good catch, updating now.');
   // No unlabelled icon bar on touch: the actions live behind ⋯.
   expect(within(own).queryByRole('toolbar')).toBe(null);
@@ -564,7 +615,7 @@ test('a file staged in a thread stays with that thread: the channel sends withou
   // Back in the thread, its file is still staged and goes with its reply.
   ui.rerender(threadTree(client, uuid(1)));
   await screen.findByRole('img', { name: 'thread-only.png' });
-  fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
+  await sendWhenReady();
   await waitFor(() =>
     expect(
       calls.filter((c) => c.path.endsWith('/messages')).at(-1)?.body,
@@ -588,7 +639,7 @@ test('a send keeps its files when the reader leaves the thread before the upload
   await screen.findByRole('button', { name: 'Attach files' });
   pasteFile(reply, pngFile('in-flight.png'));
   await screen.findByRole('img', { name: 'in-flight.png' });
-  fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
+  await sendWhenReady();
   await waitFor(() =>
     expect(calls.some((c) => c.path.endsWith('/attachments'))).toBe(true),
   );
@@ -626,8 +677,9 @@ test('a long press on a pill opens only Who reacted, and closing it returns focu
   });
   fireEvent(pill, down);
   const sheet = await screen.findByRole('dialog', { name: 'Reactions' });
-  // Past the row's own hold too: its action menu never opened.
-  await new Promise((resolve) => setTimeout(resolve, 600));
+  // Past the row's own hold too: its action menu never opened. Inside act, so
+  // whatever the room renders meanwhile has committed before the check.
+  await act(() => new Promise((resolve) => setTimeout(resolve, 600)));
   expect(screen.queryByRole('menu')).toBeNull();
   fireEvent.click(
     within(sheet).getByRole('button', { name: 'Close reactions' }),
@@ -657,13 +709,13 @@ test('when the room pauses attachments, the reader is told plainly, nothing is s
   pasteFile(composer, pngFile('paused.png'));
   await screen.findByRole('img', { name: 'paused.png' });
   fireEvent.change(composer, { target: { value: 'Still here.' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
+  await sendWhenReady();
   await screen.findByText(
     'Attachments are paused for now. Remove the files to send your message.',
   );
   expect(calls.some((c) => c.path.endsWith('/messages'))).toBe(false);
   fireEvent.click(screen.getByRole('button', { name: 'Remove paused.png' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
+  await sendWhenReady();
   await waitFor(() =>
     expect(calls.find((c) => c.path.endsWith('/messages'))?.body).toMatchObject(
       { text: 'Still here.' },
@@ -680,6 +732,7 @@ test('a failed edit keeps its text and can be retried', async () => {
     name: 'Message the project',
   });
   await row('Good catch, updating now.');
+  await actionsOn();
   fireEvent.keyDown(field, { key: 'ArrowUp' });
   await screen.findByText('Editing message');
   fireEvent.change(field, { target: { value: 'Retried edit.' } });

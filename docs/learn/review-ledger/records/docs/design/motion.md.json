@@ -56,7 +56,9 @@
 
     "src-ui/src/app-shell/route-view-transition-start.ts",
 
-    "tests/boot-stability.spec.ts"
+    "tests/boot-stability.spec.ts",
+
+    "src-ui/src/app-shell/__tests__/ChatDockLoadingHeight.test.tsx"
   ],
 
   "checks": [

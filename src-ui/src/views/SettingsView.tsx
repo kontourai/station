@@ -397,10 +397,8 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
     featureSettings,
     developerToolsEnabled,
     confirmConversationDelete,
-    // #2144 decision 2: these five had a device-settings contract row and no
+    // #2144 decision 2: these had a device-settings contract row and no
     // Settings row, so the in-chat gear was the only place to change them.
-    chatShowReasoning,
-    chatShowToolDetails,
     showEstimatedCosts,
     chatDockAutoHide,
     dockSlotPlacement,
@@ -1932,32 +1930,6 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                       </option>
                     ))}
                   </Select>
-                }
-              />
-              <PageRow
-                {...settingsRow('chat-show-reasoning')}
-                description="Show the model’s reasoning when available."
-                control={
-                  <Toggle
-                    checked={chatShowReasoning}
-                    onChange={(checked) =>
-                      setDeviceSetting('chatShowReasoning', checked)
-                    }
-                    label={settingsRow('chat-show-reasoning').title}
-                  />
-                }
-              />
-              <PageRow
-                {...settingsRow('chat-show-tool-details')}
-                description="Expand tool calls to see arguments and results."
-                control={
-                  <Toggle
-                    checked={chatShowToolDetails}
-                    onChange={(checked) =>
-                      setDeviceSetting('chatShowToolDetails', checked)
-                    }
-                    label={settingsRow('chat-show-tool-details').title}
-                  />
                 }
               />
               <PageRow

@@ -318,7 +318,7 @@ every other route. These rules make it a region rather than a special case
 
     - A dialog stacked above a linked reader owns its fragment. The dialog
       stays open, and the reader underneath can fall back to the source chat.
-    - **Back to Chats** on a linked fragment shows Chats and leaves the history
+    - **Back to chats** on a linked fragment shows Chats and leaves the history
       entry in place. The first browser Back removes the fragment. Chats stays
       on screen.
     - In browsers that cannot report entry positions, Back, Forward, Back
@@ -1998,8 +1998,8 @@ per conversation.** The Chat workspace Book exception is described above.
   While a shown dock region holds this Project's `coding:terminal`, the lower
   panel is not drawn (below the fold the drill-in offers **Move here**);
   opening it from the rail takes the Terminal out of the dock, hiding a
-  region that leaves empty, as a placement does
-  ([useDockedCodingTerminal](../../src-ui/src/app-shell/useDockedCodingTerminal.ts)).
+  region that leaves empty, as a placement does. This described the retired
+  built-in Coding layout.
 - **Panel memory is a generic device setting** (`layoutPanels`,
   [device-settings.ts](../../packages/contracts/src/device-settings.ts);
   record logic in [layout-panels-record.ts](../../src-ui/src/lib/layout-panels-record.ts),
@@ -2453,3 +2453,13 @@ a pop-out creates another viewer rather than moving the pane or stopping its
 session. Closing that viewer leaves the main window intact. Native window
 identity comes from the existing adapter, rather than guessing from a URL that
 the main window can also open.
+
+
+## Project frame
+
+Overview, Tasks, app views, Files and Settings share one project frame.
+The sidebar expands the open project to its views, then channels and chats.
+The project bar uses the View label. The layout route and stored Layout
+record retain their existing names. Tasks is built in and saves a record
+only when customized. Item-specific Review links and the Flow console open
+inside the frame as deep links from the work that needs them.

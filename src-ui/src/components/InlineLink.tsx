@@ -11,6 +11,7 @@ export function InlineLink({
   className,
   label,
   onNavigate,
+  navigateTo,
   external = false,
   children,
 }: {
@@ -20,6 +21,7 @@ export function InlineLink({
   label?: string;
   /** Runs before in-place navigation. Return false when the callback handles navigation. */
   onNavigate?: () => void | false;
+  navigateTo?: () => void;
   external?: boolean;
   children: ReactNode;
 }) {
@@ -28,7 +30,9 @@ export function InlineLink({
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
       return;
     event.preventDefault();
-    if (onNavigate?.() !== false) navigate(to);
+    if (onNavigate?.() === false) return;
+    if (navigateTo) navigateTo();
+    else navigate(to);
   };
   return (
     <a

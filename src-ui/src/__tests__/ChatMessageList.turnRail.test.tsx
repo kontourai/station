@@ -170,7 +170,6 @@ function renderList(
   activeSession: Session,
   extra: {
     hasOlderMessages?: boolean;
-    scrollControlsTarget?: HTMLElement | null;
     onLoadTurn?: (turnId: string, signal?: AbortSignal) => Promise<boolean>;
   } = {},
 ) {
@@ -183,7 +182,6 @@ function renderList(
         activeSession={next}
         fontSize={14}
         showReasoning={false}
-        showToolDetails={false}
         renderOverride={(message) => <>{message.content}</>}
         {...nextExtra}
       />
@@ -690,7 +688,6 @@ describe('#3862 follow-ups', () => {
           activeSession={session(30)}
           fontSize={14}
           showReasoning={false}
-          showToolDetails={false}
           renderOverride={(message) => <>{message.content}</>}
         />
       </KeyboardShortcutsProvider>,
@@ -722,36 +719,43 @@ describe('#3862 follow-ups', () => {
   });
 
   test('narrow columns keep both turn steps beside the transcript, preserving focus across navigation', () => {
-    const slot = document.body.appendChild(document.createElement('div'));
-    try {
-      const { scroller } = renderList(session(10), {
-        scrollControlsTarget: slot,
-      });
-      Object.defineProperty(scroller, 'clientWidth', {
-        configurable: true,
-        get: () => 390,
-      });
-      deliverResize(scroller);
-      const group = screen.getByRole('group', { name: 'Turn navigation' });
-      expect(
-        within(group)
-          .getAllByRole('button', { name: /^(Previous|Next) turn$/ })
-          .map((button) => button.getAttribute('aria-label')),
-      ).toEqual(['Previous turn', 'Next turn']);
-      expect(within(slot).queryByRole('button')).toBeNull();
-      const previous = within(group).getByRole('button', {
-        name: 'Previous turn',
-      });
-      act(() => previous.focus());
-      step('Previous turn');
-      expect(announcement()).toBe('Turn 9 of 10: Question 8');
-      expect(
-        within(slot).getByRole('button', { name: 'Scroll to bottom' }),
-      ).toBeTruthy();
-      expect(document.activeElement).toBe(previous);
-    } finally {
-      slot.remove();
-    }
+    const { scroller } = renderList(session(10));
+    Object.defineProperty(scroller, 'clientWidth', {
+      configurable: true,
+      get: () => 390,
+    });
+    deliverResize(scroller);
+    const group = screen.getByRole('group', { name: 'Turn navigation' });
+    expect(
+      within(group)
+        .getAllByRole('button', { name: /^(Previous|Next) turn$/ })
+        .map((button) => button.getAttribute('aria-label')),
+    ).toEqual(['Previous turn', 'Next turn']);
+    expect(
+      screen.queryByRole('button', { name: 'Scroll to bottom' }),
+    ).toBeNull();
+    const previous = within(group).getByRole('button', {
+      name: 'Previous turn',
+    });
+    act(() => previous.focus());
+    step('Previous turn');
+    expect(announcement()).toBe('Turn 9 of 10: Question 8');
+    expect(document.activeElement).toBe(previous);
+    // One turn up the end is still near: the reader is away from it, and
+    // Scroll to bottom waits until it is far below.
+    expect(scroller.hasAttribute('data-reader-away')).toBe(true);
+    expect(scroller.scrollHeight - scroller.scrollTop - 400).toBeLessThan(160);
+    expect(
+      screen.queryByRole('button', { name: 'Scroll to bottom' }),
+    ).toBeNull();
+    // The browser's scroll event for each write; the rail follows it.
+    fireEvent.scroll(scroller);
+    step('Previous turn');
+    fireEvent.scroll(scroller);
+    expect(
+      screen.getByRole('button', { name: 'Scroll to bottom' }),
+    ).toBeTruthy();
+    expect(document.activeElement).toBe(previous);
   });
 });
 
@@ -779,7 +783,6 @@ describe('Escape with the app shortcut dispatcher', () => {
           activeSession={session(30)}
           fontSize={14}
           showReasoning={false}
-          showToolDetails={false}
           renderOverride={(message) => <>{message.content}</>}
         />
       </KeyboardShortcutsProvider>,

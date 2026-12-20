@@ -43,7 +43,7 @@ const fixture = `
         describeRequest={() => ({ agent: 'Coder', createdAt: startedAt })}
         onApprove={async (request, action) => { window.answers.push([request.approvalId, action]); return 'answered'; }}>
         <MessageContent contentParts={[...earlier, ...requests]} textContent="" chatFontSize={16}
-          showReasoning={false} showToolDetails={false} isStreamingMessage={false}
+          showReasoning={false} isStreamingMessage={false}
           onToolApproval={async () => 'answered'} />
       </ApprovalSheetProvider>
     </main>

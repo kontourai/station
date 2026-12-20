@@ -675,6 +675,13 @@ export const UNMODELLED_INPUT_EDGES = Object.freeze([
     reason:
       'the Inbox browser fixture loads refresh styles and bundles the component outside the import graph',
   })),
+  {
+    pattern: 'src-ui/src/hooks/useChatDockVerticalDrag.ts',
+    supplemental: true,
+    tests: ['src-ui/src/__tests__/phone-bar-tap-once.browser.test.tsx'],
+    reason:
+      'the phone bar browser fixture bundles the gesture hook from a string outside the import graph',
+  },
   ...[
     'src-server/adapters/node-pty-adapter.ts',
     'src-server/services/infra/workload-resources.ts',

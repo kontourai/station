@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
 import { PlusGlyph } from '../../components/icons/Glyph';
 import { PageSection } from '../../components/PageSection';
@@ -26,6 +26,7 @@ export function ProjectSourcesSection({
   onNavigateToSection,
   hrefForSection,
   showRepositories = true,
+  actions,
 }: {
   slug: string;
   projectId?: string;
@@ -33,6 +34,7 @@ export function ProjectSourcesSection({
   onNavigateToSection?: (section: string) => void;
   hrefForSection?: (section: string) => string;
   showRepositories?: boolean;
+  actions?: ReactNode;
 }) {
   const authority = useHostRequestAuthorityScope();
   const { navigate } = useNavigation();
@@ -41,6 +43,7 @@ export function ProjectSourcesSection({
     <PageSection
       id="section-resources"
       title="Sources"
+      actions={actions}
       description="Bring the files, repositories and connections you need into this Project."
     >
       {authority ? (

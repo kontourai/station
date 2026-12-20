@@ -272,8 +272,6 @@ function renderDock(session: ChatSession, transcriptFixture?: ReactNode) {
         chatFontSize={14}
         dockHeight={400}
         showStatsPanel={false}
-        showReasoning={false}
-        showToolDetails={false}
         modelSupportsAttachments={false}
         fileAttachmentsSupported={false}
         availableModels={[]}
@@ -395,7 +393,7 @@ describe('ChatDockBody composer status pill', () => {
     await waitFor(() =>
       expect(pill()?.getAttribute('data-chat-status-pill')).toBe('approval'),
     );
-    expect(pill()?.textContent).toContain('Needs you');
+    expect(pill()?.textContent).toBe('Needs approval·Review');
     // The mounted pill owns this chat's approval, so the app-wide pill does
     // not float a duplicate over the pane.
     await waitFor(() =>
@@ -406,6 +404,44 @@ describe('ChatDockBody composer status pill', () => {
     // …without the inline status the pill replaces.
     expect(screen.queryByText(/Awaiting tool approval/)).toBeNull();
     expect(document.querySelector('.message__thinking')).toBeNull();
+  });
+
+  test('a pane covered by the phone Chats list stops claiming its approval, so the app-wide pill shows it', async () => {
+    // ChatDock keeps the chat mounted under the phone's Chats list, inside
+    // `.chat-dock__reader` with `hidden` and `inert` set.
+    const dock = renderDock(
+      buildSession({
+        status: 'sending',
+        orchestrationStatus: 'awaiting-approval',
+        pendingApprovals: ['req-covered'],
+      } as Partial<ChatSession>),
+    );
+    const reader = dock.container;
+    reader.classList.add('chat-dock__reader');
+    await waitFor(() =>
+      expect(pill()?.getAttribute('data-chat-status-pill')).toBe('approval'),
+    );
+    await waitFor(() =>
+      expect(getApprovalClaims().has(buildSession().id)).toBe(true),
+    );
+    act(() => {
+      reader.hidden = true;
+      reader.inert = true;
+    });
+    await waitFor(() =>
+      expect(getApprovalClaims().has(buildSession().id)).toBe(false),
+    );
+    // Still presented by the (covered) pane, so its request stays open.
+    expect(pill()?.getAttribute('data-chat-status-pill')).toBe('approval');
+    act(() => {
+      reader.hidden = false;
+      reader.inert = false;
+    });
+    await waitFor(() =>
+      expect(getApprovalClaims().has(buildSession().id)).toBe(true),
+    );
+    dock.unmount();
+    expect(getApprovalClaims().has(buildSession().id)).toBe(false);
   });
 
   test('a stream outage is the pill, not a banner above the composer', async () => {
@@ -624,8 +660,6 @@ describe('ChatDockBody composer status pill', () => {
           chatFontSize={14}
           dockHeight={400}
           showStatsPanel={false}
-          showReasoning={false}
-          showToolDetails={false}
           modelSupportsAttachments={false}
           fileAttachmentsSupported={false}
           availableModels={[]}
@@ -653,7 +687,7 @@ test('mixed-request pill routes to permission first even when the question arriv
       pendingRequestKinds: { question: 'input', permission: 'approval' },
     }),
   );
-  await waitFor(() => expect(pill()?.textContent).toContain('Needs you'));
+  await waitFor(() => expect(pill()?.textContent).toContain('Needs approval'));
   fireEvent.click(pill()!);
   expect(revealRequest).toHaveBeenCalledWith(
     expect.objectContaining({ requestId: 'permission' }),

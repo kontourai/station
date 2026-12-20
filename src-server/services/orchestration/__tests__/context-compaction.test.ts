@@ -91,11 +91,16 @@ function fixture() {
         }).marker,
       ),
   );
+  let enabled = true;
+  let duringObserve: (() => void) | undefined;
   const ports: ContextCompactionPorts = {
     store: store.contextCompactionStore(),
     now: () => now,
-    enabled: () => true,
-    observe: async () => structuredClone(observation),
+    enabled: () => enabled,
+    observe: async () => {
+      duringObserve?.();
+      return structuredClone(observation);
+    },
     isCurrent: async () => current,
     generate,
     reserveBoundary: reserve,
@@ -118,6 +123,13 @@ function fixture() {
     },
     revoke: () => {
       current = false;
+    },
+    setEnabled: (next: boolean) => {
+      enabled = next;
+    },
+    /** Runs while a request or policy change observes its conversation. */
+    whileObserving: (effect: (() => void) | undefined) => {
+      duringObserve = effect;
     },
   };
 }
@@ -191,6 +203,77 @@ test('manual races coalesce a real semantic generation and one persisted boundar
   await reopened.reconcile();
   expect(f.generate).toHaveBeenCalledTimes(1);
   expect(f.reserve).toHaveBeenCalledTimes(1);
+});
+
+test('with the preview off, requests and policy changes are refused before observing, generating or storing anything', async () => {
+  const f = fixture();
+  f.setEnabled(false);
+  const observe = vi.spyOn(f.ports, 'observe');
+  for (const mode of ['manual', 'auto'] as const)
+    expect(await f.service.request({ ...request, mode })).toEqual({
+      kind: 'held',
+      reason: 'disabled',
+    });
+  await expect(
+    f.service.updatePolicy({
+      conversationId: 'conversation',
+      actorId: 'owner',
+      expectedCurrentSessionId: 'conversation',
+      expectedRevision: 0,
+      threshold: 85,
+      autoEnabled: true,
+    }),
+  ).rejects.toThrow('disabled');
+  expect(observe).not.toHaveBeenCalled();
+  expect(f.generate).not.toHaveBeenCalled();
+  expect(f.service.policy('conversation')).toBeUndefined();
+  expect(f.service.status('operation-1', 'owner')).toBeUndefined();
+});
+
+test('turning the preview off while a request or policy change observes its conversation holds it before any summary is generated or policy saved', async () => {
+  const f = fixture();
+  await f.service.updatePolicy({
+    conversationId: 'conversation',
+    actorId: 'owner',
+    expectedCurrentSessionId: 'conversation',
+    expectedRevision: 0,
+    threshold: 85,
+    autoEnabled: true,
+  });
+  f.whileObserving(() => f.setEnabled(false));
+  for (const mode of ['manual', 'auto'] as const)
+    expect(await f.service.request({ ...request, mode })).toEqual({
+      kind: 'held',
+      reason: 'disabled',
+    });
+  expect(f.generate).not.toHaveBeenCalled();
+  expect(f.reserve).not.toHaveBeenCalled();
+  expect(f.service.status('operation-1', 'owner')).toBeUndefined();
+  f.setEnabled(true);
+  await expect(
+    f.service.updatePolicy({
+      conversationId: 'conversation',
+      actorId: 'owner',
+      expectedCurrentSessionId: 'conversation',
+      expectedRevision: 1,
+      threshold: 50,
+      autoEnabled: true,
+    }),
+  ).rejects.toThrow('disabled');
+  expect(f.service.policy('conversation')).toMatchObject({
+    revision: 1,
+    threshold: 85,
+  });
+  // Back on, nothing held is resumed: the next request starts fresh.
+  f.whileObserving(undefined);
+  f.setEnabled(true);
+  await f.service.reconcile();
+  expect(f.generate).not.toHaveBeenCalled();
+  expect(await f.service.request(request)).toMatchObject({
+    kind: 'record',
+    record: { state: 'reserved' },
+  });
+  expect(f.generate).toHaveBeenCalledOnce();
 });
 
 test('persisted threshold policy admits only confirmed exact-turn usage and refuses stale policy revisions, busy approvals and engine ownership', async () => {

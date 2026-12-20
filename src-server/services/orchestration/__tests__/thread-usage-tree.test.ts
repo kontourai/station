@@ -360,6 +360,7 @@ describe('conversation usage tree', () => {
       kind: 'station-delegate',
       id: peerThread,
       location: 'paired-station',
+      stationName: 'Lab',
       relation: { tokens: 'not-reported', cost: 'not-reported' },
     });
     expect(peer.own).toBeUndefined();

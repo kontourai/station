@@ -1,0 +1,7 @@
+{
+  "revision": "a83bceaa75a4251c9e964c3e44767c82f51349af",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Added browser to the purpose list and its { environmentId, token, path } success body, checked against the browser branch in host-enrollment-routes.ts (returns before any Device is issued) and HOST_ENROLLMENT_PURPOSES in host-enrollment.ts.","inputs":["docs/reference/api.md","src-server/runtime/routes/runtime-routes.ts"]}
+  ]
+}

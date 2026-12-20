@@ -1,0 +1,23 @@
+{
+  "revision": "88ed7cce9079541b36deaecbe04b8f42c5bb7338",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Commit 88ed7cce90 only drops the export keyword from module-private constants and helpers no other file names (CONVERSATION_NEEDS_YOU_CODE, namedTargetAgents, defaultToolsTargetTitle, DEFAULT_TOOLS_APPROVAL_NOTE, TASK_STATUS_PERSON_ONLY_CODE, STATION_TOOLS_PERSON_REQUIRED_CODE, interruptedContinuationNote); values, behaviour and every response body are unchanged, so this page's claims stand.","inputs":["src-server/routes/orchestration/tasks.ts"]},
+
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"Commit 88ed7cce90 only drops the export keyword from module-private constants and helpers no other file names (CONVERSATION_NEEDS_YOU_CODE, namedTargetAgents, defaultToolsTargetTitle, DEFAULT_TOOLS_APPROVAL_NOTE, TASK_STATUS_PERSON_ONLY_CODE, STATION_TOOLS_PERSON_REQUIRED_CODE, interruptedContinuationNote); values, behaviour and every response body are unchanged, so this page's claims stand.","inputs":["src-server/routes/orchestration/tasks.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Commit 88ed7cce90 only drops the export keyword from module-private constants and helpers no other file names (CONVERSATION_NEEDS_YOU_CODE, namedTargetAgents, defaultToolsTargetTitle, DEFAULT_TOOLS_APPROVAL_NOTE, TASK_STATUS_PERSON_ONLY_CODE, STATION_TOOLS_PERSON_REQUIRED_CODE, interruptedContinuationNote); values, behaviour and every response body are unchanged, so this page's claims stand.","inputs":["src-server/routes/orchestration/tasks.ts"]},
+
+    {"path":"docs/design/tracker-backed-tasks.md","note":"Commit 88ed7cce90 only drops the export keyword from module-private constants and helpers no other file names (CONVERSATION_NEEDS_YOU_CODE, namedTargetAgents, defaultToolsTargetTitle, DEFAULT_TOOLS_APPROVAL_NOTE, TASK_STATUS_PERSON_ONLY_CODE, STATION_TOOLS_PERSON_REQUIRED_CODE, interruptedContinuationNote); values, behaviour and every response body are unchanged, so this page's claims stand.","inputs":["src-server/routes/orchestration/tasks.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Commit 88ed7cce90 only drops the export keyword from module-private constants and helpers no other file names (CONVERSATION_NEEDS_YOU_CODE, namedTargetAgents, defaultToolsTargetTitle, DEFAULT_TOOLS_APPROVAL_NOTE, TASK_STATUS_PERSON_ONLY_CODE, STATION_TOOLS_PERSON_REQUIRED_CODE, interruptedContinuationNote); values, behaviour and every response body are unchanged, so this page's claims stand.","inputs":["src-server/routes/orchestration/tasks.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Commit 88ed7cce90 only drops the export keyword from module-private constants and helpers no other file names (CONVERSATION_NEEDS_YOU_CODE, namedTargetAgents, defaultToolsTargetTitle, DEFAULT_TOOLS_APPROVAL_NOTE, TASK_STATUS_PERSON_ONLY_CODE, STATION_TOOLS_PERSON_REQUIRED_CODE, interruptedContinuationNote); values, behaviour and every response body are unchanged, so this page's claims stand.","inputs":["src-server/routes/orchestration/tasks.ts"]},
+
+    {"path":"docs/reference/task-basis-mcp-app.md","note":"Commit 88ed7cce90 only drops the export keyword from module-private constants and helpers no other file names (CONVERSATION_NEEDS_YOU_CODE, namedTargetAgents, defaultToolsTargetTitle, DEFAULT_TOOLS_APPROVAL_NOTE, TASK_STATUS_PERSON_ONLY_CODE, STATION_TOOLS_PERSON_REQUIRED_CODE, interruptedContinuationNote); values, behaviour and every response body are unchanged, so this page's claims stand.","inputs":["src-server/routes/orchestration/tasks.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Commit 88ed7cce90 only drops the export keyword from module-private constants and helpers no other file names (CONVERSATION_NEEDS_YOU_CODE, namedTargetAgents, defaultToolsTargetTitle, DEFAULT_TOOLS_APPROVAL_NOTE, TASK_STATUS_PERSON_ONLY_CODE, STATION_TOOLS_PERSON_REQUIRED_CODE, interruptedContinuationNote); values, behaviour and every response body are unchanged, so this page's claims stand.","inputs":["src-server/routes/orchestration/tasks.ts"]},
+
+    {"path":"packages/sdk/README.md","note":"Commit 88ed7cce90 only drops the export keyword from module-private constants and helpers no other file names (CONVERSATION_NEEDS_YOU_CODE, namedTargetAgents, defaultToolsTargetTitle, DEFAULT_TOOLS_APPROVAL_NOTE, TASK_STATUS_PERSON_ONLY_CODE, STATION_TOOLS_PERSON_REQUIRED_CODE, interruptedContinuationNote); values, behaviour and every response body are unchanged, so this page's claims stand.","inputs":["src-server/routes/orchestration/tasks.ts"]}
+  ]
+}

@@ -71,7 +71,7 @@ const tree = buildThreadUsageTree({
   ],
 });
 
-function renderModal() {
+function renderModal(usageTree = tree) {
   return render(
     <ConversationStatsModal
       isVisible
@@ -84,7 +84,7 @@ function renderModal() {
         toolCalls: 0,
         measurement: { source: 'station-memory' },
       }}
-      usageTree={tree}
+      usageTree={usageTree}
     />,
   );
 }
@@ -113,6 +113,35 @@ describe('conversation usage breakdown in the stats dialog', () => {
       .map((item) => item.textContent);
     expect(reasons).toHaveLength(1);
     expect(reasons[0]).toMatch(/^Tokens not counted: Claude Code/);
+  });
+
+  test('names the paired Station on its task without adding unreported usage', () => {
+    renderModal(
+      buildThreadUsageTree({
+        conversationId: 'conv',
+        receipts: [receipt('t1', { inputTokens: 42 })],
+        subagents: [],
+        delegates: [
+          {
+            location: 'paired-station',
+            stationName: 'Workshop',
+            item: {
+              producer: 'station-delegate',
+              reporterThreadId: 'peer-1',
+              childId: 'peer-1',
+              status: 'completed',
+              title: 'Review the diff',
+            },
+          },
+        ],
+      }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Show breakdown (2)' }));
+    const row = screen.getByText('Workshop').closest('li');
+    expect(row?.textContent).toContain('Review the diff');
+    expect(row?.textContent).toContain('Usage not in total');
+    expect(screen.getByText('Total: 42 input + output tokens')).toBeTruthy();
+    expect(screen.getByText('Partial')).toBeTruthy();
   });
 
   test('expands into own turns, then each child nested, with its status in plain words', () => {

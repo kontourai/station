@@ -16,10 +16,14 @@ export function UsageViewChart({
   label,
   marks,
   vertical,
+  showValues,
+  hint,
 }: {
   label: string;
   marks: readonly UsageChartMark[];
   vertical?: boolean;
+  showValues?: boolean;
+  hint?: string;
 }) {
   const tooltipId = useId();
   const [hovered, setHovered] = useState<string>();
@@ -40,6 +44,7 @@ export function UsageViewChart({
   return (
     <div className="usage-chart" data-vertical={vertical || undefined}>
       <div className="usage-chart__readout">
+        {!active && hint}
         {active && (
           <div ref={tooltipRef} id={tooltipId} role="tooltip">
             <strong>{active.measurement}</strong>
@@ -55,6 +60,10 @@ export function UsageViewChart({
             <button
               type="button"
               className="usage-chart__mark"
+              aria-label={
+                showValues ? `${mark.label} ${mark.measurement}` : undefined
+              }
+              data-values={showValues || undefined}
               data-active={activeKey === mark.key || undefined}
               data-muted={mark.muted || undefined}
               aria-describedby={activeKey === mark.key ? tooltipId : undefined}
@@ -81,6 +90,7 @@ export function UsageViewChart({
                   />
                 ))}
               </span>
+              {showValues && <strong>{mark.measurement}</strong>}
             </button>
           </li>
         ))}

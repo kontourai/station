@@ -431,7 +431,7 @@ describe('#2316: the toast answers the exact prompt it shows', () => {
     ['Deny', 'decline', true],
     ['Allow all Bash commands for this session', 'acceptForSession', true],
   ] as const)(
-    '"%s" sends %s bound to the request event id (visible draft: %s)',
+    '"%s" sends %s bound to the request event id, in place (visible draft: %s)',
     async (label, decision, visibleDraft) => {
       if (visibleDraft)
         getChatForExecutionSession.mockReturnValue({
@@ -466,14 +466,30 @@ describe('#2316: the toast answers the exact prompt it shows', () => {
         decision,
         timeoutMs: 15_000,
       });
-      if (visibleDraft) expect(navigate).not.toHaveBeenCalled();
-      else
-        expect(navigate).toHaveBeenCalledWith('/', {
-          chat: 'thread-1',
-          dock: 'open',
-        });
+      // A decision answers where the person is, chat on screen or not.
+      expect(navigate).not.toHaveBeenCalled();
     },
   );
+
+  test('the toast opens the chat that asked only from its body', () => {
+    getChatForExecutionSession.mockReturnValue({
+      title: 'Conversation',
+      agentName: 'Claude',
+      pendingApprovals: [],
+      conversationId: 'conv-1',
+    });
+    handleRequestOpenedEvent(
+      'http://localhost:1',
+      requestOpened({ toolName: 'Bash', toolInput: { command: 'ls' } }),
+    );
+    const toast = approvalToast();
+    expect(navigate).not.toHaveBeenCalled();
+    toast.onNavigate?.();
+    expect(navigate).toHaveBeenCalledWith('/', {
+      chat: 'conv-1',
+      dock: 'open',
+    });
+  });
 });
 
 describe('the Station browser server grant on the toast', () => {

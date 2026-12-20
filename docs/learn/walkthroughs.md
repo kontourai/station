@@ -20,11 +20,11 @@ matters: work can exist before an engine is ready to execute it.
 
 ![A Project Tasks view with one saved Task in Backlog.](media/project-with-task.png)
 
-The historical **Plan** tab below shows the **Brief** after a single user
-saved it through autosave and reopened it. The old “shared plan” hint did
-not indicate whether the operator had published the Task. Check **Share**
-on the Task to see its audience. In the current editor, the autosave hint
-appears when editing a writable Brief.
+The **Plan** tab below shows the **Brief** after a single user saved it
+through autosave and reopened it, above the Task's memory. The Brief does
+not indicate whether the operator has published the Task. Check **Share**
+on the Task to see its audience. The autosave hint appears when editing a
+writable Brief.
 
 ![The Plan tab showing a saved Brief with a goal, checklist, decisions and blockers.](media/shared-task-document.png)
 
@@ -56,16 +56,18 @@ or a key or local model Station keeps. Engine connections reach an agent app
 that owns its own loop. Customize lists Providers and Engines separately.
 
 The example provider's detail page shows its address, last check and **Retry
-check** action. The sample API reports **Ready** while the last check says
-**Not checked**. The browser fixture makes no requests to a live provider. This frame shows the
+check** action. The provider is a scripted local server on the capture host,
+so **Ready** and the last check time come from Station's own check of that
+address; no model ran and no live provider was contacted. This frame shows the
 resting page. The earlier selected-row hover finding is recorded in
 [#2843](https://github.com/kontourai/station/issues/2843).
 
 ![Provider details for an example local connection.](media/connections-models.png)
 
 The silent walkthrough shows the Providers list, opens the example provider,
-and switches to the Engines overview. The fixture has no connected engines
-and the walkthrough ends before any check, sign-in or setup action.
+and switches to the Engines overview. The capture answers the engine list
+empty, so no engine is connected, and the walkthrough ends before any check,
+sign-in or setup action.
 
 ![Browse Providers, inspect an example provider and open Engines.](media/connections-tour.webm)
 
@@ -78,17 +80,19 @@ owns runtime observations.
 ## Inspect an approval
 
 The Inbox can show an exact pending approval. Read the full command or tool
-arguments before choosing **Approve once** or **Deny**. Expand a clipped command
-with **Show all**. **Details** shows who asked and when. When the row needs
-more information, **Open chat** takes you to the request's review path.
+arguments before choosing **Allow once**, an **Allow for this session** grant
+or **Deny**. Expand a clipped command with **Show all**. **Details** shows who
+asked and when. When the row needs more information, **Open chat** takes you to
+the request's review path.
 
-The capture shows the request inspector from an earlier version. **Open chat** now sits beside **Close**.
-**Request identity** still shows the inspected identifiers.
+The capture shows a pending file read in the Inbox with its arguments, who
+asked and when, and the decision controls; **⋯** holds **Allow for this
+session**.
 
-![An archived capture of the exact-request inspector.](media/inspect-request.png)
+![An exact approval in the Inbox, read before answering it.](media/inspect-request.png)
 
 This example uses a controlled provider behind real request routes and an event
-store. It inspects a synthetic file-read request without deciding it or contacting
+store. It reads a synthetic file-read request without deciding it or contacting
 an external provider. In ordinary work, read the request before choosing a response;
 a changed or unavailable request needs a fresh inspection.
 
@@ -96,12 +100,11 @@ Continue with [approval and receipt inspection](../guides/starter-work.md#inspec
 and the [Session API](../reference/session-api.md). A request decision authorizes
 an action; it is not a review of the resulting work or a passed gate.
 
-The silent clip follows those steps: open **Inspect request**, expand
-**Request identity**, then close the inspector. Neither decision button is used.
+The silent clip follows those steps: read the request in the Inbox, open
+**Details**, point at the session choices and hide **Details** again. No
+decision is made.
 
-![Inspect a pending request without approving or denying it.](media/inspect-request.webm)
-
-The clip predates the shared dialog layout too: its footer link and type are the earlier ones.
+![Read a pending request in the Inbox without approving or denying it.](media/inspect-request.webm)
 
 ## Explore repository knowledge
 
@@ -114,10 +117,13 @@ does not move the detail out of reach. At narrow widths they stack vertically.
 
 ![The same record list and detail at a narrow browser width.](media/repository-knowledge-narrow.png)
 
-These captures use an actual imported snapshot: 1,656 records and 3,278 links.
+These captures use an actual imported snapshot: 4,373 records and 8,428 links.
 Those counts describe this capture, not a fixed application limit or the latest
 repository. The record identifies the snapshot and attributes its purpose text
 to the module map. No model, embedding service or vector index was used.
+The example's exporter stops at 2,500 records, which this repository now
+exceeds, so this snapshot was exported and imported from a scratch copy of the
+example with that one limit raised.
 
 To create a fresh snapshot, follow the [repository graph example](../../examples/repository-knowledge-graph/README.md#export-without-changing-a-store):
 export the graph, then import it into a separate Station. A first import of

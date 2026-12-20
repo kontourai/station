@@ -119,6 +119,7 @@ export function ChatStatusPill({
   onResync,
   onRecoveryFocus,
   onOpenAgents,
+  onHost,
 }: {
   status: ChatStatus | undefined;
   checkBack?: ContextType<typeof ScheduledCheckBackContext>;
@@ -137,11 +138,20 @@ export function ChatStatusPill({
    * than its own popover, so there is one list of agent work.
    */
   onOpenAgents?: () => void;
+  /** Receives the pill's host element, so its owner can tell whether it is on screen. */
+  onHost?: (element: HTMLElement | null) => void;
 }) {
   useEffect(trackPageVisibilityForStatusMotion, []);
   const covered = useIsChildChatCovered();
   const detailsId = useId();
   const hostRef = useRef<HTMLElement>(null);
+  const setHost = useCallback(
+    (element: HTMLElement | null) => {
+      hostRef.current = element;
+      onHost?.(element);
+    },
+    [onHost],
+  );
   const resyncControl = useRef<HTMLButtonElement | null>(null);
   const recoveryPending = useRef(false);
   const [liveAnnouncement, setLiveAnnouncement] = useState('');
@@ -356,6 +366,14 @@ export function ChatStatusPill({
           {current.count}
         </span>
       )}
+      {/* An approval names what a tap does: it brings the request's card on screen. */}
+      {current.kind === 'approval' && actionable && (
+        <span className="chat-status-pill__review">
+          <span aria-hidden="true">·</span>
+          <span className="chat-status-pill__action">Review</span>
+          <ArrowDownGlyph />
+        </span>
+      )}
       {current.clockFrom !== undefined && (
         <>
           <span
@@ -407,7 +425,7 @@ export function ChatStatusPill({
       )}
       <section
         className="chat-status-pill-host"
-        ref={hostRef}
+        ref={setHost}
         tabIndex={-1}
         aria-label="Conversation status"
       >
@@ -421,21 +439,23 @@ export function ChatStatusPill({
                 type="button"
                 {...common}
                 aria-label={
-                  current.action === 'reveal-approval'
-                    ? current.count !== undefined
-                      ? `${current.label} (${current.count}) — show the requests`
-                      : `${current.label} — show the request`
-                    : current.action === 'repair'
-                      ? `${current.label} — repair the connection`
-                      : current.action === 'resync'
-                        ? `${current.label} — resync this conversation`
-                        : opensAgents
-                          ? undefined
-                          : hasCheckBack && current.kind === 'waiting'
-                            ? `Waiting · ${checkBack?.nextTime}`
-                            : current.tool
-                              ? `${current.label} · ${current.tool}`
-                              : current.label
+                  current.kind === 'approval'
+                    ? `${current.label}${current.count !== undefined ? ` (${current.count})` : ''} · Review`
+                    : current.action === 'reveal-approval'
+                      ? current.count !== undefined
+                        ? `${current.label} (${current.count}) — show the requests`
+                        : `${current.label} — show the request`
+                      : current.action === 'repair'
+                        ? `${current.label} — repair the connection`
+                        : current.action === 'resync'
+                          ? `${current.label} — resync this conversation`
+                          : opensAgents
+                            ? undefined
+                            : hasCheckBack && current.kind === 'waiting'
+                              ? `Waiting · ${checkBack?.nextTime}`
+                              : current.tool
+                                ? `${current.label} · ${current.tool}`
+                                : current.label
                 }
                 aria-expanded={
                   shownAction === 'details' && !opensAgents

@@ -1,0 +1,7 @@
+{
+  "revision": "881e054ab060d28a4e158087c3f6e712dd2f44f6",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Re-checked event and transcript payload examples: ToolStartedEvent gains optional display-only toolTitle/toolServerTitle; existing examples and required fields stay accurate.","inputs":["docs/reference/api.md","packages/contracts/src/runtime-events.ts","src-ui/src/contexts/active-chats-state.ts"]}
+  ]
+}

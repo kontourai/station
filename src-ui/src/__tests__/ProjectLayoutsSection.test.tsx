@@ -6,7 +6,11 @@ import {
   ConnectionStore,
   ConnectionsProvider,
 } from '@kontourai/station-connect';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  QueryClient,
+  QueryClientProvider,
+  useMutation,
+} from '@tanstack/react-query';
 import {
   act,
   fireEvent,
@@ -17,6 +21,8 @@ import {
 } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
+
+const layoutMutationClient = new QueryClient();
 
 const sdkMocks = vi.hoisted(() => ({
   available: [] as unknown[],
@@ -59,9 +65,11 @@ vi.mock('../contexts/useShowSurface', () => ({
 
 vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@kontourai/station-sdk')>()),
-  useApplyProjectLayoutMutation: () => ({
-    mutateAsync: sdkMocks.mutateAsync,
-  }),
+  useApplyProjectLayoutMutation: () =>
+    useMutation(
+      { mutationFn: (layoutId: string) => sdkMocks.mutateAsync(layoutId) },
+      layoutMutationClient,
+    ),
   useAvailableProjectLayoutsQuery: (config: typeof sdkMocks.queryConfig) => {
     sdkMocks.queryConfig = config;
     return {
@@ -121,6 +129,7 @@ vi.mock('../contexts/ProjectsContext', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../contexts/ProjectsContext')>()),
   useScopedProjectPageViewQuery: () => ({
     data: {
+      id: 'project-demo',
       slug: 'demo',
       name: 'Demo',
       workingDirectory: '/tmp/demo',
@@ -145,6 +154,11 @@ vi.mock('../contexts/NavigationContext', () => ({
     setConversation: vi.fn(),
     navigate: vi.fn(),
     setDockState: vi.fn(),
+  }),
+  useNavigationActions: () => ({
+    setProject: vi.fn(),
+    setLayout: vi.fn(),
+    navigate: vi.fn(),
   }),
 }));
 
@@ -203,6 +217,17 @@ const eligibleLayout = {
   installable: false,
   enabled: true,
   policy: {},
+};
+
+const taskLayout = {
+  ...eligibleLayout,
+  id: 'builtin:tasks',
+  name: 'Tasks',
+  slug: 'tasks',
+  type: 'tasks',
+  description: 'A task board',
+  contribution: { ...eligibleLayout.contribution, id: 'builtin:tasks' },
+  lifecycle: { ...eligibleLayout.lifecycle, itemId: 'builtin:tasks' },
 };
 
 beforeEach(() => {
@@ -717,14 +742,17 @@ describe('ProjectAddLayoutModal', () => {
 describe('catalog application', () => {
   test('applies the canonical catalog ID and closes the Project Page picker', async () => {
     const { ProjectPage } = await import('../views/ProjectPage');
-    await renderProjectPageWithConnections(<ProjectPage slug="demo" />);
+    sdkMocks.available = [taskLayout];
+    await renderProjectPageWithConnections(
+      <ProjectPage slug="demo" page="files" />,
+    );
 
-    fireEvent.click(screen.getByRole('button', { name: '+ Add layout' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add a view' }));
     expect(sdkMocks.queryConfig).toEqual({ enabled: true });
-    fireEvent.click(screen.getByRole('button', { name: /Coding/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Tasks/ }));
 
     await waitFor(() => {
-      expect(sdkMocks.mutateAsync).toHaveBeenCalledWith('builtin:coding');
+      expect(sdkMocks.mutateAsync).toHaveBeenCalledWith('builtin:tasks');
       // Nothing keeps a most-recent list of applied layouts any more.
       expect(localStorage.getItem('recentLayouts')).toBeNull();
       expect(screen.queryByRole('dialog', { name: 'Add layout' })).toBeNull();
@@ -734,18 +762,19 @@ describe('catalog application', () => {
   test('does not close the Project Page picker when application fails', async () => {
     const { ProjectPage } = await import('../views/ProjectPage');
     sdkMocks.mutateAsync.mockRejectedValueOnce(new Error('apply failed'));
-    await renderProjectPageWithConnections(<ProjectPage slug="demo" />);
+    sdkMocks.available = [taskLayout];
+    await renderProjectPageWithConnections(
+      <ProjectPage slug="demo" page="files" />,
+    );
 
-    fireEvent.click(screen.getByRole('button', { name: '+ Add layout' }));
-    fireEvent.click(screen.getByRole('button', { name: /Coding/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add a view' }));
+    fireEvent.click(screen.getByRole('button', { name: /Tasks/ }));
 
     await waitFor(() => {
-      expect(sdkMocks.mutateAsync).toHaveBeenCalledWith('builtin:coding');
+      expect(sdkMocks.mutateAsync).toHaveBeenCalledWith('builtin:tasks');
       expect(screen.getByRole('dialog', { name: 'Add layout' })).toBeTruthy();
       expect(
-        screen
-          .getByRole('button', { name: /Coding/ })
-          .getAttribute('aria-busy'),
+        screen.getByRole('button', { name: /Tasks/ }).getAttribute('aria-busy'),
       ).not.toBe('true');
     });
   });
@@ -974,10 +1003,13 @@ describe('layout apply and removal failures (4-HOME-014)', () => {
   test('the Project Page picker states why an apply was refused', async () => {
     const { ProjectPage } = await import('../views/ProjectPage');
     sdkMocks.mutateAsync.mockRejectedValueOnce(new Error('apply failed'));
-    await renderProjectPageWithConnections(<ProjectPage slug="demo" />);
+    sdkMocks.available = [taskLayout];
+    await renderProjectPageWithConnections(
+      <ProjectPage slug="demo" page="files" />,
+    );
 
-    fireEvent.click(screen.getByRole('button', { name: '+ Add layout' }));
-    fireEvent.click(screen.getByRole('button', { name: /Coding/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add a view' }));
+    fireEvent.click(screen.getByRole('button', { name: /Tasks/ }));
 
     await waitFor(() =>
       expect(

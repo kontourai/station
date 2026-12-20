@@ -44,12 +44,17 @@ describe('legacy Inbox links', () => {
     ['/review-queue', '/inbox'],
     ['/review-queue/', '/inbox'],
     [
+      '/review-queue?project=alpha',
+      '/projects/alpha/layouts/tasks?lane=in-review',
+    ],
+    ['/review-queue?project=..&review=r', '/projects/'],
+    [
       '/review-queue?project=alpha&review=r',
       '/projects/alpha/layouts/review?review=r',
     ],
     [
       '/review-queue?project=alpha&surface=activity&openedNotification=notice&station=station-a',
-      '/projects/alpha/layouts/review?openedNotification=notice&station=station-a',
+      '/projects/alpha/layouts/tasks?openedNotification=notice&station=station-a&lane=in-review',
     ],
     ['/review', '/inbox'],
     ['/review/', '/inbox'],

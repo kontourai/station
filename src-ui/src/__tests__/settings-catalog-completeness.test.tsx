@@ -674,8 +674,6 @@ function deviceDefault<T>(key: string): T {
     .defaultValue as unknown as T;
 }
 let deviceChatSettings = {
-  chatShowReasoning: deviceDefault<boolean>('chatShowReasoning'),
-  chatShowToolDetails: deviceDefault<boolean>('chatShowToolDetails'),
   showEstimatedCosts: deviceDefault<boolean>('showEstimatedCosts'),
   chatDockAutoHide: deviceDefault<boolean>('chatDockAutoHide'),
   diffStyle: deviceDefault<'unified' | 'split'>('diffStyle'),
@@ -872,8 +870,6 @@ describe('settings catalog completeness', () => {
     deviceChatFontSize = 14;
     deviceFeatureSettings = DEFAULT_DEVICE_FEATURE_SETTINGS;
     deviceChatSettings = {
-      chatShowReasoning: deviceDefault<boolean>('chatShowReasoning'),
-      chatShowToolDetails: deviceDefault<boolean>('chatShowToolDetails'),
       showEstimatedCosts: deviceDefault<boolean>('showEstimatedCosts'),
       chatDockAutoHide: deviceDefault<boolean>('chatDockAutoHide'),
       diffStyle: deviceDefault<'unified' | 'split'>('diffStyle'),
@@ -1434,7 +1430,7 @@ describe('settings catalog completeness', () => {
       error: new Error('config read failed'),
       retry,
     };
-    deviceChatSettings = { ...deviceChatSettings, chatShowReasoning: false };
+    deviceChatSettings = { ...deviceChatSettings, showEstimatedCosts: false };
     window.history.replaceState({}, '', '/settings?view=chat');
 
     const { container } = await renderSettings();
@@ -1452,8 +1448,10 @@ describe('settings catalog completeness', () => {
     expect(screen.queryByLabelText('Default chat font size')).toBeNull();
     fireEvent.click(within(chat).getByRole('button', { name: 'Retry' }));
     expect(retry).toHaveBeenCalledTimes(1);
-    fireEvent.click(screen.getByRole('switch', { name: 'Show reasoning' }));
-    expect(setDeviceSetting.mock.calls).toEqual([['chatShowReasoning', true]]);
+    fireEvent.click(
+      screen.getByRole('switch', { name: 'Show estimated costs' }),
+    );
+    expect(setDeviceSetting.mock.calls).toEqual([['showEstimatedCosts', true]]);
   });
 
   test('a failed config read answers a search for a Station chat row with the failure, not nothing', async () => {
@@ -2913,22 +2911,24 @@ describe('settings catalog completeness', () => {
     window.history.replaceState({}, '', '/settings?view=chat');
     await renderSettings();
     const search = screen.getByRole('searchbox', { name: 'Filter settings' });
-    const tools = () =>
-      screen.queryByRole('switch', { name: 'Show tool details' });
-    expect(tools()).toBeTruthy();
-    fireEvent.change(search, { target: { value: 'show reasoning' } });
-    const reasoning = screen.getByRole('switch', { name: 'Show reasoning' });
-    expect(tools()).toBeNull();
+    const costs = () =>
+      screen.queryByRole('switch', { name: 'Show estimated costs' });
+    expect(costs()).toBeTruthy();
+    fireEvent.change(search, { target: { value: 'auto-hide chat dock' } });
+    const autoHide = screen.getByRole('switch', {
+      name: 'Auto-hide chat dock',
+    });
+    expect(costs()).toBeNull();
     expect(screen.queryByRole('heading', { name: 'Confirmations' })).toBeNull();
     expect(
       screen.queryByRole('group', { name: 'Station chat settings' }),
     ).toBeNull();
     expect(screen.queryByText('Default chat font size')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Open providers' })).toBeNull();
-    fireEvent.click(reasoning);
+    fireEvent.click(autoHide);
     expect(setDeviceSetting).toHaveBeenCalledWith(
-      'chatShowReasoning',
-      !deviceChatSettings.chatShowReasoning,
+      'chatDockAutoHide',
+      !deviceChatSettings.chatDockAutoHide,
     );
     fireEvent.change(search, { target: { value: 'defaultChatFontSize' } });
     expect(
@@ -2936,9 +2936,11 @@ describe('settings catalog completeness', () => {
         .getByRole('spinbutton', { name: 'Default chat font size' })
         .matches(':disabled'),
     ).toBe(true);
-    expect(screen.queryByRole('switch', { name: 'Show reasoning' })).toBeNull();
+    expect(
+      screen.queryByRole('switch', { name: 'Auto-hide chat dock' }),
+    ).toBeNull();
     fireEvent.change(search, { target: { value: '' } });
-    expect(tools()).toBeTruthy();
+    expect(costs()).toBeTruthy();
   });
 
   test.each([
@@ -2959,7 +2961,7 @@ describe('settings catalog completeness', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
       expect(document.activeElement).toBe(filter);
       expect(
-        screen.getByRole('switch', { name: 'Show reasoning' }),
+        screen.getByRole('switch', { name: 'Show estimated costs' }),
       ).toBeTruthy();
     },
   );
@@ -3483,10 +3485,11 @@ describe('settings catalog completeness', () => {
    * meaning rather than two controls that happen to look alike.
    */
   /**
-   * #2144 slice 4. Each of these five had a device-settings contract row and
-   * no Settings row, so nothing on this page could change them. Three of them
-   * (`chatShowReasoning`, `chatShowToolDetails`, `chatDockAutoHide`) were
-   * reachable only from the in-chat gear panel; the two diff keys were
+   * #2144 slice 4. Each of these had a device-settings contract row and no
+   * Settings row, so nothing on this page could change them.
+   * `chatDockAutoHide` was reachable only from the in-chat gear panel (the
+   * reasoning and tool-detail toggles that shared it are retired); the two
+   * diff keys were
    * reachable only from `DiffPanel`'s own toolbar, which is why this file
    * covers both directions for every one of them rather than trusting the
    * other surface's test. Both directions per row, because either half alone
@@ -3499,8 +3502,6 @@ describe('settings catalog completeness', () => {
   describe('Chat section device rows', () => {
     test.each([
       // label, stored value to seed, device key, value the click must write
-      ['Show reasoning', 'chatShowReasoning', false, true],
-      ['Show tool details', 'chatShowToolDetails', false, true],
       ['Auto-hide chat dock', 'chatDockAutoHide', true, false],
       ['Diff line wrap', 'diffWrap', true, false],
     ] as const)(

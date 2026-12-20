@@ -1,0 +1,9 @@
+{
+  "revision": "38b8108026f6de866d46aef9658c193927da9f31",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Reviewed 38b8108026: ChatInputArea takes secondaryActionsPending and, on desktop, renders an aria-hidden 44px placeholder where the + actions menu goes while it is pending. The menu's contents, order, groups and phone sheet are unchanged; docs/design/chat-composer.md now says the slot is held.","inputs":["src-ui/src/components/chat/ChatInputArea.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed 38b8108026: ChatInputArea takes secondaryActionsPending and, on desktop, renders an aria-hidden 44px placeholder where the + actions menu goes while it is pending. The menu's contents, order, groups and phone sheet are unchanged; docs/design/chat-composer.md now says the slot is held.","inputs":["src-ui/src/components/chat/ChatInputArea.tsx"]}
+  ]
+}

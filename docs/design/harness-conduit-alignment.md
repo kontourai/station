@@ -704,11 +704,11 @@ are not part of the proposal.
   while runtime behavior keys on `agentInfo` and `_meta`.
 - **The Copilot matrix comment cites SDK 1.0.32**, while Station pins 1.0.34
   ([engine-capability-matrix.ts:1383-1390](../../packages/contracts/src/engine-capability-matrix.ts)).
-- **OpenCode and Copilot per-tool session grants may be unreachable from the
-  card.** `ENGINE_APPROVAL_DECISIONS` gives them `session:false`, apart from
-  the `sessionGrantScope:'all'` path
-  ([provider.ts:755-764](../../packages/contracts/src/provider.ts)). Not
-  confirmed.
+- **Copilot per-tool session grants are unreachable from the card.**
+  `ENGINE_APPROVAL_DECISIONS` gives Copilot `session:false`
+  ([provider.ts](../../packages/contracts/src/provider.ts)). OpenCode's were
+  restored to `session:'tool'`: both of its transports honour the per-action
+  and session-wide grants.
 
 ## 12. Sources
 

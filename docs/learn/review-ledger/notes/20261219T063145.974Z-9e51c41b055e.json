@@ -1,0 +1,25 @@
+{
+  "revision": "7391576955d9502e99aa8168375d77875cbbc92b",
+
+  "notes": [
+    {"path":"docs/guides/android-build.md","note":"The lockfile adds tungstenite 0.30.0 with its sha1 and data-encoding dependencies for desktop targets; rustls already resolved at 0.23.49. No build, signing or release claim on this page changes.","inputs":["src-desktop/Cargo.lock"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"The lockfile adds tungstenite 0.30.0 with its sha1 and data-encoding dependencies for desktop targets; rustls already resolved at 0.23.49. No build, signing or release claim on this page changes.","inputs":["src-desktop/Cargo.lock"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"The lockfile adds tungstenite 0.30.0 with its sha1 and data-encoding dependencies for desktop targets; rustls already resolved at 0.23.49. No build, signing or release claim on this page changes.","inputs":["src-desktop/Cargo.lock"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"The lockfile adds tungstenite 0.30.0 with its sha1 and data-encoding dependencies for desktop targets; rustls already resolved at 0.23.49. No build, signing or release claim on this page changes.","inputs":["src-desktop/Cargo.lock"]},
+
+    {"path":"docs/guides/native-releases.md","note":"The lockfile adds tungstenite 0.30.0 with its sha1 and data-encoding dependencies for desktop targets; rustls already resolved at 0.23.49. No build, signing or release claim on this page changes.","inputs":["src-desktop/Cargo.lock"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"The lockfile adds tungstenite 0.30.0 with its sha1 and data-encoding dependencies for desktop targets; rustls already resolved at 0.23.49. No build, signing or release claim on this page changes.","inputs":["src-desktop/Cargo.lock"]},
+
+    {"path":"docs/guides/nightly.md","note":"The lockfile adds tungstenite 0.30.0 with its sha1 and data-encoding dependencies for desktop targets; rustls already resolved at 0.23.49. No build, signing or release claim on this page changes.","inputs":["src-desktop/Cargo.lock"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"The lockfile adds tungstenite 0.30.0 with its sha1 and data-encoding dependencies for desktop targets; rustls already resolved at 0.23.49. No build, signing or release claim on this page changes.","inputs":["src-desktop/Cargo.lock"]},
+
+    {"path":"docs/user/native-recovery.md","note":"The lockfile adds tungstenite 0.30.0 with its sha1 and data-encoding dependencies for desktop targets; rustls already resolved at 0.23.49. No build, signing or release claim on this page changes.","inputs":["src-desktop/Cargo.lock"]},
+
+    {"path":"patches/android-native-keyring-store/README.md","note":"The lockfile adds tungstenite 0.30.0 with its sha1 and data-encoding dependencies for desktop targets; rustls already resolved at 0.23.49. No build, signing or release claim on this page changes.","inputs":["src-desktop/Cargo.lock"]}
+  ]
+}

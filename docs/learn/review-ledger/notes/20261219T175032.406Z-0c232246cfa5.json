@@ -1,0 +1,7 @@
+{
+  "revision": "881e054ab060d28a4e158087c3f6e712dd2f44f6",
+
+  "notes": [
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Re-checked policy delivery claims against the projection, Claude adapter and ToolCallDisplay: titles are display-only and never approval evidence; approval cards still open with arguments shown, verb tense on denied/proposed calls unchanged; server tag now limited to unambiguous names.","inputs":["docs/conformance/tool-policy-delivery.md","packages/shared/src/runtime-event-projection.ts","src-server/providers/adapters/claude-adapter-events.ts","src-ui/src/components/chat/ToolCallDisplay.tsx"]}
+  ]
+}

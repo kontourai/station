@@ -148,7 +148,9 @@ describe('inbox rows for enveloped notifications (#2587)', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
     expect(
-      screen.getByRole('menuitem', { name: 'Mute this project' }),
+      screen.getByRole('menuitem', {
+        name: 'Mute agent notifications from this project',
+      }),
     ).toBeTruthy();
   });
 
@@ -176,10 +178,12 @@ describe('inbox rows for enveloped notifications (#2587)', () => {
       await screen.findByRole('button', { name: 'More actions' }),
     );
     fireEvent.click(
-      await screen.findByRole('menuitem', { name: 'Mute this project' }),
+      await screen.findByRole('menuitem', {
+        name: 'Mute agent notifications from this project',
+      }),
     );
     await screen.findByText('off');
-    await screen.findByText('Muted');
+    await screen.findByText('Agent notifications from this project muted');
     expect(fetchPreferences).toHaveBeenCalledTimes(2);
     expect(patchPreferences).toHaveBeenCalledWith(
       { perProject: { 'proj-1': 'off' } },

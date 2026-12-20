@@ -174,7 +174,6 @@ test('keeps one live browser activity through persisted rows and settlement', as
           }}
           fontSize={14}
           showReasoning={false}
-          showToolDetails={false}
           suppressStreamingRow={suppress}
         />
       </BrowserActivityContext.Provider>
@@ -241,7 +240,6 @@ describe('ChatMessageList', () => {
         }}
         fontSize={14}
         showReasoning={false}
-        showToolDetails={false}
       />,
     );
     expect(screen.getByText('Current Station result')).toBeTruthy();
@@ -302,7 +300,6 @@ describe('ChatMessageList', () => {
         activeSession={resizeSession()}
         fontSize={14}
         showReasoning={false}
-        showToolDetails={false}
       />,
     );
     const log = screen.getByRole('log');
@@ -338,7 +335,6 @@ describe('ChatMessageList', () => {
         activeSession={resizeSession()}
         fontSize={14}
         showReasoning={false}
-        showToolDetails={false}
         hasOlderMessages
         onLoadOlder={loadOlder}
       />,
@@ -381,7 +377,6 @@ describe('ChatMessageList', () => {
         }}
         fontSize={14}
         showReasoning={false}
-        showToolDetails={false}
         hasOlderMessages
         onLoadOlder={options.onLoadOlder}
       />,
@@ -511,7 +506,6 @@ describe('ChatMessageList', () => {
         activeSession={{ ...resizeSession(), id: 'other-session' }}
         fontSize={14}
         showReasoning={false}
-        showToolDetails={false}
         hasOlderMessages
         onLoadOlder={loadOlder}
       />,
@@ -588,7 +582,6 @@ describe('ChatMessageList', () => {
         activeSession={{ ...resizeSession(), id: 'other-session' }}
         fontSize={14}
         showReasoning={false}
-        showToolDetails={false}
         hasOlderMessages
         onLoadOlder={loadOlder}
       />,
@@ -611,7 +604,6 @@ describe('ChatMessageList', () => {
         activeSession={resizeSession()}
         fontSize={14}
         showReasoning={false}
-        showToolDetails={false}
         hasOlderMessages
         onLoadOlder={loadOlder}
       />,
@@ -633,7 +625,6 @@ describe('ChatMessageList', () => {
         fontSize={14}
         layoutHeight={400}
         showReasoning
-        showToolDetails
         renderOverride={(message) => <>{message.content}</>}
       />,
     );
@@ -651,7 +642,6 @@ describe('ChatMessageList', () => {
         fontSize={14}
         layoutHeight={300}
         showReasoning
-        showToolDetails
         renderOverride={(message) => <>{message.content}</>}
       />,
     );
@@ -667,7 +657,6 @@ describe('ChatMessageList', () => {
         fontSize={14}
         layoutHeight={250}
         showReasoning
-        showToolDetails
         renderOverride={(message) => <>{message.content}</>}
       />,
     );
@@ -682,7 +671,6 @@ describe('ChatMessageList', () => {
         fontSize={14}
         layoutHeight={400}
         showReasoning
-        showToolDetails
         renderOverride={(message) => <>{message.content}</>}
       />,
     );
@@ -721,7 +709,6 @@ describe('ChatMessageList', () => {
         fontSize={14}
         layoutHeight={350}
         showReasoning
-        showToolDetails
         renderOverride={(message) => <>{message.content}</>}
       />,
     );
@@ -751,7 +738,6 @@ describe('ChatMessageList', () => {
         }}
         fontSize={14}
         showReasoning
-        showToolDetails
         renderOverride={(message) => <>{message.content}</>}
       />,
     );
@@ -803,7 +789,6 @@ describe('ChatMessageList', () => {
           }}
           fontSize={14}
           showReasoning
-          showToolDetails
           renderOverride={(message) => <>{message.content}</>}
         />,
       );
@@ -843,7 +828,6 @@ describe('ChatMessageList', () => {
         }}
         fontSize={14}
         showReasoning
-        showToolDetails
         renderOverride={(message) => <>{message.content}</>}
       />,
     );
@@ -866,7 +850,6 @@ describe('ChatMessageList', () => {
         activeSession={{ ...resizeSession(), id: 'short-session', messages }}
         fontSize={14}
         showReasoning
-        showToolDetails
         renderOverride={(message) => <>{message.content}</>}
       />,
     );
@@ -918,7 +901,6 @@ describe('ChatMessageList', () => {
           activeSession={{ ...resizeSession(), messages }}
           fontSize={14}
           showReasoning
-          showToolDetails
         />
       </QueryClientProvider>,
     );
@@ -965,7 +947,6 @@ describe('ChatMessageList', () => {
         }}
         fontSize={14}
         showReasoning
-        showToolDetails
       />,
     );
 
@@ -997,7 +978,6 @@ describe('ChatMessageList', () => {
         }}
         fontSize={14}
         showReasoning
-        showToolDetails
       />,
     );
 
@@ -1029,12 +1009,7 @@ describe('ChatMessageList', () => {
       messages: [message],
     };
     const { container, rerender } = render(
-      <ChatMessageList
-        activeSession={session}
-        fontSize={14}
-        showReasoning
-        showToolDetails
-      />,
+      <ChatMessageList activeSession={session} fontSize={14} showReasoning />,
     );
     const before = container.querySelector('.message-row');
 
@@ -1047,7 +1022,6 @@ describe('ChatMessageList', () => {
         }}
         fontSize={14}
         showReasoning
-        showToolDetails
       />,
     );
 
@@ -1123,7 +1097,6 @@ describe('ChatMessageList', () => {
               }}
               fontSize={14}
               showReasoning
-              showToolDetails
             />
           </ConversationConnectionProvider>
         </QueryClientProvider>
@@ -1183,7 +1156,6 @@ describe('ChatMessageList', () => {
         }}
         fontSize={14}
         showReasoning
-        showToolDetails
         owner={{ id: 'casey', label: 'Casey Example' }}
       />,
     );
@@ -1212,7 +1184,6 @@ describe('ChatMessageList', () => {
         }}
         fontSize={14}
         showReasoning
-        showToolDetails
       />,
     );
     expect(screen.queryByText(/^via /)).toBeNull();
@@ -1241,7 +1212,6 @@ describe('ChatMessageList', () => {
         suppressStreamingRow
         fontSize={14}
         showReasoning={false}
-        showToolDetails={false}
         renderOverride={(message) => <>{message.content}</>}
       />,
     );
@@ -1270,16 +1240,13 @@ describe('ChatMessageList', () => {
         suppressStreamingRow
         fontSize={14}
         showReasoning={false}
-        showToolDetails={false}
         renderOverride={(message) => <>{message.content}</>}
       />,
     );
     expect(scroller.scrollTop).toBe(1_500);
   });
 
-  test('a scrolled-up reader can return through the composer control and resume following', () => {
-    const target = document.createElement('div');
-    document.body.append(target);
+  test('a scrolled-up reader can return through Scroll to bottom and resume following', () => {
     const base = {
       ...resizeSession(),
       id: 'projected-stream-reader',
@@ -1294,11 +1261,9 @@ describe('ChatMessageList', () => {
     const view = render(
       <ChatMessageList
         activeSession={base}
-        scrollControlsTarget={target}
         suppressStreamingRow
         fontSize={14}
         showReasoning={false}
-        showToolDetails={false}
         renderOverride={(message) => <>{message.content}</>}
       />,
     );
@@ -1313,7 +1278,10 @@ describe('ChatMessageList', () => {
     fireEvent.wheel(scroller);
     fireEvent.scroll(scroller);
     const button = screen.getByRole('button', { name: 'Scroll to bottom' });
-    expect(target.contains(button)).toBe(true);
+    // Beside the transcript in its own zero-height host, not a row of it or
+    // of the composer.
+    expect(button.parentElement?.className).toBe('chat-scroll-to-bottom-host');
+    expect(scroller.contains(button)).toBe(false);
     fireEvent.click(button);
     expect(scroller.scrollTop).toBe(1_000);
     // Follow resumes: the next projected delta re-pins without another click.
@@ -1337,12 +1305,10 @@ describe('ChatMessageList', () => {
         suppressStreamingRow
         fontSize={14}
         showReasoning={false}
-        showToolDetails={false}
         renderOverride={(message) => <>{message.content}</>}
       />,
     );
     expect(scroller.scrollTop).toBe(1_500);
-    target.remove();
   });
 
   function projectedStreamSession(id: string) {
@@ -1368,7 +1334,6 @@ describe('ChatMessageList', () => {
         suppressStreamingRow
         fontSize={14}
         showReasoning={false}
-        showToolDetails={false}
         renderOverride={(message) => <>{message.content}</>}
       />,
     );
@@ -1391,7 +1356,6 @@ describe('ChatMessageList', () => {
         suppressStreamingRow
         fontSize={14}
         showReasoning={false}
-        showToolDetails={false}
         renderOverride={(message) => <>{message.content}</>}
       />,
     );
@@ -1493,7 +1457,6 @@ describe('ChatMessageList', () => {
           }}
           fontSize={14}
           showReasoning
-          showToolDetails
         />,
       );
     }

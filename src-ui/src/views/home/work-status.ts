@@ -336,7 +336,10 @@ function rungFor(item: HomeWorkItem, facts: WorkFacts | undefined): Rung {
           : {
               rung: 'done' as const,
               tone: 'neutral' as const,
-              word: WORK_STATUS_WORDS.idle,
+              word:
+                item.delegationEnvironmentKind === 'peer'
+                  ? SESSION_STATUS_WORDS.done
+                  : WORK_STATUS_WORDS.idle,
             }),
         lane:
           facts?.resumableDelegationResult && item.unread === false

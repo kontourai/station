@@ -136,6 +136,9 @@ text, log calls and test files are not copy. Known gap: a single-word string
 outside those slots, such as `const label = 'Legacy'`, is not read, because
 there it is usually an identifier.
 The title-case check also covers Basis, Board, Connect and SDK UI source.
+`ui-css-slop` also counts `owner-type-override`, a caller's rule that sets the
+type of a shared owner's element; see
+[one role, one type](theming.md#one-role-one-type).
 `ui-css-slop` skips the token sheet, font faces and generated theme CSS. In
 stylesheets and literal inline styles it counts uppercase and capitalize
 transforms, small-caps variants, and enabled OpenType `smcp` and `c2sc`

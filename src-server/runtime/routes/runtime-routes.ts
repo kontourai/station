@@ -1,5 +1,6 @@
 import { hostname, networkInterfaces } from 'node:os';
 import { isDeepStrictEqual } from 'node:util';
+import { STATION_ORCHESTRATION_SERVER_ID } from '@kontourai/station-contracts/agent';
 import {
   type EngineConnectionId,
   engineConnectionId,
@@ -17,6 +18,7 @@ import type {
   RecordedMcpAppPreview,
 } from '@kontourai/station-contracts/board';
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
+import { normalizeGitOrigin } from '@kontourai/station-contracts/git-remote-identity';
 import {
   HTML_REPLY_CHOICES_PREVIEW_ID,
   type HtmlReplyReference,
@@ -159,6 +161,11 @@ import {
   isPrincipalScopedAgentRequest,
   stationControlRequestAuthority,
 } from '../../security/station-control-request-authority.js';
+import {
+  UI_BOOTSTRAP_PURPOSES,
+  UiBootstrapCapabilities,
+  type UiBootstrapPurpose,
+} from '../../security/ui-bootstrap-capabilities.js';
 import { proposingTurnId } from '../../services/automation/automation-proposals.js';
 import { AutomationStore } from '../../services/automation/automation-store.js';
 import { bindGitHubNewItemsPreview } from '../../services/automation/github-poll.js';
@@ -479,6 +486,10 @@ import {
 import { workItemRefKey } from '@kontourai/station-contracts/work-item-provider';
 import { acquireFileMutationLockAsync } from '@kontourai/station-shared/lifecycle-events';
 import type { LoadedManagedPolicy } from '@kontourai/station-shared/managed-policy';
+import {
+  mcpToolApprovalKey,
+  resolveAuthoredToolApproval,
+} from '@kontourai/station-shared/mcp-tool-selection';
 import { isStationNativeShellOrigin } from '@kontourai/station-shared/native-shell-origin';
 import { operatorCliCommand } from '@kontourai/station-shared/ports';
 import type { Agent } from '@voltagent/core';
@@ -536,6 +547,7 @@ import {
   createPersonalTokenRoutes,
   parseTokenExpiry,
 } from '../../routes/access/personal-token-routes.js';
+import { agentStationToolsRouteDeps } from '../../routes/agents/agent-station-tools.js';
 import { createAgentToolRoutes } from '../../routes/agents/agent-tools.js';
 import { createAgentRoutes } from '../../routes/agents/agents.js';
 import {
@@ -560,7 +572,10 @@ import {
   createConversationReferenceReadRoutes,
 } from '../../routes/chat/conversation-reference-read.js';
 import { createConversationWorkSearchRoutes } from '../../routes/chat/conversation-work-search.js';
-import { createConversationWorkStateRoutes } from '../../routes/chat/conversation-work-state.js';
+import {
+  conversationSettleAdmission,
+  createConversationWorkStateRoutes,
+} from '../../routes/chat/conversation-work-state.js';
 import {
   createAgentConversationVersionSource,
   createConversationRoutes,
@@ -664,6 +679,7 @@ import { createAttentionRoutes } from '../../routes/orchestration/attention.js';
 import { createAutomationProposalRoutes } from '../../routes/orchestration/automation-proposals.js';
 import { createCoordinatorRoutes } from '../../routes/orchestration/coordinator.js';
 import { createDeclarePullRequestRoutes } from '../../routes/orchestration/declare-pull-request.js';
+import type { DelegationTargetDirectory } from '../../routes/orchestration/dispatch-scope.js';
 import {
   createEventRoutes,
   createEventStreamProducer,
@@ -1169,6 +1185,7 @@ import { RemoteTaskEngineService } from '../../services/remote-task-engines/serv
 import { RemoteTaskTracker } from '../../services/remote-task-engines/tracker.js';
 import {
   conversationAutomationsFrom,
+  dedicatedConversationOwnersFrom,
   readStoredScheduledTurnTerminal,
   ScheduledConversationRuns,
 } from '../../services/scheduling/scheduled-conversation-runs.js';
@@ -1784,6 +1801,8 @@ export interface ConfigureRuntimeRoutesContext {
   timers?: NodeJS.Timeout[];
   /** #3628: bound by the runtime, absent on a hosted Station. */
   coordinatorSessionPreview?: import('../../services/feature-previews/feature-preview-registry.js').FeaturePreviewSelector;
+  /** #6067: the `station-default-tools` switch; absent on a hosted Station. */
+  stationDefaultToolsPreview?: import('../../services/feature-previews/feature-preview-registry.js').FeaturePreviewSelector;
   /** #5062/#5065/#5068: the `project-coordination` preview's composition. */
   projectCoordination?: import('../project-coordination-runtime.js').ProjectCoordinationRuntime;
   projectWorkingConfiguration?: import('../project-working-configuration-runtime.js').ProjectWorkingRuntime;
@@ -2165,15 +2184,6 @@ export function configureRuntimeRoutes(
     undefined,
     securityAuditLog,
   );
-  // #5064/#5072: the Project Overview's groups, its reopen, the merge-queue
-  // read behind "Landing" and per-Project notification settings. One
-  // binding; every consumer selects it at its own branch.
-  const projectOverviewPreview = context.featurePreviews.bind({
-    id: 'project-overview',
-    label: 'Project Overview',
-    description:
-      'Group a Project’s Tasks by what they need next, and choose per Project when Station notifies you. Checks each open pull request’s merge queue on GitHub.',
-  });
   const automationNewItemsPreview = bindGitHubNewItemsPreview(
     context.featurePreviews,
     isHostedTenantExecutionRequired(),
@@ -2776,7 +2786,7 @@ export function configureRuntimeRoutes(
       const device = credential
         ? context.environmentSecurityService.identifyDevice(credential)
         : undefined;
-      const binding = device && device.principalBinding;
+      const binding = device?.principalBinding;
       if (
         device?.credentialKind === 'personal-token' ||
         !binding ||
@@ -3186,6 +3196,68 @@ export function configureRuntimeRoutes(
     projectIdForSlug,
     ownerMay: principalMayInProject,
   });
+  // #6067: Agents and Projects as the delegation rules read them (Agent
+  // availability in a Project, the reserved Station Agent, the calling
+  // Agent's own approval for the orchestration tools), and the question
+  // Station puts to the person on the calling chat.
+  const delegationTargets: DelegationTargetDirectory = {
+    agent: async (slug) => {
+      try {
+        const spec = await context.configLoader.loadAgent(slug);
+        return spec
+          ? {
+              name: spec.name || slug,
+              ...(spec.project ? { project: spec.project } : {}),
+            }
+          : undefined;
+      } catch {
+        return undefined;
+      }
+    },
+    project: ({ id, slug }) => {
+      try {
+        const named =
+          slug ??
+          context.projectService
+            .listProjects()
+            .find((project) => project.id === id)?.slug;
+        if (!named) return undefined;
+        const config = context.storageAdapter.getProject(named);
+        // A slug another Project has since taken is not the one decided on.
+        if (id !== undefined && config.id !== id) return undefined;
+        return {
+          slug: named,
+          name: config.name || named,
+          ...(config.agents ? { agents: config.agents.map(String) } : {}),
+        };
+      } catch {
+        return undefined;
+      }
+    },
+    orchestrationApproval: async (sessionId, toolName) => {
+      const slug =
+        context.orchestrationService.firstStartedMetadataOfThread(
+          sessionId,
+        )?.agentSlug;
+      if (typeof slug !== 'string' || !slug) return undefined;
+      const spec = await context.configLoader.loadAgent(slug);
+      return resolveAuthoredToolApproval(
+        [
+          `${STATION_ORCHESTRATION_SERVER_ID}_${toolName}`,
+          `mcp__${STATION_ORCHESTRATION_SERVER_ID}__${toolName}`,
+        ],
+        spec.tools?.autoApprove,
+        spec.tools?.askBeforeUse,
+        mcpToolApprovalKey(STATION_ORCHESTRATION_SERVER_ID, toolName),
+      );
+    },
+    confirm: (sessionId, ask, signal) =>
+      context.orchestrationService.requestDefaultToolsTargetApproval(
+        sessionId,
+        ask,
+        signal,
+      ),
+  };
   // #1796: a refused full-access request names this Station and the paired
   // device that asked, read from the pairing service's own records (a
   // display name, never a credential), whichever route refuses it.
@@ -3713,6 +3785,9 @@ export function configureRuntimeRoutes(
     context.logger.warn('Pairing authentication attempt rejected', {
       ...record,
     });
+  // One set of browser sign-in capabilities for both exchanges that mint
+  // them: the local-grant secret's and host enrollment's `browser` purpose.
+  const uiBootstrapCapabilities = new UiBootstrapCapabilities();
   configureDevicePairingPublicRoutes(
     context.app,
     context.environmentSecurityService.devicePairing,
@@ -3735,6 +3810,7 @@ export function configureRuntimeRoutes(
         ),
       },
       uiBootstrapToken: process.env.STATION_UI_BOOTSTRAP_TOKEN,
+      uiBootstrapCapabilities,
       audit: pairingApprovalAudit,
       authFailureAudit: pairingAuthFailureAudit,
       authFailureSourceId: (source) =>
@@ -3759,6 +3835,7 @@ export function configureRuntimeRoutes(
   configureHostEnrollmentRoutes(context.app, {
     pairing: context.environmentSecurityService.devicePairing,
     listener: () => pinnedHostListenerFor(context.configLoader),
+    uiBootstrap: uiBootstrapCapabilities,
     audit: (record) =>
       context.logger.warn(
         record.event === 'station.host_enrollment.issued'
@@ -7059,13 +7136,21 @@ export function configureRuntimeRoutes(
     '/api/tasks',
     createTaskRoutes(context.taskGraphService, {
       automationChatHold,
-      // #5064: reopening on the Project Overview is part of its preview.
-      overviewPreview: projectOverviewPreview,
       // Read per request: pull request feedback is composed after these
       // routes are mounted.
       pullRequestWatch: () => pullRequestFeedback?.watch,
       pullRequestProviders: () =>
         listProviders('pullRequest').map((entry) => entry.provider),
+      mergeQueueRepository: (slug) => {
+        try {
+          const remote = normalizeGitOrigin(
+            context.projectService.getProject(slug).repositoryDisplay,
+          );
+          return remote.startsWith('github.com/') ? remote : undefined;
+        } catch {
+          return undefined;
+        }
+      },
       pullRequestFeedbackFor: (...a) => pullRequestFeedback?.factFor(...a),
       linkedPullRequestSnapshotsEnabled: () =>
         pullRequestFeedback?.linkedSnapshotsEnabled() ?? false,
@@ -8711,6 +8796,12 @@ export function configureRuntimeRoutes(
         }),
       ),
       isIndeterminateStart: isForegroundIndeterminateShape,
+      retitleConversation: (conversationId, title, onlyWhenTitleStartsWith) =>
+        eventStore.replaceConversationTitleWithPrefix(
+          conversationId,
+          title,
+          onlyWhenTitleStartsWith,
+        ),
     });
   }
 
@@ -8720,6 +8811,7 @@ export function configureRuntimeRoutes(
    * delivery exists (it is composed after the inbox it hands wakes to).
    */
   let coordinatorPlacement: CoordinatorWakeDelivery | undefined;
+  let restartContinuation: RestartContinuation | undefined;
   let automationActions:
     | ReturnType<typeof createAutomationActionsRuntime>
     | undefined;
@@ -8740,6 +8832,7 @@ export function configureRuntimeRoutes(
       },
       store: eventStore.threadInboxStore(),
       placementRefusal: (input) =>
+        restartContinuation?.placementRefusal(input) ??
         standingAgents.placementRefusal(
           input.conversationId,
           input.clientTurnId,
@@ -9351,7 +9444,7 @@ export function configureRuntimeRoutes(
       description:
         'After a restart, continue Task and delegated work it cut off, once, with a note to check what already happened.',
     });
-    const restartContinuation = new RestartContinuation({
+    const continuation = new RestartContinuation({
       enabled: () =>
         restartContinuationPreview.select({
           enabled: () => true,
@@ -9368,11 +9461,12 @@ export function configureRuntimeRoutes(
       submit: (input) => threadInbox.submit(input),
       logger: context.logger,
     });
+    restartContinuation = continuation;
     // Fire-and-forget, and never a synchronous throw: route composition
     // must not depend on recovery's shape.
     void Promise.resolve()
       .then(() => context.orchestrationService.whenInterruptedTurnsRecovered())
-      .then((turns) => restartContinuation.continueRecovered(turns))
+      .then((turns) => continuation.continueRecovered(turns))
       .catch((error) => {
         context.logger.warn('restart continuation did not run', {
           error: error instanceof Error ? error.message : String(error),
@@ -9843,6 +9937,7 @@ export function configureRuntimeRoutes(
       // as the operator the internal token resolves to.
       resolveAgentDispatchActor,
       stationControlDispatchScope,
+      delegationTargets,
       isRequestPrincipalCurrent,
       mayRespondToInputRequest: (request) =>
         runtimeRequestPrincipalMayAccessHttpRoute(
@@ -10693,7 +10788,28 @@ export function configureRuntimeRoutes(
   );
   context.app.route(
     '/agents',
-    createAgentToolRoutes(runtimeContext, toolLibrary.reviewAgentTools),
+    createAgentToolRoutes(
+      runtimeContext,
+      toolLibrary.reviewAgentTools,
+      // #6067: the Agent editor's Station tools row reads what a new chat
+      // would get, from the switch and resolver a start uses.
+      agentStationToolsRouteDeps({
+        enabled: () =>
+          context.stationDefaultToolsPreview?.select({
+            enabled: () => true,
+            disabled: () => false,
+          }) === true,
+        hosted: () =>
+          Boolean(hostedTenantRegistry) || isHostedTenantExecutionRequired(),
+        loadAgent: (slug) => context.agentService.getAgent(slug),
+        engineIdentities: () =>
+          context.connectionService.listEngineConnectionIdentities(),
+        runtimeConnections: () =>
+          context.connectionService.listRuntimeConnections(),
+        resolveToolServer: (id) =>
+          context.configLoader.loadIntegration(id).catch(() => null),
+      }),
+    ),
   );
   context.app.route(
     '/agents',
@@ -12957,6 +13073,8 @@ export function configureRuntimeRoutes(
   // #3276: `GET /api/projects` and `/api/boot`'s `projects` section answer
   // from one catalogue decision (`createProjectCatalogueReader`).
   const projectCatalogueDeps = {
+    projectSharingEnabled: (slug) =>
+      context.projectMembership?.isSharedForCatalogue(slug) === true,
     memberProjectAdmissions: async (c) => {
       roomRequestPrincipals.set(
         c.req.raw,
@@ -13438,17 +13556,11 @@ export function configureRuntimeRoutes(
         projectLifecyclePreview: projectLifecycle.pauseArchivePreview,
         roomCoordinatorPreview,
         projectSchedules: {
-          count: async (projectId) =>
-            (await projectScheduler?.listJobs())?.filter(
+          list: async (projectId) =>
+            ((await projectScheduler?.listBuiltinJobs()) ?? []).filter(
               (job) => job.projectId === projectId,
-            ).length ?? 0,
-          removeAll: async (projectId) => {
-            const jobs = ((await projectScheduler?.listJobs()) ?? []).filter(
-              (job) => job.projectId === projectId,
-            );
-            for (const job of jobs) await projectScheduler!.removeJob(job.name);
-            return jobs.length;
-          },
+            ),
+          remove: (job) => projectScheduler!.removeJob(job.name, job),
         },
         countProjectTasks: (projectId) =>
           context.taskGraphService.listTasks(projectId).length,
@@ -13627,16 +13739,10 @@ export function configureRuntimeRoutes(
   // station#2037: persistent exact-tool grants share the runtime's STATION_HOME
   // with the resolver already wired by slice 3. The narrower route-family
   // scope below makes this an operator-management surface, never an agent tool.
-  // #5064: the Overview's "Landing" asks GitHub about the merge queue only
-  // while the `project-overview` Feature Preview is on.
   registerPullRequestProvider(
     new GitHubPullRequestProvider(undefined, undefined, {
       readMergeQueue: () =>
-        (pullRequestFeedback?.linkedSnapshotsEnabled() ?? false) ||
-        projectOverviewPreview.select({
-          enabled: () => true,
-          disabled: () => false,
-        }),
+        pullRequestFeedback?.linkedSnapshotsEnabled() ?? false,
     }),
   );
   registerPullRequestProvider(new GitLabPullRequestProvider());
@@ -14634,8 +14740,7 @@ export function configureRuntimeRoutes(
           ? context.projectService.getProject(projectRef.slug)
           : undefined;
         if (
-          !access ||
-          access.kind !== 'granted' ||
+          access?.kind !== 'granted' ||
           !task ||
           !project ||
           project.slug !== request.target.projectSlug ||
@@ -15477,8 +15582,7 @@ export function configureRuntimeRoutes(
       const authority = knowledgeReadAuthorities.get(request);
       const ownerId = root.readPolicy?.ownerId;
       if (
-        !authority ||
-        authority.mode !== 'personal' ||
+        authority?.mode !== 'personal' ||
         !ownerId ||
         !isRuntimeRequestPrincipalCurrent(
           request,
@@ -15557,8 +15661,7 @@ export function configureRuntimeRoutes(
       authority: (request, action) => {
         const scope = currentRequestReadAuthority();
         if (
-          !scope ||
-          scope.mode !== 'personal' ||
+          scope?.mode !== 'personal' ||
           !scope.userId ||
           !isRuntimeRequestPrincipalCurrent(
             request,
@@ -16001,7 +16104,7 @@ export function configureRuntimeRoutes(
           resolveStationControlCallerRecord,
         );
         const project =
-          caller?.assurance === 'bound'
+          caller?.assurance === 'bound' && caller.defaultSet !== true
             ? stationControlDispatchScope.ownProjectSlug(caller)
             : undefined;
         if (!project || !caller) return undefined;
@@ -16288,6 +16391,7 @@ export function configureRuntimeRoutes(
       isRequestPrincipalCurrent,
       peerChatPreview,
       automationChatHold,
+      delegationTargets,
     ),
   );
   // The bytes behind a transcript's attachment chips. Separate from
@@ -16381,13 +16485,37 @@ export function configureRuntimeRoutes(
       isOwnerDevice: ownerDevicePredicate(() =>
         context.environmentSecurityService.devicePairing.listDevices(),
       ),
-      canRead: async (id, authority) =>
-        Boolean(
-          await context.orchestrationService.resolveConversationOpen(
-            id,
-            authority,
-          ),
-        ),
+      // #6677: who may settle, and what is not done yet.
+      ...conversationSettleAdmission(context.orchestrationService),
+      // #6067: a chat's default Station tools settle only that chat and the
+      // tasks it delegated.
+      defaultToolsCaller: (request) => {
+        const authority = stationControlRequestAuthority(request);
+        return authority?.kind === 'caller' && authority.caller.defaultSet
+          ? authority.caller
+          : undefined;
+      },
+      delegatedBy: (conversationId, caller) => {
+        const sessionIds = [
+          conversationId,
+          ...(context.orchestrationEventStore
+            ?.conversationSessions(conversationId)
+            .map((session) => session.sessionId) ?? []),
+        ];
+        return sessionIds.some((sessionId) => {
+          const delegation =
+            context.orchestrationService.firstStartedMetadataOfThread(sessionId)
+              ?.delegation as
+              | { parentSessionId?: unknown; parentConversationId?: unknown }
+              | undefined;
+          return (
+            delegation !== undefined &&
+            (delegation.parentSessionId === caller.sessionId ||
+              (caller.conversationId !== undefined &&
+                delegation.parentConversationId === caller.conversationId))
+          );
+        });
+      },
       canReadSession: (id, authority) =>
         context.orchestrationService.canUserReadSession(id, authority),
       current: isRequestPrincipalCurrent,
@@ -16581,6 +16709,25 @@ export function configureRuntimeRoutes(
         );
       },
       sideChatsPreview,
+      // The automation a dedicated chat belongs to, under the same job read
+      // rule the scheduler's own routes hold to. A hosted Station has no
+      // conversation targets (see `conversationAutomations`).
+      hostedTenantRegistry === undefined
+        ? async (c, items) => {
+            const ids = items
+              .filter(
+                (item) => item.source === 'runtime' && !item.environmentId,
+              )
+              .map((item) => item.id);
+            if (ids.length === 0) return new Map();
+            const jobs = (await schedulerService.listJobs()).filter(
+              (job) =>
+                job.target?.kind === 'dedicated' &&
+                agentSchedule.mayReadAutomationJob(c, job),
+            );
+            return dedicatedConversationOwnersFrom(jobs, ids);
+          }
+        : undefined,
     ),
   );
   // `rename_session`'s own leaf (never the person's `PATCH`, which stamps
@@ -16656,7 +16803,6 @@ export function configureRuntimeRoutes(
     coordinatorWakes: () => coordinatorPlacement,
     focus: focusPresence,
     inAppLiveness: clientStreamPresence.inAppLiveness,
-    projectOverviewPreview,
     automationNewItemsPreview,
     ...(scheduledConversationRuns
       ? { conversationRuns: scheduledConversationRuns }
@@ -18111,16 +18257,6 @@ function timingSafeSecretEqual(candidate: string, expected: string): boolean {
   return timingSafeEqual(candidateDigest, expectedDigest);
 }
 
-/**
- * What a launcher capability is FOR. Each purpose owns its own slot, so a mint
- * for one cannot invalidate an unspent capability for another (#1259).
- *
- * Closed on purpose: an open vocabulary would let a caller allocate unbounded
- * slots, and would make "which capabilities are live" unanswerable.
- */
-const UI_BOOTSTRAP_PURPOSES = ['launcher', 'api-docs'] as const;
-type UiBootstrapPurpose = (typeof UI_BOOTSTRAP_PURPOSES)[number];
-
 function uiBootstrapPurposeFrom(
   value: unknown,
 ): UiBootstrapPurpose | undefined {
@@ -18161,6 +18297,11 @@ export function configureDevicePairingPublicRoutes(
     startupIdentity?: () => { instanceId: string; bootId: string } | undefined;
     /** Per-boot, launcher-issued capability for one browser UI session. */
     uiBootstrapToken?: string;
+    /**
+     * Where browser sign-in capabilities live. Shared with host enrollment
+     * (#6019), whose `browser` purpose mints into the same slots.
+     */
+    uiBootstrapCapabilities?: UiBootstrapCapabilities;
     audit?: (record: PairingApprovalAuditRecord) => void;
     authFailureAudit?: (record: PairingAuthFailureAuditRecord) => void;
     /** Required with authFailureAudit so durable evidence never stores a raw peer. */
@@ -18201,7 +18342,8 @@ export function configureDevicePairingPublicRoutes(
   //
   // The vocabulary is closed so a caller cannot mint unbounded slots by
   // inventing purposes.
-  const uiBootstrapTokens = new Map<UiBootstrapPurpose, string>();
+  const uiBootstrapTokens =
+    options.uiBootstrapCapabilities ?? new UiBootstrapCapabilities();
   if (options.uiBootstrapToken)
     uiBootstrapTokens.set('launcher', options.uiBootstrapToken);
   const startupIdentity = options.startupIdentity?.();
@@ -18523,8 +18665,7 @@ export function configureDevicePairingPublicRoutes(
     // previously copied but unspent launcher fragment unusable.
     const purpose = uiBootstrapPurposeFrom(body.purpose);
     if (!purpose) return c.json({ error: 'invalid_request' }, 400);
-    const minted = randomBytes(32).toString('base64url');
-    uiBootstrapTokens.set(purpose, minted);
+    const minted = uiBootstrapTokens.mint(purpose);
     return c.json(
       {
         token: minted,

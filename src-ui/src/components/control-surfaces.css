@@ -1059,8 +1059,10 @@
   }
 
   /* Chat text size is user-configurable from 10–24px. Preserve larger choices
-     while applying the iOS focus floor on touch screens. */
-  :root .chat-input textarea {
+     while applying the iOS focus floor on touch screens. The start composer's
+     field keeps the floor while a start is pending and it is read-only too,
+     so its text does not shrink under the reader. */
+  :root :is(.chat-input textarea, .start-composer__input) {
     font-size: max(
       var(--st-field-floor),
       var(--composer-font-size, var(--st-prose))
@@ -1245,30 +1247,25 @@
 }
 
 /* With no room for the transcript there is nothing to scroll back to, so the
-   transcript's Scroll to bottom control (portaled into the composer's activity
-   row) is not shown, and an activity row left with no status pill takes no
-   height. Under load the transcript can report a scroll while it is still
-   collapsing, and that phantom row pushed the composer below the viewport. */
-.chat-dock__body[data-composer-priority]
-  .chat-input__activity
-  .chat-scroll-to-bottom {
+   transcript's Scroll to bottom control is not shown: under load the
+   transcript can report a scroll while it is still collapsing. */
+.chat-dock__body[data-composer-priority] > .chat-scroll-to-bottom-host {
   display: none;
 }
 
 /* Composer validation and attach-time notes sit in the fieldset's normal
    flow, BELOW the draft. They were absolutely positioned against the
    wrapper's bottom edge, which is where the textarea's last line is, so the
-   message printed on top of the user's own text. */
+   message printed on top of the user's own text. Their type and tone are
+   the composer notice's (index.css); the inset here is the draft's own text
+   edge, the textarea's inline padding at each width. */
 .chat-input__attachment-error,
 .chat-input__attachment-notice {
-  padding: 0 var(--space-2);
-  font-size: var(--k-text-sm);
-  line-height: 1.25;
-  overflow-wrap: anywhere;
+  padding-inline: var(--k-space-4);
 }
-
-.chat-input__attachment-error {
-  color: var(--error-text);
+.chat-input[data-phone-compact]
+  :is(.chat-input__attachment-error, .chat-input__attachment-notice) {
+  padding-inline: var(--k-space-1);
 }
 
 /* The fix sits at the end of its reason, wrapping as one unit, without its
@@ -1298,10 +1295,6 @@
 .chat-input__blocked-actions {
   display: inline-flex;
   align-items: center;
-}
-
-.chat-input__attachment-notice {
-  color: var(--text-secondary);
 }
 
 /* The composer's primary action: one circular, accent-filled target pinned to
@@ -1386,16 +1379,32 @@
   overflow-wrap: anywhere;
 }
 
-/* The next-send destination stays visible while composer settings is closed. */
+/* The next-send destination stays visible while composer settings is closed.
+   Its type and tone are the composer notice's (index.css). It starts on the
+   draft's own text edge, like the notices under the draft: the capsule's
+   margin, border and padding plus the textarea's, less the inset of the row
+   it sits in (`--chat-input-meta-inset`), which follows the transcript's
+   gutter on a phone. */
+.chat-input {
+  --chat-input-text-edge: calc(1px + var(--k-space-1) + var(--k-space-4));
+}
+.chat-input[data-phone-compact] {
+  --chat-input-text-edge: calc(
+    var(--k-space-2) +
+    1px +
+    var(--k-space-1) +
+    var(--k-space-1)
+  );
+}
 .chat-input__next-turn-notice,
 .chat-input__composer-notice {
   display: block;
   flex-basis: 100%;
-  margin: 0;
-  padding-inline: var(--k-space-1);
-  color: var(--k-text-muted);
-  font-size: var(--k-text-sm);
-  overflow-wrap: anywhere;
+  padding-inline: max(
+      0px,
+      calc(var(--chat-input-text-edge) - var(--chat-input-meta-inset, 0px))
+    )
+    var(--k-space-1);
 }
 
 .chat-input__next-turn-destination {
@@ -1643,11 +1652,9 @@
 /* Mobile: the archive#972 bottom sheet — full-viewport scrim, edge-docked panel.
    Scoped here so desktop never inherits it (#999). */
 /* Composer grouped secondary-actions "+" menu: Delegate / Commands / Files /
-   Task-context collapse into this one affordance next to attach + mic. */
+   Task-context collapse into this one affordance next to attach + mic. Its
+   target, ink and size are the composer tool's (index.css). */
 .composer-actions-menu__trigger {
-  min-width: 44px;
-  min-height: 44px;
-  font-size: var(--st-prose);
   font-weight: 600;
   line-height: 1;
 }
@@ -1714,7 +1721,24 @@
 }
 
 /* ── Mobile responsive ── */
-/* Recovery affordance on a failed-turn system marker (archive#797). */
+/* A failed turn's notice with its recovery: a card, because it needs the
+   person. A system event that only states a fact is a transcript marker
+   instead (`TranscriptChangeMarker.css`). Centred in the transcript column:
+   the card is narrower than the column and its row is not a flex item. */
+.message.system-event {
+  margin: var(--k-space-2) auto;
+  padding: var(--k-space-2) var(--k-space-3);
+  border: var(--k-border-thin, 1px) solid var(--k-line);
+  border-radius: var(--st-radius-control);
+  background: var(--k-panel);
+  /* Muted, not faint: this is text the person has to read to recover. */
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+  font-style: italic;
+  text-align: center;
+}
+
+/* Recovery affordance on a failed-turn system card (archive#797). */
 .system-event__action {
   margin-top: 6px;
   padding: 4px 10px;
@@ -2098,12 +2122,14 @@
   gap: var(--k-space-1);
   flex: 0 0 auto;
 }
+/* Send, Stop and the send mode beside them take the corner every control
+   takes inside the composer frame (index.css), at every width. */
 .chat-input .chat-input__send-btn {
   width: auto;
   min-width: 44px;
   gap: var(--k-space-1);
   padding: 0 var(--k-space-3);
-  border-radius: var(--k-radius-control);
+  border-radius: var(--composer-control-radius);
   font-size: var(--k-text-sm);
 }
 
@@ -2134,7 +2160,7 @@
    the composer. */
 .chat-input .chat-input__stop-btn {
   border: var(--k-border-thin) solid transparent;
-  border-radius: var(--k-radius-control);
+  border-radius: var(--composer-control-radius);
   background: var(--st-danger-fill);
   color: var(--st-on-danger-fill);
   margin-inline-end: var(--k-space-1);
@@ -2169,8 +2195,8 @@
   border: none;
   border-inline-end: var(--k-border-thin) solid
     color-mix(in srgb, currentColor 28%, transparent);
-  border-start-start-radius: var(--k-radius-control);
-  border-end-start-radius: var(--k-radius-control);
+  border-start-start-radius: var(--composer-control-radius);
+  border-end-start-radius: var(--composer-control-radius);
   border-start-end-radius: 0;
   border-end-end-radius: 0;
   background: var(--k-panel-raised);
@@ -2219,13 +2245,18 @@
      anything that reads a clip from its box (the Gallery's hit-target audit)
      finds it cut off. The box takes no press itself: the transcript the
      room overlays keeps its taps, and the composer's own children take theirs.
+     It reaches up only while the row shows something (`data-status-reach`,
+     set by ChatInputArea): an appearance that paints the composer would
+     otherwise draw the empty room as a band above every idle draft.
      It lives in this block because it shares the block's condition. */
   .chat-dock__body[data-status-floats] > .chat-input {
-    --chat-status-float-drop: var(--chat-status-float-room);
     overflow: clip;
+    pointer-events: none;
+  }
+  .chat-dock__body[data-status-floats] > .chat-input[data-status-reach] {
+    --chat-status-float-drop: var(--chat-status-float-room);
     margin-block-start: calc(-1 * var(--chat-status-float-room));
     padding-block-start: var(--chat-status-float-room);
-    pointer-events: none;
   }
   .chat-dock__body[data-status-floats] > .chat-input > * {
     pointer-events: auto;
@@ -2386,7 +2417,8 @@
   /* The Agent / Model / Approval chips start where the transcript's text
      does (its --chat-message-gutter), not 4px from a phone's edge. */
   .chat-input .chat-input__meta {
-    padding-inline: clamp(12px, 4vw, 20px);
+    --chat-input-meta-inset: clamp(12px, 4vw, 20px);
+    padding-inline: var(--chat-input-meta-inset);
   }
   .chat-input__textarea-wrapper {
     flex: 0 0 auto;
@@ -2509,21 +2541,6 @@
   margin-bottom: 0;
 }
 
-.chat-input__activity .chat-scroll-to-bottom {
-  position: static;
-  flex: 0 0 auto;
-  width: var(--k-space-6);
-  height: var(--k-space-6);
-  min-width: var(--touch-target-min, 32px);
-  min-height: var(--touch-target-min, 32px);
-  border: 1px solid var(--k-line-strong);
-  border-radius: var(--k-radius-md);
-  background: var(--k-panel);
-  color: var(--k-text);
-  box-shadow: none;
-  font-size: var(--k-text-lg);
-}
-
 @container (max-width: 640px) {
   .chat-input[data-touch] .chat-input__send-btn:not([data-submit-action]) {
     width: 44px;
@@ -2585,26 +2602,10 @@
       .chat-status-pill__island[data-active],
       .chat-input__whisper-controls,
       .chat-input__autopilot-whisper,
-      .chat-scroll-to-bottom,
       .agent-schedule-notes,
       .chat-check-backs
     )
   ) {
-    display: none;
-  }
-
-  /* In a dock too short for the transcript the Scroll to bottom button is not
-     shown (see data-composer-priority), so it cannot hold this row open. */
-  .chat-dock__body[data-composer-priority]
-    .chat-input__activity:not(
-      :has(
-        .chat-status-pill__island[data-active],
-        .chat-input__whisper-controls,
-        .chat-input__autopilot-whisper,
-        .agent-schedule-notes,
-        .chat-check-backs
-      )
-    ) {
     display: none;
   }
 
@@ -2619,7 +2620,6 @@
     display: block;
   }
 
-  .chat-input__activity .chat-scroll-to-bottom,
   .chat-input__activity .chat-status-pill-host .chat-status-pill {
     min-width: 44px;
     min-height: 44px;
@@ -2630,27 +2630,6 @@
     left: 50%;
     translate: -50% 0;
   }
-}
-
-.chat-input__activity .chat-scroll-to-bottom:hover {
-  transform: none;
-  box-shadow: none;
-  background: var(--k-panel-raised);
-}
-.chat-input__activity .chat-scroll-to-bottom[data-quiet] {
-  border-color: transparent;
-  background: transparent;
-  color: var(--k-text-muted);
-}
-
-.chat-input__activity .chat-scroll-to-bottom[data-quiet]:hover {
-  background: var(--k-panel-raised);
-  color: var(--k-text);
-}
-
-.chat-input__activity .chat-scroll-to-bottom[data-quiet]:focus-visible {
-  outline: var(--k-focus-ring-width) solid var(--k-focus);
-  outline-offset: var(--k-focus-ring-offset);
 }
 
 .composer-popover-panel.chat-input__queued-retry-confirm {
@@ -2702,8 +2681,7 @@ div.chat-input
     .chat-input__whisper-controls,
     .chat-input__autopilot-whisper,
     .agent-schedule-notes,
-    .chat-check-backs,
-    .chat-scroll-to-bottom
+    .chat-check-backs
   )
 ) {
   display: none;
@@ -2722,18 +2700,58 @@ div.chat-input
       .chat-input__whisper-controls,
       .chat-input__autopilot-whisper,
       .agent-schedule-notes,
-      .chat-check-backs,
-      .chat-scroll-to-bottom
+      .chat-check-backs
     )
   ) {
   position: absolute;
   inset-inline: 0;
-  /* Its bottom edge is the composer's own top edge. On a phone the composer's
-     box reaches up over the row's room (`--chat-status-float-drop`, above), so
-     the same line is that far down inside it. */
-  bottom: calc(100% - var(--chat-status-float-drop, 0px));
+  /* Its bottom edge is the composer's gap above the composer's own top edge,
+     where the row sits when it is in the composer. On a phone the composer's
+     box reaches up over the row's room (`--chat-status-float-drop`, above),
+     so the same line is that far down inside it. */
+  bottom: calc(100% - var(--chat-status-float-drop, 0px) + var(--k-space-1));
+  /* The row's trailing end is Scroll to bottom's place (chat.css), on this
+     row's centre line. The status keeps clear of it whether or not the
+     control shows, so its coming and going moves no status. */
+  padding-inline-end: calc(
+    clamp(12px, 4vw, 20px) +
+    max(var(--k-space-6), var(--touch-target-min, 0px)) +
+    var(--k-space-2)
+  );
   z-index: var(--layer-sticky);
   pointer-events: none;
+}
+
+/* One height whatever status shows, so each centres on the same line and a
+   status changing tone does not step. On what the row shows, not the row:
+   a row showing nothing keeps no height, and the composer does not reach. */
+.chat-dock__body[data-status-floats]
+  > .chat-input
+  > .chat-input__meta:not(
+    :has(
+      .chat-input__next-turn-notice,
+      .chat-input__composer-notice,
+      .chat-input__whisper-controls,
+      .chat-input__autopilot-whisper,
+      .agent-schedule-notes,
+      .chat-check-backs
+    )
+  )
+  > .chat-input__activity {
+  min-height: var(--chat-status-float-row);
+}
+
+/* A reader away from the end has messages under the floating row, where a
+   phone's status has no surface of its own. It takes the island's there,
+   widened outward so its text stays where it was. */
+.chat-dock__body[data-status-floats]:has(> .chat-messages[data-reader-away])
+  > .chat-input[data-phone-compact]
+  .chat-status-pill__island[data-active]:not(:has([data-tone="attention"])) {
+  max-width: calc(100% + 2 * var(--k-space-2));
+  margin-inline: calc(-1 * var(--k-space-2));
+  padding-inline: var(--k-space-2);
+  border-color: var(--k-line-strong);
+  background: var(--k-panel);
 }
 
 .chat-input .chat-controls-row {
@@ -2803,8 +2821,6 @@ div.chat-input
   align-items: end;
   gap: 0;
   margin-inline: var(--k-space-2);
-  padding: var(--k-space-1);
-  border-radius: var(--st-radius-card);
 }
 
 /* An empty draft at rest shows Mic, not Send (Mic yields when text arrives),
@@ -2866,18 +2882,6 @@ div.chat-input
   flex: 0 0 auto;
 }
 
-.chat-input__phone-leading > button,
-.chat-input__phone-leading .attachment-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 44px;
-  min-height: 44px;
-  border-radius: calc(var(--st-radius-card) - var(--k-space-1));
-  color: var(--k-text-muted);
-  font-size: var(--k-text-lg);
-}
-
 .chat-input[data-phone-compact] .chat-input__textarea-wrapper {
   width: auto;
   min-width: 0;
@@ -2910,12 +2914,7 @@ div.chat-input
   gap: var(--k-space-1);
   padding-inline: var(--k-space-1);
   min-width: 44px;
-  border-radius: calc(var(--st-radius-card) - var(--k-space-1));
-}
-
-.chat-input[data-phone-compact] .chat-input__send-group .chat-input__send-btn,
-.chat-input[data-phone-compact] .chat-input__send-group .chat-input__stop-btn {
-  border-radius: calc(var(--st-radius-card) - var(--k-space-1));
+  border-radius: var(--composer-control-radius);
 }
 
 .chat-input[data-phone-compact] .chat-controls-row {
@@ -2945,10 +2944,13 @@ div.chat-input
   padding-inline: 0;
 }
 
-.chat-input[data-phone-compact]
-  .chat-status-pill__island[data-active]:has([data-tone="attention"]) {
-  padding: var(--k-space-1);
-  border-color: var(--k-caution);
+/* An attention pill draws its own caution capsule at the touch floor, with
+   its own inline padding, rather than the island framing a borderless pill. */
+.chat-input[data-phone-compact] .chat-status-pill[data-tone="attention"] {
+  min-height: var(--touch-target-min);
+  padding-inline: var(--k-space-3);
+  border: var(--k-border-thin) solid var(--k-caution);
+  border-radius: var(--st-radius-pill);
   background: var(--k-panel);
 }
 

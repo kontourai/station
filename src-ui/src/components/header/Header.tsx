@@ -145,7 +145,9 @@ export function Header({
           className={
             breadcrumb.paneDescriptorId
               ? 'app-toolbar__breadcrumb app-toolbar__breadcrumb--pane'
-              : 'app-toolbar__breadcrumb'
+              : breadcrumb.projectSlug
+                ? 'app-toolbar__breadcrumb app-toolbar__breadcrumb--project'
+                : 'app-toolbar__breadcrumb'
           }
         >
           <LazyBoundary

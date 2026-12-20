@@ -887,7 +887,7 @@ class DeviceSettingsStore {
     for (const definition of DEVICE_SETTINGS_REGISTRY) {
       // archive#settings-revamp: a setting with neither `priorRead`
       // nor `priorStorageKey` was never persisted pre-unification (e.g.
-      // `chatShowReasoning`, `chatFontSize`) — nothing to migrate for it.
+      // `chatFontSize`) — nothing to migrate for it.
       if (!definition.priorRead && !definition.priorStorageKey) continue;
 
       if (definition.priorRead) {

@@ -10,6 +10,7 @@ import type {
   UsageRollupGroupBy,
   UsageRollupRow,
 } from '@kontourai/station-contracts/usage-rollup';
+import { orchestrationQueries } from '@kontourai/station-sdk';
 import type { UsageRollupQuery } from '@kontourai/station-sdk/usage-rollup-query';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
@@ -21,6 +22,7 @@ import {
   within,
 } from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
+import { peerRecordSummary } from '../../__tests__/fixtures/peer-delegation-record';
 import { setShowEstimatedCosts } from '../../lib/cost-formatting';
 import {
   ChatDetailsUsage,
@@ -32,6 +34,8 @@ import { defaultUsageView } from './usage-view-model';
 const fixture = vi.hoisted(() => ({
   observation: null as AuthorityObservation | null,
   agentEnabled: true,
+  fleet: false,
+  authorityKey: 'anderson',
   partial: false,
   useMuse: false,
   enginesLoading: false,
@@ -175,14 +179,17 @@ vi.mock('@kontourai/station-sdk/engine-accounts', () => ({
 vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@kontourai/station-sdk')>()),
   useFeaturePreviewsQuery: () => ({
-    data: [{ id: 'usage-by-agent', enabled: fixture.agentEnabled }],
+    data: [
+      { id: 'usage-by-agent', enabled: fixture.agentEnabled },
+      { id: 'station-fleet-dashboard', enabled: fixture.fleet },
+    ],
   }),
   useConversationUsageTreeQuery: () => ({}),
 }));
 vi.mock('../../contexts/ApiBaseContext', () => ({
   useHostRequestAuthorityScope: () => ({
     apiBase: 'http://station.test',
-    authorityKey: 'anderson',
+    authorityKey: fixture.authorityKey,
     isCurrent: () => true,
   }),
 }));
@@ -243,6 +250,8 @@ beforeEach(() => {
   };
   setShowEstimatedCosts(true);
   fixture.agentEnabled = true;
+  fixture.fleet = false;
+  fixture.authorityKey = 'anderson';
   fixture.partial = false;
   fixture.useMuse = false;
   fixture.enginesLoading = false;
@@ -252,6 +261,99 @@ beforeEach(() => {
   fixture.retryProjects.mockClear();
   fixture.queries.length = 0;
   fixture.splitQueries.length = 0;
+});
+
+test('delegated runs count dispatches by destination and latest outcome, scoped to the reader and period', () => {
+  fixture.fleet = true;
+  const page = renderViews();
+  const sessionKey = (authorityKey: string) =>
+    orchestrationQueries.sessions({
+      apiBase: 'http://station.test',
+      authorityKey,
+    }).queryKey;
+  const yesterday = new Date(Date.now() - 86_400_000).toISOString();
+  const tenDaysAgo = new Date(Date.now() - 10 * 86_400_000).toISOString();
+  const peer = peerRecordSummary().delegation;
+  const run = (
+    threadId: string,
+    environmentName: string,
+    createdAt = yesterday,
+  ) =>
+    peerRecordSummary({
+      threadId,
+      createdAt,
+      updatedAt: createdAt,
+      delegation: { ...peer, environmentId: threadId, environmentName },
+      lifecycleState: 'completed',
+    });
+  page.client.setQueryData(sessionKey('anderson'), [
+    run('peer-a', 'studio'),
+    run('peer-b', 'studio', tenDaysAgo),
+    run('peer-c', 'This Station'),
+    peerRecordSummary({
+      threadId: 'continued',
+      delegation: { taskId: peer.taskId },
+      createdAt: yesterday,
+      updatedAt: yesterday,
+      lifecycleState: 'failed',
+    }),
+    peerRecordSummary({
+      threadId: 'first',
+      delegation: { taskId: peer.taskId },
+      createdAt: tenDaysAgo,
+      updatedAt: tenDaysAgo,
+      lifecycleState: 'idle',
+    }),
+    peerRecordSummary({
+      threadId: 'ordinary',
+      delegation: undefined,
+      createdAt: yesterday,
+    }),
+  ]);
+  page.client.setQueryData(sessionKey('other'), []);
+  fireEvent.click(screen.getByRole('tab', { name: 'Delegated runs' }));
+  expect(
+    screen.getByRole('heading', { name: '4 delegated runs' }),
+  ).toBeTruthy();
+  const chart = screen.getByRole('list', { name: 'Delegated runs by station' });
+  for (const name of [
+    'This Station 1 run',
+    'Remote · This Station 1 run',
+    'studio 1 run',
+    'studio (2) 1 run',
+  ]) {
+    expect(within(chart).getByRole('button', { name })).toBeTruthy();
+  }
+  expect(screen.queryByText(/reported tokens/)).toBeNull();
+  change(
+    'Runs on',
+    (screen.getByRole('option', { name: 'This Station' }) as HTMLOptionElement)
+      .value,
+  );
+  change('Group by', 'Outcome');
+  expect(screen.getByText(/original outcome/)).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Failed 1 run' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: '7 days' }));
+  expect(
+    screen.getByText('Nothing in this period matches “This Station”'),
+  ).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Clear filter' }));
+  expect(screen.getByRole('button', { name: 'Completed 2 runs' })).toBeTruthy();
+  change('Group by', 'Day');
+  expect(
+    screen.getByRole('button', { name: `${yesterday.slice(0, 10)} 2 runs` }),
+  ).toBeTruthy();
+  fixture.authorityKey = 'other';
+  page.rerender(<UsageViews />);
+  fireEvent.click(screen.getByRole('tab', { name: 'Delegated runs' }));
+  expect(screen.getByText('Tasks you delegate will appear here.')).toBeTruthy();
+  expect(screen.queryByText(/studio/)).toBeNull();
+  fixture.fleet = false;
+  page.rerender(<UsageViews />);
+  expect(screen.queryByRole('tab', { name: 'Delegated runs' })).toBeNull();
+  expect(
+    screen.getByRole('tab', { name: 'By day', selected: true }),
+  ).toBeTruthy();
 });
 
 test('a saved view survives re-pairing by the same person and stays private to their Station', () => {
@@ -470,7 +572,7 @@ test('bar tooltip leads with the measured value on pointer and keyboard and the 
   expect(within(table).getByRole('cell', { name: '20 tokens' })).toBeTruthy();
 });
 
-test('Usage preference updates already mounted chat Details and Usage, keeping reported cost', () => {
+test('Usage preference updates already mounted chat Details and Usage, keeping reported cost', async () => {
   const client = new QueryClient();
   render(
     <QueryClientProvider client={client}>
@@ -494,7 +596,9 @@ test('Usage preference updates already mounted chat Details and Usage, keeping r
     checked: true,
   });
   expect(table.getByText('$0.2500 · $0.4500 est.')).toBeTruthy();
-  expect(screen.getByText(/0\.075 credits.*\$0\.9500 est\./)).toBeTruthy();
+  expect(
+    await screen.findByText(/0\.075 credits.*\$0\.9500 est\./),
+  ).toBeTruthy();
   fireEvent.click(toggle);
   expect(screen.queryByText(/\$0\.(4500|9500)/)).toBeNull();
   expect(table.getByText('$0.2500')).toBeTruthy();

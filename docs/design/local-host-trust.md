@@ -8,10 +8,13 @@
 > `pinned-local-host` Feature Preview, which is off by default; see
 > [What is built](#what-is-built). The desktop app uses them for one route,
 > **Use the Station already running on this computer** (L10), offered only
-> when that Station has the preview on.
+> when that Station has the preview on. The CLI uses them for every request
+> to a local Station whose home has an identity key, and `station open` mints
+> its sign-in link there.
 > Under the [lifecycle decision](../decisions/desktop-host-lifecycle.md#l9-the-app-trusts-a-local-service-only-through-a-credential-it-was-given),
-> background connections and adoption of an existing service remain blocked.
-> App-only setup can ship separately with its existing startup proof.
+> background connections remain blocked. Adoption of an existing service is
+> built behind the `pinned-local-host` preview (#6689, #6698). App-only setup
+> can ship separately with its existing startup proof.
 >
 > **Evidence.** Every claim about current behavior below comes from reading
 > source at `origin/main` a5ac952d5, with the migration inventory refreshed at bd7dfcd1ed. None of it was exercised against a
@@ -62,7 +65,10 @@ for the limits of that choice.
 
 As of 2026-12-18 the following exists behind the `pinned-local-host` Feature
 Preview. With the preview off, a Station creates no identity key, binds no
-extra port and refuses both enrollment routes.
+extra port and refuses both enrollment routes. Turning it off preserves an
+existing home identity. The CLI continues to require that identity even
+when the private listener is down. The [recovery steps for station open](../reference/cli.md#open)
+restore the listener on the same home without a plain HTTP fallback.
 
 | Part | Where | Tested by |
 | --- | --- | --- |
@@ -71,8 +77,12 @@ extra port and refuses both enrollment routes.
 | Enrollment requests and routes | [`host-enrollment-requests.ts`](../../src-server/security/host-enrollment-requests.ts), [`host-enrollment-routes.ts`](../../src-server/runtime/routes/host-enrollment-routes.ts) | [`host-enrollment-requests.test.ts`](../../src-server/security/__tests__/host-enrollment-requests.test.ts) and the suite above |
 | Credential kinds and where they are accepted | [`pinned-host-scope.ts`](../../src-server/security/pinned-host-scope.ts), [`host-enrolled-devices.ts`](../../src-server/services/ssh/host-enrolled-devices.ts) | [`host-enrolled-devices.test.ts`](../../src-server/services/ssh/__tests__/host-enrolled-devices.test.ts) |
 | Node client (CLI, tests) | [`pinned-host-client.ts`](../../packages/shared/src/pinned-host-client.ts), [`owner-only-file.ts`](../../packages/shared/src/owner-only-file.ts) | the listener suite: impostor TLS key, plain listener, redirect, closed port |
+| CLI requests, self-authorization and `station open` | [`pinned-local-host.ts`](../../packages/cli/src/commands/pinned-local-host.ts), [`local-self-auth.ts`](../../packages/cli/src/commands/local-self-auth.ts), [`profile-credentials.ts`](../../packages/cli/src/commands/profile-credentials.ts), [`local-browser.ts`](../../packages/cli/src/commands/local-browser.ts), the `browser` purpose in [`host-enrollment-routes.ts`](../../src-server/runtime/routes/host-enrollment-routes.ts) and [`ui-bootstrap-capabilities.ts`](../../src-server/security/ui-bootstrap-capabilities.ts) | [`pinned-host-cli.test.ts`](../../src-server/runtime/__tests__/pinned-host-cli.test.ts): the CLI against the production host, including a moved port, an impostor key and a plain listener that record every byte |
 | Desktop client | [`pinned_host.rs`](../../src-desktop/src/pinned_host.rs) | its own tests, which start the production host and check the same refusals from `rustls` |
 | Offer and connect (L10), request broker | [`pinned_local_service.rs`](../../src-desktop/src/pinned_local_service.rs), the broker in [`lib.rs`](../../src-desktop/src/lib.rs), the host binding in [`native_device_custody.rs`](../../src-desktop/src/native_device_custody.rs) | the same harness: the broker's own agent and request rebase reach the moved listener and send nothing to another key or a plain listener; a missing, unbound or other-bearer record and a replaced home key are refused |
+| Sockets and uploads | [`pinned_socket.rs`](../../src-desktop/src/pinned_socket.rs), [`pinnedSocket.ts`](../../src-ui/src/platform/native/pinnedSocket.ts), [`pinnedUpload.ts`](../../src-ui/src/platform/native/pinnedUpload.ts), the voice upgrade in [`voice.ts`](../../src-server/routes/operations/voice.ts) | the harness above for the bridge against the production ticket route, terminal gateway, voice upgrade and upload leaf; [`pinnedSocket.test.ts`](../../src-ui/src/platform/native/__tests__/pinnedSocket.test.ts), [`pinnedUpload.test.ts`](../../src-ui/src/platform/native/__tests__/pinnedUpload.test.ts) and [`NovaVoiceSessionAdapter.pinned.test.ts`](../../src-ui/src/providers/voice/__tests__/NovaVoiceSessionAdapter.pinned.test.ts) for the webview side |
+| Connection probe for a pinned Station | [`publicHandshakeTransport.ts`](../../src-ui/src/platform/native/publicHandshakeTransport.ts), the health route in [`ApiBaseContext.tsx`](../../src-ui/src/contexts/ApiBaseContext.tsx) | [`serverHealth.test.ts`](../../src-ui/src/__tests__/serverHealth.test.ts), [`publicHandshakeTransport.test.ts`](../../src-ui/src/platform/native/__tests__/publicHandshakeTransport.test.ts), and the manual shell lane below |
+| The whole desktop path in a running app | [`native-local-service.e2e.ts`](../../tests/tauri-shell/native-local-service.e2e.ts) | the real shell, the production server in an isolated home and the mock credential store; see its limits below |
 | Fail-closed service identity | `identityVerified` in [`instance-registry-bridge.ts`](../../src-server/tools/instance-registry-bridge.ts) | [`instance-registry-bridge.test.ts`](../../src-server/tools/__tests__/instance-registry-bridge.test.ts) |
 | First-run and Add Station choice | [`DesktopSetup.tsx`](../../src-ui/src/components/first-run/DesktopSetup.tsx), [`localServiceOffer.ts`](../../src-ui/src/platform/native/localServiceOffer.ts) | [`OnboardingGate.test.tsx`](../../src-ui/src/__tests__/OnboardingGate.test.tsx) drives both entry points through the one dialog |
 
@@ -154,19 +164,58 @@ The desktop side of L10 works as follows.
   and home in its own keychain service. The client id is derived from the
   install id and that key, so enrolling again with the same key replaces
   the device record, and a new key after a keychain reset gets a new id.
+- **Sockets and uploads.** The webview cannot trust the listener's key, so
+  for a host-enrolled Station the desktop opens terminal and voice sockets
+  itself ([`pinned_socket.rs`](../../src-desktop/src/pinned_socket.rs)),
+  over TLS that trusts only that key, and relays frames to the webview. It
+  opens only the terminal and voice socket paths and sends no credential:
+  a terminal socket is admitted by the ticket the webview fetched through
+  the pinned request broker, and voice on the pinned listener is
+  credential-free speech, as desktop voice is on its own port. Attachment
+  uploads go through `station_native_attachment_upload`, which sends the
+  stage grant, never the credential, over the same pinned connection.
+- **The connection probe.** The app checks a Station by reading its public
+  handshake and then its identity. For a host-enrolled Station the webview
+  can do neither itself, so `station_native_public_handshake` sends the
+  handshake over the same pinned connection, with no credential, and the
+  identity read already went through the request broker. `useApiBase()`'s
+  `pinnedConnection` says whether the selected Station is reached this way;
+  the terminal store, related panes and voice read it to choose the shell's
+  socket.
 - **The saved Station** has setup source `existing` and no `localService`,
   so the sidecar and service paths never treat it as one they own.
-- **The CLI** shares the saved Stations and the keychain. Until it has a
-  pinned client it refuses to read or write a `host-enrolled:` credential,
-  matching the prefix without regard to case, and reports it as
-  unavailable. The desktop's self-provision probe, which sends a credential
-  over plain loopback HTTP, refuses one too.
+- **The CLI** shares the saved Stations and the keychain. For a local
+  Station whose home has an identity key (`security/host-identity.crt`;
+  anything at that path counts, so a link or an unreadable file is refused
+  rather than read as "no key"), it never uses `local-grant.secret`.
+  Self-authorization enrolls over the pinned listener with purpose `cli`,
+  and the credential is stored under a `host-enrolled:cli:<uuid>` reference
+  together with the identity pin, the home and the device key. The pin and
+  home stay in the keychain, not `profiles.json`, so a profile edit cannot
+  redirect the credential. Every request for that saved Station then goes
+  over a TLS connection pinned to that key, at the port the home publishes
+  at the time of the request. A failure says why and is not retried any
+  other way. Re-authorizing with the same home and key reuses the device key
+  and client id, so the Station replaces the device record instead of adding
+  one. The CLI's general credential store never returns a `host-enrolled:`
+  value. It still reports the app's own as unavailable and refuses them,
+  matching the prefix without regard to case. The desktop's self-provision
+  probe, which sends a credential over plain loopback HTTP, refuses both.
+- **`station open`** for such a home mints its single-use sign-in link
+  through host enrollment's `browser` purpose. That purpose needs the same
+  proof of home access as `cli` and issues no credential. It writes into
+  the same slot as the local-grant secret's `pairing/mint-ui-bootstrap`, so
+  the browser redeems the link on the ordinary `pairing/ui-bootstrap` route,
+  and a new link replaces an unspent one whichever exchange minted it. The
+  launcher's own browser open takes the same path, and on a refusal it opens
+  the browser without a link.
 
 An independent review of this slice found the CLI and self-provision paths
 above before it shipped; tests for both fail when their refusal is removed.
-Two gaps remain. A connect that fails after its first saved-Station write
-leaves a `requires-auth` entry, and the next attempt saves under a new name.
-An earlier app build has no prefix refusal, so after a downgrade it would
+A connect that fails after its first saved-Station write removes that
+entry, its pending credential and any credential it wrote, so the next
+attempt saves under the same name. One gap remains: an earlier app build
+has no prefix refusal, so after a downgrade it would
 send the credential over ordinary TLS to the enrolled origin, which only a
 certificate the person's own trust store accepts for `127.0.0.1` could
 answer.
@@ -179,15 +228,27 @@ a check followed by a rename.
 
 Not built yet: credential rotation, host key rotation, the device-proof
 requirement for privileged requests on the listener, binding terminal
-tickets to the listener that issued them, use by the CLI, the app-only
+tickets to the listener that issued them, the app-only
 sidecar and background setup, and the retirement of `local-grant.secret`.
-Terminal, voice and attachment-upload connections open from the webview
-directly and cannot reach the pinned listener, so they do not work on a
-Station connected this way yet; the tray's client count and the
-notification feed are refused for it. Reconnect after revocation is not
-built: a revoked credential gets the plain refusal. Evidence items S3, S4
-and S7 are open; S5 and S6 are covered at the broker and command
-boundaries but not yet in a packaged app.
+The tray's client count and the notification feed are refused for a
+Station connected this way. Reconnect after revocation is not
+built: a revoked credential gets the plain refusal. Evidence item S6 has
+one real-app run, described next; S3, S4 and S7 are open, and S5 and S6 are
+otherwise covered at the broker and command boundaries, not in a packaged
+app.
+
+The manual shell lane `native-local-service.e2e.ts` runs the desktop path in
+the real app against the production server in an isolated home: the offer
+arrives before anything is sent, one click enrolls over the pinned listener
+and records one device, the app's own probe settles the connection, a second
+click mints nothing, and the socket bridge refuses a path outside its list.
+Its limits: a debug build with the mock credential store (S7 is not
+covered); the app pauses its probe while its window is hidden, so on a
+locked or asleep screen the lane reports the window visible as a named
+fixture seam; and a WebView on a locked screen runs no animation frames, so
+the screenshots it saves show unpainted content and are not visual
+evidence. Terminals, voice and uploads are not driven through the running
+app there; their evidence is the bridge harness and the webview tests.
 
 ## Background: what exists today
 

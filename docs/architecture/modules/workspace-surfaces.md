@@ -90,7 +90,9 @@ label/route overrides. A flag-gated surface stays registered while
 sidebar when the Chat workspace preview is on.
 [`routing.ts`](../../../src-ui/src/app-shell/routing.ts) parses `/chats/<id>`.
 [`App.tsx`](../../../src-ui/src/App.tsx) waits for preview settings before
-opening Chats or showing Page not found.
+opening Chats. Retired Project Coding links carry their selected conversation
+to project-scoped Chats. With the preview off, the same link opens the
+conversation in the Project dock.
 Developer advertisement uses the device-scoped `device:developer-tools` flag; other
 flags can come from server previews. `hiddenFromNav` removes the sidebar affordance;
 route, palette, badge, and header callers remain independent projections. Parameterized
