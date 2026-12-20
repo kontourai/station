@@ -304,6 +304,20 @@ test('delegated Chat preserves one unknown outcome through a same-home restart',
       name: 'Conversation transcript',
     });
     await expect(transcript).toContainText(prompt, { timeout: 30_000 });
+    // The resting dock is too short for a rail. Resize it as a reader would
+    // so the prompt, partial response and keyboard target all fit.
+    const handleBox = await page
+      .getByRole('separator', { name: 'Resize chat dock', exact: true })
+      .boundingBox();
+    if (!handleBox) throw new Error('Chat dock resize handle is missing');
+    const x = handleBox.x + handleBox.width / 2;
+    await page.mouse.move(x, handleBox.y + handleBox.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(x, 330, { steps: 5 });
+    await page.mouse.up();
+    await expect(
+      page.getByRole('navigation', { name: 'Conversation turns' }),
+    ).toBeVisible();
     const partial = 'Partial answer for the design.';
     stream.text(partial);
     await expect(transcript).toContainText(partial);
@@ -423,11 +437,19 @@ test('delegated Chat preserves one unknown outcome through a same-home restart',
         await expect.soft(row).toHaveAttribute('data-status-rung', 'blocked');
         await expect.soft(row).toContainText('Blocked');
       }
-      await expect
-        .soft(
-          page.locator('.transcript-turn-rail__tick[data-marker="unknown"]'),
-        )
-        .toHaveAccessibleName(/Outcome unknown/);
+      const tick = page
+        .getByRole('navigation', { name: 'Conversation turns' })
+        .getByRole('button', { name: /Read the design.*Outcome unknown/ });
+      await expect(tick).toBeVisible();
+      await tick.focus();
+      await expect(tick).toBeFocused();
+      const preview = page
+        .getByRole('tooltip')
+        .filter({ hasText: 'Outcome unknown' });
+      await expect(preview).toBeVisible();
+      await tick.press('Escape');
+      await expect(preview).toBeHidden();
+      await expect(tick).toBeFocused();
       await expect
         .soft(transcript.getByText(partial, { exact: true }))
         .toHaveCount(1);
@@ -445,7 +467,7 @@ test('delegated Chat preserves one unknown outcome through a same-home restart',
       const directory = process.env.STATION_UI_REVIEW_SCREENSHOT_DIR;
       if (directory) {
         const file = `unknown-${phase}.png`;
-        await page.screenshot({
+        await page.locator('#chat-dock').screenshot({
           path: testInfo.outputPath(file),
           animations: 'disabled',
         });
