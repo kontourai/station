@@ -12,6 +12,7 @@ const fixture = `
   import React from 'react';
   import {createRoot} from 'react-dom/client';
   import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
+  import {ConnectionsProvider} from '@kontourai/station-connect';
   import {_setApiBase} from '@kontourai/station-sdk';
   import {setClientCredentialResolver} from '@kontourai/station-sdk/client';
   import {NavigationProvider} from './src-ui/src/contexts/NavigationContext';
@@ -28,12 +29,14 @@ const fixture = `
   window.mountSetup = (mode) => {
     const scope={apiBase:window.location.origin,authorityKey:mode,isCurrent:()=>window.scope===scope};
     window.scope=scope;
-    root.render(<QueryClientProvider client={client}><NavigationProvider>
+    // The prepared section names the active Station itself (#6729), from
+    // the connection the app always provides.
+    root.render(<QueryClientProvider client={client}><ConnectionsProvider defaultUrl={window.location.origin}><NavigationProvider>
       <div className="page page--narrow">
         {mode==='attach'?<AttachTaskProject stationName="Studio" />:
-          <TaskConnectionsSection key={mode} scope={scope} slug="local" stationName="Studio" projectId="local-id" sources={()=>{}} />}
+          <TaskConnectionsSection key={mode} scope={scope} slug="local" projectId="local-id" sources={()=>{}} />}
       </div>
-    </NavigationProvider></QueryClientProvider>);
+    </NavigationProvider></ConnectionsProvider></QueryClientProvider>);
   };
   window.mountSetup('send');
 `;
