@@ -207,8 +207,23 @@ function mount() {
     </QueryClientProvider>,
   );
 }
-const row = async (text: string) =>
-  (await screen.findByText(text)).closest('.room-row') as HTMLElement;
+/**
+ * The room row showing `text`, found whole on every retry. Two other things
+ * can show the same text, so the lookup never holds the text node itself:
+ * - a message body that mounted before the Markdown renderer chunk arrived is
+ *   replaced when it does, and that can happen while `findByText` hands its
+ *   match back, leaving a detached element with no row around it;
+ * - the composer holds an edited message's text, and React mirrors a
+ *   textarea's value into its text content.
+ */
+const row = (text: string) =>
+  waitFor(() => {
+    const found = screen
+      .getByText(text, { selector: '.room-row *' })
+      .closest<HTMLElement>('.room-row');
+    if (!found) throw new Error(`No room row shows "${text}".`);
+    return found;
+  });
 beforeEach(() => {
   sessionStorage.clear();
   localStorage.clear();

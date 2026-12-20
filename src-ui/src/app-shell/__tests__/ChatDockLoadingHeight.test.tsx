@@ -143,7 +143,10 @@ test('a collapsed Chat dock is as tall while Chat loads as once it settles, so a
       <NavigationProvider>
         <RegionModelProvider>
           <Probe />
-          <div className="app app--with-sidebar">
+          {/* The settled pane below renders the Chat workspace header, which
+              App shows only with the preview on, and App marks the shell
+              with data-chat-workspace then. */}
+          <div className="app app--with-sidebar" data-chat-workspace>
             <div className="app__main">
               <main className="main-content">
                 <div className="content-view">
