@@ -225,5 +225,17 @@ test.describe('Add a computer — SSH branch at 390x844', () => {
       () => document.documentElement.scrollWidth <= window.innerWidth,
     );
     expect(noHorizontalScroll).toBe(true);
+
+    // At this width the footer wraps and the port field needs to scroll.
+    await page.setViewportSize({ width: 360, height: 800 });
+    await dialog.getByPlaceholder('Build box').focus();
+    await page.keyboard.press('Tab');
+    const port = dialog.getByLabel(/Station port on that computer/);
+    await expect(port).toBeFocused();
+    await page.keyboard.type('-2');
+    await expect(port).toBeInViewport({ ratio: 0.99 });
+    await expect(
+      dialog.getByText('Enter a port from 1 to 65535 or leave it blank.'),
+    ).toBeInViewport({ ratio: 0.99 });
   });
 });

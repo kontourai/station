@@ -10,6 +10,12 @@
   gap: var(--space-4, 16px);
 }
 
+/* Tabbing to the port should also reveal its validation message above the
+   fixed sheet footer. Leave room for the field gap and two wrapped lines. */
+.ssh-computer-creator input[inputmode="numeric"] {
+  scroll-margin-block-end: calc(var(--space-8) + var(--space-4) + 2lh);
+}
+
 /* The server's probe answer: a heading, the sentence it derived, the next
    step, and what it signed in as — each on its own line, because they are
    separate facts and ran together as one paragraph when they were not. */
