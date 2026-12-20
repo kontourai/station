@@ -169,7 +169,7 @@ are auto-granted; reviewed active permissions are bound to the installed tree.
 Trusted permissions remain pending for separate host-owned review. Approval
 does not itself prove runtime activation: reconciliation can withhold plugin
 content when grants or bytes do not match. Once admitted, a Workspace Pane can
-be added to a Project through **Add pane**. See
+be added to a Project through **Files → Add a pane**. See
 [plugins.md](./plugins.md#installation-flow) for the rest of the plugin HTTP
 API.
 
@@ -259,7 +259,8 @@ the authenticated server API's source and filesystem admission.
 1. Open the Station menu in the client you plan to use. Check that it selects
    the Station that received the package. A desktop app can be connected to
    another machine. Look for your app in **Apps › Library** there.
-2. For a Project pane, open a Project and choose **Add pane**. For a standalone
+2. For a Project pane, open a Project and choose **Files → Add a pane**, then
+   select your pane. For a standalone
    pane, enable **Plugin apps** under **Settings → Advanced → Feature previews**
    if needed. In **Apps › Library**, open the app and choose **What it adds →
    Add to my apps**. Open the new sidebar entry.

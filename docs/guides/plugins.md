@@ -843,27 +843,25 @@ with no layout and no pane reads `{ "kind": "none" }`. A remote source is not
 fetched for this, and a manifest or layout that is missing, malformed or over
 a bound leaves only that row without `app`.
 
-### Install and use a bundled layout
+### Install and use a bundled app
 
-**Apps › Discover** is the discovery and installation surface; **Apps ›
-Library** manages what is installed. On a fresh Station installation, open
-**Apps › Discover**, find a bundled starter such as **Minimal Workspace**,
-choose **Review**, and confirm the install. No local path is needed for a
-bundled item. Discover's filters and card facts come from each entry's `app`
-facts; an entry that has no screen, or whose facts Station could not read,
-appears only with no filter chosen.
+1. Open **Apps › Discover** and select **Show examples**. Find **Minimal
+   Workspace** and choose **Review**. Bundled examples need no local path.
+2. Check the permissions and choose **Install**. When the card reads **Added**,
+   open **Apps › Library** and check that the app is ready.
+3. Open a Project, choose **Files → Add a pane**, then select **Minimal
+   Workspace**. The pane opens in that Project.
 
-After installation, its card reads **Added**; open **Apps › Library** to confirm
-that runtime activation is ready. A ready installation makes a layout
-contribution available; it does not add that layout to every project. Open the target project, choose **Add layout**, then
-select the installed layout and open it from the project's layout cards.
+For an app that contributes a layout, open **What it adds** in **Apps ›
+Library**. Choose **Add to project…** or the button naming your only Project.
+If the layout already has a view, choose **Add another view**.
 
-A plugin whose screen is a pane rather than a layout reaches you the same two
-ways. If the pane needs no project, choose **Add to my apps** beside it in
-**Apps › Library** (with the **Plugin apps** preview on) to put it in your
-sidebar; see [Let a pane be an app of its own](#let-a-pane-be-an-app-of-its-own).
-A pane that accepts a project is added to that project: open the project,
-expand **Open workspace** and choose **Add pane**.
+For a pane that needs no Project, turn on the **Plugin apps** preview and
+choose **Add to my apps** to put it in your sidebar. See
+[Let a pane be an app of its own](#let-a-pane-be-an-app-of-its-own).
+
+Discover uses each entry's `app` facts for filters and card details. Clear the
+filters to find entries with no screen or with details Station could not read.
 
 If a listing shares a name with an app installed separately, Discover shows
 **In library** and the local name and version when available. **Manage** opens
@@ -1823,7 +1821,7 @@ Report package readiness, visible controls and any Chat handoff separately.
 | --- | --- |
 | The app is missing from Library | Check the Station menu and account. A local folder belongs on the machine hosting the selected Station. |
 | A reinstall lists an Agent conflict | Check the existing Agent’s owner before choosing what to keep. Preview recognizes the app’s own Agent when the ownership marker and installed manifest agree. Skipping an Agent omits it from the replacement. |
-| No sidebar entry | Look under **What it adds** for **Add to my apps**. A Project-only pane opens through **Add pane** in a Project. |
+| No sidebar entry | Look under **What it adds** for **Add to my apps**. For a Project-only pane, open the Project and choose **Files → Add a pane**. |
 | **Extensions are off on this device** | Review the origin in **Apps › Discover**. Permission applies to all extensions from that Station on this device. The same page offers **Turn off extensions**. |
 | **Couldn't load extensions** or an older client's **Unsupported layout tab** | Check extension access first, then retry. When several apps break together, check the Station version and asset responses before changing a manifest. |
 | Only one pane is missing | Match the renderer name to a key in the bundle's `components` export, check plugin provenance and confirm the installed version is ready. |
