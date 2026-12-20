@@ -1,0 +1,7 @@
+{
+  "revision": "a83bceaa75a4251c9e964c3e44767c82f51349af",
+
+  "notes": [
+    {"path":"docs/design/local-bootstrap-token.md","note":"CLI opener step 2: for a home with host-identity.crt the token comes from requestPinnedBrowserSignIn (local-browser.ts) and the secret is not read; both mints write the shared launcher slot, so redemption in step 3 is unchanged.","inputs":["docs/design/local-bootstrap-token.md","src-server/runtime/routes/runtime-routes.ts"]}
+  ]
+}

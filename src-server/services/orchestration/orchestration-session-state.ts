@@ -36,7 +36,10 @@ import {
   clientOriginSender,
   isClientOrigin,
 } from '@kontourai/station-contracts/client-origin';
-import { isLowContentPrompt } from '@kontourai/station-contracts/conversation-title';
+import {
+  automationRunPromptName,
+  isLowContentPrompt,
+} from '@kontourai/station-contracts/conversation-title';
 import { sessionDeliveryChannels } from '@kontourai/station-contracts/engine-capability-matrix';
 import type {
   AgentRunFailureKind,
@@ -1053,7 +1056,8 @@ export function extractDisplayTitle(
 }
 
 function displayPromptTitle(prompt: string): string | undefined {
-  const normalized = prompt
+  // An Automation run's framed prompt is titled by the automation it names.
+  const normalized = (automationRunPromptName(prompt) ?? prompt)
     .replace(/^\s*\[Timezone:\s*[^\]]*\]\s*/i, '')
     .replace(/\s+/g, ' ')
     .trim();

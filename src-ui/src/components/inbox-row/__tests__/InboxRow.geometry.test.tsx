@@ -101,6 +101,7 @@ const css = [
   '../../chat-dock/ChatInboxHoverCard.css',
   '../../icons/BrandIcon.css',
   '../../icons/ProjectIcon.css',
+  '../../StationRunLabel.css',
   '../InboxRow.css',
   '../ChatRowCorners.css',
   '../../pull-requests/LinkedPullRequestMark.css',
@@ -352,6 +353,37 @@ describe.skipIf(!chromiumAvailable)('inbox row geometry (#3043)', () => {
     ).toBeTruthy();
     phone.unmount();
     deviceSettingsStore.reset('chatRowDetails');
+  });
+
+  test('a long project yields to a short Station name in the Inbox rail', async () => {
+    const work = item({
+      id: 'remote',
+      environmentLabel: 'Receiver',
+      environmentId: 'receiver',
+      projectLabel: 'A project name too wide to share the rail',
+      lifecycleLabel: 'Running',
+    });
+    const pg = await browser.newPage({
+      viewport: { width: 1440, height: 900 },
+    });
+    try {
+      await pg.setContent(
+        page(
+          panelMarkup(undefined, undefined, {
+            items: [work],
+            facts: new Map(),
+          }),
+        ),
+      );
+      await settle(pg);
+      const name = pg.locator('.inbox-row__station bdi');
+      expect(await name.textContent()).toBe('Receiver');
+      expect(
+        await name.evaluate((el) => el.scrollWidth <= el.clientWidth),
+      ).toBe(true);
+    } finally {
+      await pg.close();
+    }
   });
 
   test('Chats uses all four corners and wraps titles to two lines', async () => {

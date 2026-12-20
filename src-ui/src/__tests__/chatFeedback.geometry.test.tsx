@@ -91,7 +91,6 @@ describe('September 8 visual feedback regressions', () => {
             agents={[]}
             chatFontSize={14}
             showReasoning={false}
-            showToolDetails={false}
             onCopy={() => {}}
           />
           <p data-testid="following">The next message must stay still.</p>

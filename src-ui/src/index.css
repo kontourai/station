@@ -6121,6 +6121,10 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
     white-space: nowrap;
   }
 
+  .app-toolbar .app-toolbar__breadcrumb.app-toolbar__breadcrumb--project {
+    flex-basis: 0;
+  }
+
   :is(.app-toolbar__breadcrumb--pane, .app-toolbar__breadcrumb--project) > * {
     min-width: 0;
     overflow: hidden;

@@ -1,0 +1,7 @@
+{
+  "revision": "22dbcd77f6dff466d656112d48fee8416f12290f",
+
+  "notes": [
+    {"path":"docs/design/session-tape-replay.md","note":"Checked the reasoning disclosure description against ReasoningSection.tsx and ChatMessageList.reasoning.test.tsx: closed rows lead with the step's headline and word count, open rows read 'Reasoning' with the body; ChatSettingsPanel only lost its two toggles, and the 'Step through this chat' entry point is unchanged.","inputs":["docs/design/session-tape-replay.md","src-ui/src/__tests__/ChatMessageList.reasoning.test.tsx","src-ui/src/components/chat/ChatSettingsPanel.tsx","src-ui/src/components/chat/ReasoningSection.tsx"]}
+  ]
+}

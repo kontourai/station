@@ -95,7 +95,6 @@ function renderBubble(message = bubbleMessage()) {
         agents={[]}
         chatFontSize={14}
         showReasoning={false}
-        showToolDetails={false}
         onCopy={vi.fn()}
       />
     </QueryClientProvider>,

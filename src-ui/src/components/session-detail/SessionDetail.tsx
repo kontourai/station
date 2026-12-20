@@ -33,7 +33,7 @@ import {
   MutableSessionDetail,
   type SessionEvidenceReveal,
 } from './MutableSessionDetail';
-import { PeerTaskResult } from './PeerTaskResult';
+import { PeerTaskFrame, PeerTaskResult } from './PeerTaskResult';
 import '../../views/SessionsView.css';
 
 /** Resolve the record owner here; surfaces cannot turn a peer id into a host id. */
@@ -48,7 +48,9 @@ export function SessionDetail(
     return connections.ready ? (
       <PeerTaskResult apiBase={props.apiBase} session={props.session} />
     ) : (
-      <SkeletonBlock label="Connecting to this Station" />
+      <PeerTaskFrame session={props.session}>
+        <SkeletonBlock label="Connecting to this Station" />
+      </PeerTaskFrame>
     );
   }
   return <SessionConversation {...props} />;
@@ -160,36 +162,48 @@ function SessionConversation(
       />
     );
   }
-  if (remote && (!station || open.isError || !props.session.conversationId)) {
-    if (
+  if (
+    remote &&
+    (!station ||
+      open.isError ||
+      !props.session.conversationId ||
+      open.isPending)
+  ) {
+    const connecting =
       connections &&
       environmentId &&
       !owner?.error &&
       !open.isError &&
-      props.session.conversationId
-    )
-      return <SkeletonBlock label="Connecting to this Station" />;
+      props.session.conversationId;
     return (
-      <ErrorState
-        title="Station unavailable"
-        description={
-          describeStationFailure(open.error ?? owner?.error, station).body
-        }
-        action={
-          <Button
-            onClick={() => {
-              setAttempt((n) => n + 1);
-              void open.refetch();
-            }}
-          >
-            Retry
-          </Button>
-        }
-      />
+      <PeerTaskFrame session={props.session}>
+        {connecting ? (
+          <SkeletonBlock
+            label={
+              station ? 'Reading the conversation' : 'Connecting to the Station'
+            }
+          />
+        ) : (
+          <ErrorState
+            title="Station unavailable"
+            description={
+              describeStationFailure(open.error ?? owner?.error, station).body
+            }
+            action={
+              <Button
+                onClick={() => {
+                  setAttempt((n) => n + 1);
+                  void open.refetch();
+                }}
+              >
+                Retry
+              </Button>
+            }
+          />
+        )}
+      </PeerTaskFrame>
     );
   }
-  if (remote && open.isPending)
-    return <SkeletonBlock label="Reading the conversation" />;
   const targetSession =
     remote && open.data?.status === 'resolved'
       ? {
@@ -200,11 +214,13 @@ function SessionConversation(
       : undefined;
   if (remote && !targetSession)
     return (
-      <ErrorState
-        title="Conversation unavailable"
-        description="This connection cannot read the conversation."
-        action={<Button onClick={() => void open.refetch()}>Retry</Button>}
-      />
+      <PeerTaskFrame session={props.session}>
+        <ErrorState
+          title="Conversation unavailable"
+          description="This connection cannot read the conversation."
+          action={<Button onClick={() => void open.refetch()}>Retry</Button>}
+        />
+      </PeerTaskFrame>
     );
   const conversationWritable =
     station && props.session.controlMode !== 'read-only-attached'

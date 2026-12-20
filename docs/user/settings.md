@@ -600,11 +600,15 @@ preview was off, or never chosen, starts with everything off.
 ## Feature previews
 
 **Paired Station chats** lets New Chat use another paired Station. Choose its
-Project; the chat header says **Via <Station>**. Full access, folder selection,
+Project. The header shows the Station name. Full access, folder selection,
 mentions, offline copies and local integrations are unavailable over relay.
 Turning it off keeps text and drafts visible and stops remote chat operations.
 Older held chats require confirmed **Reconnect chat** before continuing. See
 [starting a chat](getting-started.md#start-your-first-chat).
+
+With **Station Fleet** enabled, **Inbox → Updates** shows the outcome of
+standalone tasks sent to another Station. **Monitoring → Usage → Delegated runs**
+compares work by Station, outcome or day.
 
 Feature previews are features that are still being evaluated. Each one has a
 switch, a name and a description of what turning it on does. A preview is listed
@@ -646,7 +650,7 @@ removed, or kept for a stated reason
 | `project-supervision` | Project supervision | Retains opted-in Task supervision and reconciles missed next actions through the conversation inbox. | Needs Coordinator chat. May queue model turns; current access, Task incarnation, waits, capacity and original delivery keys still govern placement. |
 | `github-automation-actions` | GitHub automation Tasks | Dispatches explicitly granted, matching rules into durable Tasks and their first inbox turn. | Can spend model tokens under retained budgets. Off by default; observation alone grants no execution authority. Repair publication requires credential separation. |
 | `automation-steps` | Automation steps | Lets a GitHub automation rule run in steps and wait for your answer between them. The question shows in Needs you and on the Task. Needs an Agent that runs on Station's own engine with a model from an Ollama or Amazon Bedrock provider. In a rule in steps that Agent answers in text and cannot use tools: it can draft, summarise and ask, and cannot change files or run commands. | Each step can spend model tokens under the rule's one budget. Needs GitHub automation Tasks. Turning it off stops runs that are waiting and holds stepped rules; it does not delete them. |
-| `isolated-github-repairs` | Isolated GitHub repairs | Runs explicitly granted GitHub repairs in Docker, retaining a Task and exact proposal for operator review. | Can spend provider credits. Separate single-use publication grants open drafts only; audit and cleanup remain available when disabled. |
+| `isolated-github-repairs` | Isolated GitHub repairs | Runs explicitly granted GitHub repairs in Docker, retaining a Task and exact proposal for operator review. | Can spend provider credits. Separate single-use publication grants open drafts only, and turning it off ends unused ones; audit and cleanup remain available when disabled. |
 | `usage-views` | Usage views | Adds preset and custom views with bars and tables to Monitoring → Usage. | Saved views stay on this device. Splitting a view by provider reads one rollup per recorded provider. |
 | `session-goals` | Session goals | Adds engine Goal inspection and paused-objective editing to Chat settings. With Chat workspace on, open Details → Setup to see the goal and any Codex-reported budget progress. | The current Codex adapter supports read, save paused, pause and clear; Muse on `muse serve` supports read, pause and clear and reports no token or time figures. Activation and Station-managed goal loops are unavailable; reads do not start an engine. |
 | `permissions-preview` | Preview approval modes | In **Settings → Permissions and safety**, choose a Project, Agent, or engine to see which saved approval mode a new chat would request and where it comes from. | Uses existing settings reads. Preview changes no settings and starts no chat. |
@@ -1146,8 +1150,9 @@ home folder would let it change access to everything there.
 **Isolated GitHub repairs** (`isolated-github-repairs`) adds the personal operator
 repair API. Configured rules may spend provider credits in Docker; exact review
 and a separate single-use grant are required to publish a draft PR. It starts
-off and enables no source by itself. Disabling it stops new work; operator audit
-and cleanup remain available. See [setup and recovery](https://github.com/kontourai/station/blob/main/docs/guides/agent-efficiency.md#run-an-isolated-github-repair).
+off and enables no source by itself. Disabling it stops new work and ends any
+unused publication grant, so turning it back on needs a new grant. Operator
+audit and cleanup remain available. See [setup and recovery](https://github.com/kontourai/station/blob/main/docs/guides/agent-efficiency.md#run-an-isolated-github-repair).
 
 Turning a preview on affects everyone who uses this Station.
 

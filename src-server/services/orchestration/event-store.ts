@@ -10702,6 +10702,41 @@ export class EventStore extends SessionListingReader {
   }
 
   /**
+   * Rename a conversation on every history row of its lineage (the
+   * conversation's own row and each Session's), but only rows whose title
+   * still starts with one of `prefixes`: a title that is anything else is
+   * left alone. The new title is start-supplied (`provider`), so neither a
+   * later prompt nor title generation replaces it. The guard is in the
+   * UPDATE itself. True when a row changed.
+   */
+  replaceConversationTitleWithPrefix(
+    conversationId: string,
+    title: string,
+    prefixes: readonly string[],
+  ): boolean {
+    const next = derivedConversationTitle(title);
+    const guards = prefixes.filter((prefix) => prefix.length > 0);
+    if (!next || guards.length === 0) return false;
+    const result = this.db
+      .prepare(
+        `UPDATE orchestration_conversation_history
+         SET title = ?, title_source = 'provider'
+         WHERE (thread_id = ? OR thread_id IN (
+             SELECT session_id FROM orchestration_conversation_sessions
+             WHERE conversation_id = ?
+           ))
+           AND (${guards.map(() => 'substr(title, 1, ?) = ?').join(' OR ')})`,
+      )
+      .run(
+        next,
+        conversationId,
+        conversationId,
+        ...guards.flatMap((prefix) => [prefix.length, prefix]),
+      ) as { changes?: number | bigint };
+    return Number(result.changes ?? 0) > 0;
+  }
+
+  /**
    * #1796: threads holding a `never` decision whose recorder is not known
    * (recorded before decisions carried `clientOrigin`).
    */

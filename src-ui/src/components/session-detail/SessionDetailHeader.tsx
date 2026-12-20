@@ -6,6 +6,7 @@ import { sessionKindLabel } from '../../utils/sessionDisplay';
 import { sessionWorkStatus } from '../../views/sessions/sessions-lane-model';
 import { Button } from '../Button';
 import { sessionStateTone } from '../kontour/station-tones';
+import { pairedStationName, StationRunLabel } from '../StationRunLabel';
 import { StatusChip } from '../StatusChip';
 import {
   type SessionDetailMenuAction,
@@ -73,6 +74,11 @@ export function SessionDetailHeader({
           >
             {statusWord}
           </StatusChip>
+          {session.delegation?.environmentKind === 'peer' && (
+            <StationRunLabel
+              label={pairedStationName(session.delegation.environmentName)}
+            />
+          )}
           {!isStopped && (
             <span className="sessions-detail__live-indicator" role="status">
               {connectionLabel ?? (connected ? 'Live' : 'Connecting…')}

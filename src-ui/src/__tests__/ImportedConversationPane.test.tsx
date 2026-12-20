@@ -103,6 +103,29 @@ function setup(
   return { ...view, onContinueInDock };
 }
 describe('imported conversation in the dock', () => {
+  test('a peer task keeps its reader without a second provider line on phones', () => {
+    query.mockReturnValue({
+      data: {
+        session: {
+          threadId: 'remote',
+          delegation: { environmentKind: 'peer' },
+        },
+      },
+    });
+    render(
+      <AuthorityHarness initial={{ station: 'station-a' }}>
+        <ImportedConversationPane
+          apiBase=""
+          threadId="remote"
+          originLabel="Started in Station"
+          showOrigin
+          onContinueInDock={vi.fn()}
+        />
+      </AuthorityHarness>,
+    );
+    expect(screen.getByText('Original conversation')).toBeTruthy();
+    expect(screen.queryByText('Started in Station')).toBeNull();
+  });
   test('closing the pane drops a hand-off it never took (#3552)', () => {
     handOffAttachedContinuation({ threadId: 'source', draft: 'stale' });
     const view = setup();

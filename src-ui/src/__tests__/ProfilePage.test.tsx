@@ -53,7 +53,11 @@ const analyticsState = vi.hoisted(() => ({
 
 vi.mock('@kontourai/station-sdk', async () => {
   const { useQueryClient } = await import('@tanstack/react-query');
-  return { AuthStatusBadge: () => <div>Auth badge</div>, useQueryClient };
+  return {
+    useFeaturePreviewsQuery: () => ({ data: [] }),
+    AuthStatusBadge: () => <div>Auth badge</div>,
+    useQueryClient,
+  };
 });
 vi.mock('@kontourai/station-sdk/usage-rollup-query', () => ({
   useUsageRollupQuery: () => ({

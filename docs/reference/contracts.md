@@ -531,7 +531,7 @@ value; see [event content spill](../design/event-content-spill.md).
 | `@kontourai/station-contracts/deployment-authentication` | Public operator-installed authentication provider configuration, factory, descriptor, operations and verified account-session results; see [deployment authentication](../guides/deployment-authentication.md) |
 | `@kontourai/station-contracts/catalog` | Registry items, install results, skills, guidance assets. `RegistryItem.mcpServer` (`RegistryMcpServerListing`) describes an MCP subregistry entry: name, version, schema, usable remote, `authMode`, derived `qualification` (`qualified`, `setup-required`, `blocked`, `unqualified`), launch stage, `contentTrust`, `trustReadOnlyHints` and the `unavailable` reasons that refuse Add; `RegistryMcpSourceStatus` is one source's freshness and refusals ([design](../design/mcp-subregistry-curation.md)). `RegistryItem.showcase` carries optional [publisher artwork and walkthrough steps](../guides/plugins.md#kontour-ai) for Discover. `RegistryItem.app` (`RegistryAppFacts`) says what a plugin catalog entry is: `none`, or an app's screens, panes, where it opens, what it works with, what it brings and needs, and whether a view is a sandboxed MCP tool UI. `deriveRegistryAppFacts` derives it from a parsed manifest and its layout documents, and `parseRegistryAppFacts` reads a stored value; both refuse a list over its bound rather than truncating it. An installed plugin's `GET /api/plugins` row carries the same value as `app` (#5462). `promptActions` counts a package action's prompt and a pane action's text; a plugin layout's tab action runs only as the package action it names, so it adds none |
 | `@kontourai/station-contracts/child-work` | Provider-neutral child work (engine subagents and Station delegates): items, deltas, the session read model, and the one pure reducer over them. An item's optional `workKind` says what it is (`agent`, `command` for a background shell command, `monitor` for one a Monitor launched); `childWorkKindOf` reads it, treating older Claude history whose `kindLabel` is the raw `local_bash` task type as a command and anything else as an agent, and only an agent has a model, instructions or transcript. An item's optional `model` is the child's own model with its `source` (never the parent's), and `transcript` names the engine records its read-only transcript is served from: a Claude subagent by session and agent id (`claude-subagent`), a Codex child by its thread id under the session's `CODEX_HOME` (`codex-thread`, its rollout file), never by a path. An `unresolved` child may carry `endedBy: 'engine-exit'`: the engine process it ran in died under it (a crash, a signal, memory exhaustion). A stop someone requested is not one: its children read "No result". Unlike a bare `unresolved` that is an observed end, so no later settle corrects it, and `childWorkDisplayStatus` reads it as `interrupted`. It is a field rather than a status so a client built before it, which drops unknown members, keeps showing "No result" instead of an unknown status; the wire statuses stay the six released clients know. Its optional bounded `latestTool` is the latest reported child tool name, independent of `progress`; it carries no tool arguments or inferred execution state. Missing reports retain the last observed name through reducer updates and settlement, and a new resumed child has a separate identity. `usageProvisional` marks a terminal child whose usage still holds figures from while it ran; settles that report usage replace its running fields, and a field a settle reported stays sticky, even while `usageRunningFields` names other fields still running. `childWorkSettleFromItem` restates a stored settled item as a settle that keeps both, for seeding a registry from history or a session view |
-| `@kontourai/station-contracts/thread-usage-tree` | A conversation's usage tree: own figures, each child's usage relation to its parent (`added`, `included-in-parent`, `not-reported`) for tokens and cost, and a roll-up total that names what it leaves out |
+| `@kontourai/station-contracts/thread-usage-tree` | A conversation's usage tree: own figures, each child's usage relation to its parent (`added`, `included-in-parent`, `not-reported`) for tokens and cost, and a roll-up total that names what it leaves out. For an authorized paired delegate, `ThreadUsageNode.stationName` carries the optional display name recorded at dispatch. Its usage remains on the paired Station. |
 | `@kontourai/station-contracts/cloud-move` | Cloud preparation target/inventory, enrolled target observations, unavailable-transfer projection, and workspace package capture/inspection/verification receipts |
 | `@kontourai/station-contracts/registry-trust` | Candidate registry policies, bounded applied identity/epoch shapes, and untrusted signed-package claim shapes |
 | `@kontourai/station-contracts/managed-policy` | The machine administrator's v1 managed policy document and its boundary parser (unknown keys and unknown limits are refused, with a problem per key, and long key names are truncated in problem paths; `settings` entries are checked against the settings registry by `managedSettingsProblems`, which refuses the settings listed in `MANAGED_POLICY_UNMANAGEABLE_SETTINGS`, and against the settings file schema by `managedSettingsSchemaError`; a managed `settings.defaultApprovalMode` broader than `limits.maxApprovalMode` is refused; `withoutLockedProjectFields` hides the project fields a lock outranks, per `MANAGED_SETTING_PROJECT_FIELDS`), the approval-mode ceiling (`limits.maxApprovalMode`, #4518) with its comparison, clamp, mode names, denial sentence (also without its help clause, for a surface that links the support URL) and `managed-policy-approval-ceiling` refusal code, the #4521 capability switches (`limits.telemetry`, `limits.webhookAutomations`, `limits.registries`: off-only values, the registry URL normalizer and allow-list predicate, and the `managed-policy-capability-disabled` refusal code), the #4520 engine slice (`limits.engines`, in `/managed-policy-engines`), the client-kinds limit (`limits.clients`, #4519) with `managedPolicyAllowsRemoteClients`, its denial sentence and `managed-policy-remote-clients` refusal code, update control (`limits.updates`, #4522: its parser, the feed-free summary, the release download base and mirror mapping, the update refusal sentence and `managed-policy-updates-refused` code), the `duplicateJsonMemberPath` scanner that finds a repeated member name, the canonical form its `sha256:` fingerprint covers, the value-free client summary (every enforced limit is one entry in `MANAGED_POLICY_LIMIT_SLICES`, which the parsed document and the summary rebuild from), the `GET /api/settings/managed-policy` status, the denial and "Managed by" text helpers, and the `STATION_MANAGED_POLICY_INVALID` startup marker. Reading sources and hashing live in `@kontourai/station-shared/managed-policy`; see the [managed policy guide](../guides/managed-policy.md) |
@@ -1286,6 +1286,28 @@ plus `server`); `stationToolPhrase` returns its past, progressive or bare phrase
 from the call's arguments. Transcript rows, the live progress line and the
 Session digest's `label` all read it. A server test fails when a registered
 tool has no phrase.
+
+`@kontourai/station-contracts/engine-tool-phrases` words every other tool call
+the same way on every engine. `engineToolPhrase` covers engine built-ins that
+name no file, command or query (Claude's `TodoWrite`, Codex's `update_plan` and
+OpenCode's `todowrite` all read "Updated the plan · 3 of 6 done"; also web
+fetch and search, skills, tool loading, questions, subagents and background
+commands). It claims only a bare name with no `server`. `externalToolOf` reads
+another MCP server's tool from any engine's spelling (`mcp__server__tool`,
+`server/tool`, or a bare name plus `server`), never a Station tool;
+`externalServerLabel` names the server ("GitHub", "Linear") and
+`externalToolPhrase` turns the tool's leading verb into the phase's form
+("Created pull request · Fix labels"). `toolNamePhrase` serves status lines
+that carry only a name. Phrases read only the call's own arguments, in their
+`displayText` form, and show a URL's host, never its path or query. Transcript
+rows, batch summaries (`ENGINE_ACTIVITY_SUMMARY`), the live progress line,
+the chat status pill and the Session digest's `label` read it. Claude Code's own
+display names for a claude.ai connector's call (`tool_use_meta`) ride
+`ToolStartedEvent` as optional `toolTitle` and `toolServerTitle`: bounded,
+display-only engine text. The row's server tag prefers `toolServerTitle`, and a
+tool whose name has no known verb reads "Used <toolTitle>". Claude Code's
+ToolSearch calls take no transcript row or summary place unless they failed or
+wait on a person.
 
 `@kontourai/station-contracts/claude-artifact` owns `ClaudeArtifactLink`
 (the claude.ai page a Claude Code `Artifact` publish produced, and its
@@ -2632,10 +2654,22 @@ the one rule every title derivation shares (#4266): a prompt whose words are
 all conversational filler ("Continue", "ok, go ahead", "yes please"), that has
 no letters or digits, or that is Station's memory-recovery continuation never
 names a conversation while a later prompt does, and never replaces a title that
-names something. It is not a length rule: "Deploy staging" is a title. See the
+names something. It is not a length rule: "Deploy staging" is a title. The
+module's `automationRunPromptName` reads Station's Automation run preamble
+(`[Station] This is a run of the automation "<name>"`, or the older
+`[Station] The automation "<name>" …`) and returns the automation's name. A
+title derived from such a prompt, on the server or the client, is that name,
+and the client reads a legacy chat's stored preamble title the same way. See the
 [helper](../../packages/contracts/src/conversation-title.ts). A runtime
 `ConversationListItem` now carries `titleSource` (`prompt`, `provider` or
 `generated`); rows recorded before #4266 carry none.
+
+A runtime `ConversationListItem` that an Automation's dedicated target runs in
+carries `automation: { name, label }`: the job's slug and display name. A
+conversation an automation only targets carries none. Only jobs the caller may
+read count; a hosted Station, a row from another environment and a scheduler
+that cannot be read leave the field off. See the
+[owner projection](../../src-server/services/scheduling/scheduled-conversation-runs.ts).
 
 ### Conversation measurements
 

@@ -7,9 +7,10 @@ import type { HomeWorkItem } from '../../views/home/home-view-model';
 import type { WorkFacts } from '../../views/home/work-facts';
 import { type WorkStatus, workStatusText } from '../../views/home/work-status';
 import { InboxLinkedPullRequest } from '../chat-dock/InboxLinkedPullRequest';
-import { BranchGlyph, MonitorGlyph, PeopleGlyph } from '../icons/Glyph';
+import { BranchGlyph, PeopleGlyph } from '../icons/Glyph';
 import { LazyBoundary } from '../LazyBoundary';
 import { LinkedPullRequestMark } from '../pull-requests/LinkedPullRequestMark';
+import { StationRunLabel } from '../StationRunLabel';
 import { IdentityMarks } from './IdentityMarks';
 import {
   InboxRowChips,
@@ -75,9 +76,7 @@ export function ChatRowCorners({
             data-testid="inbox-row-status"
             title={workStatusText(status)}
           >
-            <InboxRowStatusGlyph
-              rung={status.rung === 'childWork' ? 'running' : status.rung}
-            />
+            <InboxRowStatusGlyph status={status} compact />
             <span className="sr-only">{status.word}</span>
           </span>
           {status.turnStartedAt !== undefined || quietSince !== undefined ? (
@@ -119,10 +118,7 @@ export function ChatRowCorners({
       {(station || branch || failure || contextualChips.length > 0) && (
         <span className="chat-row__differences">
           {station && (
-            <span className="chat-row__fact" title={station}>
-              <MonitorGlyph />
-              <bdi>{station}</bdi>
-            </span>
+            <StationRunLabel className="chat-row__fact" label={station} />
           )}
           {branch && (
             <span className="chat-row__fact" title={branch}>

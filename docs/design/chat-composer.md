@@ -652,8 +652,8 @@ forwards only the saved peer credential, refuses redirects, withholds results
 after authority or credential rotation, and publishes no remote cookies.
 
 The normal dock uses [ConversationBody](../../src-ui/src/components/conversation/ConversationBody.tsx)
-for host, direct and relayed chats. One header says `Via <Station>`; message rows
-do not repeat that attribution. The modal leases the selected connection until
+for host, direct and relayed chats. A monitor icon and name identify the paired
+Station in the header. Message rows omit that repeated attribution. The modal leases the selected connection until
 the new tab takes ownership. Its versioned binding pins Station, principal and
 route lineage; pairing a direct route later cannot silently switch an existing
 relay chat's owner. New chats prefer a verified direct connection.
@@ -987,8 +987,8 @@ right of the Agent, Model, and Approval controls. Scroll to bottom appears
 immediately to the right of that status and moves with it as the draft grows.
 Compact scheduled check-back notes share the row with Scroll to bottom.
 Cards that need a decision use the full row.
-Select Needs approval to focus the decision controls in place when they are
-visible. When they are offscreen, Station brings them into view. Scroll to
+Select **Needs approval · Review** to focus the decision controls in place
+when they are visible. When they are offscreen, Station brings them into view. Scroll to
 bottom appears if the transcript ends up away from its latest message.
 When the chat pane is narrow, the status and scroll control are centered
 together in a row above the settings. In a dock too short to show the transcript
@@ -1060,8 +1060,8 @@ Scroll-button hover changes its background
 without enlarging its target. The desktop header exposes **Hide chats** and
 **Show chats** directly, as an icon button whose pressed state is available to assistive technology; its one labelled action is New, and "Open chat…" is the first row of its ⋯ menu.
 
-Pending tool permissions feed Needs approval; questions and forms feed Needs
-answer. Permission takes priority when both wait. The action opens the
+Pending tool permissions feed **Needs approval · Review**; questions and
+forms feed **Needs you**. Permission takes priority when both wait. The action opens the
 chat's request sheet. The Chat workspace preview also shows decisions on the
 first approval card and offers **Review all** when several approvals are waiting.
 Opening the sheet asks Station about each
@@ -1199,7 +1199,8 @@ limit is accepted.
 
 The pill uses compact state labels such as Sending, Starting, Thinking, and
 Reconnecting. The **Chat workspace** preview shows **Working** with the active
-tool name and the elapsed turn time when available.
+tool in words ("Updating the plan", or the tool's name when no phrase applies)
+and the elapsed turn time when available.
 **Sending** covers the chat's own send until Station's delivery lookup says it
 has the message; from then until the agent has its turn (no turn open on the
 server yet) the pill says **Starting**, and its detail uses the same words as
@@ -1223,7 +1224,10 @@ for not sent and may-have-reached, and caution-coloured for a send with no
 answer. An assistant row with nothing to draw renders no bubble: the streaming
 row appears with its first text, reasoning or tool row (the pill carries the
 starting state before that) and eases in, and a settled row whose only content
-is reasoning keeps a collapsed **Reasoning · N words** disclosure. On a
+is reasoning keeps a collapsed reasoning disclosure. A closed reasoning row
+leads with what the step is about, its opening heading or first sentence
+(**Checking the adapter · 412 words**), and reads **Reasoning** once open,
+where the body says the rest. On a
 phone, live reasoning disclosures also start collapsed. A turn that
 ended with nothing to draw (no text, tool or file rows, or only reasoning the
 reader hides) keeps its row as one line, **No reply**, or **Canceled** when it
@@ -1259,8 +1263,9 @@ row labelled **Continued after restart** (`stationRestartContinuation`), and
 like any newer row it retires the Continue action. A row without answer text has no Basis chip. The pill's state changes animate its width with
 the shared motion token, while the clock reserves a stable text column. A running
 tool call's label carries a highlight moving through its text; settled calls
-and approval requests stay still. The streaming row's "Working · <tool>" line
-uses the same running rule as the tool rows, so a call waiting on approval
+and approval requests stay still. The streaming row's progress line uses the
+running row's own words ("Updating the plan", "Running npm test") and the same
+running rule as the tool rows, so a call waiting on approval
 never reads as running in one place and not another. A queued steer's
 "Waiting for tools to finish" reads the server's record of the open turn's
 running calls, the same fact the status pill reads, so the two agree after a
@@ -1272,7 +1277,21 @@ running call shows it too. Such a row shows what is running ("npm run build")
 without the "Running" its highlight already says; the full label is its
 tooltip and what a screen reader hears. The batch fills the answer's column for its whole
 life, so its running calls changing never resize the card, and the elapsed time
-holds its column from the start, so its appearing never widens it. When a reader opens a transcript mid-turn, Station's activity record identifies
+holds its column from the start, so its appearing never widens it. While the
+turn runs, a collapsed batch with reasoning shows its latest step's headline
+above the running calls, at most two lines, so the reader sees why the calls
+are happening; opening the batch shows every step as its own closed,
+headlined reasoning row, and the caption folds away when the turn settles.
+Tool rows read the same on every engine (`engine-tool-phrases`): an engine
+built-in such as Claude's `TodoWrite` or Codex's `update_plan` reads "Updated
+the plan · 3 of 6 done", another MCP server's tool reads as its own verb
+("Created pull request · Fix labels") beside a tag naming the server
+("GitHub", or the engine's own name for it when Claude Code sends one), and a
+batch summary names those activities and servers ("updated the plan, used
+GitHub") instead of counting "tools". Claude Code's ToolSearch, which only
+loads tool definitions, takes no row unless it failed. A command the engine
+described reads as its description followed by the command in a quieter
+colour. The live caption stays while the turn runs, including between calls. When a reader opens a transcript mid-turn, Station's activity record identifies
 which calls in that turn are running, even before the reader gets another tool
 event. A call without terminal or per-call running evidence in that open turn
 shows **Outcome unknown**. Batches and inline rows can also read the Station's
@@ -1314,9 +1333,12 @@ background work.
 Adjacent tool calls and visible reasoning share an activity summary on every
 screen size, live and settled. A brain glyph marks reasoning and mixed groups;
 the summary counts reasoning steps separately from tools. Opening the group
-keeps reasoning disclosures among the calls in their original order. The
-**Show reasoning** setting removes both the steps and their count. Standalone
-reasoning keeps its existing disclosure; commentary, artifacts, errors and
+keeps reasoning disclosures among the calls in their original order. Every
+live chat shows reasoning: each reasoning row is headlined and expands inline,
+so the former **Show reasoning** setting is retired, as is **Show tool
+details** (every tool row expands). Read-only readers (a record, the first-run
+sample, child work) still leave reasoning out. Standalone reasoning keeps its
+existing disclosure; commentary, artifacts, errors and
 approval controls retain their visible boundaries. While the summary's code is
 still loading, or if it fails to load, the group stays one line counting its
 tool calls and reasoning steps; as in the summary, a call waiting on a grant
@@ -2536,4 +2558,4 @@ The dev UI proxy uses the production unavailable envelope during API restarts.
 The access screen retries temporary unavailability while visible, preserving
 the existing session; an authentication refusal still requires sign-in.
 
-When permissions and input requests both wait, the status pill says **Needs approval**. Its badge counts permissions only; opening the requests shows both kinds. Home, Inbox and Sessions refine a `review_pending` summary to **Needs input** only when every remaining blocking request is known to be input. Home and Inbox exclude requests already answered on this device; mixed or unknown request kinds remain approvals. The replay transcript keeps **Waiting for approval** for permissions and uses **Needs input** for known questions. This is display wording; it does not change the runtime lifecycle.
+When a permission waits, alone or with input requests, the status pill says **Needs approval · Review**, the app-wide approval pill's words; a tap brings the request's card on screen. Input requests alone say **Needs you**. Its badge counts permissions only; opening the requests shows both kinds. Home, Inbox and Sessions refine a `review_pending` summary to **Needs input** only when every remaining blocking request is known to be input. Home and Inbox exclude requests already answered on this device; mixed or unknown request kinds remain approvals. The replay transcript keeps **Waiting for approval** for permissions and uses **Needs input** for known questions. This is display wording; it does not change the runtime lifecycle.

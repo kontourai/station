@@ -115,17 +115,68 @@ function presentToolRequest(
     ? `Tool call awaiting approval: ${toolName}`
     : 'Tool call awaiting approval';
 
+  // Nothing is said twice: a title that only names the tool ("Allow shell")
+  // adds nothing to the title above, and a description that only frames the
+  // preview ("OpenCode asks to shell: <command>") adds nothing to it.
+  const preview = toolSummary?.preview;
+  const shownDescription = description
+    ? displayRequestText(description, MAX_DESCRIPTION_LENGTH)
+    : undefined;
   const bodyParts: string[] = [];
-  if (description)
-    bodyParts.push(displayRequestText(description, MAX_DESCRIPTION_LENGTH));
-  if (boundedRawTitle && boundedRawTitle !== toolName)
+  if (
+    shownDescription &&
+    !(preview && restatesPreview(shownDescription, preview))
+  )
+    bodyParts.push(shownDescription);
+  if (
+    boundedRawTitle &&
+    boundedRawTitle !== toolName &&
+    !namesOnlyTool(boundedRawTitle, toolName)
+  )
     bodyParts.push(boundedRawTitle);
-  if (toolSummary?.preview) bodyParts.push(toolSummary.preview);
+  if (preview) bodyParts.push(preview);
 
   return {
     title,
     ...(bodyParts.length ? { body: bodyParts.join(' — ') } : {}),
   };
+}
+
+/**
+ * Whether an adapter's title is only an allow prompt for the tool the title
+ * already names: "Allow shell" beside "Tool call awaiting approval: shell",
+ * or the ACP fallback "Allow tool call". A Codex title (the literal command)
+ * is kept.
+ */
+function namesOnlyTool(title: string, toolName: string | undefined): boolean {
+  const asked = /^allow\s+(.+?)[.?!]?$/i.exec(title.trim())?.[1]?.trim();
+  if (!asked) return false;
+  const named = asked.toLowerCase();
+  return named === 'tool call' || named === toolName?.trim().toLowerCase();
+}
+
+/**
+ * Whether a description only frames the preview: it is the preview, or the
+ * preview's text follows a lead-in ending in a colon ("OpenCode asks to
+ * shell: <command>", as OpenCode requests stored before their input carried
+ * the command say). Both are in display form; a preview cut short is
+ * compared by the text it shows, without its "…" and "(+N lines)" markers.
+ * A description that says anything else before the preview is kept.
+ */
+function restatesPreview(description: string, preview: string): boolean {
+  if (description === preview) return true;
+  const shown = preview
+    .replace(/ \(\+\d+ lines?\)$/, '')
+    .replace(/\u2026$/, '')
+    .trimEnd();
+  if (!shown) return false;
+  const at = description.indexOf(shown);
+  if (at < 0) return false;
+  const lead = description.slice(0, at).trimEnd();
+  if (!lead.endsWith(':') || lead.slice(0, -1).includes(':')) return false;
+  // A whole preview must end the description; one cut short may be
+  // followed by the rest of the value it cut.
+  return shown !== preview || description.slice(at) === preview;
 }
 
 /** "<label>: <the request's own ask>" — confirmation/input requests, whose `title` IS the actual ask per the contract. */

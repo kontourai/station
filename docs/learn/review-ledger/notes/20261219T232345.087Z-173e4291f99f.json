@@ -1,0 +1,21 @@
+{
+  "revision": "1843c432c7eaca4d84b21e8155f900af37cc9a86",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Only change: the isolated repair controller receives a lazy generation reader for its preview. No claim about composition, polling or other services changes.","inputs":["src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/contexts/evidence-governance/CONTEXT.md","note":"Only change: the isolated repair controller receives a lazy generation reader for its preview. No claim about composition, polling or other services changes.","inputs":["src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Only change: the isolated repair controller receives a lazy generation reader for its preview. No claim about composition, polling or other services changes.","inputs":["src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/design/automations.md","note":"Only change: the isolated repair controller receives a lazy generation reader for its preview. No claim about composition, polling or other services changes.","inputs":["src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/design/task-dispatcher.md","note":"Only change: the isolated repair controller receives a lazy generation reader for its preview. No claim about composition, polling or other services changes.","inputs":["src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/design/tracker-backed-tasks.md","note":"Only change: the isolated repair controller receives a lazy generation reader for its preview. No claim about composition, polling or other services changes.","inputs":["src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Only change: the isolated repair controller receives a lazy generation reader for its preview. No claim about composition, polling or other services changes.","inputs":["src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Only change: the isolated repair controller receives a lazy generation reader for its preview. No claim about composition, polling or other services changes.","inputs":["src-server/runtime/routes/runtime-route-support.ts"]}
+  ]
+}

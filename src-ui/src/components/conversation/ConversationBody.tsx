@@ -373,8 +373,6 @@ export interface ConversationBodyProps {
   showStatsPanel?: boolean;
   /** Whether the composer shows this chat's context meter. */
   showContextMeter?: boolean;
-  showReasoning: boolean;
-  showToolDetails: boolean;
   modelSupportsAttachments: boolean;
   fileAttachmentsSupported: boolean;
   modelProviderLabel?: string;
@@ -664,8 +662,6 @@ function LiveConversationBody({
   dockHeight,
   showStatsPanel,
   showContextMeter = false,
-  showReasoning,
-  showToolDetails,
   modelSupportsAttachments,
   fileAttachmentsSupported,
   modelProviderLabel,
@@ -2510,8 +2506,6 @@ function LiveConversationBody({
               scrollControlsTarget,
               composerLayoutReservationRef,
               pendingSteerRef: setPendingSteerTarget,
-              showReasoning,
-              showToolDetails,
               renderOverride,
               renderAfterMessage,
               emptyState: historyFailureNotice,

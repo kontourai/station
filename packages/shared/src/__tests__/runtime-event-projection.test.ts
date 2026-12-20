@@ -4016,3 +4016,44 @@ describe('a user-role row a Station flow sent names that flow', () => {
     ).toBeUndefined();
   });
 });
+
+describe('engine display names on tool parts', () => {
+  it("carries a tool's display names onto its part, including a repeated start", () => {
+    const messages = projectRuntimeEventsToMessages([
+      ev({ method: 'turn.started', turnId: 'names', prompt: 'Scrape it' }),
+      ev({
+        method: 'tool.started',
+        turnId: 'names',
+        toolCallId: 'fc',
+        toolName: 'mcp__claude_ai_Firecrawl__firecrawl_scrape',
+        arguments: {},
+      }),
+      // A re-emission that adds the titles updates the same part.
+      ev({
+        method: 'tool.started',
+        turnId: 'names',
+        toolCallId: 'fc',
+        toolName: 'mcp__claude_ai_Firecrawl__firecrawl_scrape',
+        toolTitle: 'Firecrawl scrape',
+        toolServerTitle: 'Firecrawl',
+        arguments: {},
+      }),
+      ev({
+        method: 'tool.started',
+        turnId: 'names',
+        toolCallId: 'plain',
+        toolName: 'Bash',
+        arguments: { command: 'ls' },
+      }),
+    ]);
+    const tools = messages
+      .at(-1)
+      ?.parts.filter((part) => part.type === 'tool-invocation');
+    expect(tools).toHaveLength(2);
+    expect(tools?.[0]).toMatchObject({
+      toolTitle: 'Firecrawl scrape',
+      toolServerTitle: 'Firecrawl',
+    });
+    expect(tools?.[1]).not.toHaveProperty('toolTitle');
+  });
+});
