@@ -1,0 +1,5 @@
+/* A link drawn as the one primary action: the button's words, not a link's
+   underline. */
+.secure-connection-open {
+  text-decoration: none;
+}

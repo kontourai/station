@@ -11,6 +11,12 @@
 > callers; this review does not renew historical bundle measurements, screenshots,
 > browser gesture measurements or physical-device results.
 
+
+A Project's named tab is a **view**. **Overview** and **Files** are built-in
+pages. The operator can order and hide Tasks and app views in Project
+settings. Hiding a view changes its placement and keeps it installed.
+**Chats** opens from the Station sidebar.
+
 ## Current amendment: session readers belong to Chat
 
 Activity and its Quick review pane are retired. Session destinations open in
@@ -318,7 +324,7 @@ every other route. These rules make it a region rather than a special case
 
     - A dialog stacked above a linked reader owns its fragment. The dialog
       stays open, and the reader underneath can fall back to the source chat.
-    - **Back to Chats** on a linked fragment shows Chats and leaves the history
+    - **Back to chats** on a linked fragment shows Chats and leaves the history
       entry in place. The first browser Back removes the fragment. Chats stays
       on screen.
     - In browsers that cannot report entry positions, Back, Forward, Back

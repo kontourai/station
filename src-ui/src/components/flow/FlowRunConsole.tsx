@@ -1,4 +1,5 @@
 import { parseGateEvaluationRef } from '@kontourai/flow/gate-evaluation-contract';
+import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import {
   flowRunDisplayIdentity,
   isRetiredFlowDefinition,
@@ -618,7 +619,7 @@ function RunDetailBody({
               aria-label="Copy report path"
               title={
                 copyState === 'failed'
-                  ? 'This browser refused clipboard access — select the path to copy it manually.'
+                  ? `${currentDeviceNoun().sentenceStart} refused clipboard access — select the path to copy it manually.`
                   : undefined
               }
               onClick={() => {
@@ -637,7 +638,7 @@ function RunDetailBody({
               {copyState === 'copied'
                 ? 'Report path copied.'
                 : copyState === 'failed'
-                  ? 'This browser refused clipboard access. The report path was not copied.'
+                  ? `${currentDeviceNoun().sentenceStart} refused clipboard access. The report path was not copied.`
                   : ''}
             </span>
           </div>

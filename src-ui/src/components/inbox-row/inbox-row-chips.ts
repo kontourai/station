@@ -90,6 +90,7 @@ export function inboxRowChips(
   local: {
     isWoken?: boolean;
     stationLabel?: string;
+    readOnlyTask?: boolean;
     claims?: readonly WorkClaimView[];
     /** Whether the row reads unread right now (`rowReadsUnread`). */
     unread?: boolean;
@@ -102,7 +103,12 @@ export function inboxRowChips(
   if (claim) chips.push(claim);
   const station = local.stationLabel ?? item.environmentLabel;
   if (station) {
-    chips.push({ kind: 'remote', label: `Station: ${station}` });
+    chips.push({
+      kind: 'remote',
+      label: local.readOnlyTask
+        ? `Read-only task · Station: ${station}`
+        : `Station: ${station}`,
+    });
   }
   if (local.isWoken) {
     chips.push({ kind: 'woke', label: 'Woke from snooze' });

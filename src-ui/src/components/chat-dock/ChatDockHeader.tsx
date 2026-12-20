@@ -21,6 +21,7 @@ import {
   groupDockMoreActions,
 } from './ChatDockHeaderMoreMenu';
 import { useIsChildChatCovered } from './ChildChatNavigationContext';
+import { type DockChromeShowing, dockChromeActions } from './dockChromeActions';
 import { inboxToggleLabel, workingChatsLabel } from './inbox-toggle-label';
 import {
   toggleSessionInventoryOccurrence,
@@ -53,6 +54,8 @@ export interface ChatDockHeaderChatControls {
   focusSession: (id: string) => void;
   /** Starts a new chat — the action the collapsed dock's own label promises. */
   onNewChat: () => void;
+  /** What the pane holds, for `dockChromeActions`. A chat when absent. */
+  showing?: Exclude<DockChromeShowing, 'inbox'>;
   setShowChatSettings: (fn: (prev: boolean) => boolean) => void;
 }
 
@@ -71,7 +74,7 @@ export interface ChatDockWorkspaceControls {
   /** The inbox's "Needs you" count, named on the toggle while it is hidden. */
   inboxNeedsYouCount?: number;
   /**
-   * The inbox's Running rows (`useInboxWorkingCount`): the "N working" the
+   * The inbox's Running rows (`useInboxWorking`): the "N working" the
    * toggle wears is the count of exactly those rows.
    */
   inboxWorkingCount?: number;
@@ -206,6 +209,18 @@ export function ChatDockHeader({
     [absorbRegionActions, childCovered],
   );
   const showInboxToggle = Boolean(workspaceControls?.showInboxToggle);
+  // Whether New chat is on this bar. The region bar draws the size control
+  // and this bar's menu also holds the region's commands, so those two are
+  // not this bar's to place.
+  const bar = dockChromeActions({
+    dock: isDockOpen ? 'open' : 'collapsed',
+    showing: chatControls?.showing ?? 'chat',
+    maximized: false,
+    canMaximize: false,
+    phone: false,
+    menuHasRows: true,
+    inboxBeside: showInboxToggle && Boolean(workspaceControls?.isInboxOpen),
+  });
   const inventory = workspaceControls?.sessionInventory;
   const inventoryOccurrence = useSessionInventoryOccurrence(
     inventory?.hostId ?? '',
@@ -432,8 +447,7 @@ export function ChatDockHeader({
 
   const trailing = (
     <>
-      {workspaceControls &&
-      !(workspaceControls.showInboxToggle && workspaceControls.isInboxOpen) ? (
+      {workspaceControls && bar.newChat ? (
         <LazyBoundary
           load={loadChatDockWorkspaceActions}
           pending={null}
@@ -447,23 +461,19 @@ export function ChatDockHeader({
           New chat action every other chrome uses, icon-only and named, so
           the bar no longer offers a second worded way to start ("Start a
           chat" beside "New chat"). It opens the dock's start composer. */}
-      {chatControls &&
-        !slots?.namesPane &&
-        !isDockOpen &&
-        !chatIdentity &&
-        chatControls.sessions.length === 0 && (
-          <NewChatAction
-            iconOnly
-            className="chat-dock__collapsed-new"
-            title={withShortcutHint('New chat', 'dock.newChat', () =>
-              shortcutDisplay('dock.newChat'),
-            )}
-            onClick={(event) => {
-              event.stopPropagation();
-              chatControls.onNewChat();
-            }}
-          />
-        )}
+      {chatControls && !slots?.namesPane && !isDockOpen && bar.newChat && (
+        <NewChatAction
+          iconOnly
+          className="chat-dock__collapsed-new"
+          title={withShortcutHint('New chat', 'dock.newChat', () =>
+            shortcutDisplay('dock.newChat'),
+          )}
+          onClick={(event) => {
+            event.stopPropagation();
+            chatControls.onNewChat();
+          }}
+        />
+      )}
       {/* Chat settings is a verb about the chat on screen and used often
           enough to keep its own icon beside the menu (it was a row of it). */}
       {chatControls ? (

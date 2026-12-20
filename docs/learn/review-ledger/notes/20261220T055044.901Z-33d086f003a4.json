@@ -1,0 +1,7 @@
+{
+  "revision": "68ab7d1a85045c701539e2802cb53932e9d4e954",
+
+  "notes": [
+    {"path":"docs/guides/desktop-build.md","note":"The change gates the project-sharing Settings catalog entry on the Project sharing setting Feature Preview in search, the command palette and highlight links, and marks its anchor with settingsRow. The cited completeness test gains a preview-off highlight case; the guide's build and verification claims do not depend on it.","inputs":["docs/guides/desktop-build.md","src-ui/src/__tests__/settings-catalog-completeness.test.tsx"]}
+  ]
+}

@@ -165,34 +165,10 @@
   border-color: var(--status-error);
 }
 
-.flow-run-attached {
-  display: flex;
-  align-items: center;
-  gap: var(--k-space-2);
-  margin: var(--k-space-2) 0;
-  font-size: var(--k-text-sm);
-  color: var(--k-text-faint);
-}
-
-.flow-run-attached__rule {
-  flex: 1;
-  border-top: 1px solid var(--k-line);
-}
-
-/* The label used to be a short "definition · run" pair and could stay on one
-   line. With the freshness clause appended it is long enough to overflow a
-   narrow chat dock, so it wraps; only the id pair still holds together. */
-.flow-run-attached__label {
-  white-space: normal;
-  min-width: 0;
-  text-align: center;
-}
-
+/* The run a session is bound to is one of Station's transcript markers
+   (`TranscriptChangeMarker`), which owns its rule, pill and line. Only the
+   run's identity is set apart here, as the id it is; it wraps with the line,
+   since a run id can be longer than a phone is wide. */
 .flow-run-attached__ids {
   font-family: var(--k-font-mono);
-  white-space: nowrap;
-}
-
-.flow-run-attached__freshness {
-  color: var(--k-text-muted);
 }

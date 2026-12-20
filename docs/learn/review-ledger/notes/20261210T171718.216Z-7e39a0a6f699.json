@@ -1,0 +1,7 @@
+{
+  "revision": "742fb72957cbfb2acf56637c55ab565a2c583d83",
+
+  "notes": [
+    {"path":"docs/guides/starter-work.md","note":"Checked the scoped Mark done regression and both Task refresh targets. Starter creation and dispatch remain on the existing paths.","inputs":["docs/guides/starter-work.md","src-ui/src/__tests__/ProjectTasksSection.test.tsx"]}
+  ]
+}

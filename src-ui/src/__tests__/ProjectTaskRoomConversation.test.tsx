@@ -503,11 +503,19 @@ test('brief revisions and presence never fill Chat; status changes remain visibl
   expect(mocks.keep).toHaveBeenCalledTimes(1);
 });
 
-test('an unpublished answer remains visible with full-run access when the live turn ends', () => {
+function completedRun(sessionId: string): ProjectTaskRoomBrowserRecord {
+  return {
+    ...record(2),
+    body: { kind: 'live-work-finished', sessionId, outcome: 'completed' },
+  };
+}
+
+test('a blocked participant and its completion show one failure with full-run access', () => {
+  mocks.records = [record(1), completedRun('session-1')];
   mocks.running = true;
   mocks.failedAnswer = true;
   mount();
-  expect(screen.getByText("Answer couldn't be posted")).toBeTruthy();
+  expect(screen.getAllByText(/Answer couldn't be posted/)).toHaveLength(1);
   fireEvent.click(screen.getByRole('button', { name: 'Open full run' }));
   expect(mocks.openConversation).toHaveBeenCalledWith(
     'session-1',
@@ -572,23 +580,26 @@ test('a shortened brief is disclosed before sending a thread reply and can be de
   ).toBeNull();
 });
 
-test('Chat filters completed live-work facts while retaining actual conversation messages', () => {
-  mocks.records = [
-    record(1),
-    {
-      ...record(2),
-      body: {
-        kind: 'live-work-finished',
-        sessionId: 'session-finished',
-        outcome: 'completed',
-      },
-    },
-  ];
+test('a completed private run without a room request is not a failed answer', () => {
+  mocks.records = [record(1), completedRun('private-session')];
   mount();
   const history = screen.getByRole('list', { name: 'Task room history' });
   expect(within(history).getAllByRole('listitem')).toHaveLength(1);
   expect(within(history).getByText('Hello room')).toBeTruthy();
   expect(history.textContent).not.toContain('completed');
+  expect(screen.queryByText(/Answer couldn't be posted/)).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Open full run' })).toBeNull();
+});
+
+test('a completion on a partial history page does not establish a delivery failure', async () => {
+  mocks.records = [record(1), completedRun('session-1')];
+  mocks.requestRecords = [
+    { sessionId: 'session-1', prompt: 'Read the plan', state: 'dispatched' },
+  ];
+  mocks.historyHasNext = true;
+  mount();
+  await waitFor(() => expect(mocks.fetchNext).toHaveBeenCalledOnce());
+  expect(screen.queryByText(/Answer couldn't be posted/)).toBeNull();
 });
 
 test('presence-only history shows the room empty state', () => {

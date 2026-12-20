@@ -721,7 +721,23 @@ test.describe
         serverPort: live.serverPort,
         uiOrigin: live.ui,
       });
-      await openKeptAnswer();
+      await page.goto(`${live.ui}/tasks/${encodeURIComponent(taskId)}`);
+      await page.getByRole('tab', { name: 'Details', exact: true }).click();
+      await page
+        .getByRole('tabpanel', { name: 'Details', exact: true })
+        .locator('summary', { hasText: 'Answer details' })
+        .click();
+      await expect(
+        page
+          .locator('.task-workspace__answer-basis')
+          .getByText(answer, { exact: true }),
+      ).toBeVisible({
+        timeout: 30_000,
+      });
+
+      await expect(
+        page.getByRole('heading', { name: 'Answer details', exact: true }),
+      ).toBeVisible();
       await expect(
         page.evaluate(
           () => document.documentElement.scrollWidth <= window.innerWidth,

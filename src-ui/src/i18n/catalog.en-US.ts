@@ -1,4 +1,4 @@
-/** The sole authored catalog for eager route-shell UI. */
+/** The sole authored message catalog (route shell and citations). */
 export const enUSCatalog = {
   'route.loading': 'Loading view',
   'route.pending.title': 'This view is taking longer to load.',
@@ -20,6 +20,10 @@ export const enUSCatalog = {
   'route.retryAction': 'Retry',
   'route.troubleshootAction': 'Troubleshoot',
   'route.moreActions': 'More actions for this view',
+  // Citations: the floating button, the phone pill, and the label the
+  // native selection menu shows (sent to the shell by the page).
+  'citation.cite': 'Cite',
+  'citation.citeSelection': 'Cite selection',
 } as const;
 
 export type MessageKey = keyof typeof enUSCatalog;

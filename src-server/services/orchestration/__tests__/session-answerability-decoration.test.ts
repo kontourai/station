@@ -47,8 +47,12 @@ import { join } from 'node:path';
 import { engineId } from '@kontourai/station-contracts/agent-identity';
 import type { RequestAnswerability } from '@kontourai/station-contracts/orchestration';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
-import { INTERNAL_SESSION_READ_SCOPE } from '@kontourai/station-contracts/tenancy';
+import {
+  INTERNAL_SESSION_READ_SCOPE,
+  sessionReadAuthorityFromRequest,
+} from '@kontourai/station-contracts/tenancy';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { readJson } from '../../../__test-utils__/read-json.js';
 import { awaitSessionAttachmentSettled } from '../../../__test-utils__/session-runtime-barriers.js';
 import type {
   ProviderAdapterMetadata,
@@ -60,10 +64,14 @@ import type {
 } from '../../../providers/adapter-shape.js';
 import type { IProviderAdapterRegistry } from '../../../providers/provider-interfaces.js';
 import { AsyncEventQueue } from '../../../providers/sessions/async-event-queue.js';
+import { createOrchestrationRoutes } from '../../../routes/orchestration/orchestration.js';
+import { createRunRoutes } from '../../../routes/orchestration/runs.js';
+import { createLogger } from '../../../utils/logger.js';
 import { receiptBus } from '../../infra/receipt-bus.js';
 import { EventBus } from '../event-bus.js';
 import { EventStore } from '../event-store.js';
 import { OrchestrationService } from '../orchestration-service.js';
+import { RunService } from '../run-service.js';
 import { servingInstanceIdentity } from '../serving-instance.js';
 
 const logger = { debug: () => {}, warn: () => {} };
@@ -216,7 +224,11 @@ describe('session-summary answerability decoration (station#1778)', () => {
       createdAt: '2026-08-03T00:00:01.000Z',
       method: 'session.started',
       sessionId: 'thread-stranded',
-      metadata: { projectSlug: PROJECT, assignedAgentSlug: 'station' },
+      metadata: {
+        userId: 'run-owner',
+        projectSlug: PROJECT,
+        assignedAgentSlug: 'station',
+      },
     } as CanonicalRuntimeEvent);
     eventStore.appendEvent({
       eventId: 'req-stranded',
@@ -230,11 +242,13 @@ describe('session-summary answerability decoration (station#1778)', () => {
     } as CanonicalRuntimeEvent);
   }
 
-  async function settledService(): Promise<OrchestrationService> {
+  async function settledService(
+    adapters = [new FakeAdapter('claude')],
+  ): Promise<OrchestrationService> {
     const service = new OrchestrationService({
       // Only `claude` is registered: `codex` sessions have no adapter in this
       // process at all, which is the `provider_absent` arm.
-      adapterRegistry: createRegistry([new FakeAdapter('claude')]),
+      adapterRegistry: createRegistry(adapters),
       eventBus,
       eventStore,
       logger,
@@ -243,6 +257,78 @@ describe('session-summary answerability decoration (station#1778)', () => {
     await awaitSessionAttachmentSettled(service);
     return service;
   }
+
+  test('both public run readers recheck an open request without deciding it (#143)', async () => {
+    seedSessions();
+    const adapters = [new FakeAdapter('claude')];
+    const service = await settledService(adapters);
+    try {
+      let reader = 'run-owner';
+      const orchestration = createOrchestrationRoutes(service, {
+        eventBus,
+        logger,
+        getUserId: () => reader,
+      });
+      // The source filter excludes the unrelated schedule, native and voice stores.
+      const generic = createRunRoutes(
+        new RunService(service, {} as never, {} as never, {} as never),
+        createLogger({ name: 'runs-test' }),
+        () => sessionReadAuthorityFromRequest(reader, undefined, undefined),
+      );
+      const threadId = 'thread-stranded';
+      const runId = 'orchestration:codex:thread-stranded';
+      const before = eventStore.listEvents(threadId);
+      async function checkRuns(
+        status: string,
+        answerability: RequestAnswerability,
+      ) {
+        for (const [app, path, detail, expected] of [
+          [
+            orchestration,
+            '/runs',
+            `/runs/${threadId}`,
+            { runId: threadId, answerability },
+          ],
+          [
+            generic,
+            '/?source=orchestration',
+            `/${runId}`,
+            { runId, metadata: { answerability } },
+          ],
+        ] as const) {
+          const list = await readJson(await app.request(path));
+          expect(list.data).toHaveLength(1);
+          const one = await readJson(await app.request(detail));
+          for (const run of [list.data[0], one.data]) {
+            expect(run).toMatchObject({
+              ...expected,
+              status,
+              retryEligible: false,
+            });
+            expect(run).not.toHaveProperty('completedAt');
+            expect(run).not.toHaveProperty('failureKind');
+          }
+        }
+      }
+      await checkRuns('request_unavailable', {
+        answerable: false,
+        qualification: 'provider_absent',
+        observedBy: servingInstanceIdentity(),
+        observedAt: expect.any(String),
+      });
+      adapters.push(new FakeAdapter('codex'));
+      await checkRuns('waiting_for_approval', { answerable: true });
+      expect(eventStore.listEvents(threadId)).toEqual(before);
+
+      reader = 'another-reader';
+      expect((await orchestration.request(`/runs/${threadId}`)).status).toBe(
+        404,
+      );
+      expect((await generic.request(`/${runId}`)).status).toBe(404);
+    } finally {
+      await service.shutdown();
+    }
+  });
 
   test('AC2: every summary-emitting route carries the decoration, on both arms', async () => {
     seedSessions();
@@ -324,10 +410,7 @@ describe('session-summary answerability decoration (station#1778)', () => {
     });
     expect(page?.session.answerability).toEqual(stranded);
 
-    // 6. GET /runs — the THIRD sibling shape ADR 0012 names (delta review
-    //    HIGH 1). `AgentRunSummary.status` folds `waiting_for_approval` from
-    //    the same raw open-request evidence, so an undecorated run is a
-    //    consumer with no wire-level way to know nothing can answer it.
+    // 6. GET /runs carries both the status and its observation (ADR 0012).
     const runs = await service.listAgentRuns(INTERNAL_SESSION_READ_SCOPE);
     expect(runs).toHaveLength(2);
     expect(
@@ -336,11 +419,9 @@ describe('session-summary answerability decoration (station#1778)', () => {
     expect(
       runs.find((run) => run.sessionId === 'thread-live')?.answerability,
     ).toEqual(answerable);
-    // And the fold it is there to qualify really is the stuck one, so this
-    // is not decorating a shape that had no problem.
     expect(
       runs.find((run) => run.sessionId === 'thread-stranded')?.status,
-    ).toBe('waiting_for_approval');
+    ).toBe('request_unavailable');
 
     // 7. GET /session-board/projects/:slug
     const board = await service.listProjectSessionBoard(

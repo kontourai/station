@@ -4,6 +4,7 @@ import type {
   TaskLaneRung,
   TaskPullRequestFact,
 } from './task-lane.js';
+import { WAITING_ON_YOU_RUNGS } from './task-lane-attention.js';
 
 /**
  * THE PROJECT OVERVIEW'S GROUPS (#5064): every Task filed under what it needs
@@ -65,18 +66,6 @@ export function taskOverviewAutoResolveDays(
     ? stored
     : TASK_OVERVIEW_AUTO_RESOLVE_DEFAULT_DAYS;
 }
-
-/** Rungs where the run or the Task itself waits on a person. */
-const WAITING_RUNGS: ReadonlySet<TaskLaneRung> = new Set<TaskLaneRung>([
-  'approval',
-  'answer',
-  'interrupted',
-  'blocked',
-  'waiting',
-  'taskQuestion',
-  'failed',
-  'markedBlocked',
-]);
 
 /** Rungs whose open pull requests are where the Task stands. */
 const OPEN_PULL_REQUEST_RUNGS: ReadonlySet<TaskLaneRung> =
@@ -189,7 +178,8 @@ export function deriveTaskOverviewPlacement(
     if (placement.shelf === 'backlog') return { ...base, group: undefined };
     return { ...base, group: 'resolved' };
   }
-  if (WAITING_RUNGS.has(rung)) return { ...base, group: 'waiting_on_you' };
+  if (WAITING_ON_YOU_RUNGS.has(rung))
+    return { ...base, group: 'waiting_on_you' };
   if (rung === 'running') return { ...base, group: 'working' };
   if (rung === 'merged') return { ...base, group: 'resolved' };
 

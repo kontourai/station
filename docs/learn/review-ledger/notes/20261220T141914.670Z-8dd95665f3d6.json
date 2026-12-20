@@ -1,0 +1,7 @@
+{
+  "revision": "35fd4837217e9989539d480ab74a43adf819522f",
+
+  "notes": [
+    {"path":"docs/guides/distribution-profiles.md","note":"The cited views and instructions messages now say Update Station to … instead of naming this computer, since the Station host may be another device; this guide makes no claim about that copy, so nothing changes.","inputs":["docs/guides/distribution-profiles.md","src-ui/src/components/app-views/AddViewMenu.tsx","src-ui/src/views/project-settings/ViewsSection.tsx"]}
+  ]
+}

@@ -453,13 +453,23 @@ describe('POST /api/tasks/:taskId/resume through the runtime composition', () =>
       followUpsSeenThrough: recordedAt,
       clientOrigin: expect.any(Object),
     });
-    // The general status route still refuses moves out of done.
+    // Resuming leaves the Task ready. Completing it still requires work to start.
+    const beforeRefusal = e.graphBytes();
     const general = await e.asOperator(
       'PATCH',
       `/api/tasks/${done.id}/status`,
       { status: 'done' },
     );
-    expect(general.status).toBe(400);
+    expect(general).toMatchObject({
+      status: 409,
+      json: {
+        success: false,
+        persisted: false,
+        code: 'task_status_transition_refused',
+        details: { from: 'ready', to: 'done' },
+      },
+    });
+    expect(e.graphBytes()).toBe(beforeRefusal);
 
     // A separate, separately authorized dispatch starts the new lead.
     const dispatched = await e.asOperator(

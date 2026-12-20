@@ -1,3 +1,4 @@
+import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import type { IntegrationViewModel } from '@kontourai/station-sdk';
 
 /**
@@ -36,7 +37,7 @@ export function IntegrationEnvironment({
       <div className="agent-editor__section-header">
         <h3 className="agent-editor__section-title">Environment</h3>
         <p className="agent-editor__section-desc">
-          Values are kept in Station’s secret store on this computer.
+          {`Values are kept in Station’s secret store ${currentDeviceNoun().onStationComputer}.`}
         </p>
       </div>
       {Object.entries({

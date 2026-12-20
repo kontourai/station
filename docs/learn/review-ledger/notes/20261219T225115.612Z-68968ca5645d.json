@@ -1,0 +1,57 @@
+{
+  "revision": "2459152cacea3bd3ec89069ca76b77cefdad744f",
+
+  "notes": [
+    {"path":"docs/design/pane-relationships.md","note":"Traced opening the sender record inside Chat. A receiver transcript needs its own authorization and the task-only path stays scoped to returned text. Pane ownership and return behavior remain unchanged.","inputs":["docs/design/pane-relationships.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/session-detail/MutableSessionDetail.tsx","src-ui/src/components/session-detail/SessionDetail.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Compared the Chats lock, Task output and Task conversation headers, Details and reply guidance with the sender and receiver routes. Forwarded questions and approvals retain separate grants.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-dock/ChatDockInboxRows.tsx","src-ui/src/components/chat-dock/ChatDockMobileHeader.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the imported task title and collapsed phone identity across Chat and pane hosts. Only the existing sender record supplies the label. No route, API, keyboard shortcut, plugin contract, saved setting or board binding changed.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Reviewed the imported task title and collapsed phone identity across Chat and pane hosts. Only the existing sender record supplies the label. No route, API, keyboard shortcut, plugin contract, saved setting or board binding changed.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Reviewed the imported task title and collapsed phone identity across Chat and pane hosts. Only the existing sender record supplies the label. No route, API, keyboard shortcut, plugin contract, saved setting or board binding changed.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Reviewed the imported task title and collapsed phone identity across Chat and pane hosts. Only the existing sender record supplies the label. No route, API, keyboard shortcut, plugin contract, saved setting or board binding changed.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Reviewed the imported task title and collapsed phone identity across Chat and pane hosts. Only the existing sender record supplies the label. No route, API, keyboard shortcut, plugin contract, saved setting or board binding changed.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Reviewed the imported task title and collapsed phone identity across Chat and pane hosts. Only the existing sender record supplies the label. No route, API, keyboard shortcut, plugin contract, saved setting or board binding changed.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the imported task title and collapsed phone identity across Chat and pane hosts. Only the existing sender record supplies the label. No route, API, keyboard shortcut, plugin contract, saved setting or board binding changed.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the imported task title and collapsed phone identity across Chat and pane hosts. Only the existing sender record supplies the label. No route, API, keyboard shortcut, plugin contract, saved setting or board binding changed.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed the imported task title and collapsed phone identity across Chat and pane hosts. Only the existing sender record supplies the label. No route, API, keyboard shortcut, plugin contract, saved setting or board binding changed.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Reviewed the imported task title and collapsed phone identity across Chat and pane hosts. Only the existing sender record supplies the label. No route, API, keyboard shortcut, plugin contract, saved setting or board binding changed.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the imported task title and collapsed phone identity across Chat and pane hosts. Only the existing sender record supplies the label. No route, API, keyboard shortcut, plugin contract, saved setting or board binding changed.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Reviewed the imported task title and collapsed phone identity across Chat and pane hosts. Only the existing sender record supplies the label. No route, API, keyboard shortcut, plugin contract, saved setting or board binding changed.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Compared collapsed task, live chat and child navigation. The resume button names its read-only task and execution Station and still uses the dock expansion callback.","inputs":["src-ui/src/components/chat-dock/ChatDockMobileHeader.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Compared collapsed task, live chat and child navigation. The resume button names its read-only task and execution Station and still uses the dock expansion callback.","inputs":["src-ui/src/components/chat-dock/ChatDockMobileHeader.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Compared collapsed task, live chat and child navigation. The resume button names its read-only task and execution Station and still uses the dock expansion callback.","inputs":["src-ui/src/components/chat-dock/ChatDockMobileHeader.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the task lock, Open task action, hover card and title against the same open policy in compact and full rows. Missing peer facts cannot turn a receiver ID into a local prefetch.","inputs":["src-ui/src/components/chat-dock/ChatDockInboxRows.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the task lock, Open task action, hover card and title against the same open policy in compact and full rows. Missing peer facts cannot turn a receiver ID into a local prefetch.","inputs":["src-ui/src/components/chat-dock/ChatDockInboxRows.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the task lock, Open task action, hover card and title against the same open policy in compact and full rows. Missing peer facts cannot turn a receiver ID into a local prefetch.","inputs":["src-ui/src/components/chat-dock/ChatDockInboxRows.tsx"]},
+
+    {"path":"docs/design/motion.md","note":"Reviewed the slim and compact Station labels in the shared row. The new narrow layout retains the lock without changing arrival, swipe or reduced motion behavior.","inputs":["src-ui/src/components/inbox-row/InboxRow.css"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Checked receiver resolution, missing identities, unavailable states and read-only task views. Neither a refusal nor a missing conversation opens the host chat.","inputs":["src-ui/src/components/session-detail/SessionDetail.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Reviewed the shared record transcript, chat font size and the move of task metadata into Details. Conversation writes remain unavailable on sender records and task requests retain their own permission checks.","inputs":["src-ui/src/components/session-detail/MutableSessionDetail.tsx"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Reviewed task output over the scoped sender events request. Partial replies, cursor limits, terminal states and text-only rendering remain separate from receiver transcript access.","inputs":["src-ui/src/components/session-detail/PeerTaskResult.tsx"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked allowed and denied receiver reads including a continuable conversation, missing IDs, stale authority and task-only text. The sender reader does not use a receiver ID to open a host chat.","inputs":["src-ui/src/__tests__/SessionDetail.connection.test.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the Station and task marker beside branch and status facts. The linked pull request chip loads its picker only for rows with links and preserves the row height.","inputs":["src-ui/src/components/inbox-row/ChatRowCorners.tsx"]}
+  ]
+}

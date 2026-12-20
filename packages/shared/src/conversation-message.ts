@@ -250,6 +250,12 @@ export interface ConversationMessage {
      */
     stationRestartContinuation?: true;
     /**
+     * The turn a Continue for an interrupted turn started
+     * (`isTurnInterruptedContinuationTurn`), whoever sent it. Its text is
+     * Station's fixed prompt, so the row is a note, not a typed message.
+     */
+    turnInterruptedContinuation?: true;
+    /**
      * A delegated Task's brief or an Automation's run (`stationTurnOrigin`):
      * sent by a Station flow, not typed by the person.
      */
@@ -359,9 +365,20 @@ export function turnInterruptedContinueBoundaryId(
 }
 
 /**
+ * Whether a turn was started by Continue for an interrupted turn: its send
+ * key names the boundary. The prompt is Station's fixed text whether the
+ * person pressed Continue or Station continued by itself.
+ */
+export function isTurnInterruptedContinuationTurn(turn: {
+  readonly clientTurnId?: string;
+}): boolean {
+  return turnInterruptedContinueBoundaryId(turn.clientTurnId) !== undefined;
+}
+
+/**
  * #4512: whether a turn is Station's own continuation after a restart: the
  * Continue key, sent by Station rather than by the person (whose Continue
- * stays their message).
+ * is still the person's act).
  */
 export function isStationRestartContinuationTurn(turn: {
   readonly clientTurnId?: string;

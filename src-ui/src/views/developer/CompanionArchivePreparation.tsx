@@ -1,3 +1,4 @@
+import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import {
   usePrepareTelemetryCompanionArchiveMutation,
   useTelemetryCompanionArchivePreparationQuery,
@@ -163,8 +164,8 @@ export function CompanionArchivePreparation({
       ) : null}
       {!cryptoAvailable ? (
         <p>
-          This browser cannot create preparation IDs. Use a current Station
-          client.
+          {currentDeviceNoun().sentenceStart} cannot create preparation IDs. Use
+          a current Station client.
         </p>
       ) : null}
       <Button
