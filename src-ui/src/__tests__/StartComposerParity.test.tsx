@@ -571,7 +571,9 @@ test('opening directly into a chat leaves no pending Home mic and closing the do
     ).toBeNull();
     expect(screen.queryByTestId('voice-orb')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Toggle dock' }));
-    const button = await screen.findByRole('button', { name: 'Speak message' });
+    const button = await screen.findByRole('button', {
+      name: 'Dictate message',
+    });
     expect(startListening).not.toHaveBeenCalled();
     fireEvent.click(button);
     expect(startListening).toHaveBeenCalledOnce();

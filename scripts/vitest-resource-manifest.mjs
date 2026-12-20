@@ -798,6 +798,11 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // suite's fixture ledger, with the real docs-freshness decision script,
   // the real check and the real record command. Bounded single-shot children.
   'scripts/__tests__/prepush-docs-freshness.process.test.ts',
+  // #6676: runs the real pre-push hook through `git push` over an SSH remote
+  // address whose `ssh` is a local stand-in that hangs up on an idle client,
+  // with the real pass-record steps and the checks stubbed. Bounded
+  // single-shot children; one push waits 3 s on purpose.
+  'scripts/__tests__/prepush-pass-record.process.test.ts',
   // #3101 slice F: runs the fixture policy's real main() as a child process
   // against a small real Git graph (merge base versus main's tip).
   'scripts/__tests__/test-fixture-policy.process.test.ts',
@@ -1978,6 +1983,9 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'src-ui/src/__tests__/ChatDockHeaderMoreMenu.layering.test.tsx',
   // Chromium renders the routed Agent surfaces and measures the phone controls.
   'src-ui/src/__tests__/first-release-s1.browser.test.tsx',
+  // #6067: Chromium mounts the Agent editor's Tools tab over the server's own
+  // Station tools read, to walk the row and measure its phone targets.
+  'src-server/routes/agents/__tests__/agent-station-tools.browser.test.ts',
   // Chromium hit-testing of the framed mobile detail sheet between a fixed
   // toolbar and dock.
   'src-ui/src/__tests__/SplitPaneLayout.mobileSheet-geometry.test.tsx',

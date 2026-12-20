@@ -111,7 +111,6 @@ const expectedDependencies = new Map(
     // ChatDock owns the layout switch. Phone replies suppress the menu
     // shortcut when the header offers that same project handoff.
     'src-ui/src/components/chat/ChatInputArea.tsx': 'chat-handoff',
-    'src-ui/src/components/chat-dock/ChatDockMobileHeader.tsx': 'chat-handoff',
     'src-ui/src/components/chat-dock/ChatWorkspaceHeader.tsx': 'chat-handoff',
     'src-ui/src/components/chat-dock/ComposerActionsMenu.tsx': 'chat-handoff',
     // The composer’s `@` menu reads the project-scoped Coding file-search

@@ -25,6 +25,72 @@
 .chat-dock__mobile-identity:hover {
   background: transparent;
 }
+
+/* A full-screen phone chat puts its bar directly under the app toolbar, which
+   is where a notice stands (`.notification-container`). Over the bar, a toast
+   covered the title, Back and the bar's actions for as long as it showed, so
+   a notice starts under the bar instead. The notification sheets add this to
+   their own top edge; without a phone chat bar it is unset and adds nothing. */
+:root:has(
+  :is(.chat-dock.is-maximized, .chat-workspace-pane--fullscreen)
+    :is(.chat-dock__mobile-header, .chat-workspace-header[data-mobile])
+) {
+  --notice-chat-bar-clearance: var(--chat-dock-header-height);
+}
+
+/* A full-screen dock on a computer has its bar there too, and a notice stood
+   on its settings, menu and hide controls. The same rule: a notice starts
+   under the bar. The Chat workspace bar is a 44px row where the classic bar
+   is a 28px one, inside the same padding and edge. A dock that is not full
+   screen has its bar down the window, clear of a notice. */
+:root:has(
+  .chat-dock.is-maximized .chat-dock__header:not(.chat-dock__mobile-header)
+) {
+  --notice-chat-bar-clearance: var(--chat-dock-header-height);
+}
+
+:root:has(
+  :is(.chat-dock.is-maximized, .chat-workspace-pane--fullscreen)
+    .chat-workspace-header:not([data-mobile])
+) {
+  --notice-chat-bar-clearance: calc(
+    var(--chat-dock-header-height) +
+    var(--st-touch) -
+    var(--chat-header-hit, 28px)
+  );
+}
+
+/* The phone's Back to Chats button (`ChatsBackMark`). The arrow keeps the
+   44px box it has alone, so it does not move when its mark arrives; the mark
+   (a working dot, an unread count, or both) follows on the arrow's centre
+   line, drawn into the box's spare room. */
+:is(.chat-dock__mobile-header, .chat-workspace-header) .chats-back {
+  gap: 0;
+  /* Stated here, with the glyph size and no border of its own: the shared
+     button's control height, type size and 1px border are the same weight as
+     the toolbar button's, so sheet order decided which won, and the arrow
+     was a size smaller and a pixel off the bar's other controls. */
+  min-block-size: var(--st-touch);
+  padding: 0;
+  border: 0;
+  font-size: var(--st-prose);
+}
+
+.chats-back__glyph {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: var(--st-touch);
+}
+
+.chats-back__behind {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--k-space-1);
+  margin-inline: calc(-1 * var(--k-space-2)) var(--k-space-2);
+}
+
 /* The inbox toggle carries the working chats' count, and a dot for unread
    replies; both facts are also in its name. */
 .chat-dock__inbox-toggle {
@@ -65,7 +131,8 @@
   background: var(--accent-primary);
 }
 
-/* A working chat's row in the More menu: the same green as the badge. */
+/* A working chat's row in the More menu, and a phone's Back to Chats while a
+   chat behind the one on screen is working: the same green as the badge. */
 .chat-dock__working-glyph {
   display: inline-block;
   width: 7px;
@@ -109,11 +176,16 @@
 .chat-dock__mobile-header[data-center-chats] .chat-dock__open-inbox-label {
   padding-inline: var(--k-space-2);
 }
+/* One gutter for both forms of the bar, so the size control keeps its corner
+   whether the bar centres "Chats" or leads with a chat. The centred form
+   otherwise took the dock header's narrower phone gutter. */
+.chat-dock__mobile-header:is([data-center-chats], :not([data-center-chats])) {
+  padding-inline: var(--k-space-2);
+}
 .chat-dock__mobile-header:not([data-center-chats]) {
   display: flex;
   align-items: center;
   gap: var(--k-space-1);
-  padding-inline: var(--k-space-2);
 }
 .chat-dock__mobile-header:not([data-center-chats]) .chat-dock__mobile-identity {
   flex: 1 1 0;
@@ -137,16 +209,8 @@
   min-height: var(--touch-target-min);
   padding: 0;
 }
-.chat-dock__mobile-actions .chat-dock__mobile-extent {
-  order: 2;
-}
-.chat-dock__mobile-actions .mobile-inbox__more,
-.chat-dock__mobile-actions .chat-dock__mobile-overflow-trigger {
-  order: 3;
-}
-.chat-dock__mobile-actions .action-overflow:has(.mobile-inbox__more) {
-  order: 3;
-}
+/* The bar's controls and the Chats list's own tools are drawn in document
+   order (`dockChromeActions`): no `order` here, so focus follows the eye. */
 .chat-dock__mobile-inbox-tools {
   display: contents;
 }
@@ -163,9 +227,6 @@
   display: flex;
   align-items: center;
   gap: var(--k-space-2);
-}
-.chat-dock__mobile-actions .chat-dock__mobile-new {
-  order: 3;
 }
 .chat-dock__mobile-header--child .chat-dock__mobile-leading:empty {
   display: none;

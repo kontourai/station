@@ -324,7 +324,7 @@ every other route. These rules make it a region rather than a special case
 
     - A dialog stacked above a linked reader owns its fragment. The dialog
       stays open, and the reader underneath can fall back to the source chat.
-    - **Back to Chats** on a linked fragment shows Chats and leaves the history
+    - **Back to chats** on a linked fragment shows Chats and leaves the history
       entry in place. The first browser Back removes the fragment. Chats stays
       on screen.
     - In browsers that cannot report entry positions, Back, Forward, Back

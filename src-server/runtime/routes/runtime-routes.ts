@@ -1,5 +1,6 @@
 import { hostname, networkInterfaces } from 'node:os';
 import { isDeepStrictEqual } from 'node:util';
+import { STATION_ORCHESTRATION_SERVER_ID } from '@kontourai/station-contracts/agent';
 import {
   type EngineConnectionId,
   engineConnectionId,
@@ -485,6 +486,10 @@ import {
 import { workItemRefKey } from '@kontourai/station-contracts/work-item-provider';
 import { acquireFileMutationLockAsync } from '@kontourai/station-shared/lifecycle-events';
 import type { LoadedManagedPolicy } from '@kontourai/station-shared/managed-policy';
+import {
+  mcpToolApprovalKey,
+  resolveAuthoredToolApproval,
+} from '@kontourai/station-shared/mcp-tool-selection';
 import { isStationNativeShellOrigin } from '@kontourai/station-shared/native-shell-origin';
 import { operatorCliCommand } from '@kontourai/station-shared/ports';
 import type { Agent } from '@voltagent/core';
@@ -542,6 +547,7 @@ import {
   createPersonalTokenRoutes,
   parseTokenExpiry,
 } from '../../routes/access/personal-token-routes.js';
+import { agentStationToolsRouteDeps } from '../../routes/agents/agent-station-tools.js';
 import { createAgentToolRoutes } from '../../routes/agents/agent-tools.js';
 import { createAgentRoutes } from '../../routes/agents/agents.js';
 import {
@@ -566,7 +572,10 @@ import {
   createConversationReferenceReadRoutes,
 } from '../../routes/chat/conversation-reference-read.js';
 import { createConversationWorkSearchRoutes } from '../../routes/chat/conversation-work-search.js';
-import { createConversationWorkStateRoutes } from '../../routes/chat/conversation-work-state.js';
+import {
+  conversationSettleAdmission,
+  createConversationWorkStateRoutes,
+} from '../../routes/chat/conversation-work-state.js';
 import {
   createAgentConversationVersionSource,
   createConversationRoutes,
@@ -670,6 +679,7 @@ import { createAttentionRoutes } from '../../routes/orchestration/attention.js';
 import { createAutomationProposalRoutes } from '../../routes/orchestration/automation-proposals.js';
 import { createCoordinatorRoutes } from '../../routes/orchestration/coordinator.js';
 import { createDeclarePullRequestRoutes } from '../../routes/orchestration/declare-pull-request.js';
+import type { DelegationTargetDirectory } from '../../routes/orchestration/dispatch-scope.js';
 import {
   createEventRoutes,
   createEventStreamProducer,
@@ -1791,6 +1801,8 @@ export interface ConfigureRuntimeRoutesContext {
   timers?: NodeJS.Timeout[];
   /** #3628: bound by the runtime, absent on a hosted Station. */
   coordinatorSessionPreview?: import('../../services/feature-previews/feature-preview-registry.js').FeaturePreviewSelector;
+  /** #6067: the `station-default-tools` switch; absent on a hosted Station. */
+  stationDefaultToolsPreview?: import('../../services/feature-previews/feature-preview-registry.js').FeaturePreviewSelector;
   /** #5062/#5065/#5068: the `project-coordination` preview's composition. */
   projectCoordination?: import('../project-coordination-runtime.js').ProjectCoordinationRuntime;
   projectWorkingConfiguration?: import('../project-working-configuration-runtime.js').ProjectWorkingRuntime;
@@ -3184,6 +3196,68 @@ export function configureRuntimeRoutes(
     projectIdForSlug,
     ownerMay: principalMayInProject,
   });
+  // #6067: Agents and Projects as the delegation rules read them (Agent
+  // availability in a Project, the reserved Station Agent, the calling
+  // Agent's own approval for the orchestration tools), and the question
+  // Station puts to the person on the calling chat.
+  const delegationTargets: DelegationTargetDirectory = {
+    agent: async (slug) => {
+      try {
+        const spec = await context.configLoader.loadAgent(slug);
+        return spec
+          ? {
+              name: spec.name || slug,
+              ...(spec.project ? { project: spec.project } : {}),
+            }
+          : undefined;
+      } catch {
+        return undefined;
+      }
+    },
+    project: ({ id, slug }) => {
+      try {
+        const named =
+          slug ??
+          context.projectService
+            .listProjects()
+            .find((project) => project.id === id)?.slug;
+        if (!named) return undefined;
+        const config = context.storageAdapter.getProject(named);
+        // A slug another Project has since taken is not the one decided on.
+        if (id !== undefined && config.id !== id) return undefined;
+        return {
+          slug: named,
+          name: config.name || named,
+          ...(config.agents ? { agents: config.agents.map(String) } : {}),
+        };
+      } catch {
+        return undefined;
+      }
+    },
+    orchestrationApproval: async (sessionId, toolName) => {
+      const slug =
+        context.orchestrationService.firstStartedMetadataOfThread(
+          sessionId,
+        )?.agentSlug;
+      if (typeof slug !== 'string' || !slug) return undefined;
+      const spec = await context.configLoader.loadAgent(slug);
+      return resolveAuthoredToolApproval(
+        [
+          `${STATION_ORCHESTRATION_SERVER_ID}_${toolName}`,
+          `mcp__${STATION_ORCHESTRATION_SERVER_ID}__${toolName}`,
+        ],
+        spec.tools?.autoApprove,
+        spec.tools?.askBeforeUse,
+        mcpToolApprovalKey(STATION_ORCHESTRATION_SERVER_ID, toolName),
+      );
+    },
+    confirm: (sessionId, ask, signal) =>
+      context.orchestrationService.requestDefaultToolsTargetApproval(
+        sessionId,
+        ask,
+        signal,
+      ),
+  };
   // #1796: a refused full-access request names this Station and the paired
   // device that asked, read from the pairing service's own records (a
   // display name, never a credential), whichever route refuses it.
@@ -9863,6 +9937,7 @@ export function configureRuntimeRoutes(
       // as the operator the internal token resolves to.
       resolveAgentDispatchActor,
       stationControlDispatchScope,
+      delegationTargets,
       isRequestPrincipalCurrent,
       mayRespondToInputRequest: (request) =>
         runtimeRequestPrincipalMayAccessHttpRoute(
@@ -10713,7 +10788,28 @@ export function configureRuntimeRoutes(
   );
   context.app.route(
     '/agents',
-    createAgentToolRoutes(runtimeContext, toolLibrary.reviewAgentTools),
+    createAgentToolRoutes(
+      runtimeContext,
+      toolLibrary.reviewAgentTools,
+      // #6067: the Agent editor's Station tools row reads what a new chat
+      // would get, from the switch and resolver a start uses.
+      agentStationToolsRouteDeps({
+        enabled: () =>
+          context.stationDefaultToolsPreview?.select({
+            enabled: () => true,
+            disabled: () => false,
+          }) === true,
+        hosted: () =>
+          Boolean(hostedTenantRegistry) || isHostedTenantExecutionRequired(),
+        loadAgent: (slug) => context.agentService.getAgent(slug),
+        engineIdentities: () =>
+          context.connectionService.listEngineConnectionIdentities(),
+        runtimeConnections: () =>
+          context.connectionService.listRuntimeConnections(),
+        resolveToolServer: (id) =>
+          context.configLoader.loadIntegration(id).catch(() => null),
+      }),
+    ),
   );
   context.app.route(
     '/agents',
@@ -16009,7 +16105,7 @@ export function configureRuntimeRoutes(
           resolveStationControlCallerRecord,
         );
         const project =
-          caller?.assurance === 'bound'
+          caller?.assurance === 'bound' && caller.defaultSet !== true
             ? stationControlDispatchScope.ownProjectSlug(caller)
             : undefined;
         if (!project || !caller) return undefined;
@@ -16296,6 +16392,7 @@ export function configureRuntimeRoutes(
       isRequestPrincipalCurrent,
       peerChatPreview,
       automationChatHold,
+      delegationTargets,
     ),
   );
   // The bytes behind a transcript's attachment chips. Separate from
@@ -16389,13 +16486,37 @@ export function configureRuntimeRoutes(
       isOwnerDevice: ownerDevicePredicate(() =>
         context.environmentSecurityService.devicePairing.listDevices(),
       ),
-      canRead: async (id, authority) =>
-        Boolean(
-          await context.orchestrationService.resolveConversationOpen(
-            id,
-            authority,
-          ),
-        ),
+      // #6677: who may settle, and what is not done yet.
+      ...conversationSettleAdmission(context.orchestrationService),
+      // #6067: a chat's default Station tools settle only that chat and the
+      // tasks it delegated.
+      defaultToolsCaller: (request) => {
+        const authority = stationControlRequestAuthority(request);
+        return authority?.kind === 'caller' && authority.caller.defaultSet
+          ? authority.caller
+          : undefined;
+      },
+      delegatedBy: (conversationId, caller) => {
+        const sessionIds = [
+          conversationId,
+          ...(context.orchestrationEventStore
+            ?.conversationSessions(conversationId)
+            .map((session) => session.sessionId) ?? []),
+        ];
+        return sessionIds.some((sessionId) => {
+          const delegation =
+            context.orchestrationService.firstStartedMetadataOfThread(sessionId)
+              ?.delegation as
+              | { parentSessionId?: unknown; parentConversationId?: unknown }
+              | undefined;
+          return (
+            delegation !== undefined &&
+            (delegation.parentSessionId === caller.sessionId ||
+              (caller.conversationId !== undefined &&
+                delegation.parentConversationId === caller.conversationId))
+          );
+        });
+      },
       canReadSession: (id, authority) =>
         context.orchestrationService.canUserReadSession(id, authority),
       current: isRequestPrincipalCurrent,

@@ -10,11 +10,15 @@
  */
 
 import { describe, expect, test } from 'vitest';
-import { chatModelLabel } from '../components/chat-dock/chat-dock-utils';
+import {
+  chatIdentityLine,
+  chatModelLabel,
+} from '../components/chat-dock/chat-dock-utils';
 import {
   modelIdentityLabel,
   modelOptionLabel,
   type SelectableModel,
+  shortModelLabel,
 } from '../utils/modelCapabilities';
 import { defaultResolveModelLabel } from '../views/home/home-view-model';
 
@@ -105,5 +109,78 @@ describe("every surface that names a session's model agrees (#1536 B5)", () => {
     // SESSION, which a compact identity row is not entitled to make.
     expect(chatModelLabel(undefined, catalog)).toBeNull();
     expect(defaultResolveModelLabel(undefined)).toBe('Model not reported');
+  });
+});
+
+/**
+ * A compact identity control shows a `route/model` label as its model. The
+ * composer's Agent & model control and a phone chat's identity line both read
+ * this one rule.
+ */
+describe('the short model name a compact control shows', () => {
+  test.each([
+    ['a route and a model', 'zai-coding-plan/GLM-5.4', 'GLM-5.4'],
+    ['a provider name and a model name', 'Z.AI Coding Plan/GLM-5.2', 'GLM-5.2'],
+    ['a longer route', 'openrouter/anthropic/claude-opus-5', 'claude-opus-5'],
+    [
+      'a qualifier after the name',
+      'zai/GLM-5.4 · OpenCode',
+      'GLM-5.4 · OpenCode',
+    ],
+  ])('%s reads as the model', (_case, label, expected) => {
+    expect(shortModelLabel(label)).toBe(expected);
+  });
+
+  test.each([
+    ['a plain name', 'GPT 6.3 Astra'],
+    [
+      'a provider-qualified id without a slash',
+      'us.anthropic.claude-sonnet-5-v1:0',
+    ],
+    ['spaces against the slash', 'Read / write'],
+    ['an empty part', 'https://models.example/glm'],
+    ['a trailing slash', 'zai-coding-plan/'],
+  ])('%s is not a route and stays whole', (_case, label) => {
+    expect(shortModelLabel(label, [label, 'other/GLM-5.4'])).toBe(label);
+  });
+
+  test('keeps the route when another offered model has the same name', () => {
+    const offered = ['zai-coding-plan/GLM-5.4', 'opencode/glm-5.4', 'Opus 5'];
+    expect(shortModelLabel('zai-coding-plan/GLM-5.4', offered)).toBe(
+      'zai-coding-plan/GLM-5.4',
+    );
+    // A plain name is the same model name too.
+    expect(shortModelLabel('zai/GLM-5.4', ['zai/GLM-5.4', 'GLM-5.4'])).toBe(
+      'zai/GLM-5.4',
+    );
+    // The label's own entry in the list is not a second model.
+    expect(
+      shortModelLabel('zai-coding-plan/GLM-5.4', [
+        'zai-coding-plan/GLM-5.4',
+        'zai-coding-plan/GLM-4.7',
+      ]),
+    ).toBe('GLM-5.4');
+    // Its qualifier is not part of the name being compared.
+    expect(shortModelLabel('zai/GLM-5.4 · OpenCode', offered)).toBe(
+      'zai/GLM-5.4 · OpenCode',
+    );
+  });
+
+  test("a phone chat's identity line reads the same rule from the chat's models", () => {
+    const zai = {
+      id: 'zai-coding-plan/glm-5.4',
+      name: 'zai-coding-plan/GLM-5.4',
+    };
+    const other = { id: 'opencode/glm-5.4', name: 'opencode/GLM-5.4' };
+    expect(chatIdentityLine('OpenCode', zai.name, [zai, opus])).toBe(
+      'OpenCode · GLM-5.4',
+    );
+    expect(chatIdentityLine('OpenCode', zai.name, [zai, other])).toBe(
+      'OpenCode · zai-coding-plan/GLM-5.4',
+    );
+    expect(chatIdentityLine('Codex', 'GPT 6.3 Astra', [zai])).toBe(
+      'Codex · GPT 6.3 Astra',
+    );
+    expect(chatIdentityLine('Codex', null)).toBe('Codex');
   });
 });

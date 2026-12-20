@@ -191,9 +191,11 @@ page in it. See the [security and deletion decision](https://github.com/kontoura
 
 ## Which Agents receive the tools
 
-Station provides Station Control automatically to **Station Assistant** and
-designated coordinator sessions. Ordinary Agents and Project tool defaults
-cannot attach it. The runtime default Agent also loads Station Control.
+Station provides the whole of Station Control, visual replies included,
+automatically to **Station Assistant** and designated coordinator sessions.
+Ordinary Agents and Project tool defaults cannot attach it. The runtime
+default Agent also loads Station Control. The small set of Station tools every
+chat you start gets by default does not include visual replies.
 
 Claude Code, Codex and ACP connections can receive these tools when the engine
 supports MCP passthrough. A connection that cannot carry MCP servers reports
