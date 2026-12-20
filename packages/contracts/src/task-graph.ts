@@ -648,6 +648,8 @@ export interface TaskRecord {
   description: string;
   priority: TaskPriority;
   status: TaskStatus;
+  /** Read projection while dispatch is establishing an execution. */
+  statusLocked?: true;
   skillName?: string;
   agentId?: string;
   createdBy: string;
@@ -1414,18 +1416,20 @@ export function isTaskSessionIdShape(sessionId: string): boolean {
 }
 
 /** Shared wording for Task controls and server-authored room status lines. */
-export function taskStatusLabel(status: TaskStatus): string {
-  return {
-    todo: 'To do',
-    ready: 'To do',
-    triage: 'To do',
-    verification: 'In review',
-    in_progress: 'In progress',
-    review: 'In review',
-    blocked: 'Blocked',
-    done: 'Done',
-    canceled: 'Canceled',
-  }[status];
+export function taskStatusLabel(status: TaskStatus) {
+  return (
+    {
+      todo: 'To do',
+      ready: 'To do',
+      triage: 'Backlog',
+      verification: 'In review',
+      in_progress: 'In progress',
+      review: 'In review',
+      blocked: 'Blocked',
+      done: 'Done',
+      canceled: 'Canceled',
+    } as const
+  )[status];
 }
 
 /** Station's prompt/proposal seam. This is not a Builder Kit invocation. */

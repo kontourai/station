@@ -1,0 +1,7 @@
+{
+  "revision": "750ef280965afba1e12485355a2cfec9bd28d93a",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Cite section now includes text in a visual reply with the Citations preview, matching ALL_CITATION_SOURCES in ConversationBody.","inputs":["docs/user/getting-started.md"]}
+  ]
+}

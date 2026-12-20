@@ -66,6 +66,8 @@ repository-wide review scope and its remaining work.
 
 - [glossary.md](glossary.md) owns canonical Station vocabulary.
 - [CONTEXT.md](../CONTEXT.md) owns product and domain context.
+- The [functional domain map](../CONTEXT-MAP.md#functional-domains) connects user
+  journeys to contexts, implementation entry points and representative tests.
 - [architecture/module-map.md](architecture/module-map.md) routes contributor
   implementation work.
 - GitHub issues and pull requests own live work state. Strategy and phase

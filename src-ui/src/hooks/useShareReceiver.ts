@@ -11,7 +11,10 @@
 import { useEffect } from 'react';
 import { useToast } from '../contexts/ToastContext';
 import { nativePlatformPromise } from '../platform/native';
-import { describeStationFailure } from '../utils/stationFailure';
+import {
+  describeFailedAction,
+  describeStationFailure,
+} from '../utils/stationFailure';
 
 interface UseShareReceiverOptions {
   /** Whether to watch for incoming shares. */
@@ -38,7 +41,12 @@ export function useShareReceiver({
             onShare(event.text);
           },
           (error) => {
-            showToast(describeStationFailure(error).body);
+            showToast(
+              describeFailedAction(
+                "Couldn't receive the shared item.",
+                describeStationFailure(error),
+              ),
+            );
           },
         );
         disposeSubscription = () => subscription.dispose();

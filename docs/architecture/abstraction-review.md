@@ -306,11 +306,11 @@ transport as its initial Session read. A real caller against a synthetic
 protected HTTP service exercises credential transmission, cross-origin
 isolation, frame parsing and cancellation.
 [#2845](https://github.com/kontourai/station/issues/2845) recorded the original HTTP 401.
-Home reset now acquires the home maintenance lease, rechecks lifecycle inactivity
-and archives the home while holding that lease. It still does not separately
-consult the home-scoped instance registry
-([#2849](https://github.com/kontourai/station/issues/2849)). Maintenance excludes
-cooperating leased runtimes; it does not stop writers that bypass that protocol.
+Before archiving a home, [home reset](../reference/cli.md#home-reset) now
+checks both launcher records and the home-scoped instance registry
+([#2849](https://github.com/kontourai/station/issues/2849)). It rechecks
+inactivity under the maintenance lease and holds the lease through the
+rename. Writers outside that protocol can still change the files.
 No live home reset was attempted in the original review. The remaining gaps
 belong in the existing owners, with actual-caller coverage, rather than another
 parallel transport or lifecycle abstraction.
@@ -321,8 +321,9 @@ Actual Task captures saved shared revisions but exposed a 176×32-pixel editor
 and clipped headings ([#2844](https://github.com/kontourai/station/issues/2844)).
 The Connections view's selected hover state also reduced measured label contrast
 to 1.38:1 ([#2843](https://github.com/kontourai/station/issues/2843)). The
-[walkthroughs](../learn/walkthroughs.md) retain the observed appearance and
-distinguish real persisted state from sample connection responses. Fixes need
+[walkthroughs](../learn/walkthroughs.md) retained that observed appearance until
+their captures were retaken; they still distinguish real persisted state from
+scripted or capture-supplied responses. Fixes need
 browser evidence alongside their state/contract tests.
 
 ### Examples need the same caller contracts as the product

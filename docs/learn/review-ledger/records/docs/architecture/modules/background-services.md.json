@@ -18,7 +18,11 @@
 
     "src-server/runtime/automation-actions-runtime.ts",
 
-    "src-server/services/automation/stepped-engine.ts"
+    "src-server/services/automation/stepped-engine.ts",
+
+    "src-server/services/projects/project-lifecycle-service.ts",
+
+    "src-server/routes/projects/__tests__/project-lifecycle.routes.test.ts"
   ],
 
   "checks": []

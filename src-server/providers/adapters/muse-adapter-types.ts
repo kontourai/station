@@ -2,6 +2,7 @@ import type {
   ApprovalMode,
   ModelLaunchCapabilities,
 } from '@kontourai/station-contracts/provider';
+import type { EngineMcpServerStatus } from '@kontourai/station-contracts/runtime-events';
 import type { ProviderSession } from '../adapter-shape.js';
 import type { MuseServeSession } from './muse-serve-session.js';
 
@@ -365,4 +366,12 @@ export interface MuseSessionRecord {
    * session runs on the `muse exec` path.
    */
   serve?: MuseServeSession;
+  /**
+   * #6067: this session's default Station tools as `engine-mcp.status` shows
+   * them (`scope: 'session'`): attached, or why not. Absent when the start
+   * carried none.
+   */
+  stationTools?: EngineMcpServerStatus;
+  /** A Station Control credential was minted for this session; revoked on stop. */
+  stationToolsCredential?: true;
 }

@@ -1,5 +1,8 @@
 import type { ApiRequestScope } from '@kontourai/station-sdk';
-import { describeStationFailure } from '../../utils/stationFailure';
+import {
+  describeFailedAction,
+  describeStationFailure,
+} from '../../utils/stationFailure';
 
 let opening: Promise<void> | null = null;
 
@@ -46,7 +49,12 @@ export function openTimeline(
     })
     .then(() => undefined)
     .catch((error: unknown) => {
-      notify(describeStationFailure(error).body);
+      notify(
+        describeFailedAction(
+          "Couldn't load this chat's history.",
+          describeStationFailure(error),
+        ),
+      );
     })
     .finally(() => {
       dismiss(toastId);

@@ -128,7 +128,7 @@ export function mapPersistedEventRow(value: unknown): PersistedRuntimeEvent {
 // A worker never opens an EventStore, runs migrations or touches attachment files.
 export abstract class SessionProjectionReader {
   protected abstract readonly db: SqliteDatabase;
-  protected abstract readStatement(
+  protected abstract cachedStatement(
     sql: string,
   ): ReturnType<SqliteDatabase['prepare']>;
   protected abstract mapEventRow(row: unknown): PersistedRuntimeEvent;
@@ -230,7 +230,7 @@ export abstract class SessionProjectionReader {
       after: number,
       parameters: string[],
     ) => {
-      const row = this.readStatement(
+      const row = this.cachedStatement(
         `SELECT id, provider, thread_id, turn_id, method, ${this.projectionPayloadSql(bounded)}, created_at, observed_at, sequence, global_sequence
           FROM orchestration_events
           WHERE thread_id = ? AND turn_id = ? AND method = 'turn.completed'

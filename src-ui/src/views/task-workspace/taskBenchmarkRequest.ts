@@ -3,6 +3,7 @@
  * and Run on models. A refusal uses local wording for the host code and
  * per-field details.
  */
+import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import {
   TASK_BENCHMARK_LIMITS,
   type TaskBenchmarkFieldIssue,
@@ -44,7 +45,7 @@ export function benchmarkErrorText(error: unknown): string {
     case 'task_benchmark_invalid':
       return 'Check the benchmark fields and file names.';
     case 'task_benchmark_privacy':
-      return 'Remove credentials and paths on this computer.';
+      return `Remove credentials and paths ${currentDeviceNoun().onStationComputer}.`;
     case 'task_benchmark_replay_unsupported':
       return 'Station can’t run this case as written.';
     case 'task_benchmark_replay_unpinned':

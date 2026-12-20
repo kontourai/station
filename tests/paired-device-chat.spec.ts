@@ -639,7 +639,7 @@ test.describe('Paired-device chat round trip', () => {
             await checkDictationRetry(
               peer,
               dock.getByRole('textbox', { name: 'Message', exact: true }),
-              dock.getByRole('button', { name: 'Speak message' }),
+              dock.getByRole('button', { name: 'Dictate message' }),
             );
           }
           browserHealth.assertHealthy();

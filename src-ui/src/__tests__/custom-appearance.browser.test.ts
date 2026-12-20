@@ -209,7 +209,11 @@ describe('custom appearance in Chromium', () => {
     );
   });
 
-  test('the dock keeps the page covered while its inline panes share a background, and a decision keeps the landscape on an opaque surface', async () => {
+  // docs/decisions/custom-appearance.md: over a scene the chat list takes the
+  // bar's panel share, and the details card stands on the whole panel, so
+  // text over the moon or sun stays readable in each. A decision keeps the
+  // landscape and draws its own surface on the opaque panel.
+  test('the dock keeps the page covered: its chat list takes the bar share, its details card the whole panel, and a decision keeps the landscape on an opaque surface', async () => {
     const base = await page.addStyleTag({
       content: `:root { --k-bg: #101820; --k-panel: #16212c;
           --st-warning-soft: rgba(200, 150, 0, 0.14) }
@@ -226,20 +230,24 @@ describe('custom appearance in Chromium', () => {
         return display;
       });
     const colors = () =>
-      page
-        .locator('.chat-dock-inbox, .session-context-card')
-        .evaluateAll((panes) =>
-          panes.map((pane) => getComputedStyle(pane).backgroundColor),
-        );
+      Promise.all(
+        ['.chat-dock-inbox', '.session-context-card'].map((selector) =>
+          page
+            .locator(selector)
+            .evaluate((pane) => getComputedStyle(pane).backgroundColor),
+        ),
+      );
     const solid = ['rgb(22, 33, 44)', 'rgb(22, 33, 44)'];
     try {
       expect(await colors()).toEqual(solid);
       expect(await landscape()).toBe('none');
       await harness('setVisual', { landscape: 1, panelOpacity: 0.5 });
       const tint = await colors();
-      expect(tint).toHaveLength(2);
-      expect(tint[0]).toBe(tint[1]);
-      expect(tint[0]).toMatch(/0\.3\)$/);
+      expect(tint[0], 'the chat list').toMatch(/ \/ 0\.72\)$/);
+      // The whole panel colour, with no alpha.
+      expect(tint[1], 'the details card').toMatch(
+        /^(rgb\(22, 33, 44\)|color\(srgb [0-9. ]+\))$/,
+      );
       expect(
         await page
           .locator('.chat-dock__workspace')
@@ -610,7 +618,7 @@ describe('custom appearance in Chromium', () => {
     await harness('preview', '* { display: none !important; }');
     const snapshot = await harness<{ previewing: unknown }>('snapshot');
     expect(snapshot.previewing).not.toBeNull();
-    expect((await bar())?.reason).toContain('Keep is off');
+    expect((await bar())?.reason).toBe('This preview hides the page.');
     await page.keyboard.press('Escape');
     expect(await lastEvent()).toBe('revert');
     expect(
@@ -628,7 +636,7 @@ describe('custom appearance in Chromium', () => {
     expect(box!.y).toBeGreaterThan(600);
     await expect
       .poll(async () => (await bar())?.reason)
-      .toContain('Keep is off');
+      .toBe('This preview hides the page.');
     // A click on disabled Keep keeps nothing.
     const keep = (await bar())!;
     await page.mouse.click(keep.x, keep.y);
@@ -704,7 +712,7 @@ describe('custom appearance in Chromium', () => {
     expect(await probe('color')).not.toBe('rgb(5, 5, 5)');
     await expect
       .poll(async () => (await bar())?.reason)
-      .toContain('approval is open');
+      .toBe('Answer the approval first.');
     await page.keyboard.press('Escape');
     await harness('showApproval', false);
   });
@@ -718,7 +726,7 @@ describe('custom appearance in Chromium', () => {
     });
     await expect
       .poll(async () => (await bar())?.reason)
-      .toContain('hard to read');
+      .toBe('Hard to read in dark mode.');
     await page.keyboard.press('Escape');
   });
 
@@ -729,9 +737,10 @@ describe('custom appearance in Chromium', () => {
     await harness('previewPalette', {
       light: { roles: { '--k-bg': '#000000' } },
     });
+    // Dark is on screen and reads fine, so the bar names the mode that fails.
     await expect
       .poll(async () => (await bar())?.reason)
-      .toContain('hard to read');
+      .toBe('Hard to read in light mode.');
     // Rating the other mode leaves the mode on screen as it was.
     expect(
       await page.evaluate(() =>
@@ -779,7 +788,7 @@ describe('custom appearance in Chromium', () => {
       await harness('preview', css);
       await expect
         .poll(async () => (await bar())?.reason, { timeout: 3000 })
-        .toMatch(/covers the page|changes the whole page/);
+        .toMatch(/covers the page|hides the page/);
       await page.keyboard.press('Escape');
     }
   });

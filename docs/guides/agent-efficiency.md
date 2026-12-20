@@ -284,9 +284,9 @@ after a restart.
 Supervision wakes the person's coordinator, so it also needs the
 `coordinator-session` preview. Opted-in Task supervision retains the Task
 incarnation, coordinator identity, checkpoint and known wait state. If no
-coordinator is designated, open an existing chat from **Work chats** or use
-**Start a project chat**. In the chat’s **More** menu, select **Make this Houston**. Return to Task Overview to set
-the wake limit and enable supervision.
+coordinator is designated, open an existing chat from **Linked chats** or use
+**Start a project chat**. In the chat’s **More** menu, select **Make this Houston**.
+Open Task Details to set the wake limit and enable supervision.
 Reconciliation reads canonical Task and Session facts; an idle Session does not
 prove unfinished work. Approval, capacity, quota
 and indeterminate delivery remain waits, not invitations to launch duplicates.
@@ -329,8 +329,9 @@ or causal cost savings. Those remain separate acceptance observations.
 [Controlled visual captures](../learn/media/agent-efficiency-captures.json) retain
 390/1440 light/dark examples. The learning comparisons show access granted →
 read refused in the same captured component, with synthetic owner data. They do
-not establish a live account, installed app or causal savings result. They predate
-the formatted source time, shared dialog layout and **Review proposal** step.
+not establish a live account, installed app or causal savings result. The
+learning comparisons show the current dialogs, with the formatted source time,
+the shared dialog layout and the **Review proposal** step.
 Use them to compare access states. Follow the current review steps above.
 
 ## Run an isolated GitHub repair

@@ -104,14 +104,19 @@ export function rememberSettledHeight(id: string, height: number): void {
  * A ref for a settled section: it records the section's border-box height
  * whenever that changes, for `settledHeight` to answer on the next launch.
  * `undefined` records nothing (a section with no stable identity yet).
+ * `inline` records its width instead, for an element in a row whose
+ * neighbours move when it arrives (its id names it as a width).
  */
 function settledHeightRef(
   id: string | undefined,
+  axis: 'block' | 'inline',
 ): (element: HTMLElement | null) => (() => void) | undefined {
   return (element) => {
     if (!element || id === undefined) return undefined;
+    const size = (rect: DOMRect) =>
+      axis === 'inline' ? rect.width : rect.height;
     if (typeof ResizeObserver === 'undefined') {
-      rememberSettledHeight(id, element.getBoundingClientRect().height);
+      rememberSettledHeight(id, size(element.getBoundingClientRect()));
       return undefined;
     }
     const observer = new ResizeObserver((entries) => {
@@ -119,7 +124,11 @@ function settledHeightRef(
       const box = entry?.borderBoxSize?.[0];
       rememberSettledHeight(
         id,
-        box ? box.blockSize : element.getBoundingClientRect().height,
+        box
+          ? axis === 'inline'
+            ? box.inlineSize
+            : box.blockSize
+          : size(element.getBoundingClientRect()),
       );
     });
     observer.observe(element);
@@ -128,8 +137,11 @@ function settledHeightRef(
 }
 
 /** `settledHeightRef`, stable for as long as `id` is. */
-export function useSettledHeightRef(id: string | undefined) {
-  return useMemo(() => settledHeightRef(id), [id]);
+export function useSettledHeightRef(
+  id: string | undefined,
+  axis: 'block' | 'inline' = 'block',
+) {
+  return useMemo(() => settledHeightRef(id, axis), [id, axis]);
 }
 
 /** Test seam: forget the in-memory copy so the next read loads storage. */
