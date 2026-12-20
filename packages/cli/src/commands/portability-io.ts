@@ -26,6 +26,8 @@ import {
   HIDDEN_ARGUMENT,
   hideRefusedArguments,
   INVALID_TOOL_SERVER_CONFIGURATION,
+  isReservedNewToolServerId,
+  reservedToolServerIdMessage,
   secureReferenceNames,
   toolServerSecureEnvironmentNames,
   validateToolServerLaunchShape,
@@ -260,6 +262,8 @@ export async function writeIntegration(
     const previous = existsSync(path)
       ? (JSON.parse(readFileSync(path, 'utf8')) as ToolDef)
       : undefined;
+    // #6655: decided again under the lock, against the record as it is now.
+    if (!previous) assertNewIntegrationIdAvailable(id, projectHome);
     const secure = toolServerSecureEnvironmentNames({
       ...previous,
       secretEnv: secrets,
@@ -325,6 +329,22 @@ export async function writeIntegration(
   } finally {
     await release();
   }
+}
+
+/**
+ * #6655: an import may update a tool server stored under a reserved id
+ * (`status`), but may not create one: the server refuses that id for every
+ * new tool server, because `/api/integrations/status` is a Station route.
+ */
+export function assertNewIntegrationIdAvailable(
+  id: string,
+  projectHome = PROJECT_HOME,
+): void {
+  if (
+    isReservedNewToolServerId(id) &&
+    !existsSync(join(projectHome, 'integrations', id, 'integration.json'))
+  )
+    throw new Error(reservedToolServerIdMessage(id));
 }
 
 export function validateIntegrationImport(id: string, def: ToolDef): void {

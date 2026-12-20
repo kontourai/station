@@ -21,6 +21,7 @@ import {
   isSupervisedEnvironment,
   whenHomeAccessAllowed,
 } from './runtime/bootstrap/supervisor-link.js';
+import { rootRoutePathForApiAlias } from './runtime/routes/api-route-aliases.js';
 import { persistedRandomIdentifierHash } from './services/persisted-random-identifier.js';
 import { TelemetryRequestError } from './services/telemetry-response.js';
 import {
@@ -190,11 +191,12 @@ function createSdk(
             ('path' in request ? request.path : undefined) ||
             '/';
           const pathname = new URL(url, 'http://station.invalid').pathname;
-          if (pathname.startsWith('/scheduler/jobs/')) {
-            const suffix = pathname.match(
-              /\/(logs|run|enable|disable)\/?$/,
-            )?.[1];
-            const route = `/scheduler/jobs/:target${suffix ? `/${suffix}` : ''}`;
+          // #6655: `/api/scheduler/jobs/...` routes as the root family, so
+          // the job name is redacted on both paths.
+          const routed = rootRoutePathForApiAlias(pathname);
+          if (routed.startsWith('/scheduler/jobs/')) {
+            const suffix = routed.match(/\/(logs|run|enable|disable)\/?$/)?.[1];
+            const route = `${routed === pathname ? '' : '/api'}/scheduler/jobs/:target${suffix ? `/${suffix}` : ''}`;
             span.updateName(`${method} ${route}`);
             span.setAttributes({
               'http.route': route,

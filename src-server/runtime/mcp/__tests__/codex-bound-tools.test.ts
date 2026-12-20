@@ -21,6 +21,7 @@ import {
   setRuntimeControlApiBase,
 } from '../../../tools/station-control-shared.js';
 import { effectiveStationControlTools } from '../../agents/station-orchestration-instructions.js';
+import { installApiRouteAliases } from '../../routes/api-route-aliases.js';
 import { bindCodexToolRequest } from '../codex-bound-request.js';
 import { resolveStationControlCallerForRequest } from '../station-control-caller.js';
 import { createCodexBoundToolServer } from '../station-control-in-process.js';
@@ -621,6 +622,9 @@ test('the Codex bound catalog and header server coexist through rotation and clo
   });
   const reached: { assurance?: string; sessionId?: string }[] = [];
   const app = new Hono();
+  // As the runtime boundary routes it (#6655): `list_agents` reads the bare
+  // listing at `/api/agent-runtime`, the root `/agents` family.
+  installApiRouteAliases(app);
   app.use('*', async (c, next) => {
     // What the runtime boundary stamps on Station's own loopback hop.
     setRuntimeAuthenticatedRequestPrincipal(c.req.raw, {

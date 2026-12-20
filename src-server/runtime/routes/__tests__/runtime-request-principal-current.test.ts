@@ -170,3 +170,45 @@ describe('current runtime request principal scope replay', () => {
     );
   });
 });
+
+describe('current runtime request principal: a family under /api (#6655)', () => {
+  function principalRequest(path: string, credential: string): Request {
+    const request = new Request(`http://station.test${path}`, {
+      method: 'POST',
+    });
+    setRuntimeAuthenticatedRequestPrincipal(request, {
+      kind: 'credential',
+      credential,
+      authority: 'device-credential',
+      source: 'bearer',
+    });
+    return request;
+  }
+
+  test('is decided at the family root path, for both scopes', () => {
+    const credential = ['scoped', 'device'].join('-');
+    for (const [scope, expected] of [
+      ['orchestration:read orchestration:operate', true],
+      ['orchestration:read', false],
+    ] as const) {
+      const security: CurrentRuntimeRequestPrincipalSecurity = {
+        authorizeCredential: (value) => value === credential,
+        resolveGrantedScope: () => scope,
+      };
+      for (const path of [
+        '/scheduler/jobs',
+        '/api/scheduler/jobs',
+        '/agents/station/invoke',
+        '/api/agent-runtime/station/invoke',
+      ])
+        expect({
+          path,
+          scope,
+          current: isRuntimeRequestPrincipalCurrent(
+            principalRequest(path, credential),
+            security,
+          ),
+        }).toEqual({ path, scope, current: expected });
+    }
+  });
+});

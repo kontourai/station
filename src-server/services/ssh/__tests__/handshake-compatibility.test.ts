@@ -104,6 +104,7 @@ describe('public handshake capability flags (station#1095)', () => {
     );
     expect(handshake.capabilities).toEqual({
       accessRequestMatchNumberV1: true,
+      apiRouteAliasesV1: true,
       delegationLocalConversationV1: true,
       childWorkSteering: true,
       privateOperationalOutcomes: true,
@@ -190,6 +191,7 @@ describe('public handshake capability flags (station#1095)', () => {
     // ships those surfaces.
     expect(body.capabilities).toEqual({
       accessRequestMatchNumberV1: true,
+      apiRouteAliasesV1: true,
       delegationLocalConversationV1: true,
       childWorkSteering: true,
       privateOperationalOutcomes: true,

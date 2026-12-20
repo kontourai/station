@@ -20,6 +20,7 @@ import type {
   PairedDevice,
 } from '@kontourai/station-contracts/environment-security';
 import type { SelfHostedBrokerNativeClientSurfaceV2 } from '@kontourai/station-contracts/self-hosted-broker';
+import { routedPathnameForRequest } from '../runtime/routes/api-route-aliases.js';
 import { readVerifiedNativeVirtualApplicationRequest } from '../services/connections/virtual-application.js';
 import {
   NativeDeviceProofRejectedError,
@@ -358,7 +359,8 @@ export class NativeDeviceRequestAuthority {
   }
 
   private scopeCurrent(request: Request, scope: string): boolean {
-    const path = new URL(request.url).pathname;
+    // #6655: a family's `/api` path is decided as its root path, as routed.
+    const path = routedPathnameForRequest(request);
     const capability = requiredExternalSurfaceCapability(
       'http',
       request.method,

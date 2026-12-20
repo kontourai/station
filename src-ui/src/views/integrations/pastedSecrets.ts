@@ -4,6 +4,8 @@ import {
 } from '@kontourai/station-contracts/tool';
 import {
   classifyToolServerLaunch,
+  isReservedNewToolServerId,
+  reservedToolServerIdMessage,
   type ToolServerConfigIssue,
   toolServerArgumentSuggestions,
   toolServerConfigIssue,
@@ -87,6 +89,9 @@ export function extractPastedSecrets(
       !record(definition)
     )
       return { error: CONFIG_MESSAGES.definition };
+    // #6655: the server refuses this id for a new tool server; say so here.
+    if (id && isReservedNewToolServerId(id))
+      return { error: reservedToolServerIdMessage(id) };
     const { command, args, url, endpoint, transport, headers, env } =
       definition;
     if (Object.hasOwn(definition, 'headers'))

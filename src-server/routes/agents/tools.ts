@@ -8,6 +8,8 @@ import {
   type ToolServerEventStreamFrame,
 } from '@kontourai/station-contracts/tool';
 import {
+  isReservedNewToolServerId,
+  reservedToolServerIdMessage,
   secureReferenceNames,
   toolServerConfigIssue,
   toolServerLaunchReadFields,
@@ -531,6 +533,15 @@ export function createToolRoutes(
           400,
         );
       const { secureArgumentNames, ...definition } = parsed.data;
+      // #6655: said plainly here; the catch below names no reason.
+      if (isReservedNewToolServerId(definition.id))
+        return c.json(
+          {
+            success: false,
+            error: reservedToolServerIdMessage(definition.id),
+          },
+          400,
+        );
       const references = secureReferenceNames(definition.args ?? []);
       if (
         secureArgumentNames?.some((name) => !references.includes(name)) ||
@@ -677,6 +688,13 @@ export function createToolRoutes(
   app.post('/', validate(integrationSchema), async (c) => {
     try {
       const input = getBody(c) as ToolDef;
+      // #6655: this route only creates (`createOnly` below), and a new tool
+      // server may not take a reserved id.
+      if (isReservedNewToolServerId(input.id))
+        return c.json(
+          { success: false, error: reservedToolServerIdMessage(input.id) },
+          400,
+        );
       // A tool server's command, arguments and environment decide what
       // Station will spawn and with what in its environment (the child gets
       // `env` and the resolved secret env, mcp-manager.ts

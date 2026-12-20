@@ -642,6 +642,33 @@ describe('NotificationService envelope (#2583)', () => {
     });
   });
 
+  // #6655: the `/api/notifications/{agent,preferences,deliveries}` mounts
+  // keep every path under them, which stands in for a notification only if
+  // one could take such an id. A caller can never choose the id.
+  test('every notification id is a generated UUID, whatever the caller sends', async () => {
+    const uuid =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    const scheduled = await svc.schedule('api', {
+      category: 'test',
+      title: 'Named',
+      id: 'agent',
+    } as Parameters<typeof svc.schedule>[1]);
+    const enveloped = await svc.scheduleEnveloped(
+      'agent',
+      {
+        category: 'agent-attention',
+        title: 'Done',
+        id: 'preferences',
+      } as Parameters<typeof svc.scheduleEnveloped>[1],
+      agentEnvelope(),
+    );
+    const ids = (await svc.list()).map((notification) => notification.id);
+    expect(ids).toHaveLength(2);
+    for (const id of ids) expect(id).toMatch(uuid);
+    expect(scheduled).toBeDefined();
+    expect(enveloped).toBeDefined();
+  });
+
   test('schedule() without a category fails the store validation, not a TypeError', async () => {
     await expect(
       svc.schedule('api', { title: 'No category' } as never),

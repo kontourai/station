@@ -1492,6 +1492,7 @@ export class RuntimeMutationBudget {
 import { createHash } from 'node:crypto';
 import { CHAT_ATTACHMENT_MAX_COMMAND_JSON_BYTES } from '@kontourai/station-contracts/chat-attachment';
 import type { TenantRequestContext } from '@kontourai/station-contracts/tenancy';
+import { routedPathnameForRequest } from '../runtime/routes/api-route-aliases.js';
 import {
   INTERNAL_API_TOKEN_HEADER,
   INTERNAL_PROXY_CALLER_HEADER,
@@ -1521,7 +1522,8 @@ export function isRuntimeRequestPrincipalCurrent(
 ): boolean {
   return runtimeRequestPrincipalMayAccessHttpRoute(request, security, {
     method: request.method,
-    path: new URL(request.url).pathname,
+    // #6655: a family's `/api` path is decided as its root path, as routed.
+    path: routedPathnameForRequest(request),
   });
 }
 

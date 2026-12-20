@@ -118,7 +118,7 @@ export function registerPlatformTools(server: StationControlToolRegistry) {
     'list_engine_setup',
     'Read engine detection, saved connections, setupPath and handshake/tool-channel evidence. Personal preview only; the person completes setup. No home edits or OAuth secrets in chat.',
     {},
-    async () => jsonToolResult(await api('/acp/setup')),
+    async () => jsonToolResult(await api('/api/acp/setup')),
   );
   server.tool(
     'open_engine_setup',
@@ -126,7 +126,7 @@ export function registerPlatformTools(server: StationControlToolRegistry) {
     { id: z.string().min(1).max(128) },
     async ({ id }) => {
       const catalog: { success: boolean; data?: ACPEngineSetupEntry[] } =
-        await api('/acp/setup');
+        await api('/api/acp/setup');
       if (catalog.success !== true) return jsonToolResult(catalog);
       const entry = catalog.data?.find((item) => item.id === id);
       if (!entry)
