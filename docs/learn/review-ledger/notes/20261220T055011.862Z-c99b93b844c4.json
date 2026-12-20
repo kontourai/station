@@ -1,0 +1,7 @@
+{
+  "revision": "68ab7d1a85045c701539e2802cb53932e9d4e954",
+
+  "notes": [
+    {"path":"docs/guides/browser-workspace.md","note":"The change gates the project-sharing Settings catalog entry on the Project sharing setting Feature Preview in search, the command palette and highlight links, and marks its anchor with settingsRow. Checked the page's Settings and browser claims; none describe catalog conditions, Settings search or highlight availability, so nothing changes.","inputs":["docs/guides/browser-workspace.md","src-ui/src/views/SettingsView.tsx"]}
+  ]
+}

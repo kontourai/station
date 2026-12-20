@@ -1,0 +1,7 @@
+{
+  "revision": "68ab7d1a85045c701539e2802cb53932e9d4e954",
+
+  "notes": [
+    {"path":"docs/guides/desktop-tray.md","note":"The change gates the project-sharing Settings catalog entry on the Project sharing setting Feature Preview in search, the command palette and highlight links, and marks its anchor with settingsRow. The palette now passes one more preview flag to Settings commands; tray destinations and their Settings highlights are unchanged.","inputs":["docs/guides/desktop-tray.md","src-ui/src/components/CommandPalette.tsx"]}
+  ]
+}
