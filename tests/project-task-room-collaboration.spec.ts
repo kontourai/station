@@ -1081,6 +1081,9 @@ test.describe
           path: testInfo.outputPath('project-task-room-revoked-peer.png'),
           fullPage: true,
         });
+        // Keep this browser's storage, but stop the revoked tab's background
+        // requests before they can consume the restarted host's 401 budget.
+        await peer.goto('about:blank');
 
         await stopStation(live);
         await startStation(live, false);
@@ -1139,13 +1142,13 @@ test.describe
           owner.getByRole('list', { name: 'Task room history' }),
         ).toContainText('Peer is working in the same Task room.');
 
+        expect(await peerRoomStatus()).toBe(401);
         await peer.goto(taskUrl);
         await expect(
           peer
             .getByRole('region', { name: 'Station access required' })
             .getByRole('heading', { name: 'Connect to your Station' }),
         ).toBeVisible();
-        expect(await peerRoomStatus()).toBe(401);
         await expect(peerEditor).toHaveCount(0);
         await expect(peerComposer).toHaveCount(0);
         await expect(peer.locator('body')).not.toContainText(
