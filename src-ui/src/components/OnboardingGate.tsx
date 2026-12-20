@@ -54,7 +54,6 @@ import {
 import { hasLocalStationForProfile } from '../platform/client-origin-surface';
 import type { DesktopSetupState } from '../platform/native/desktopSetup';
 import { triggerHaptic } from '../platform/native/haptics';
-import { reconnectLocalService } from '../platform/native/localServiceReconnect';
 import { primeNativeNotifications } from '../platform/native/notify';
 import {
   nativeProfileBootstrapRecoveryError,
@@ -75,6 +74,22 @@ type ConnectionModalMode =
   | 'request-access'
   | 'devices'
   | 'pair-host';
+
+/** Only a desktop Reconnect action needs the native provisioning command. */
+async function reconnectLocalService() {
+  try {
+    const service = await import('../platform/native/localServiceReconnect');
+    return await service.reconnectLocalService();
+  } catch {
+    // The panel offers retry on false, including when the asset is unavailable.
+    return false;
+  }
+}
+
+function pairingSucceeded() {
+  triggerHaptic('success');
+  void primeNativeNotifications();
+}
 
 const loadStationExtensionsAccess = () =>
   import('./registry/StationExtensionsAccess').then((module) => ({
@@ -157,10 +172,14 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
   const [localServiceOffered, setLocalServiceOffered] = useState(false);
   const [setupRequested, setSetupRequested] = useState(false);
   const [showModal, setShowModal] = useState(false);
+  const [connectionModalMode, setConnectionModalMode] =
+    useState<ConnectionModalMode>('list');
   const [focusedPairing, setFocusedPairing] = useState<{
     requestId: string;
     apiBase: string;
   }>();
+  const focusRequestId =
+    connectionModalMode === 'pair-host' ? focusedPairing?.requestId : undefined;
   const focusedPairingChangedStation =
     focusedPairing !== undefined && focusedPairing.apiBase !== apiBase;
   useEffect(() => {
@@ -186,7 +205,6 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
     setFocusedPairing(undefined);
     showModalRef.current = false;
     setShowModal(false);
-    pairingPayloadRef.current = undefined;
     setPairingPayload(undefined);
     setPairingLinkError(undefined);
   };
@@ -197,13 +215,10 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
   // pairing panel explains that instead of offering a code.
   const remoteClientsLimit = useManagedRemoteClientsLimit(readStatus);
   const connectionLabel = useConnectionLabel();
-  const [connectionModalMode, setConnectionModalMode] =
-    useState<ConnectionModalMode>('list');
   const [pairingPayload, setPairingPayload] = useState<string | undefined>();
   const [pairingLinkError, setPairingLinkError] = useState<
     string | undefined
   >();
-  const pairingPayloadRef = useRef<string | undefined>(undefined);
   const [pendingExchange, setPendingExchange] =
     useState<PendingPairingExchange | null>(null);
   const [deviceRequestOutcome, setDeviceRequestOutcome] =
@@ -350,7 +365,6 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
 
   const openPairingPayload = useCallback((payload: string) => {
     showModalRef.current = true;
-    pairingPayloadRef.current = payload;
     setPairingLinkError(undefined);
     setPairingPayload(payload);
     setConnectionModalMode('pair-device');
@@ -500,12 +514,7 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
       effectivePendingExchange &&
       (effectivePendingExchange.exchangeAttempt ||
         effectivePendingExchange.expiresAt > Date.now())
-        ? {
-            requestKind: effectivePendingExchange.requestKind,
-            matchNumber: effectivePendingExchange.matchNumber,
-            expiresAt: effectivePendingExchange.expiresAt,
-            remainingMs: effectivePendingExchange.expiresAt - Date.now(),
-          }
+        ? effectivePendingExchange
         : null,
     [effectivePendingExchange],
   );
@@ -513,63 +522,54 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
     effectivePendingExchange?.targetConnectionLabel ||
     activeConnection?.name ||
     apiBase;
-  const pendingApprovalMessage = useMemo(() => {
-    if (!pendingApproval) return null;
-    // The shared pairing-state map (archive#3849). The waiting sentences said
-    // "the host" — a noun docs/glossary.md forbids introducing, and the wrong
-    // one twice over here, since the sentence before it had just named the
-    // Station. Naming it again is what the map does.
-    if (effectivePendingExchange?.exchangeAttempt)
-      return `Access to ${serverLabel} wasn’t saved here. Connect again to replace it.`;
-    const waitMessage = waitingForTransport
-      ? `Waiting to reach ${serverLabel} again. The request stays open.`
-      : pairingStateCopy(
-          pendingApproval.requestKind === 'code'
-            ? 'waiting-for-code-approval'
-            : 'waiting-for-approval',
-          serverLabel,
-          { matchNumber: pendingApproval.matchNumber },
-        ).message;
-    return waitMessage;
-  }, [
-    pendingApproval,
-    serverLabel,
-    waitingForTransport,
-    effectivePendingExchange?.exchangeAttempt,
-  ]);
+  const retireRequest = useCallback((requestId: string) => {
+    setPendingExchange(null);
+    setIgnoredPendingRequestId(requestId);
+    setWaitingForTransport(false);
+  }, []);
+  const awaitApproval = (pending: PendingPairingExchange) => {
+    setPairingFailure(null);
+    setPendingExchange(pending);
+    setIgnoredPendingRequestId(null);
+    setWaitingForTransport(false);
+  };
 
   useEffect(() => {
-    if (!pendingApprovalMessage || !effectivePendingExchange) {
+    if (!pendingApproval) {
       bannerStore.dismiss(PAIRING_APPROVAL_BANNER_ID);
       return;
     }
+    const { exchangeAttempt, requestKind, matchNumber, requestId, endpoint } =
+      pendingApproval;
+    const message = exchangeAttempt
+      ? `Access to ${serverLabel} wasn’t saved here. Connect again to replace it.`
+      : waitingForTransport
+        ? `Waiting to reach ${serverLabel} again. The request stays open.`
+        : pairingStateCopy(
+            requestKind === 'code'
+              ? 'waiting-for-code-approval'
+              : 'waiting-for-approval',
+            serverLabel,
+            { matchNumber },
+          ).message;
     bannerStore.present({
       id: PAIRING_APPROVAL_BANNER_ID,
       priority: BANNER_PRIORITY.connectionBlocking,
       tone: 'info',
       ariaLive: 'polite',
-      message: pendingApprovalMessage,
+      message,
       actions: [
         {
-          label: effectivePendingExchange.exchangeAttempt
-            ? 'Connect again'
-            : 'Cancel request',
+          label: exchangeAttempt ? 'Connect again' : 'Cancel request',
           variant: 'secondary',
           onClick: () => {
-            if (effectivePendingExchange.exchangeAttempt) {
+            if (exchangeAttempt) {
               setConnectionModalMode('request-access');
               setShowModal(true);
               return;
             }
-            clearPendingExchange(
-              effectivePendingExchange.endpoint,
-              effectivePendingExchange.requestKind,
-              undefined,
-              effectivePendingExchange.requestId,
-            );
-            setPendingExchange(null);
-            setIgnoredPendingRequestId(effectivePendingExchange.requestId);
-            setWaitingForTransport(false);
+            clearPendingExchange(endpoint, requestKind, undefined, requestId);
+            retireRequest(requestId);
           },
         },
       ],
@@ -577,7 +577,7 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
     return () => {
       bannerStore.dismiss(PAIRING_APPROVAL_BANNER_ID);
     };
-  }, [pendingApprovalMessage, effectivePendingExchange]);
+  }, [pendingApproval, serverLabel, waitingForTransport, retireRequest]);
 
   // Credential repair remains available in Station details.
   // Plain reachability while the shell is up is ConnectionBannerSource
@@ -718,18 +718,11 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
             onCompleted: () => {
               const { endpoint, requestId } = effectivePendingExchange;
               setDeviceRequestOutcome({ endpoint, requestId, status: 'saved' });
-              closeModalAwaiting(effectivePendingExchange.requestId);
+              closeModalAwaiting(requestId);
               setPairingFailure(null);
-              setPendingExchange(null);
-              setIgnoredPendingRequestId(effectivePendingExchange.requestId);
-              setWaitingForTransport(false);
+              retireRequest(requestId);
               void refetch();
-              triggerHaptic('success');
-              // First usable connection in this session: the moment the
-              // boot-time prime skips on a fresh device. Idempotent
-              // (`ready ??=`), so a boot prime on a non-fresh device makes
-              // this a no-op.
-              void primeNativeNotifications();
+              pairingSucceeded();
             },
             // archive#3387: the request is over, so retire the
             // waiting-for-approval claim as well as reporting the outcome.
@@ -749,14 +742,12 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
                 status: 'failed',
                 message,
               });
+              retireRequest(requestId);
               if (
                 reason === 'match_mismatch' &&
                 modalAwaitingRequestIdRef.current === requestId
               ) {
                 setMismatchedRequestId(requestId);
-                setPendingExchange(null);
-                setIgnoredPendingRequestId(requestId);
-                setWaitingForTransport(false);
                 return;
               }
               closeModalAwaiting(requestId);
@@ -778,9 +769,6 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
                 message,
                 reason,
               });
-              setPendingExchange(null);
-              setIgnoredPendingRequestId(effectivePendingExchange.requestId);
-              setWaitingForTransport(false);
             },
             onConnectionWaiting: () => setWaitingForTransport(true),
             onApprovalWaiting: () => setWaitingForTransport(false),
@@ -816,28 +804,17 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
             onReopen: () => setStationSetupOpen(true),
             onApprovalPending: (pending: PendingPairingExchange) => {
               setDeviceRequestOutcome(undefined);
-              setPairingFailure(null);
-              setPendingExchange(pending);
-              setIgnoredPendingRequestId(null);
-              setWaitingForTransport(false);
+              awaitApproval(pending);
             },
           }}
           pending={null}
         />
       ) : null}
       <ConnectionManagerModal
-        key={
-          connectionModalMode === 'pair-host'
-            ? focusedPairing?.requestId
-            : undefined
-        }
+        key={focusRequestId}
         connectionLabel={connectionLabel}
         isOpen={showModal && !focusedPairingChangedStation}
-        focusRequestId={
-          connectionModalMode === 'pair-host'
-            ? focusedPairing?.requestId
-            : undefined
-        }
+        focusRequestId={focusRequestId}
         onClose={closeConnectionModal}
         checkHealth={checkServerHealthDetailed}
         activeHealth={
@@ -895,7 +872,6 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
         initialPairingPayload={pairingPayload}
         pairingLinkError={pairingLinkError}
         onPairingReviewDismissed={() => {
-          pairingPayloadRef.current = undefined;
           setPairingPayload(undefined);
           setPairingLinkError(undefined);
         }}
@@ -928,19 +904,11 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
             ? (bundledStatus.instanceId ?? undefined)
             : undefined
         }
-        onPairingSucceeded={() => {
-          triggerHaptic('success');
-          // Same first-connection prime as the reconciler path above: the
-          // modal's own success never passes through it.
-          void primeNativeNotifications();
-        }}
+        onPairingSucceeded={pairingSucceeded}
         mismatchedRequestId={mismatchedRequestId}
         onApprovalPending={(pending) => {
           setMismatchedRequestId(undefined);
-          setPairingFailure(null);
-          setPendingExchange(pending);
-          setIgnoredPendingRequestId(null);
-          setWaitingForTransport(false);
+          awaitApproval(pending);
           setPairingPayload(undefined);
           // The manager stays open on its waiting view as the reconciler polls.
           modalAwaitingRequestIdRef.current = pending.requestId;
@@ -951,9 +919,7 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
           // Retiring the shell's copy unmounts the reconciler, aborting its
           // flight; without this it would keep claiming a request the person
           // abandoned. An exchange already in flight stays held, as on any abort.
-          setPendingExchange(null);
-          setIgnoredPendingRequestId(pending.requestId);
-          setWaitingForTransport(false);
+          retireRequest(pending.requestId);
         }}
       />
     </>

@@ -59,6 +59,7 @@ let lastError:
 let activeConnectionUrl = 'http://localhost:3242';
 let activeConnectionId = 'tailnet-station';
 let connections: unknown[] = [];
+let reconnectLocal: (() => Promise<boolean>) | undefined;
 let renderHostConnectionDetails:
   | ((connection: SavedConnection) => ReactNode)
   | undefined;
@@ -301,6 +302,7 @@ vi.mock('@kontourai/station-connect', async (importOriginal) => {
         onApprovalPending,
         pairingClientChannel,
       } = props;
+      reconnectLocal = props.onReconnectLocalService;
       renderHostConnectionDetails = renderConnectionDetails;
       return isOpen ? (
         <div data-testid="connection-manager">
@@ -581,6 +583,7 @@ function createStatus(overrides: Partial<SystemStatus> = {}): SystemStatus {
 describe('OnboardingGate', () => {
   beforeEach(() => {
     vi.mocked(invokeTauri).mockReset();
+    reconnectLocal = undefined;
     localServiceOffer = null;
     connectLocalServiceMock.mockReset();
     connectLocalServiceMock.mockResolvedValue('this-computer');
@@ -3318,6 +3321,33 @@ describe('OnboardingGate', () => {
   });
 
   describe('local self-authorization (station#1715)', () => {
+    test('only desktop can retry local authorization after a refusal', async () => {
+      const gate = render(<OnboardingGate>Workspace</OnboardingGate>);
+      act(() => openConnectionsModal({ mode: 'pair-host' }));
+      expect(screen.getByTestId('connection-manager')).toBeTruthy();
+      expect(reconnectLocal).toBeUndefined();
+
+      platformProfile = { ...platformProfile, isDesktop: true, isTauri: true };
+      gate.rerender(<OnboardingGate>Workspace</OnboardingGate>);
+      if (!reconnectLocal) throw new Error('Desktop reconnect action missing');
+      pendingLocalSelfProvisionProfileNameMock.mockReturnValue('local');
+      const attempts: unknown[] = [];
+      vi.mocked(invokeTauri).mockImplementation(async (command, args) => {
+        if (command !== 'station_local_self_provision') return 'unavailable';
+        attempts.push(args);
+        if (attempts.length === 1) throw new Error('refused');
+        return undefined;
+      });
+      await expect(reconnectLocal()).resolves.toBe(false);
+      expect(nativeProfileRefreshMock).not.toHaveBeenCalled();
+      await expect(reconnectLocal()).resolves.toBe(true);
+      expect(attempts).toEqual([
+        { profileName: 'local' },
+        { profileName: 'local' },
+      ]);
+      expect(nativeProfileRefreshMock).toHaveBeenCalledTimes(1);
+    });
+
     test('does nothing on a non-desktop platform, even with a pending profile', async () => {
       platformProfile = { ...platformProfile, isDesktop: false };
       pendingLocalSelfProvisionProfileNameMock.mockReturnValue('local');
