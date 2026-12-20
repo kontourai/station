@@ -96,8 +96,8 @@
   padding: var(--k-space-2) var(--k-space-3);
   border: 1px solid var(--k-negative);
   border-radius: var(--k-radius-sm);
-  background: var(--k-negative-soft);
-  color: var(--k-negative);
+  background: var(--st-danger-soft);
+  color: var(--st-danger-ink);
   font-size: var(--k-text-sm);
   overflow-wrap: anywhere;
 }

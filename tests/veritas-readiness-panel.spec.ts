@@ -1,4 +1,5 @@
 import { expect } from '@playwright/test';
+import { contrastRatio } from './helpers/color-contrast';
 import { seedDeveloperPreview } from './helpers/developer-previews';
 import { test } from './helpers/fixture-audit';
 import { seedOrchestrationRoutes } from './helpers/orchestration';
@@ -175,9 +176,14 @@ test.describe('Veritas readiness panel in Project Files', () => {
     const refresh = panel.getByRole('button', { name: 'Refresh', exact: true });
     await expect(panel.getByText('Ready to merge')).toBeVisible();
     await refresh.click();
-    await expect(panel.getByRole('alert')).toContainText(
-      'Readiness unavailable',
-    );
+    const alert = panel.getByRole('alert');
+    await expect(alert).toContainText('Readiness unavailable');
+    for (const theme of ['dark', 'light']) {
+      await page.evaluate((value) => {
+        document.documentElement.dataset.theme = value;
+      }, theme);
+      expect(await contrastRatio(alert), theme).toBeGreaterThanOrEqual(4.5);
+    }
     await expect(panel.getByText('Ready to merge')).toHaveCount(0);
     expect(refreshes).toBe(1);
     await refresh.click();
