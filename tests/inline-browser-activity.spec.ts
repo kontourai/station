@@ -17,6 +17,7 @@ import {
   installMockOrchestrationConversationEventWindow,
   installMockOrchestrationEventWindow,
   installMockOrchestrationSse,
+  mockConversationEvents,
   seedActiveChats,
   seedOrchestrationRoutes,
   waitForMockOrchestrationSse,
@@ -145,6 +146,15 @@ const base = {
   createdAt: new Date().toISOString(),
 } as const;
 
+// A new frame must follow the same watermark as the conversation window.
+// An unsequenced tool can disappear when the initial read finishes.
+function emitEvent(page: Page, payload: { event: Record<string, unknown> }) {
+  const events = mockConversationEvents(page, 'conv-1', [base.threadId]);
+  return emitMockOrchestrationEvent(page, 'orchestration:event', payload, {
+    sequence: events.length + 1,
+  });
+}
+
 async function setup(
   page: Page,
   enabled: boolean,
@@ -225,7 +235,8 @@ async function setup(
           answerability: { answerable: true },
           isLoaded: true,
           isPersisted: true,
-          eventCount: 2,
+          eventCount: mockConversationEvents(page, 'conv-1', [base.threadId])
+            .length,
           createdAt: base.createdAt,
           updatedAt: base.createdAt,
         },
@@ -305,10 +316,10 @@ async function setup(
   await page.goto('/projects/dev?chat=conv-1&dock=open');
   await waitForMockOrchestrationSse(page);
   await expect(page.getByText('Ready.', { exact: true })).toBeVisible();
-  await emitMockOrchestrationEvent(page, 'orchestration:event', {
+  await emitEvent(page, {
     event: { ...base, method: 'turn.started', prompt: 'Inspect the page' },
   });
-  await emitMockOrchestrationEvent(page, 'orchestration:event', {
+  await emitEvent(page, {
     event: {
       ...base,
       method: 'tool.started',
@@ -321,7 +332,7 @@ async function setup(
 }
 
 async function continueBrowserWork(page: Page) {
-  await emitMockOrchestrationEvent(page, 'orchestration:event', {
+  await emitEvent(page, {
     event: {
       ...base,
       method: 'tool.completed',
@@ -332,7 +343,7 @@ async function continueBrowserWork(page: Page) {
       status: 'success',
     },
   });
-  await emitMockOrchestrationEvent(page, 'orchestration:event', {
+  await emitEvent(page, {
     event: {
       ...base,
       method: 'content.text-delta',
@@ -340,7 +351,7 @@ async function continueBrowserWork(page: Page) {
         'The dashboard is open. Checking the release files before reading the page.',
     },
   });
-  await emitMockOrchestrationEvent(page, 'orchestration:event', {
+  await emitEvent(page, {
     event: {
       ...base,
       method: 'tool.started',
@@ -350,7 +361,7 @@ async function continueBrowserWork(page: Page) {
       arguments: { command: 'ls', cwd: '/tmp/release-fixture' },
     },
   });
-  await emitMockOrchestrationEvent(page, 'orchestration:event', {
+  await emitEvent(page, {
     event: {
       ...base,
       method: 'tool.completed',
@@ -361,7 +372,7 @@ async function continueBrowserWork(page: Page) {
       status: 'success',
     },
   });
-  await emitMockOrchestrationEvent(page, 'orchestration:event', {
+  await emitEvent(page, {
     event: {
       ...base,
       method: 'tool.started',
@@ -371,7 +382,7 @@ async function continueBrowserWork(page: Page) {
       arguments: { browserSessionId: 'browser-1' },
     },
   });
-  await emitMockOrchestrationEvent(page, 'orchestration:event', {
+  await emitEvent(page, {
     event: {
       ...base,
       method: 'tool.completed',
@@ -382,14 +393,14 @@ async function continueBrowserWork(page: Page) {
       status: 'success',
     },
   });
-  await emitMockOrchestrationEvent(page, 'orchestration:event', {
+  await emitEvent(page, {
     event: {
       ...base,
       method: 'content.text-delta',
       delta: 'The services are healthy. Opening the current deployment.',
     },
   });
-  await emitMockOrchestrationEvent(page, 'orchestration:event', {
+  await emitEvent(page, {
     event: {
       ...base,
       method: 'tool.started',
@@ -589,7 +600,7 @@ for (const width of [390, 1440]) {
         await activity
           .getByRole('button', { name: 'More controls', exact: true })
           .click();
-      await emitMockOrchestrationEvent(page, 'orchestration:event', {
+      await emitEvent(page, {
         event: {
           ...base,
           method: 'tool.completed',
@@ -600,7 +611,7 @@ for (const width of [390, 1440]) {
           status: 'success',
         },
       });
-      await emitMockOrchestrationEvent(page, 'orchestration:event', {
+      await emitEvent(page, {
         event: { ...base, method: 'turn.completed', outputText: 'Done.' },
       });
       await expect(activity).toHaveCount(1);
@@ -669,7 +680,7 @@ test('a mixed tool run and pending permission stay available', async ({
     'data-active',
     'true',
   );
-  await emitMockOrchestrationEvent(page, 'orchestration:event', {
+  await emitEvent(page, {
     event: {
       ...base,
       method: 'tool.started',
@@ -680,7 +691,7 @@ test('a mixed tool run and pending permission stay available', async ({
     },
   });
   await expect(page.getByRole('button', { name: 'Running ls' })).toBeVisible();
-  await emitMockOrchestrationEvent(page, 'orchestration:event', {
+  await emitEvent(page, {
     event: {
       ...base,
       method: 'request.opened',
