@@ -1,3 +1,4 @@
+import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import type {
   AccountSharingChoice,
   AccountSharingOriginOption,
@@ -35,7 +36,9 @@ const SOURCE_LABEL: Record<
   'tailscale-serve': 'Tailscale Serve',
   'allowed-origin': 'Allowed origin',
   'bound-host': 'Station address',
-  'station-loopback': 'This computer',
+  get 'station-loopback'() {
+    return currentDeviceNoun().stationComputerStart;
+  },
 };
 const UNAVAILABLE_LABEL: Record<
   NonNullable<AccountSharingOriginOption['unavailable']>,
@@ -61,11 +64,7 @@ export function AccountSharingSection() {
     (preview) => preview.id === ACCOUNT_SHARING_PREVIEW_ID && preview.enabled,
   );
   return authority && offered ? (
-    <div
-      id={sharingRow.id}
-      data-catalog-id={sharingRow['data-catalog-id']}
-      tabIndex={-1}
-    >
+    <div {...sharingRow} tabIndex={-1}>
       <SharingControls
         key={`${authority.apiBase}:${authority.authorityKey}`}
         authority={authority}
@@ -364,7 +363,7 @@ function SharingControls({
                     </span>
                     <span className="settings__field-hint">
                       {isLoopbackOrigin(option.origin)
-                        ? 'Only people on this computer can use this address.'
+                        ? `Only people ${currentDeviceNoun().onStationComputer} can use this address.`
                         : option.sources
                             .map((source) => SOURCE_LABEL[source])
                             .join(' · ')}

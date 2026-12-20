@@ -296,6 +296,7 @@ const PUBLISHED_SCOPE_BY_ID: Readonly<Record<string, string>> = {
   'deployed-build': 'informational',
   'log-level': 'station',
   'backup-restore': 'mixed',
+  'project-sharing': 'station',
   'local-accounts': 'station',
   'project-sharing': 'station',
   'reset-defaults': 'station',

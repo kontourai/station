@@ -13,6 +13,7 @@ import type {
   TelemetryTierChoices,
 } from '@kontourai/station-contracts/product-telemetry';
 import type { StorageReport } from '@kontourai/station-contracts/system-status';
+import type { TelemetryDeliveryStatus } from '@kontourai/station-contracts/telemetry-delivery';
 import type { ModelConnectionConfig } from '@kontourai/station-contracts/tool';
 import {
   authenticatedFetch,
@@ -48,6 +49,54 @@ import {
 } from '../views/settings/settings-catalog';
 import { RESETTABLE_STATION_SETTING_KEYS } from '../views/settings/station-reset';
 import { visibleCatalogIds } from './helpers/settings-catalog-visibility';
+
+const deliveryObservation = {
+  scope: 'current-process',
+  observedAt: '2026-12-10T12:00:00.000Z',
+  phase: 'unconfigured',
+  endpointConfigured: false,
+  probe: { phase: 'never', checkedAt: null, scope: null, failure: null },
+} as const;
+const exporter = {
+  lastResult: 'never',
+  attempts: 0,
+  accepted: 0,
+  failed: 0,
+  lastAttemptAt: null,
+  lastAcceptedAt: null,
+  lastFailureAt: null,
+} as const;
+const catalogTelemetryDelivery: TelemetryDeliveryStatus = {
+  protocol: 'station-telemetry-delivery/v1',
+  product: {
+    ...deliveryObservation,
+    keyConfigured: false,
+    enabled: false,
+    disclosureAcknowledged: false,
+    sending: false,
+    queued: 0,
+    counts: {
+      buffered: 0,
+      acknowledged: 0,
+      overflowDropped: 0,
+      withdrawn: 0,
+      shutdownDropped: 0,
+      rejected: 0,
+      attempts: 0,
+      failedAttempts: 0,
+    },
+    lastAttemptAt: null,
+    lastAcknowledged: null,
+    lastFailure: null,
+  },
+  otel: {
+    ...deliveryObservation,
+    identity: 'unconfigured',
+    downstreamDelivery: 'unverified',
+    metrics: exporter,
+    traces: exporter,
+  },
+};
 
 vi.mock(
   '@kontourai/station-sdk/external-session-history-settings-query',
@@ -360,13 +409,23 @@ vi.mock('@kontourai/station-sdk', async () => {
     useConfigQuery: () => ({ data: { telemetryEnabled: true } }),
     useUpdateConfigMutation: () => ({ mutate: vi.fn(), isPending: false }),
     useTelemetryDeliveryStatusQuery: () => {
-      throw new Error('Catalog fixture has no captured telemetry authority');
+      if (!projectSharingPreviewEnabled)
+        throw new Error('Catalog fixture has no captured telemetry authority');
+      return {
+        data: catalogTelemetryDelivery,
+        isFetching: false,
+        isError: false,
+      };
     },
-    useCheckTelemetryConnectionMutation: () => {
-      throw new Error(
-        'Catalog fixture must not initiate a telemetry connection check',
-      );
-    },
+    useCheckTelemetryConnectionMutation: () => ({
+      isError: false,
+      isPending: false,
+      mutate: () => {
+        throw new Error(
+          'Catalog fixture must not initiate a telemetry connection check',
+        );
+      },
+    }),
     useInvalidateQuery: () => invalidateQuery,
     useSystemStatusForApiBaseQuery: () => {
       systemStatusRead();
@@ -459,6 +518,16 @@ vi.mock('@kontourai/station-sdk', async () => {
               },
             ]
           : []),
+        ...(projectSharingPreviewEnabled
+          ? [
+              {
+                id: 'project-sharing-setting',
+                label: 'Project sharing setting',
+                description: 'Show project sharing setup.',
+                enabled: true,
+              },
+            ]
+          : []),
         ...(storagePreviewEnabled
           ? [
               {
@@ -511,14 +580,40 @@ vi.mock('@kontourai/station-sdk', async () => {
 });
 const updateAppLogLevel = vi.fn();
 vi.mock('@kontourai/station-sdk/app-config', () => ({ updateAppLogLevel }));
+vi.mock('@kontourai/station-sdk/local-accounts', async (load) => ({
+  ...(await load<typeof import('@kontourai/station-sdk/local-accounts')>()),
+  getLocalAccounts: async () => ({ kind: 'none' }),
+  getAccountSharingSetting: async () => ({
+    source: 'setting',
+    lockedBy: [],
+    active: {
+      projectSharing: false,
+      localAccounts: false,
+      externalProvider: false,
+    },
+    stored: { enabled: false },
+    origins: [],
+    restart: 'unavailable',
+  }),
+}));
+let projectSharingPreviewEnabled = false;
 let deviceSetupScope: {
   apiBase: string;
   authorityKey: string;
   isCurrent?: () => boolean;
 } | null = null;
+
+function enableProjectSharingSetting() {
+  projectSharingPreviewEnabled = true;
+  deviceSetupScope = {
+    apiBase: 'http://station.test',
+    authorityKey: 'operator',
+    isCurrent: () => true,
+  };
+}
+
 vi.mock('../contexts/ApiBaseContext', () => ({
   useApiBase: () => ({ apiBase: 'http://station.test' }),
-  // This catalog fixture has no request-scoped account administration authority.
   useHostRequestAuthorityScope: () => deviceSetupScope,
 }));
 const updateConfig = vi.fn();
@@ -835,6 +930,8 @@ describe('settings catalog completeness', () => {
     storagePreviewEnabled = false;
     overviewPreviewEnabled = false;
     permissionsPreviewEnabled = false;
+    projectSharingPreviewEnabled = false;
+    deviceSetupScope = null;
     settingsObservation = {
       schemaVersion: 'station.authority-observation/v1',
       environmentId: 'local-station',
@@ -1336,6 +1433,11 @@ describe('settings catalog completeness', () => {
 
   async function renderedCatalogIds(): Promise<string[]> {
     const { container } = await renderSettings();
+    if (projectSharingPreviewEnabled) {
+      await screen.findByRole('switch', {
+        name: 'Project sharing with local accounts',
+      });
+    }
     const view = new URLSearchParams(window.location.search).get('view');
     if (view === 'overview' || view === 'telemetry') {
       await screen.findByRole('group', { name: 'Usage sharing' });
@@ -1579,6 +1681,7 @@ describe('settings catalog completeness', () => {
   });
 
   test('the rendered desktop Settings view and catalog enumerate the same exact ids', async () => {
+    enableProjectSharingSetting();
     const rendered = await renderedCatalogIds();
     const expected = visibleCatalogIds({
       isMobile: false,
@@ -1908,6 +2011,7 @@ describe('settings catalog completeness', () => {
 
   test('the rendered mobile Settings view and catalog enumerate the same exact ids', async () => {
     isMobile = true;
+    enableProjectSharingSetting();
     const rendered = await renderedCatalogIds();
     const expected = visibleCatalogIds({
       isMobile: true,

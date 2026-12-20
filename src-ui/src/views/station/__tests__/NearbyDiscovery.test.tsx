@@ -139,7 +139,7 @@ it('says a computer that only accepts local connections can’t be reached direc
     // Its consent wording names what turning it on may share, and where.
     expect(
       screen.getByText(
-        /may share this computer’s tailnet address with the local network, on any Wi-Fi it joins\./,
+        /may share the tailnet address of this computer with the local network, on any Wi-Fi it joins\./,
       ),
     ).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Connect a device' }));

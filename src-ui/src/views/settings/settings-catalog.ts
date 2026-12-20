@@ -1291,7 +1291,7 @@ const SETTINGS_MESSAGES = {
   scopePersonal: 'Managed by the Station operator.',
   scopeDevice: 'Saved to this device.',
   scopeMixed: 'Exports and imports include this Station and this device.',
-  scopeTemporary: 'Available only for this browser session.',
+  scopeTemporary: 'Available only for this session.',
   scopeInformational: 'Status and guidance for this Station.',
   unavailableHaptics:
     'Available on a mobile device with haptic feedback support.',
@@ -1336,6 +1336,7 @@ const SETTING_SCOPE_OVERRIDES: Readonly<
   Partial<Record<SettingsCatalogId, NonNullable<SettingsCatalogEntry['scope']>>>
 > = {
   'backup-restore': 'mixed',
+  'project-sharing': 'station',
   // #2144 slice 6 item F: in the Station's System section, but it writes
   // this device's store and nothing on the Station.
   'reset-device-defaults': 'device',

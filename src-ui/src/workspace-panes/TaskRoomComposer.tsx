@@ -45,6 +45,7 @@ import { useSurfaceVisibilityFlags } from '../hooks/useSurfaceVisibilityFlags';
 import { useTaskRoomAttachments } from '../hooks/useTaskRoomAttachments';
 import { useUnsavedGuard } from '../hooks/useUnsavedGuard';
 import { describeStationFailure } from '../utils/stationFailure';
+import { useConfirmTerminalStatus } from '../views/task-workspace/useConfirmTerminalStatus';
 import { useProjectTaskRoomContext } from './ProjectTaskRoomContext';
 import { TaskRoomBriefPreview } from './TaskRoomBriefPreview';
 import {
@@ -114,6 +115,7 @@ export function TaskRoomComposer({
   const scope = useHostRequestAuthorityScope();
   const compact = useIsMobile();
   const statusMutation = useUpdateTaskStatusMutation();
+  const terminal = useConfirmTerminalStatus();
   const recoveryOwner = scope?.draftRecoveryKey
     ? JSON.stringify([
         scope.apiBase,
@@ -500,11 +502,12 @@ export function TaskRoomComposer({
     setReviewedBriefDigest(undefined);
     setPreview(undefined);
   };
-  const submit = async () => {
+  const submit = async (confirmed?: 'done' | 'canceled') => {
     if (
       !writable ||
       checkingBrief ||
       sendInFlight.current ||
+      currentOwner.current !== owner ||
       pending ||
       (!draft.trim() &&
         !attachments.files.length &&
@@ -549,11 +552,20 @@ export function TaskRoomComposer({
           );
           return;
         }
+        if (
+          (status === 'done' || status === 'canceled') &&
+          status !== confirmed
+        ) {
+          terminal.confirmStatusChange(status, () => {
+            if (ownerGeneration.current === sendGeneration) void submit(status);
+          });
+          return;
+        }
         try {
           await statusMutation.mutateAsync({
             taskId,
             status,
-            apiBase: scope.apiBase,
+            requestScope: scope,
           });
           if (currentOwner.current !== owner || !scope.isCurrent()) return;
           setDraft((current) => (current === draft ? '' : current));
@@ -1223,6 +1235,7 @@ export function TaskRoomComposer({
         onConfirm={discardRecovery}
         onCancel={() => setShowDiscardRecovery(false)}
       />
+      {terminal.modal}
       <DiscardModal />
     </div>
   );

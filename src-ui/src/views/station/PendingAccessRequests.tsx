@@ -3,6 +3,7 @@ import {
   describeDeviceScope,
   requestedScopeTokens,
 } from '@kontourai/station-connect';
+import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import type { DevicePairingAttentionItem } from '@kontourai/station-contracts/attention';
 import { requestInstanceKey } from '@kontourai/station-contracts/attention-request-instance';
 import {
@@ -192,8 +193,8 @@ export function PendingAccessRequests({
                 {!canApprove ? (
                   <span className="station-request__detail">
                     {delegation
-                      ? 'This browser can’t approve another Station. Approve it from the Station’s own computer, or ask the operator.'
-                      : 'This browser can’t grant that access. Approve it from the Station’s own computer, or ask the operator.'}
+                      ? `${currentDeviceNoun().sentenceStart} can’t approve another Station. Approve it from the Station’s own computer, or ask the operator.`
+                      : `${currentDeviceNoun().sentenceStart} can’t grant that access. Approve it from the Station’s own computer, or ask the operator.`}
                   </span>
                 ) : null}
                 {denyError ? (
