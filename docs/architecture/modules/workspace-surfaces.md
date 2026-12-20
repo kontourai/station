@@ -759,10 +759,11 @@ the document is visible.
 ## ProjectTaskRoom
 
 **Mounted Task path.** [TaskWorkspaceView](../../../src-ui/src/views/TaskWorkspaceView.tsx)
-mounts one `ProjectTaskRoomProvider` across Overview, Conversation, Work chats, Plan and
-Details. Overview shows status, completion criteria, subtasks, decisions, blockers and
-kept deliverables; Plan owns the autosaved document, and Work chats opens independently
-authorized canonical Conversations.
+mounts one `ProjectTaskRoomProvider` across Overview, Chat, Plan and Details.
+Overview shows status, completion criteria, subtasks, decisions, blockers and
+kept deliverables. The Linked chats section on Overview checks access to
+each Agent conversation separately. Chat shows the Task room. Plan owns the
+autosaved document.
 The UI-only, default-off `task-capabilities` preview mounts
 [TaskCapabilityPath](../../../src-ui/src/views/task-workspace/TaskCapabilityPath.tsx)
 only in Overview. Its links use the existing Task view selector. Opening tool

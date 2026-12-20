@@ -590,9 +590,7 @@ test.describe
           await route.abort();
         });
         await draft.goto(taskUrl);
-        await draft
-          .getByRole('tab', { name: 'Conversation', exact: true })
-          .click();
+        await draft.getByRole('tab', { name: 'Chat', exact: true }).click();
         await expect(draft.locator('html')).toHaveAttribute(
           'data-theme',
           theme,
