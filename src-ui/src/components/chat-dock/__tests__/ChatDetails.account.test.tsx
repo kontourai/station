@@ -205,10 +205,13 @@ test('a usage refusal renders the reader’s state and makes no fallback request
 });
 
 test('a remote Setup uses no host login or account reads, and tool-server errors are text', () => {
-  const { accountRequests, container } = mount({
+  const { accountRequests, client, container, read } = mount({
     remote: true,
     readOnly: true,
   });
+  // The operator grant would admit a host read: the relay alone withholds
+  // it, so not even the host authority is asked.
+  expect(client.isFetching()).toBe(0);
   expect(
     screen.getByText('Account limits stay on Build Station.'),
   ).toBeTruthy();
@@ -221,6 +224,7 @@ test('a remote Setup uses no host login or account reads, and tool-server errors
   ).toBeTruthy();
   expect(container.querySelector('a[href*="tools.example.test"]')).toBeNull();
   expect(accountRequests()).toEqual([]);
+  expect(read).not.toHaveBeenCalled();
 });
 
 test('the Settings link uses the Chat page title', () => {

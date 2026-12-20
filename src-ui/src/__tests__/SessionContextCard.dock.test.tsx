@@ -78,7 +78,7 @@ const fixture = vi.hoisted(() => ({
 
 vi.mock('@kontourai/station-connect', () => ({
   useConnections: () => ({
-    activeConnection: { id: 'test', name: 'Test Station' },
+    activeConnection: { id: 'test', name: 'Test Station', endpoints: [] },
     captureCredentialEvidence: () => undefined,
   }),
 }));
@@ -1721,20 +1721,45 @@ describe('This chat in the command palette', () => {
         name: 'Command palette',
       });
       const details = await within(palette).findByRole('option', {
-        name: /^Details\b/,
+        name: /^Details/,
       });
       expect(details.closest('ul')?.parentElement?.textContent).toContain(
         'This chat',
       );
-      expect(
-        Boolean(within(palette).queryByRole('option', { name: /^Rename\b/ })),
-      ).toBe(writable);
       if (!writable)
         expect(
           within(palette).queryByRole('option', {
             name: /^New chat from latest answer/,
           }),
         ).toBeNull();
+      // An empty query lists only the group's leading rows; Rename is found
+      // by searching, inside This chat rather than another group's Rename.
+      fireEvent.change(
+        within(palette).getByRole('combobox', {
+          name: 'Search commands, projects and chats',
+        }),
+        { target: { value: 'Rename' } },
+      );
+      const thisChatGroup = () =>
+        within(palette)
+          .queryAllByText('This chat')
+          .find((label) =>
+            label.classList.contains('command-palette__group-label'),
+          )?.parentElement;
+      // The search has applied once Details, which it does not match, leaves.
+      await waitFor(() =>
+        expect(
+          within(palette).queryByRole('option', { name: /^Details/ }),
+        ).toBeNull(),
+      );
+      expect(
+        Boolean(
+          thisChatGroup() &&
+            within(thisChatGroup()!).queryByRole('option', {
+              name: /^Rename/,
+            }),
+        ),
+      ).toBe(writable);
     },
   );
 
@@ -1749,7 +1774,7 @@ describe('This chat in the command palette', () => {
       name: 'Command palette',
     });
     const details = await within(palette).findByRole('option', {
-      name: /^Details\b/,
+      name: /^Details/,
     });
     current = false;
     fireEvent.click(details);
