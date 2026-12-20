@@ -124,7 +124,8 @@ export const Tabs = forwardRef<HTMLDivElement, TabsProps>(function Tabs(
   useEffect(() => {
     setFocusedKey(activeKey);
   }, [activeKey]);
-  const rovingKey = activation === 'manual' ? focusedKey : activeKey;
+  const rovingKey =
+    (activation === 'manual' ? focusedKey : activeKey) || items[0]?.key;
 
   const stripClassName = [
     'page__tabs',

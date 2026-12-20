@@ -196,6 +196,7 @@ export function ActionOverflowMenu({
   presentation = 'menu',
   showIndicators = false,
   sheetTitle,
+  sheetClassName,
 }: {
   actions: readonly OverflowAction[];
   /**
@@ -275,6 +276,7 @@ export function ActionOverflowMenu({
   presentation?: 'menu' | 'sheet';
   showIndicators?: boolean;
   sheetTitle?: string;
+  sheetClassName?: string;
 }) {
   const [open, setOpen] = useState(false);
   if (disabled && open) setOpen(false);
@@ -707,7 +709,7 @@ export function ActionOverflowMenu({
           historyMode="entry"
           returnFocusTarget={ownRef.current}
           overlayClassName="composer-popover-overlay composer-popover-overlay--end"
-          panelClassName="composer-popover-panel action-overflow__sheet"
+          panelClassName={`composer-popover-panel action-overflow__sheet ${sheetClassName ?? ''}`.trim()}
         >
           <ResponsiveDialogHeader
             title={sheetTitle ?? label}

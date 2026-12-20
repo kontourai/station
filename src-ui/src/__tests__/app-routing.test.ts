@@ -68,9 +68,11 @@ const LEGACY_PATH_CASES = [
   ['/review/', '/inbox'],
   ['/review-queue', '/inbox'],
   ['/review-queue/', '/inbox'],
-  // A stored link that names its Project keeps its item selector and resolves
-  // into that Project's Review layout.
-  ['/review-queue?project=alpha', '/projects/alpha/layouts/review'],
+  [
+    '/review-queue?project=alpha',
+    '/projects/alpha/layouts/tasks?lane=in-review',
+  ],
+  // A stored link with an item selector still opens the Project's Review layout.
   [
     '/review-queue?receipt=r-1&project=alpha',
     '/projects/alpha/layouts/review?receipt=r-1',
@@ -189,6 +191,7 @@ const CANONICAL_VIEWS = [
     reference: { kind: 'task', projectId: 'project/one', id: 'task/two' },
   },
   { type: 'project', slug: 'project' },
+  { type: 'project-files', slug: 'project' },
   { type: 'project-session-board', slug: 'project' },
   { type: 'project-flow-console', slug: 'project', runId: 'run/one' },
   {

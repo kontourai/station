@@ -76,17 +76,25 @@ describe('ProjectSidebarRow', () => {
       isActive: boolean;
       activeLayout: string | null;
     }) => {
-      layoutsQueryMock.mockReturnValue({ data: [] });
+      layoutsQueryMock.mockReturnValue({
+        data: [{ id: 'view-a', slug: 'triage', name: 'Triage', type: 'tasks' }],
+      });
       render(
         <ProjectSidebarRow project={project} collapsed={false} {...props} />,
       );
     };
 
-    test('the row of the project whose own page is open is the current page', () => {
+    test('the expanded Project marks Overview current on its own page', async () => {
       route.pathname = '/projects/demo';
       renderRow({ isActive: true, activeLayout: null });
 
-      expect(workspaceButton().getAttribute('aria-current')).toBe('page');
+      expect(workspaceButton().getAttribute('aria-current')).toBeNull();
+      expect(
+        await screen.findByRole('button', {
+          name: 'Overview',
+          current: 'page',
+        }),
+      ).toBeTruthy();
     });
 
     test('another project is not', () => {
@@ -95,14 +103,17 @@ describe('ProjectSidebarRow', () => {
       expect(workspaceButton().getAttribute('aria-current')).toBeNull();
     });
 
-    test('inside one of its views the view is current, not the row', () => {
-      route.pathname = '/projects/demo/layouts/code';
-      renderRow({ isActive: true, activeLayout: 'code' });
+    test('the expanded Project marks its open view current', async () => {
+      route.pathname = '/projects/demo/layouts/triage';
+      renderRow({ isActive: true, activeLayout: 'triage' });
 
       expect(workspaceButton().getAttribute('aria-current')).toBeNull();
+      expect(
+        await screen.findByRole('button', { name: 'Triage', current: 'page' }),
+      ).toBeTruthy();
     });
 
-    test('a project whose slug is session-board keeps the row on its own page', () => {
+    test('a Project named session-board still marks its Overview current', async () => {
       layoutsQueryMock.mockReturnValue({ data: [] });
       route.pathname = '/projects/session-board';
       render(
@@ -118,7 +129,13 @@ describe('ProjectSidebarRow', () => {
         screen
           .getByRole('button', { name: 'Board Club' })
           .getAttribute('aria-current'),
-      ).toBe('page');
+      ).toBeNull();
+      expect(
+        await screen.findByRole('button', {
+          name: 'Overview',
+          current: 'page',
+        }),
+      ).toBeTruthy();
     });
 
     test('on its Session Board the Board is current, not the row', () => {
@@ -222,61 +239,36 @@ describe('ProjectSidebarRow', () => {
     ).toBeNull();
   });
 
-  /**
-   * archive#3202. The number was `aria-hidden` beside a visually-hidden
-   * sentence, so it was announced but never SHOWN in words — "what does the
-   * '6' next to kontour mean?". The label is supplied by the same derivation
-   * that produced the count; the row must render it in both channels and must
-   * not compose a second wording of its own.
-   */
-  test('shows the live-work count and says what it means in both channels', () => {
-    layoutsQueryMock.mockReturnValue({ data: [] });
-    const { container } = render(
+  test('a collapsed project shows its attention count, and the open project puts the count on Tasks', async () => {
+    const view = (isActive: boolean) => (
       <ProjectSidebarRow
         project={project}
-        isActive={false}
+        isActive={isActive}
         activeLayout={null}
         collapsed={false}
-        liveCount={3}
-        liveLabel="Needs you: 2 · Running: 1"
-      />,
+        attentionCount={3}
+        waitingOnYou={1}
+      />
     );
-
-    const count = container.querySelector('.sidebar__project-live-count');
-    const label = container.querySelector('.sidebar__project-live-label');
-    expect(count?.textContent).toBe('3');
-    // Visible to a pointer user…
-    expect(count?.getAttribute('title')).toBe('Needs you: 2 · Running: 1');
-    // …announced once to everyone else, and the two are the same sentence.
-    expect(label?.textContent).toBe(count?.getAttribute('title'));
-    expect(count?.getAttribute('aria-hidden')).toBe('true');
+    layoutsQueryMock.mockReturnValue({
+      data: [{ id: 'tasks', slug: 'tasks', name: 'Tasks', type: 'tasks' }],
+    });
+    const { rerender } = render(view(false));
     expect(
-      screen.getByRole('button', {
-        name: /demo project.*needs you: 2 · running: 1/i,
-      }),
+      screen.getByRole('button', { name: /demo project.*needs you: 3/i }),
     ).toBeTruthy();
-  });
+    expect(screen.queryByText('Tasks')).toBeNull();
 
-  test('renders no badge at all for a project with nothing live', () => {
-    layoutsQueryMock.mockReturnValue({ data: [] });
-    const { container } = render(
-      <ProjectSidebarRow
-        project={project}
-        isActive={false}
-        activeLayout={null}
-        collapsed={false}
-        liveCount={0}
-        liveLabel=""
-      />,
-    );
-
-    expect(container.querySelector('.sidebar__project-live-count')).toBeNull();
-    expect(container.querySelector('.sidebar__project-live-label')).toBeNull();
+    rerender(view(true));
+    expect(screen.queryByText('Needs you: 3')).toBeNull();
+    expect(
+      (await screen.findByRole('button', { name: /^Tasks/ })).textContent,
+    ).toContain('1');
   });
 
   test('keeps the hardcoded Board shortcut for a project without the layout', async () => {
     layoutsQueryMock.mockReturnValue({
-      data: [{ slug: 'coding', name: 'Coding', type: 'coding' }],
+      data: [{ slug: 'tasks', name: 'Tasks', type: 'tasks' }],
     });
 
     render(
@@ -288,12 +280,12 @@ describe('ProjectSidebarRow', () => {
       />,
     );
 
-    await screen.findByRole('button', { name: 'Coding' });
+    await screen.findByRole('button', { name: 'Tasks' });
 
-    // Only the hardcoded shortcut renders "Board" — the real per-project
-    // layout list only has Coding here.
-    expect(screen.getAllByRole('button', { name: 'Board' })).toHaveLength(1);
-    expect(screen.getByRole('button', { name: 'Coding' })).toBeTruthy();
+    expect(
+      screen.getAllByRole('button', { name: 'Session board' }),
+    ).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Tasks' })).toBeTruthy();
   });
 
   /**
@@ -307,7 +299,7 @@ describe('ProjectSidebarRow', () => {
       data: { hasBuilderRun: false },
     });
     layoutsQueryMock.mockReturnValue({
-      data: [{ slug: 'coding', name: 'Coding', type: 'coding' }],
+      data: [{ slug: 'tasks', name: 'Tasks', type: 'tasks' }],
     });
 
     render(
@@ -319,12 +311,10 @@ describe('ProjectSidebarRow', () => {
       />,
     );
 
-    await screen.findByRole('button', { name: 'Coding' });
+    await screen.findByRole('button', { name: 'Tasks' });
 
-    // The chip row itself renders — this is the absence of one chip inside
-    // it, not the absence of the whole sidebar.
-    expect(screen.getByRole('button', { name: 'Coding' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Board' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Tasks' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Session board' })).toBeNull();
   });
 
   /**
@@ -348,10 +338,10 @@ describe('ProjectSidebarRow', () => {
     });
   });
 
-  test('hides the hardcoded shortcut once the project has a session-board layout instance', async () => {
+  test('keeps one Session board when a legacy session-board layout is stored', async () => {
     layoutsQueryMock.mockReturnValue({
       data: [
-        { slug: 'coding', name: 'Coding', type: 'coding' },
+        { slug: 'tasks', name: 'Tasks', type: 'tasks' },
         {
           slug: 'session-board',
           name: 'Session Board',
@@ -369,13 +359,10 @@ describe('ProjectSidebarRow', () => {
       />,
     );
 
-    await screen.findByRole('button', { name: 'Session Board' });
+    await screen.findByRole('button', { name: 'Session board' });
 
-    // Exactly one "Session Board" button remains: the real layout-list
-    // entry. If the dedupe regressed, the hardcoded shortcut would add a
-    // second one.
     expect(
-      screen.getAllByRole('button', { name: 'Session Board' }),
+      screen.getAllByRole('button', { name: 'Session board' }),
     ).toHaveLength(1);
   });
 
@@ -426,7 +413,7 @@ describe('collapsed project view navigation', () => {
   afterEach(() => vi.unstubAllGlobals());
   test('opens views on demand, selects the layout and returns focus on Escape', async () => {
     layoutsQueryMock.mockReturnValue({
-      data: [{ slug: 'coding', name: 'Coding' }],
+      data: [{ slug: 'reports', name: 'Reports' }],
       isPending: false,
       isError: false,
     });
@@ -472,14 +459,8 @@ describe('collapsed project view navigation', () => {
     ).toBeNull();
     expect(document.activeElement).toBe(trigger);
     fireEvent.click(trigger);
-    fireEvent.pointerDown(document.body);
-    expect(
-      screen.queryByRole('dialog', { name: 'Demo Project views' }),
-    ).toBeNull();
-    expect(document.activeElement).toBe(trigger);
-    fireEvent.click(trigger);
-    fireEvent.click(await screen.findByRole('button', { name: 'Coding' }));
-    expect(setLayout).toHaveBeenCalledWith('demo', 'coding');
+    fireEvent.click(await screen.findByRole('button', { name: 'Reports' }));
+    expect(setLayout).toHaveBeenCalledWith('demo', 'reports');
     expect(onNavigate).toHaveBeenCalledOnce();
     expect(
       screen.queryByRole('dialog', { name: 'Demo Project views' }),
@@ -489,7 +470,7 @@ describe('collapsed project view navigation', () => {
   test('a failed view read offers recovery rather than cached layout navigation', () => {
     const retry = vi.fn();
     layoutsQueryMock.mockReturnValue({
-      data: [{ slug: 'coding', name: 'Coding' }],
+      data: [{ slug: 'reports', name: 'Reports' }],
       isPending: false,
       isError: true,
       refetch: retry,
@@ -505,11 +486,13 @@ describe('collapsed project view navigation', () => {
     fireEvent.click(
       screen.getByRole('button', { name: /^Demo Project views/ }),
     );
-    const popup = screen.getByRole('dialog', { name: 'Demo Project views' });
+    const popup = screen.getByRole('dialog', {
+      name: 'Demo Project views',
+    });
     expect(within(popup).getByRole('alert').textContent).toContain(
       "Couldn't load views",
     );
-    expect(within(popup).queryByRole('button', { name: 'Coding' })).toBeNull();
+    expect(within(popup).queryByRole('button', { name: 'Reports' })).toBeNull();
     fireEvent.click(within(popup).getByRole('button', { name: 'Retry' }));
     expect(retry).toHaveBeenCalledOnce();
   });

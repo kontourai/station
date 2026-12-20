@@ -1,0 +1,211 @@
+/** @vitest-environment jsdom */
+import { _setApiBase } from '@kontourai/station-sdk';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
+import { afterEach, expect, test, vi } from 'vitest';
+import { ProjectSidebarRow } from '../components/project-sidebar/ProjectSidebarRow';
+import { NavigationProvider } from '../contexts/NavigationContext';
+import type { ProjectMetadata } from '../contexts/ProjectsContext';
+
+const moveBy = vi.hoisted(() => vi.fn());
+const fixture = vi.hoisted(() => ({
+  phone: false,
+  current: true,
+  mutate: vi.fn().mockResolvedValue({}),
+  scopeRead: vi.fn(),
+}));
+vi.mock('../hooks/useIsMobile', () => ({ useIsMobile: () => fixture.phone }));
+vi.mock('../contexts/ApiBaseContext', async (load) => ({
+  ...(await load<typeof import('../contexts/ApiBaseContext')>()),
+  useHostRequestAuthorityScope: () => ({
+    apiBase: 'https://station.example.test',
+    authorityKey: 'fixture',
+    isCurrent: () => fixture.current,
+  }),
+}));
+vi.mock('@kontourai/station-sdk', async (load) => ({
+  ...(await load<typeof import('@kontourai/station-sdk')>()),
+  useProjectLayoutsQuery: () => ({}),
+  useBoardAvailabilityQuery: () => ({}),
+  useUpdateProjectMutation: () => ({}),
+  useProjectLifecycleMutation: (...args: unknown[]) => {
+    fixture.scopeRead(...args);
+    return { mutateAsync: fixture.mutate };
+  },
+}));
+afterEach(() => {
+  cleanup();
+  _setApiBase('');
+  vi.unstubAllGlobals();
+  moveBy.mockReset();
+  fixture.mutate.mockClear();
+  fixture.scopeRead.mockClear();
+  fixture.phone = false;
+  fixture.current = true;
+  vi.useRealTimers();
+});
+
+function mount(member = false) {
+  const project: ProjectMetadata & { kind?: string } = {
+    id: 'test-project',
+    slug: 'docs-site',
+    name: 'Docs Site',
+    hasKnowledge: false,
+    layoutCount: 0,
+    hasWorkingDirectory: true,
+    ...(member
+      ? { kind: 'member-project' }
+      : { workingDirectory: '/fixture/docs-site' }),
+  };
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  return render(
+    <QueryClientProvider client={client}>
+      <NavigationProvider>
+        <ProjectSidebarRow
+          project={project}
+          isActive={false}
+          collapsed={false}
+          activeLayout={null}
+          reorder={{
+            count: 2,
+            index: 0,
+            dragging: false,
+            dropEdge: null,
+            moveBy,
+            registerRow: () => {},
+            handleProps: {
+              onPointerDown: () => {},
+              onPointerMove: () => {},
+              onPointerUp: () => {},
+              onPointerCancel: () => {},
+              onKeyDown: () => {},
+            },
+          }}
+        />
+      </NavigationProvider>
+    </QueryClientProvider>,
+  );
+}
+
+test('right-click opens the operator actions in order and Move down calls the shared reorder', async () => {
+  mount();
+  expect(
+    screen.getByRole('button', { name: 'Docs Site actions' }),
+  ).toBeTruthy();
+  fireEvent.contextMenu(screen.getByRole('button', { name: 'Docs Site' }));
+  const rows = await screen.findAllByRole('menuitem');
+  expect(rows.map((row) => row.textContent)).toEqual([
+    'New chat in project',
+    'New task',
+    'Rename',
+    'Change icon',
+    'Project settings',
+    'Copy folder path',
+    'Move up',
+    'Move down',
+    'Archive',
+    'Delete…',
+  ]);
+  expect(screen.getByRole('menuitem', { name: 'Move up' })).toHaveProperty(
+    'disabled',
+    true,
+  );
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Move down' }));
+  expect(moveBy).toHaveBeenCalledWith(1);
+});
+
+test('a member row has no actions button, context menu or long-press sheet', () => {
+  mount(true);
+  expect(
+    screen.queryByRole('button', { name: 'Docs Site actions' }),
+  ).toBeNull();
+  fireEvent.contextMenu(screen.getByRole('button', { name: 'Docs Site' }));
+  expect(screen.queryByRole('menu')).toBeNull();
+
+  cleanup();
+  fixture.phone = true;
+  vi.useFakeTimers();
+  mount(true);
+  const project = screen.getByRole('button', { name: 'Docs Site' });
+  fireEvent.pointerDown(project, { button: 0, pointerType: 'touch' });
+  vi.advanceTimersByTime(600);
+  fireEvent.pointerUp(project, { button: 0, pointerType: 'touch' });
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(
+    screen.queryByRole('button', { name: 'Docs Site actions' }),
+  ).toBeNull();
+});
+
+test('Archive carries the captured Station scope and refuses a stale scope', async () => {
+  mount();
+  const row = screen.getByRole('button', { name: 'Docs Site' });
+  fireEvent.contextMenu(row);
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Archive' }));
+  expect(fixture.scopeRead).toHaveBeenCalledWith(
+    'docs-site',
+    expect.objectContaining({
+      authorityKey: 'fixture',
+      apiBase: 'https://station.example.test',
+    }),
+  );
+  expect(fixture.mutate).toHaveBeenCalledExactlyOnceWith('archive');
+
+  fireEvent.contextMenu(row);
+  fixture.current = false;
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Archive' }));
+  expect(fixture.mutate).toHaveBeenCalledTimes(1);
+});
+
+test('Delete… shows Removes and Keeps before confirming', async () => {
+  _setApiBase('https://station.example.test');
+  const request = vi.fn(async (input: RequestInfo | URL) => {
+    const url = new URL(
+      input instanceof Request ? input.url : input.toString(),
+    );
+    expect(url.pathname).toBe('/api/projects/docs-site/deletion-preview');
+    if (request.mock.calls.length === 1) {
+      return Response.json(
+        { success: false, error: 'Unavailable' },
+        { status: 503 },
+      );
+    }
+    return Response.json({
+      success: true,
+      data: {
+        removes: { layouts: 2, knowledgeDocuments: 3, schedules: 1 },
+        stops: { runningSessions: 1 },
+        keeps: { tasks: 4, sessions: 5 },
+      },
+    });
+  });
+  vi.stubGlobal('fetch', request);
+  mount();
+  fireEvent.contextMenu(screen.getByRole('button', { name: 'Docs Site' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Delete…' }));
+  const dialog = await screen.findByRole('alertdialog', {
+    name: 'Delete Project',
+  });
+  const confirmation = within(dialog);
+  fireEvent.click(await confirmation.findByRole('button', { name: 'Retry' }));
+  expect(await confirmation.findByText('Removes')).toBeTruthy();
+  expect(confirmation.getByText('Stops')).toBeTruthy();
+  expect(confirmation.getByText('Keeps')).toBeTruthy();
+  expect(
+    confirmation.getByText(/saved views, 3 knowledge documents/),
+  ).toBeTruthy();
+  expect(confirmation.getByText(/4 Tasks, 5 chats/)).toBeTruthy();
+  expect(request).toHaveBeenCalledTimes(2);
+  fireEvent.click(confirmation.getByRole('button', { name: 'Cancel' }));
+  expect(
+    screen.queryByRole('alertdialog', { name: 'Delete Project' }),
+  ).toBeNull();
+  expect(request).toHaveBeenCalledTimes(2);
+});

@@ -104,12 +104,6 @@ export interface PlanInput {
   preferencesUnreadable?: boolean;
   /** IANA zone quiet hours are read in; the process's zone when absent. */
   timeZone?: string;
-  /**
-   * #5072, the `project-overview` Feature Preview: a record's Project applies
-   * that Project's level and foreground suppression. Off (absent): system
-   * records are planned as if they named no Project, as before.
-   */
-  projectSettings?: boolean;
 }
 
 export type PlanAction = 'send' | 'defer' | 'skip';
@@ -217,10 +211,7 @@ function focusedPrincipals(input: PlanInput): Map<string, Set<SurfaceId>> {
 }
 
 export function plan(planInput: PlanInput): PlanStep[] {
-  const input =
-    planInput.projectSettings === true
-      ? planInput
-      : { ...planInput, env: withoutSystemProject(planInput.env) };
+  const input = { ...planInput, env: withoutSystemProject(planInput.env) };
   const { env, now, prefs } = input;
   const phase = input.phase ?? 'initial';
   const steps: PlanStep[] = [];

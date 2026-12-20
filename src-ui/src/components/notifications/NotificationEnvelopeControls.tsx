@@ -62,7 +62,7 @@ export function useNotificationMuteActions(
         : []),
       ...(source.projectId
         ? [
-            item('Mute this project', {
+            item('Mute agent notifications from this project', {
               kind: 'project',
               projectId: source.projectId,
             }),
@@ -71,7 +71,9 @@ export function useNotificationMuteActions(
     ],
     status:
       mute.data === 'muted'
-        ? 'Muted'
+        ? mute.variables?.kind === 'project'
+          ? 'Agent notifications from this project muted'
+          : 'Muted'
         : mute.data
           ? 'Could not mute'
           : undefined,

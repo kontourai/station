@@ -1,0 +1,13 @@
+{
+  "revision": "2057b44f30b07e07481df3675ee6465920f95cb8",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"The failure-surface registration renamed QuoteSelectionToolbar to CitationSelectionToolbar (same role: capture failures via describeStationFailure); conversation-boundary-gate passes; citing pages' claims unchanged.","inputs":["scripts/conversation-surfaces.json"]},
+
+    {"path":"docs/design/station-connection.md","note":"The failure-surface registration renamed QuoteSelectionToolbar to CitationSelectionToolbar (same role: capture failures via describeStationFailure); conversation-boundary-gate passes; citing pages' claims unchanged.","inputs":["scripts/conversation-surfaces.json"]},
+
+    {"path":"docs/guides/testing.md","note":"The failure-surface registration renamed QuoteSelectionToolbar to CitationSelectionToolbar (same role: capture failures via describeStationFailure); conversation-boundary-gate passes; citing pages' claims unchanged.","inputs":["scripts/conversation-surfaces.json"]},
+
+    {"path":"src-ui/AGENTS.md","note":"The failure-surface registration renamed QuoteSelectionToolbar to CitationSelectionToolbar (same role: capture failures via describeStationFailure); conversation-boundary-gate passes; citing pages' claims unchanged.","inputs":["scripts/conversation-surfaces.json"]}
+  ]
+}

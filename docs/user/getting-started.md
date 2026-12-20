@@ -142,7 +142,7 @@ without adding a model API key:
    **Cancel clone** stops the clone and cleans up the partial checkout. If setup
    is interrupted, reopen **New project** and choose **Finish setup**. Station
    rechecks the clone before creation and retains its source and exact commit.
-   Then add documents or connected tools in **Files & connections**. See
+   Then add documents or connected tools in **Files**. See
    [repository setup and recovery](https://github.com/kontourai/station/blob/main/docs/guides/connections.md#start-a-project-from-a-repository)
    and [document import](https://github.com/kontourai/station/blob/main/docs/guides/knowledge.md#import-documents-from-your-computer).
    From a chat draft, open its Project picker and choose **Create project**.
@@ -785,9 +785,9 @@ to the channel. With the **Coordinator in #general** preview on, the Agent you
 ask in `#general` answers, proposes Tasks you start from a card, or passes your
 message to a running Task, and posts each Task's result back
 ([Coordinator in #general](settings.md#coordinator-in-general)). Direct Agent conversations stay in the chat
-dock. **Tasks** shows a board of what each Task needs now, or a list of current work, backlog and history; **Files & connections**
+dock. **Tasks** shows a board of what each Task needs now, or a list of current work, backlog and history; **Files**
 holds the Project's context. To change where new Agent work starts, open the
-workspace controls under Files & connections. A local folder is execution
+workspace controls under Project settings. A local folder is execution
 configuration rather than the Project's identity.
 
 With the **Pull request agent feedback** preview on, Chats shows a chip
@@ -842,34 +842,19 @@ so they can include delivery delays.
   daily summary. Completed reminders remain in activity. Open the item under
   **All work** to edit or reopen one.
 
-The Project conversation list shows its channels and Task rooms. If one of those
-lists is temporarily unavailable, retry that list from the Project page.
+Expand the Project in the sidebar to see its views and channels. A Task's
+room opens from that Task. Use **Chats** for conversations grouped by Project.
 
-With the **Project Overview** [feature preview](settings.md#feature-previews)
-on, Overview lists the Project's Tasks under what each needs next:
+**Overview** starts a chat or helps you shape a Task in that Project.
+**Waiting on you** shows work that needs your review. **In progress** shows
+running chats and Tasks, including Tasks landing changes. **Recent chats**
+shows the last five conversations and links directly to failures. Use the
+**Tasks** view for the rest of the Project's work.
 
-| Group | Contains |
-| --- | --- |
-| **Needs you** | The run needs input or approval, failed, or the Task is marked blocked or asks a question |
-| **Ready for review** | A pull request or result to review. A ready pull request nobody armed to merge says **Not queued** |
-| **Working** | The run is moving |
-| **Landing** | Every open pull request has auto-merge on or is in the merge queue, or is approved and waiting on checks |
-| **Idle** | The agent finished its turn and nothing is pending |
-| **Resolved** | Done, canceled, every pull request merged, or Idle for 7 days (folded; open it to see the list) |
-
-Each row shows the Task, its Agent, the first line of its Task summary, and
-its pull request with its checks. Select the row to open the Task, or the pull
-request to open it. A Task that was resolved for being idle has a **⋯** menu
-with **Reopen**, which puts it back in its group and restarts the 7 days. A dot
-on the Project in the sidebar and in the Room header means something is
-Needs you. Not-started Tasks stay on the **Tasks** board.
-
-Project settings → **Overview and notifications** sets how long an Idle Task
-waits before it resolves (or **Never**), and when this Project notifies you:
-**Only when blocked** (a Task needs input or approval, or fails), **Everything**
-(also each finished turn), **Off**, or your Station settings. The inbox keeps
-every notification whatever you choose. A device that has the Project open is
-not interrupted for that Project's finished turns.
+The **Folder** card on the operator's Overview shows the workspace path and
+the latest successful Git status. **New chats start on** shows the current
+chat defaults. **Views** lets you open or add a Project view. Expand the
+Project in the sidebar to see its attention count beside **Tasks**.
 
 Choosing on a chip starts nothing, and Station remembers it. An Agent is
 remembered only once it can start, and for each project and for **No project** on this browser and
@@ -1745,6 +1730,23 @@ offers **Link** so it appears in the chat's pull requests; **Not now** leaves
 it unlinked. The menu says so when the project has no repository remote or
 no supported forge. Each search reads the repository through the host's
 `gh` or `glab` login. With the preview off, `#` is ordinary text.
+
+
+#### Cite part of a message
+
+Select text in an answer and choose **Cite** to quote it in your reply. With a
+mouse, **Cite** appears beside the selection. In the Station phone apps it is
+in the selection menu, next to Copy. In a phone browser, **Cite selection**
+appears above the message box. The quote appears where your cursor was, as a
+chip, and you can keep typing around it. A reply can cite up to 16 passages.
+
+With the **Citations** preview on (Settings → Advanced → Feature previews),
+you can also cite your own messages and tool output, and tap a quote chip to
+add a comment for the agent or go to where the text came from. Its × removes
+it.
+The sent message shows each quote as a card with your comment. Choose a card
+to jump back to the original text, which is highlighted for a moment. If the
+text has changed since, Station shows its message and says so.
 
 The composer's **+** menu groups what you can do from the message box: add to
 the message (**Mention a file or chat**, which types `@`, and **Commands**), work in the chat's project

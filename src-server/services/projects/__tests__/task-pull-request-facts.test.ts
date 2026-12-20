@@ -145,6 +145,46 @@ describe('readTaskPullRequestFacts', () => {
     expect(gh).not.toHaveBeenCalled();
   });
 
+  test('the visible status read adds a queue observation only for the Project GitHub remote', async () => {
+    const gh = vi.fn(async (args: readonly string[]) => ({
+      stdout: JSON.stringify(
+        args[1] === 'graphql'
+          ? { data: { repository: { pullRequest: { isInMergeQueue: true } } } }
+          : {
+              number: 7,
+              title: 'Fix verification',
+              url: 'https://github.com/acme/app/pull/7',
+              state: 'OPEN',
+              headRefName: 'fix-verification',
+              baseRefName: 'main',
+              headRefOid: 'a'.repeat(40),
+              isDraft: false,
+            },
+      ),
+    }));
+    const github = new GitHubPullRequestProvider(gh);
+    const tasks = [task('rollup')];
+    const keeps = [keep('rollup', '7')];
+
+    await read(tasks, keeps, [github], {
+      mergeQueueRepository: 'github.com/acme/other',
+    });
+    expect(
+      gh.mock.calls.filter(([args]) => args[1] === 'graphql'),
+    ).toHaveLength(0);
+
+    const facts = await read(tasks, keeps, [github], {
+      mergeQueueRepository: 'github.com/acme/app',
+    });
+    expect(
+      gh.mock.calls.filter(([args]) => args[1] === 'graphql'),
+    ).toHaveLength(1);
+    expect(facts.tasks.rollup?.pullRequests[0]?.status).toMatchObject({
+      state: 'current',
+      landing: 'merge-queue',
+    });
+  });
+
   test('reads each kept pull request at its identity and carries the board facts', async () => {
     const facts = await read(
       [task('a')],

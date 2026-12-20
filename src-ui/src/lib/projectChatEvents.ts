@@ -1,8 +1,8 @@
 /**
  * "Start a chat in THIS project" open event.
  *
- * Same shape as `reportProblemEvents`: an entry point dispatches, and the
- * mounted dock listens and routes — focusing an existing chat already bound
+ * An entry point dispatches and the mounted dock routes the event,
+ * focusing an existing chat already bound
  * to that project, or opening the New Chat picker with the project
  * preselected. The routing rule lives in the dock because only the dock knows
  * its sessions; a caller that reached for `setDockState(true)` instead just

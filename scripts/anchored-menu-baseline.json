@@ -23,10 +23,6 @@
     "portals": 3,
     "escape": 2
   },
-  "components/chat/QuoteSelectionToolbar.tsx": {
-    "portals": 1,
-    "escape": 1
-  },
   "components/chat/TaskPicker.tsx": {
     "portals": 1,
     "escape": 0

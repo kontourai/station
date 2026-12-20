@@ -3,6 +3,7 @@ import type {
   WorkspacePaneInstance,
   WorkspacePaneRendererCandidate,
 } from '@kontourai/station-contracts';
+import { WORKSPACE_CODING_TERMINAL_PANE_DESCRIPTOR_ID } from '@kontourai/station-contracts/workspace-coding-panels';
 import { withWorkspacePaneInstanceLayoutBinding } from '@kontourai/station-contracts/workspace-pane';
 import type { WorkspacePaneAvailabilityAction } from '@kontourai/station-contracts/workspace-pane-availability';
 import { matchesLegacyProjectLayoutPaneId } from '@kontourai/station-contracts/workspace-pane-layout-adapter';
@@ -393,10 +394,13 @@ export function WorkspacePaneRouteView({
     boundInstance &&
     catalog.projectId
   ) {
+    const fill =
+      entry.descriptor.id === WORKSPACE_CODING_TERMINAL_PANE_DESCRIPTOR_ID;
     return (
       <section
         className="project-page"
         data-workspace-pane-route=""
+        data-workspace-pane-fill={fill || undefined}
         aria-label={entry.descriptor.name}
       >
         <div className="project-page__inner">
@@ -404,6 +408,7 @@ export function WorkspacePaneRouteView({
           <WorkspacePaneFrame
             instanceId={boundInstance.instanceId}
             paneName={entry.descriptor.name}
+            fill={fill}
           >
             <Pane descriptor={entry.descriptor} instance={boundInstance} />
           </WorkspacePaneFrame>
