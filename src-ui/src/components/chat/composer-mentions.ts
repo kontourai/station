@@ -80,18 +80,17 @@ export function isPullRequestReferenceToken(
 export const CHAT_REFERENCE_GLYPH = '↗';
 
 /**
- * The one character a token shows before its label in the draft: `#` for a
- * pull request, `@` for a file or folder, `↗` for a chat, so each reads
- * differently while the canonical tokens and the sent text stay as they were.
+ * What the draft shows for a token, so each kind reads differently while the
+ * canonical tokens and the sent text stay as they were: a pull request as its
+ * forge numbers it (`#12`, or `!12` for a GitLab merge request, #4834), a
+ * file or folder after `@`, a chat after `↗`.
  */
-function composerTokenGlyph(token: ComposerToken): string {
-  if (isPullRequestReferenceToken(token)) return '#';
-  return 'path' in token ? '@' : CHAT_REFERENCE_GLYPH;
-}
-
-/** What the draft shows for a token: its glyph, then its label. */
 function composerTokenDisplay(token: ComposerToken): string {
-  return `${composerTokenGlyph(token)}${token.label.replaceAll(/\s/gu, ' ')}`;
+  const label = token.label.replaceAll(/\s/gu, ' ');
+  if (isPullRequestReferenceToken(token))
+    return pullRequestWording({ provider: token.provider, ref: label })
+      .reference;
+  return `${'path' in token ? '@' : CHAT_REFERENCE_GLYPH}${label}`;
 }
 
 function safeHttpUrl(value: string): string | undefined {

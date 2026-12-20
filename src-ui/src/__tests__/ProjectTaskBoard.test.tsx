@@ -291,6 +291,30 @@ describe('ProjectTaskBoard', () => {
     expect(card.textContent).not.toContain('#42');
   });
 
+  test('an open GitLab merge request card says MR open and offers Open MR', () => {
+    const tasks = [task('review', { sessionId: 'run-review' })];
+    given({
+      tasks,
+      sessions: [session('run-review', { lifecycleState: 'completed' })],
+      pullRequests: {
+        review: [
+          {
+            ...pr('42', { readiness: 'unknown' }),
+            provider: 'gitlab',
+            host: 'gitlab.com',
+          },
+        ],
+      },
+    });
+    render(<Harness tasks={tasks} />);
+    const card = within(lane('In review')).getByRole('article');
+    expect(card.querySelector('.task-card__status-line')?.textContent).toBe(
+      'MR open · !42',
+    );
+    expect(within(card).getByRole('button', { name: /Open MR/ })).toBeTruthy();
+    expect(card.textContent).not.toMatch(/\bPR\b/);
+  });
+
   test('an empty lane says so, and still counts', () => {
     const tasks = [task('fresh', { status: 'ready' })];
     given({ tasks });

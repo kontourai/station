@@ -1,6 +1,7 @@
 import {
   type ConversationPullRequestLinkObservation,
   type PullRequestLinkIdentity,
+  type PullRequestListWording,
   pullRequestListWording,
   pullRequestWording,
 } from '@kontourai/station-contracts/conversation-pull-request-links';
@@ -122,15 +123,18 @@ function unavailableMessage(
   return references.reason;
 }
 
-function failureMessage(error: unknown) {
+function failureMessage(
+  error: unknown,
+  list: Pick<PullRequestListWording, 'heading' | 'plural'>,
+) {
   if (
     error instanceof StationHttpError &&
     error.code === 'feature_preview_disabled'
   )
     return 'Turn on the pull request references preview in Settings.';
   if (error instanceof StationHttpError && error.status === 404)
-    return 'This Station cannot list pull requests. Update Station to use # references.';
-  return 'Pull requests unavailable. Close the menu and type # to try again.';
+    return `This Station cannot list ${list.plural}. Update Station to use # references.`;
+  return `${list.heading} unavailable. Close the menu and type # to try again.`;
 }
 
 function stateLabel(reference: PullRequestReference) {
@@ -333,10 +337,10 @@ export function PullRequestReferenceMenu({
     ? pullRequestWording({ provider: repository?.provider ?? '', ref: numeric })
     : undefined;
   let status: string | null = null;
-  if (recent.isError) status = failureMessage(recent.error);
+  if (recent.isError) status = failureMessage(recent.error, list);
   else if (recent.data && !recent.data.available)
     status = unavailableMessage(recent.data);
-  else if (recent.isLoading) status = 'Finding pull requests…';
+  else if (recent.isLoading) status = `Finding ${list.plural}…`;
   else if (items.length === 0 && !lookingUp)
     status = missing
       ? `No ${missing.noun} ${missing.reference}`

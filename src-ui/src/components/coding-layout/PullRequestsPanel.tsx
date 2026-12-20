@@ -131,14 +131,21 @@ function rowGroup(
   return 'Repository';
 }
 
-function ListSkeleton({ compact }: { compact: boolean }) {
+function ListSkeleton({
+  compact,
+  plural,
+}: {
+  compact: boolean;
+  /** The checkout's list name, `merge requests` on GitLab (#4834). */
+  plural: string;
+}) {
   return (
     <div
       className={
         compact ? 'pull-requests-panel pull-requests-panel--preview' : undefined
       }
     >
-      <SkeletonList count={3} label="Loading pull requests" />
+      <SkeletonList count={3} label={`Loading ${plural}`} />
     </div>
   );
 }
@@ -363,7 +370,7 @@ export function PullRequestsPanel({
     !keepReview &&
     (context.isLoading || (context.isPending && !context.data))
   )
-    return <ListSkeleton compact={compact} />;
+    return <ListSkeleton compact={compact} plural={checkoutList.plural} />;
   if (!keepReview && context.error && !context.data) {
     return (
       <Note
@@ -437,7 +444,7 @@ export function PullRequestsPanel({
   ) : null;
   if (review && !compact) return review;
   if (!review && pullRequests.isLoading)
-    return <ListSkeleton compact={compact} />;
+    return <ListSkeleton compact={compact} plural={checkoutList.plural} />;
   if (!review && pullRequests.error && !lastKnown) {
     return (
       <Note
@@ -862,7 +869,7 @@ export function PullRequestsPanel({
         }}
       >
         {context.isLoading || pullRequests.isLoading ? (
-          <ListSkeleton compact />
+          <ListSkeleton compact plural={checkoutList.plural} />
         ) : !identity ? (
           <Note
             tone="error"

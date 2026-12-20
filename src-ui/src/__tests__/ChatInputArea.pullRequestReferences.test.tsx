@@ -313,6 +313,8 @@ describe('# pull request references in the reply composer', () => {
     await screen.findByRole('listbox', { name: 'Merge requests' });
     await waitFor(() => expect(optionTexts()[0]).toMatch(/^!12 Recent change/));
     fireEvent.keyDown(textarea, { key: 'Enter' });
+    // The draft names it as the chip does: `!12`, never `#12` (#4834).
+    await waitFor(() => expect(textarea.value).toBe('Look at !12 '));
     const chip = await screen.findByRole('button', {
       name: 'Remove merge request reference !12',
     });
@@ -323,6 +325,21 @@ describe('# pull request references in the reply composer', () => {
     expect(
       (await screen.findByTestId('pull-request-link-offer')).textContent,
     ).toContain('Link !12 to this chat?');
+  });
+
+  test('while it reads a GitLab list the menu says merge requests (#4834)', async () => {
+    const gitlabLinks = linksWith({ ref: '12', title: 'Linked change' });
+    for (const link of gitlabLinks.links)
+      Object.assign(link, { provider: 'gitlab', host: 'gitlab.com' });
+    sdk.getConversationPullRequestLinks.mockResolvedValue(gitlabLinks);
+    sdk.getPullRequestReferences.mockReturnValue(new Promise(() => {}));
+    const { textarea } = renderComposer();
+    type(textarea, 'Look at #');
+    const menu = await screen.findByRole('listbox', { name: 'Merge requests' });
+    expect(menu).toBeTruthy();
+    const status = await screen.findByText('Finding merge requests…');
+    expect(status.getAttribute('role')).toBe('status');
+    expect(screen.queryByText('Finding pull requests…')).toBeNull();
   });
 
   test('selecting inserts a chip, sends a link and offers to link the chat', async () => {

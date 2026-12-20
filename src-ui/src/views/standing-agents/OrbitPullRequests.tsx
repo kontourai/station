@@ -347,7 +347,7 @@ export function OrbitPullRequests({
       <ReadFailure thing="pull requests" failure={failure} onRetry={refresh} />
     );
   } else if (links.fetchStatus === 'fetching') {
-    body = <SkeletonList count={1} label="Reading pull requests" />;
+    body = <SkeletonList count={1} label={`Reading ${list.plural}`} />;
   } else {
     // No read is running and none can start: the connection is not current.
     body = (

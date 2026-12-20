@@ -65,8 +65,8 @@ never creates another Task.
 The Project’s **Tasks** section opens as a board that files each Task by what
 is true of it now (its run and its kept pull requests), not by its recorded
 status; see [Projects, Tasks, and Sessions](../user/concepts.md#projects-tasks-and-sessions).
-Each card has one next action, such as **Start**, **Open run**, **Open PR**,
-**Merge…** or **Mark done**. **List** shows each local Task's title, derived
+Each card has one next action, such as **Start**, **Open run**, **Open PR**
+(**Open MR** for a GitLab merge request), **Merge…** or **Mark done**. **List** shows each local Task's title, derived
 status word and assigned Agent when known; select its title or **Open Task**
 to enter its Task Room, and **Details** for inspection and dispatch controls.
 The list separates **Now** (ready, active, blocked or awaiting review),

@@ -11,7 +11,13 @@
  *
  * - a template, `#${link.ref}` or `#${oneLine(link.ref)}`;
  * - JSX text, `#{link.ref}`;
- * - a concatenation, `'#' + link.ref`.
+ * - a concatenation, `'#' + link.ref`;
+ * - a bare `#` mark returned for a reference (`return '#'`), as the composer
+ *   draft once did for every pull request token;
+ * - a card word or action that names the kind itself (`word: 'PR merged'`,
+ *   `prOpen: 'PR open'`, `label: 'Open PR'`), where a GitLab card says MR;
+ * - a reading status that names the kind itself (`'Finding pull requests…'`),
+ *   where the list's own wording names the forge.
  *
  * Every file under those roots is scanned, so a new surface is covered the
  * moment it lands. Consumer tests per surface prove the words reach the
@@ -33,6 +39,9 @@ const LITERAL_REFERENCE = [
   /#\$\{[^}]*\.ref\b[^}]*\}/g,
   /#\s*\{[^}]*\.ref\b[^}]*\}/g,
   /['"`]#['"`]\s*\+\s*[\w.?!()]*\.ref\b/g,
+  /\breturn\s+['"`]#['"`]/g,
+  /\b(?:word|label|draft|prOpen):\s*['"`](?:Draft PR|PR open|PR merged|PR status unavailable|Open PR)['"`]/g,
+  /['"`](?:Finding|Loading|Reading) (?:pull|merge) requests/g,
 ];
 
 const matches = (text: string) =>
@@ -80,6 +89,11 @@ const IDENTITY_KEYS: ReadonlyArray<{
     file: 'src-ui/src/components/chat-dock/InboxLinkedPullRequest.tsx',
     line: 'id: `${link.provider}:${link.host}/${link.repository.owner}/${link.repository.name}#${link.ref}`,',
     why: 'An AnchoredMenuActions item id; the item label comes from the helper.',
+  },
+  {
+    file: 'src-ui/src/components/chat-dock/InboxScopeFilter.tsx',
+    line: "{ value: 'merged', label: 'PR merged' },",
+    why: 'A filter over every chat whatever its forge: it names a state, not one link, and its value is stored.',
   },
   {
     file: 'src-ui/src/components/coding-layout/CodingDiffPaneBody.tsx',
@@ -152,6 +166,11 @@ describe('pull request references come from pullRequestWording (#4834)', () => {
       '{owner}/{name} #\n            {pullRequest.ref}',
       "const label = '#' + link.ref;",
       'title: `Open ${owner}/${name} #${oneLine(link.ref)}`,',
+      "  if (isPullRequestReferenceToken(token)) return '#';",
+      "      word: 'PR merged',",
+      "  prOpen: 'PR open',",
+      "      label: 'Open PR' as const,",
+      "  else if (recent.isLoading) status = 'Finding pull requests…';",
     ])
       expect(matches(line), line).toHaveLength(1);
   });
