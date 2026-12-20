@@ -2,7 +2,7 @@ import type { AgentConnectionView } from '@kontourai/station-contracts/tool';
 import { Fragment, type ReactNode } from 'react';
 import { InlineLink } from '../../components/InlineLink';
 import { PageSection } from '../../components/PageSection';
-import { useNewChatDefaultEngineId } from '../../hooks/useNewChatDefaultEngineId';
+import { useEngineDefaultFor } from '../../hooks/useEngineDefaultFor';
 import type { AgentSummary } from '../../types';
 import {
   runtimeCatalogSourceLabel,
@@ -33,8 +33,8 @@ function lastCheck(connection: AgentConnectionView): string {
 
 /**
  * What is true of the engine, in one list: its version where it reports one,
- * who owns its sign-in, its models, its last check and whether new chats start
- * on it. Facts only; the status is the pill beside the name.
+ * who owns its sign-in, its models, its last check and what starts on it (new
+ * chats, Projects). Facts only; the status is the pill beside the name.
  */
 export function EngineDetails({
   connection,
@@ -51,7 +51,7 @@ export function EngineDetails({
   version?: string | undefined;
   usedBy?: readonly AgentSummary[];
 }) {
-  const defaultId = useNewChatDefaultEngineId();
+  const defaultFor = useEngineDefaultFor(connection.id);
   const models = runtimeCatalogVisibleModels(connection).length;
   const source = connection.runtimeCatalog?.source ?? 'none';
   const rows: Array<[string, ReactNode]> = [
@@ -79,8 +79,8 @@ export function EngineDetails({
             </Fragment>
           )),
     ],
-    ...(defaultId === connection.id
-      ? ([['Default for', 'New chats']] as Array<[string, string]>)
+    ...(defaultFor.length > 0
+      ? ([['Default for', defaultFor.join(' · ')]] as Array<[string, string]>)
       : []),
   ];
   return (

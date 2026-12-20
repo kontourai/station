@@ -106,14 +106,15 @@ export class InternalStopSuppression {
    * `session.exited` for a quarantined thread, terminals included, and
    * `runtime.error` is itself a canonical terminal
    * (`session-recovery-coordinator.ts`'s `replayObservedTerminal` docblock).
-   * `cleanupObsoleteStartedSession` needs no call here either, but NOT
-   * because "no turn id is ever open in the durable log" (false in general —
-   * a resumed thread can carry old turn history the bounded-projection bug
-   * above could still misread as open): it is safe because it runs
-   * immediately after a freshly-constructed `adapter.startSession()`, before
-   * any `sendTurn` is ever dispatched through that adapter instance, so the
-   * adapter's own IN-MEMORY `activeTurnId` — what codex's synthesis actually
-   * reads — cannot be set there regardless of what any durable read returns.
+   * The failed-start cleanup (`cleanupFailedStart`) needs no call here
+   * either, but NOT because "no turn id is ever open in the durable log"
+   * (false in general — a resumed thread can carry old turn history the
+   * bounded-projection bug above could still misread as open): it is safe
+   * because it runs immediately after a freshly-constructed
+   * `adapter.startSession()`, before any `sendTurn` is ever dispatched through
+   * that session, so the adapter's own IN-MEMORY `activeTurnId` — what
+   * codex's synthesis actually reads — cannot be set there regardless of what
+   * any durable read returns.
    */
   private readonly internalStopTurnIds = new Set<string>();
 

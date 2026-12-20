@@ -1,3 +1,5 @@
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import type { ResolvedAgentToolServer } from '@kontourai/station-contracts/provider';
 import type { ToolDef } from '@kontourai/station-contracts/tool';
 import {
@@ -45,6 +47,8 @@ function deferred<T>() {
   return { promise, resolve };
 }
 
+/** The real global fetch, captured before any test stubs it. */
+const realFetch = globalThis.fetch;
 const origin = 'https://oauth-mcp-fixture.example';
 const endpoint = `${origin}/mcp`;
 const issuer = { issuer: origin };
@@ -592,21 +596,122 @@ test.each([400, 403, 404, 405, 408, 429, 500, 502, 503])(
   },
 );
 
-test.each([301, 302, 304, 307, 308])(
-  'the proxy maps unexpected HTTP %s to a sanitized gateway error',
-  async (status) => {
+/**
+ * Serves one fixed status from a real loopback listener and routes the proxy's
+ * remote fetch there through the real global fetch, so the route's
+ * `redirect: 'error'` behaves as it does in production.
+ */
+async function realRemote(status: number, location?: string) {
+  const paths: string[] = [];
+  const remote = createServer((request, response) => {
+    paths.push(request.url ?? '');
+    response.writeHead(status, location ? { location } : {});
+    response.end();
+  });
+  await new Promise<void>((ready) => remote.listen(0, '127.0.0.1', ready));
+  const { port } = remote.address() as AddressInfo;
+  vi.stubGlobal('fetch', (_input: unknown, init?: RequestInit) =>
+    realFetch(`http://127.0.0.1:${port}/mcp`, init),
+  );
+  return {
+    paths,
+    close: () =>
+      new Promise<void>((closed) => {
+        remote.closeAllConnections();
+        remote.close(() => closed());
+      }),
+  };
+}
+
+// #4112: real fetch rejects every redirect status under `redirect: 'error'`
+// (with or without a Location) before the route sees a response, so it is
+// never followed and lands on the generic gateway error, not the "unexpected
+// redirect" response.
+test.each([
+  [301, '/elsewhere'],
+  [302, '/elsewhere'],
+  [303, '/elsewhere'],
+  [307, '/elsewhere'],
+  [308, '/elsewhere'],
+  [302, undefined],
+] as const)(
+  'a remote HTTP %s redirect (Location %s) is refused by fetch, never followed, and maps to the generic gateway error',
+  async (status, location) => {
     const { url, proxy } = await proxyAccount();
-    vi.stubGlobal('fetch', async () => new Response(null, { status }));
-    const response = await proxy.request(url, { method: 'GET' }, loopbackEnv());
-    expect(response.status).toBe(502);
-    expect(await response.json()).toMatchObject({
-      error: {
-        message:
-          'Remote MCP returned an unexpected redirect or not-modified response.',
-      },
-    });
+    const remote = await realRemote(status, location);
+    try {
+      const response = await proxy.request(
+        url,
+        { method: 'GET' },
+        loopbackEnv(),
+      );
+      expect(response.status).toBe(502);
+      expect(await response.json()).toMatchObject({
+        error: {
+          message:
+            'MCP proxy connection is unavailable. Start the session again if the integration changed.',
+        },
+      });
+      expect(remote.paths).toEqual(['/mcp']);
+    } finally {
+      await remote.close();
+    }
   },
 );
+
+// Only a 3xx that fetch hands back (not a redirect status: 300, or 304)
+// reaches the route's own redirect check.
+test.each([300, 304])(
+  'a remote HTTP %s response that fetch returns maps to a sanitized gateway error',
+  async (status) => {
+    const { url, proxy } = await proxyAccount();
+    const remote = await realRemote(status);
+    try {
+      const response = await proxy.request(
+        url,
+        { method: 'GET' },
+        loopbackEnv(),
+      );
+      expect(response.status).toBe(502);
+      expect(await response.json()).toMatchObject({
+        error: {
+          message:
+            'Remote MCP returned an unexpected redirect or not-modified response.',
+        },
+      });
+    } finally {
+      await remote.close();
+    }
+  },
+);
+
+// #4112: a proxy credential revoked while its request is in flight is refused
+// with the generic gateway error, not the 401 a revoked credential gets on
+// arrival, and the remote result never reaches the engine.
+test('a proxy credential revoked mid-flight returns HTTP 502 and withholds the remote result', async () => {
+  const { url, proxy } = await proxyAccount();
+  vi.stubGlobal('fetch', async () => {
+    revokeStationControlMcpToken('oauth-session');
+    return Response.json({ jsonrpc: '2.0', id: 1, result: { leaked: true } });
+  });
+  const response = await proxy.request(
+    url,
+    {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'ping' }),
+    },
+    loopbackEnv(),
+  );
+  expect(response.status).toBe(502);
+  const body = await response.text();
+  expect(body).toContain('MCP proxy connection is unavailable.');
+  expect(body).not.toContain('leaked');
+  // The same credential now gets the arrival-time 401.
+  expect(
+    (await proxy.request(url, { method: 'GET' }, loopbackEnv())).status,
+  ).toBe(401);
+});
 
 test('a streamable HTTP client makes one optional SSE GET when the remote refuses it with 405', async () => {
   const { url, proxy } = await proxyAccount();

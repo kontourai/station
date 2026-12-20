@@ -574,6 +574,14 @@ while it locks `defaultApprovalMode`, `defaultApprovalMode` and
 `defaultApprovalModeSelection` do not. Reads omit those fields, and writes
 treat them as described under [Update App Configuration](#update-app-configuration).
 
+The Project's saved default Agent, `defaultAgent`, is the Agent a new chat
+here starts on when the person has no remembered or recent choice. `GET
+/api/projects` returns it with the other new-chat defaults
+(`defaultProviderId`, `defaultApprovalMode`, `defaultApprovalModeSelection`)
+on each Project the operator lists, so an engine page's **Default for** can
+name the Projects that start on that engine. A shared member's Project view
+omits it.
+
 A chat whose first send carries an explicit **Default** pick
 (`connection-default`) records that pick, and it resolves to the Agent's
 default, then the Station's, without the Project layer; the composer shows the

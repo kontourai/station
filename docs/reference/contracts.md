@@ -1160,7 +1160,10 @@ terminal identity is named. `activeTurnId` and `activeInvocationId` name the
 running turn by the lifecycle's anchor, present only while a turn is open.
 `lastTurnTerminalSequence` and `activeTurnSequence` are the event store's global
 sequence of the terminal event and of the running turn's start event. They are
-present only where the host built the summary from persisted rows.
+present only where the host built the summary from persisted rows. When a
+process-level error ends a turn, `lastTurnTerminalSequence` is that error's own
+sequence: the error is not assigned to a turn, so no terminal identity is named,
+but a client still orders it against a card by sequence rather than by time.
 
 What each one establishes differs. Turn and invocation ids say whether two facts
 name the same turn: they cannot say which is later. The global sequence says

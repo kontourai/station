@@ -172,6 +172,7 @@ export class FileStorageAdapter implements IStorageAdapter {
             withoutLockedProjectOverrides(config).defaultProviderId,
           defaultApprovalMode: config.defaultApprovalMode,
           defaultApprovalModeSelection: config.defaultApprovalModeSelection,
+          ...(config.defaultAgent ? { defaultAgent: config.defaultAgent } : {}),
           ...(config.position !== undefined
             ? { position: config.position }
             : {}),

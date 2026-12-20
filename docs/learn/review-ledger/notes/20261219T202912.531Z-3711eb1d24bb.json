@@ -1,0 +1,7 @@
+{
+  "revision": "a6126c47dfe41325a453abf8a3351f9aeb79358c",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Second #6136 refresh after merging main: only runtime-initialize.ts (file 1515, initializeRuntime 1043) and ApiBaseContext.tsx (1114) ceilings rose to main's current sizes, recorded in advisory mode with enforced restored to true; node scripts/source-size-ratchet.mjs reports 0 overages. testing.md's ratchet section still describes this state accurately.","inputs":["scripts/source-size-baseline.json"]}
+  ]
+}

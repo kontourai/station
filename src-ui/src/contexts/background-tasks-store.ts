@@ -981,7 +981,10 @@ const TERMINAL_CARD_STATES: ReadonlySet<BackgroundTaskState> = new Set([
  *   clock can step backward). The same turn is the host's own account of it:
  *   it confirms or corrects the card, so a same-turn whole reply clears a
  *   cut-off. A different turn is a later one and replaces status, end and flag.
- * - Without identity on either side (an older host, a card that never saw a
+ * - With the host's sequence on both sides, a process-level error that names
+ *   no turn is ordered by that sequence too: a higher one replaces the card
+ *   whatever its timestamp, and the same one is the same fact again.
+ * - Without identity or sequence on either side (an older host, a card that never saw a
  *   turn), time is the fallback. A card already in a terminal state takes a
  *   dated definitive fact whose end is strictly newer than its recorded end
  *   (a failed lifecycle can reopen on the same session); an older fact is
@@ -1042,15 +1045,17 @@ function reconcileDelegateTerminal(
     child.status === 'cancelled' ||
     child.status === 'failed';
   if (!definitive) return undefined;
-  if (identity && (existing.turnId !== undefined || ordered)) {
+  if (ordered || (identity && existing.turnId !== undefined)) {
     // With the host's order the fact is later (or the same fact again); with
-    // identity alone, a different turn is taken to be later.
-    const sameTurn =
-      existing.turnId !== undefined &&
-      sameTurnIdentity(
-        { turnId: existing.turnId, invocationId: existing.invocationId },
-        identity,
-      );
+    // identity alone, a different turn is taken to be later. A process-level
+    // error names no turn: only its own sequence says it is the same fact.
+    const sameTurn = identity
+      ? existing.turnId !== undefined &&
+        sameTurnIdentity(
+          { turnId: existing.turnId, invocationId: existing.invocationId },
+          identity,
+        )
+      : sequence === recordedSeq;
     const replaced: BackgroundTaskEntry = known({
       ...withCutOff(existing, cutOff),
       state,
@@ -1173,16 +1178,18 @@ export function reconcileBackgroundTasksSnapshot(
       const sequence = isActive
         ? session.activeTurnSequence
         : session.lastTurnTerminalSequence;
-      const identified = identity
-        ? {
-            ...entry,
-            turnId: identity.turnId,
-            invocationId: identity.invocationId,
-            ...(sequence !== undefined
-              ? { sequence, sequenceEpoch: next.streamEpoch }
-              : {}),
-          }
-        : entry;
+      // A process-level error names no turn but still carries its sequence.
+      const identified = {
+        ...entry,
+        ...(identity && {
+          turnId: identity.turnId,
+          invocationId: identity.invocationId,
+        }),
+        ...(sequence !== undefined && {
+          sequence,
+          sequenceEpoch: next.streamEpoch,
+        }),
+      };
       const settled =
         !isActive && child.endedAt
           ? {

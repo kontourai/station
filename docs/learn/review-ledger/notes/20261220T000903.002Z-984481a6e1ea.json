@@ -1,0 +1,7 @@
+{
+  "revision": "e52596cb7beedd3da37aa21e5f38553348259096",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Third #6136 refresh after merging main at 82fe9996c7: only station-control-delegation.ts (9287), HomeStartComposer.tsx (1157; component 966) and ConnectStationDialog.tsx (1167; component 1042) ceilings rose to main's sizes, recorded in advisory mode with enforced restored to true; node scripts/source-size-ratchet.mjs reports 0 overages. testing.md's ratchet section still describes this state.","inputs":["scripts/source-size-baseline.json"]}
+  ]
+}
