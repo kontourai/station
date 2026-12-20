@@ -2095,23 +2095,26 @@ per conversation.** The Chat workspace Book exception is described above.
   (`filePreviewPanePresentationPath`). Inactive rail items are icon-only;
   the active one (current below the fold, pressed past it) also shows its
   label, set vertically under its icon inside the rail's 44px and the same
-  accent pill. Its accessible name stays the item's.
-- **The empty side panel (#3047).** Past the fold, closing the tool on
-  screen leaves the side panel open with the launcher instead of a
-  successor. The pane host still names a successor and then reports the
-  removal; the layout's removal callback, in that same task and before
-  anything renders, clears `?pane=` when the removed pane was the side tool
-  (`ProjectLayoutRenderer`), so the host's startup chunk is unchanged. The
-  workbench, seeing its side tool gone, keeps the panel open as **Tools**.
-  A tool removed from beside Chat by the catalog leaves the launcher too. The launcher lists exactly the layout's tools (the rail's, in
-  rail order) as full-width 44px rows, icon and name, a file preview tipped
-  with its whole path; a click, or focus and Enter or Space, opens one as a
-  rail pick does. There are no single-key shortcuts, by decision. Its Close
-  or Escape inside it hides the panel. The reader's own Close of a tool
-  still hides the panel, a link naming a pane the host lost still shows the
-  pane on screen, and the stack below the fold keeps its successor. The lower panel opens at three tenths
-  of the room (`CODING_LOWER_DEFAULT_FRACTION`), between 160px and Chat's
-  240px floor, and is remembered and resizable as before.
+  accent pill. Its accessible name stays the item's. The lower panel opens at
+  three tenths of the room (`CODING_LOWER_DEFAULT_FRACTION`), between 160px
+  and Chat's 240px floor, and is remembered and resizable as before.
+- **The empty side panel (#3047).** In a stack layout (the built-in Coding
+  layout is retired; contributed stack layouts keep this workbench), closing
+  the tool on screen past the fold leaves the side panel open with the
+  launcher instead of a successor. The pane host still names a successor and
+  then reports the removal; the layout's removal callback (`LayoutStackHost`
+  in `ProjectLayoutRenderer`), in that same task and before anything renders,
+  clears `?pane=` when the removed pane was the side tool, so the host's
+  startup chunk is unchanged. The workbench, seeing its side tool gone, keeps
+  the panel open as **Tools**. A tool the catalog removes from beside Chat
+  leaves the launcher too. The launcher lists exactly the layout's tools (the
+  rail's, in rail order) as full-width 44px rows, icon and name, a file
+  preview tipped with its whole path; a click, or focus and Enter or Space,
+  opens one as a rail pick does. There are no single-key shortcuts, by
+  decision. Its Close or Escape inside it hides the panel. The reader's own
+  Close of a tool still hides the panel, a link naming a pane the host lost
+  still shows the pane on screen, and the stack below the fold keeps its
+  successor.
 - **The Terminal across the fold.** Past it the pane host is handed nothing
   for the Terminal (`hostRendersCodingPane`) and the lower panel draws it;
   below it the host draws it as a drill-in. Crossing from wide to narrow
