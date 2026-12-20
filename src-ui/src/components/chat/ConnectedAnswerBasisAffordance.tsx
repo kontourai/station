@@ -1,8 +1,12 @@
 import { AnswerBasisAffordance } from '@kontourai/station-basis-pane/answer-basis-affordance';
 import { createSessionInventoryBasisPaneInstance } from '@kontourai/station-basis-pane/workspace-basis-pane';
+import { useSessionInventoryQuery } from '@kontourai/station-sdk/session-inventory';
+import { buildBasisPanelViewModel } from '@kontourai/surface/basis/view';
+import type { ContextType } from 'react';
 import {
   type RefObject,
   useCallback,
+  useContext,
   useEffect,
   useRef,
   useState,
@@ -10,7 +14,9 @@ import {
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useScopedProjectQuery } from '../../contexts/ProjectsContext';
 import { useBasisPaneLauncher } from '../../workspace-panes/BasisPaneLauncher';
+import { ChatDetailsIntentContext } from '../chat-dock/chatDetailsIntent';
 import { openSessionInventoryOccurrence } from '../chat-dock/sessionInventoryOccurrence';
+import { StatusChip } from '../StatusChip';
 
 /**
  * How long a chip must stay on screen before it reads its standing, so a
@@ -55,20 +61,82 @@ function useSettledOnScreen(target: RefObject<HTMLElement | null>): boolean {
  * only when that standing is notable (`AnswerBasisAffordance`), and it reads
  * that standing only once it has settled on screen.
  */
-export function ConnectedAnswerBasisAffordance({
+type AnswerBasisProps = {
+  projectSlug?: string;
+  chatStoreId?: string;
+  sessionId: string;
+  turnId: string;
+  answerName?: string;
+};
+
+export function ConnectedAnswerBasisAffordance(props: AnswerBasisProps) {
+  const open = useContext(ChatDetailsIntentContext);
+  return open ? (
+    <AssessedAnswerChip {...props} open={open} />
+  ) : (
+    <LegacyBasisAffordance {...props} />
+  );
+}
+
+function AssessedAnswerChip({
+  open,
+  sessionId,
+  turnId,
+  answerName = 'this answer',
+}: AnswerBasisProps & {
+  open: NonNullable<ContextType<typeof ChatDetailsIntentContext>>;
+}) {
+  const target = useRef<HTMLSpanElement>(null);
+  const visible = useSettledOnScreen(target);
+  const authority = useHostRequestAuthorityScope();
+  const query = useSessionInventoryQuery(
+    { kind: 'current-answer', sessionId, turnId },
+    {
+      enabled: visible && authority?.isCurrent() === true,
+      requestScope: authority ?? undefined,
+    },
+  );
+  const basis =
+    authority?.isCurrent() && query.isSuccess ? query.data?.basis : undefined;
+  const model = basis ? buildBasisPanelViewModel(basis) : undefined;
+  const standing = model?.assessment?.found ? model.standing : undefined;
+  const label =
+    standing?.tone === 'negative'
+      ? 'Blocked'
+      : standing?.tone === 'positive'
+        ? 'Policy met'
+        : 'Gaps';
+  return (
+    <span ref={target} className={standing ? undefined : 'sr-only'}>
+      {standing && (
+        <button
+          type="button"
+          className="message__copy-btn"
+          aria-label={`${label} · About ${answerName}`}
+          onClick={(event) =>
+            open(
+              {
+                section: 'work',
+                answer: { sessionId, turnId },
+              },
+              event.currentTarget,
+            )
+          }
+        >
+          <StatusChip tone={standing.tone}>{label}</StatusChip>
+        </button>
+      )}
+    </span>
+  );
+}
+
+function LegacyBasisAffordance({
   projectSlug,
   chatStoreId,
   sessionId,
   turnId,
   answerName = 'this answer',
-}: {
-  projectSlug?: string;
-  chatStoreId?: string;
-  sessionId: string;
-  turnId: string;
-  /** Which answer this chip opens, for its accessible name. */
-  answerName?: string;
-}) {
+}: AnswerBasisProps) {
   const chip = useRef<HTMLButtonElement>(null);
   const onScreen = useSettledOnScreen(chip);
   // The Project lookup is click-initiated; the Basis read is visibility-led.

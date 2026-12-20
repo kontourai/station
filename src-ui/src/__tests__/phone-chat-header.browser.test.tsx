@@ -123,7 +123,7 @@ function Shell() {
             <ChatDockHeader regionVisible={!collapsed}
               chatIdentity={<span className="chat-dock__active-identity-title">{title}</span>}
               chatControls={{ sessions: [], unreadCount: scene.unread, focusSession: noop,
-                onNewChat: noop, showing: scene.showing, setShowChatSettings: noop }}
+                onNewChat: noop, showing: scene.showing, onOpenDetails: noop }}
               workspaceControls={collapsed ? undefined : {
                 showInboxToggle: true, isInboxOpen: false, onToggleInbox: noop,
                 backgroundTasksTriggerRef: tasksTrigger, backgroundTasksRunningCount: 0,

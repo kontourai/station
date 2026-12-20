@@ -92,6 +92,7 @@ import {
   type PaletteGroup,
   parsePaletteQuery,
   rankCommands,
+  THIS_CHAT_GROUP,
 } from './command-palette-utils';
 import { useStationRoutesPreview } from './connections/useStationRoutes';
 import { Dialog } from './Dialog';
@@ -118,6 +119,13 @@ import { Empty, ErrorState, SkeletonBlock } from './state';
 /** `dock.session1` … `dock.session9` — the ⌘1–⌘9 chat-switch bindings. */
 const SESSION_SWITCH_SHORTCUT = /^dock\.session[1-9]$/;
 const NO_MESSAGE_MATCHES: never[] = [];
+
+import {
+  readThisChatCommands,
+  runThisChatCommand,
+  subscribeThisChatCommands,
+} from './chat-dock/thisChatCommands';
+
 const NO_COMMANDS: PaletteCommand[] = [];
 /**
  * The shortcut-backed commands that lead the Actions (`navigation-22` 4): New
@@ -1072,13 +1080,28 @@ export default function CommandPalette({
 
     return list;
   }, [searchesMessages, messageMatches]);
-  const commands = useMemo(
-    () =>
-      messageCommands.length > 0
-        ? [...registryCommands, ...messageCommands]
-        : registryCommands,
-    [registryCommands, messageCommands],
+  const thisChat = useSyncExternalStore(
+    subscribeThisChatCommands,
+    readThisChatCommands,
+    readThisChatCommands,
   );
+  const commands = useMemo(() => {
+    const local: PaletteCommand[] =
+      thisChat?.rows.map((row) => ({
+        id: `this-chat:${row.key}`,
+        group: THIS_CHAT_GROUP,
+        label: row.label,
+        detail: row.disabledReason ?? row.hint,
+        disabled: row.disabled,
+        shortcut: row.key === 'fresh-context' ? '/fresh' : row.shortcut,
+        keywords:
+          row.key === 'fresh-context'
+            ? ['fresh', 'reset', 'forget']
+            : undefined,
+        run: () => runThisChatCommand(thisChat.identity.key, row.key),
+      })) ?? [];
+    return [...local, ...registryCommands, ...messageCommands];
+  }, [thisChat, registryCommands, messageCommands]);
 
   // A leading `>` narrows the search to the Actions.
   const searched = useMemo(
@@ -1138,7 +1161,11 @@ export default function CommandPalette({
       (legacySearch?.query === query && !legacySearch.isFetching));
   const groups = useMemo<PaletteGroup[]>(() => {
     if (isEmptyQuery) return emptyQueryGroups(commands);
-    if (!chatWorkspace || actionsOnly) {
+    if (
+      actionsOnly ||
+      (!chatWorkspace &&
+        !listed.some((command) => command.group === THIS_CHAT_GROUP))
+    ) {
       return [
         {
           label: actionsOnly ? ACTIONS_GROUP : '',
@@ -1156,7 +1183,9 @@ export default function CommandPalette({
     const byLabel = new Map<string, PaletteGroup>();
     for (const command of listed) {
       const label =
-        command.id.startsWith('settings:') || command.group === ACTIONS_GROUP
+        command.id.startsWith('settings:') ||
+        command.group === ACTIONS_GROUP ||
+        command.group === THIS_CHAT_GROUP
           ? command.group
           : '';
       const group = byLabel.get(label);

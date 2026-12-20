@@ -13,7 +13,7 @@ import {
 } from '../chat-dock/SessionContextCard';
 import { ConversationConnectionProvider } from '../conversation/ConversationConnectionContext';
 import { WorkMountContext } from '../conversation/SessionReaderBinding';
-import { ChatDetailsUsage } from '../conversation-stats/ContextPercentage';
+import { ChatDetailsUsage } from '../conversation-stats/ChatDetailsUsage';
 import {
   ResponsiveDialogHeader,
   ResponsiveDialogSurface,
@@ -121,25 +121,29 @@ export function ChatInspectorPanel({
   onClose: () => void;
 }) {
   const [filePath, setFilePath] = useState<string | null>(null);
+  const redesigned = details.details?.redesigned;
   const tab =
     selectedTab === 'work' && !(chatWorkspace && canOpenWork)
       ? 'details'
       : selectedTab;
   const mountWork = useContext(WorkMountContext);
-  const pageOnPhone = useIsMobile() && (tab === 'usage' || tab === 'work');
+  const pageOnPhone =
+    useIsMobile() && (redesigned || tab === 'usage' || tab === 'work');
   const availableTabs = canOpenWork
     ? [workspaceTabs[0], workTab, ...workspaceTabs.slice(1)]
     : workspaceTabs;
   const git = details.gitStatus;
-  const tabs = chatWorkspace
-    ? availableTabs.map((item) =>
-        item.key === 'changes' && git?.isRepo && git.changes.length
-          ? { ...item, count: git.changes.length }
-          : item,
-      )
-    : classicTabs;
+  const tabs = redesigned
+    ? workspaceTabs
+    : chatWorkspace
+      ? availableTabs.map((item) =>
+          item.key === 'changes' && git?.isRepo && git.changes.length
+            ? { ...item, count: git.changes.length }
+            : item,
+        )
+      : classicTabs;
   const mainTab =
-    chatWorkspace && detailTabs.some(({ key }) => key === tab)
+    (chatWorkspace || redesigned) && detailTabs.some(({ key }) => key === tab)
       ? 'details'
       : tab;
   const detailTabId = `${id}-details`;
@@ -147,7 +151,7 @@ export function ChatInspectorPanel({
     data.conversationId,
     data.apiBase,
     data.requestScope,
-    chatWorkspace && (tab === 'details' || tab === 'delegated'),
+    !redesigned && chatWorkspace && (tab === 'details' || tab === 'delegated'),
   );
   const work =
     tab === 'delegated'
@@ -164,7 +168,7 @@ export function ChatInspectorPanel({
           <Empty variant="compact" label="Work appears with loaded messages" />
         </div>
       </>
-    ) : key === 'details' && !chatWorkspace ? (
+    ) : key === 'details' && (redesigned || !chatWorkspace) ? (
       <div className="session-context-card chat-inspector__details">
         <SessionContextRows
           {...details}
@@ -284,7 +288,7 @@ export function ChatInspectorPanel({
         </div>
       ) : (
         <ResponsiveDialogHeader
-          title="This chat"
+          title={redesigned ? (data.title ?? 'Details') : 'This chat'}
           closeLabel="Close inspector"
           onClose={onClose}
         />
@@ -310,7 +314,9 @@ export function ChatInspectorPanel({
           className={`chat-inspector__panel${key === 'usage' ? ' chat-inspector__panel--usage' : ''}`}
           hidden={mainTab !== key}
         >
-          {mainTab !== key ? null : chatWorkspace && key === 'details' ? (
+          {mainTab !== key ? null : !redesigned &&
+            chatWorkspace &&
+            key === 'details' ? (
             <>
               <Tabs
                 id={detailTabId}
@@ -358,7 +364,7 @@ export function ChatInspectorPanel({
     <ResponsiveDialogSurface
       layer="popover"
       historyMode="entry"
-      ariaLabel="This chat"
+      ariaLabel={redesigned ? 'Details' : 'This chat'}
       onClose={onClose}
       anchorRef={anchorRef}
       returnFocusTarget={returnFocusTarget}

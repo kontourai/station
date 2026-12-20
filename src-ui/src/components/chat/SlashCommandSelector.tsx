@@ -64,8 +64,15 @@ export function SlashCommandSelector({
     () =>
       rankSlashCommands(commands, query).map((cmd) => ({
         id: cmd.cmd,
-        title: `${cmd.cmd}${cmd.aliases && cmd.aliases.length > 0 ? ` (${cmd.aliases.join(', ')})` : ''}`,
-        description: cmd.description,
+        title: `${cmd.cmd}${!cmd.hideAliases && cmd.aliases?.length ? ` (${cmd.aliases.join(', ')})` : ''}`,
+        description: cmd.hideAliases
+          ? cmd.aliases?.find(
+              (alias) =>
+                commandWord(alias) === commandWord(query.trim().toLowerCase()),
+            )
+            ? `${cmd.description} · was /${commandWord(query.trim().toLowerCase())}`
+            : cmd.description
+          : cmd.description,
         badge:
           cmd.source === 'acp'
             ? 'Engine'

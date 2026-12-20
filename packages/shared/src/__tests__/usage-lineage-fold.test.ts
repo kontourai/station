@@ -88,6 +88,7 @@ describe('foldLineageUsageEvents (#5389)', () => {
         turns: 1,
         toolCalls: 0,
         reportedCosts: [{ unit: 'credit', amount: 3 }],
+        lastContextPercentage: 0.45,
       },
     ]);
   });
@@ -273,6 +274,7 @@ describe('foldLineageUsageEvents (#5389)', () => {
     ];
     const switched = foldLineageUsageEvents([claude, codexStarted]);
     expect(switched.provider).toBe('codex');
+    expect(switched.contextAwaiting).toEqual({ provider: 'codex' });
     expect(switched.contextTokens).toBeUndefined();
     expect(switched.contextWindowTokens).toBeUndefined();
     expect(switched.contextPercent).toBeUndefined();
@@ -285,6 +287,7 @@ describe('foldLineageUsageEvents (#5389)', () => {
       ],
     ]);
     expect(reported.contextTokens).toBe(9_000);
+    expect(reported.contextAwaiting).toBeUndefined();
 
     // An engine that reports only its own reading (a percentage) is held to
     // the same rule.
@@ -296,6 +299,44 @@ describe('foldLineageUsageEvents (#5389)', () => {
       [ev({ method: 'session.started', provider: 'claude', threadId: 's2' })],
     ]);
     expect(fromPercent.contextPercent).toBeUndefined();
+  });
+
+  it('clears occupancy at a same-engine fresh context and ends waiting with the first usage report', () => {
+    const previous = [
+      ev({ method: 'session.started', provider: 'claude', threadId: 's1' }),
+      ...contextTurn('claude', 's1', 'c1', {
+        contextTokens: 59_000,
+        contextWindowTokens: 100_000,
+      }),
+    ];
+    const fresh = [
+      ev({
+        method: 'session.started',
+        provider: 'claude',
+        threadId: 's2',
+        metadata: { contextBoundary: { policy: 'empty-next-cold-start' } },
+      }),
+    ];
+    expect(foldLineageUsageEvents([previous, fresh])).toMatchObject({
+      contextAwaiting: { provider: 'claude' },
+      engines: [{ provider: 'claude', lastContextPercentage: 59 }],
+    });
+    const after = foldLineageUsageEvents([
+      previous,
+      [
+        ...fresh,
+        ev({
+          method: 'token-usage.updated',
+          provider: 'claude',
+          threadId: 's2',
+          totalTokens: 30,
+        }),
+      ],
+    ]);
+    expect(after.contextAwaiting).toBeUndefined();
+    expect(after.contextTokens).toBeUndefined();
+    expect(after.contextWindowTokens).toBeUndefined();
+    expect(after.totalTokens).toBe(30);
   });
 
   it("keeps a single engine's context across its own runs, as before", () => {

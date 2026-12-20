@@ -165,7 +165,6 @@ function Composer() {
         onRetryOrchestrationSessions={() => {}}
         chatFontSize={14}
         dockHeight={400}
-        showStatsPanel={false}
         modelSupportsAttachments={false}
         fileAttachmentsSupported={false}
         availableModels={[]}

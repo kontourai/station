@@ -68,7 +68,7 @@ describe('ChatDockHeader in a bar that names the pane', () => {
               unreadCount: 0,
               focusSession: vi.fn(),
               onNewChat: vi.fn(),
-              setShowChatSettings: vi.fn(),
+              onOpenDetails: vi.fn(),
             }}
             workspaceControls={workspaceControls()}
             regionVisible

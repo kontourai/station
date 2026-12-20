@@ -1890,22 +1890,33 @@ function overlayDockProjectMismatchHooks(
         page.locator('.chat-dock-inbox__item').first(),
       ).toContainText('Mismatch demo chat', { timeout: 10_000 });
       // Choosing the next chat's Project must not reassign the open chat.
-      const context = page.locator(
-        '.session-context-card:not(.session-context-card--sheet)',
-      );
+      const details = page.getByRole('button', { name: /^Details(?:$| —)/ });
+      const context = page.getByRole('dialog', {
+        name: 'Details',
+        exact: true,
+      });
+      const closeDetails = context.getByRole('button', {
+        name: 'Close details',
+      });
+      await details.click();
       await expect(
         context.getByText('Project B', { exact: true }),
       ).toBeVisible();
+      await closeDetails.click();
+      await expect(context).toBeHidden();
       const draft = await openGalleryNewChatDraft(page);
       await chooseGalleryNewChatProject(page, draft, 'Project A');
       await draft.press('Escape');
       await expect(draft).toBeHidden();
+      await details.click();
       await expect(
         context.getByText('Project B', { exact: true }),
       ).toBeVisible();
       await expect(context.getByText('Project A', { exact: true })).toHaveCount(
         0,
       );
+      await closeDetails.click();
+      await expect(context).toBeHidden();
       await expect(page.locator('.chat-dock__project-badge')).toHaveCount(0);
       await expect(
         page.getByRole('button', {

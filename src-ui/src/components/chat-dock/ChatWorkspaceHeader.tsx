@@ -38,6 +38,10 @@ import {
 } from './dockChromeActions';
 import { chatsBehind, inboxToggleLabel } from './inbox-toggle-label';
 import { SideChatBackLink, type SideChatParentLink } from './SideChatBackLink';
+import {
+  type ChatCommandIdentity,
+  usePublishThisChatCommands,
+} from './thisChatCommands';
 import './ChatWorkspaceHeader.css';
 
 interface ChatWorkspaceHeaderProps {
@@ -84,6 +88,8 @@ interface ChatWorkspaceHeaderProps {
   inboxBeside?: boolean;
   onNewChat?: () => void;
   actions: readonly ChatWorkspaceAction[];
+  paletteOnly?: readonly ChatWorkspaceAction[];
+  commandIdentity?: ChatCommandIdentity;
   notice?: ReactNode;
 }
 
@@ -198,6 +204,13 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
   const changes = childTrail || compactInboxOpen ? undefined : props.changes;
   const details = childTrail || compactInboxOpen ? undefined : props.details;
   const model = useChatHeaderModel({ ...props, changes, details });
+  usePublishThisChatCommands(
+    details && !childTrail && !compactInboxOpen
+      ? props.commandIdentity
+      : undefined,
+    model.rows,
+    props.paletteOnly,
+  );
   const inboxLabel =
     inbox &&
     (compactInboxOpen

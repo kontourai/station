@@ -4,7 +4,6 @@ import type {
 } from '@kontourai/station-contracts/engine-accounts';
 import type { UsageRollup } from '@kontourai/station-contracts/usage-rollup';
 import { useDevicePresentation } from '@kontourai/station-sdk';
-import { getAuthorityObservation } from '@kontourai/station-sdk/authority-observation';
 import {
   type EngineAccount,
   type EngineAccountLogin,
@@ -19,7 +18,6 @@ import {
 } from '@kontourai/station-sdk/engine-accounts';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import { Select } from '@kontourai/ui/react';
-import { useQuery } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState } from 'react';
 import { AccountWindows } from '../components/AccountWindows';
 import { Button } from '../components/Button';
@@ -39,6 +37,10 @@ import {
 import { WarningNote } from '../components/state/WarningNote';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 import { useBackgroundStatusReconciliation } from '../hooks/useBackgroundStatusReconciliation';
+import {
+  useCanManageAccess,
+  useHostAuthorityObservation,
+} from '../hooks/useCanManageAccess';
 import { useCoarseNow } from '../hooks/useCoarseNow';
 import { formatCost, useShowEstimatedCosts } from '../lib/cost-formatting';
 import { openExternalLink } from '../platform/openExternalLink';
@@ -65,28 +67,13 @@ const ENGINE_ACCOUNT_LABELS: Record<EngineAccountEngine, string> = {
  * query between them), so neither mounts before the answer is known.
  */
 function useAccountAccess() {
-  const scope = useHostRequestAuthorityScope();
-  const authority = useQuery({
-    queryKey: ['engine-account-authority', scope?.apiBase, scope?.authorityKey],
-    queryFn: ({ signal }) => {
-      if (!scope) throw new Error('Connect to this Station.');
-      return getAuthorityObservation(scope.apiBase, {
-        requestScope: scope,
-        signal,
-      });
-    },
-    enabled: !!scope,
-    staleTime: 0,
-    gcTime: 0,
-    retry: false,
-  });
+  const { scope, authority } = useHostAuthorityObservation();
+  const canManage = useCanManageAccess();
   const grant = authority.data?.grant;
   return {
     scope,
     authority,
-    canManage:
-      grant?.kind === 'operator' ||
-      grant?.grantedScopes.includes('access:manage') === true,
+    canManage,
     canLogin:
       grant?.kind === 'operator' ||
       grant?.grantedScopes.includes('engine:login') === true,

@@ -1,4 +1,5 @@
 import { type SemanticTone } from '@kontourai/ui/react';
+import { useId } from 'react';
 import type { ChatEngineMcpServer } from '../../contexts/active-chats-state';
 import { Button } from '../Button';
 import './EngineMcpStatusPanel.css';
@@ -36,6 +37,7 @@ interface EngineMcpStatusPanelProps {
   pendingServer?: string;
   /** What the last reconnect came to, in words; absent before any. */
   notice?: string;
+  inDetails?: boolean;
 }
 
 /**
@@ -49,15 +51,14 @@ export function EngineMcpStatusPanel({
   onReconnect,
   pendingServer,
   notice,
+  inDetails,
 }: EngineMcpStatusPanelProps) {
+  const titleId = useId();
   if (servers.length === 0) return null;
   return (
-    <section
-      className="engine-mcp-status"
-      aria-labelledby="engine-mcp-status-title"
-    >
-      <h4 id="engine-mcp-status-title" className="engine-mcp-status__title">
-        Engine MCP servers
+    <section className="engine-mcp-status" aria-labelledby={titleId}>
+      <h4 id={titleId} className="engine-mcp-status__title">
+        {inDetails ? 'Tool servers' : 'Engine MCP servers'}
       </h4>
       <ul className="engine-mcp-status__list">
         {servers.map((server) => {
@@ -72,7 +73,11 @@ export function EngineMcpStatusPanel({
               <div className="engine-mcp-status__identity">
                 <span className="engine-mcp-status__name">{server.name}</span>
                 <StatusChip tone={STATE_TONE[server.state]}>
-                  {STATE_LABEL[server.state]}
+                  {inDetails && server.state === 'ready'
+                    ? 'Connected'
+                    : inDetails && server.state === 'needs-auth'
+                      ? 'Sign in'
+                      : STATE_LABEL[server.state]}
                 </StatusChip>
                 {server.toolCount !== undefined && server.state === 'ready' ? (
                   <span className="engine-mcp-status__meta">
@@ -95,6 +100,11 @@ export function EngineMcpStatusPanel({
                   {action.label}
                 </Button>
               ) : null}
+              {inDetails && !onReconnect && server.state === 'needs-auth' && (
+                <p className="engine-mcp-status__meta">
+                  Sign in to {server.name} in Customize › Tools
+                </p>
+              )}
               {server.error ? (
                 <p className="engine-mcp-status__error">{server.error}</p>
               ) : null}

@@ -12,7 +12,7 @@ import {
   enginesReportingTokensSeparately,
   formatMeasuredTokens,
 } from '@kontourai/station-shared/usage-measurement';
-import { useState } from 'react';
+import { useSyncExternalStore } from 'react';
 import {
   conversationCostSource,
   formatCost,
@@ -20,6 +20,7 @@ import {
   formatMeasuredCostUsd,
   useShowEstimatedCosts,
 } from '../../lib/cost-formatting';
+import { deviceSettingsStore } from '../../lib/device-settings-store';
 import { Button } from '../Button';
 import { pairedStationName } from '../StationRunLabel';
 import { ErrorState, SkeletonBlock } from '../state';
@@ -31,8 +32,14 @@ import {
 } from './utils';
 import './ConversationUsage.css';
 
-function flatten(node: ThreadUsageNode): ThreadUsageNode[] {
-  return [node, ...node.children.flatMap(flatten)];
+function flatten(
+  node: ThreadUsageNode,
+  parent?: ThreadUsageNode,
+): { node: ThreadUsageNode; parent?: ThreadUsageNode }[] {
+  return [
+    { node, parent },
+    ...node.children.flatMap((child) => flatten(child, node)),
+  ];
 }
 
 function who(node: ThreadUsageNode): string {
@@ -49,13 +56,23 @@ function tokenSplit(stats: ConversationStatsResponse) {
     {
       label: cache === 'disjoint' ? 'Input uncached' : 'Input',
       value: stats.inputTokens,
-      color: 0,
+      segment: 'New input',
     },
-    { label: 'Cache write', value: stats.cacheWriteTokens, color: 0 },
-    { label: 'Output', value: stats.outputTokens, color: 1 },
-    { label: 'Cache read', value: stats.cacheReadTokens, color: 2 },
+    {
+      label: 'Cache write',
+      value: stats.cacheWriteTokens,
+      segment: 'New input',
+    },
+    { label: 'Output', value: stats.outputTokens, segment: 'Output' },
+    {
+      label: 'Cache read',
+      value: stats.cacheReadTokens,
+      segment: 'Reused from cache',
+    },
   ];
 }
+
+const readUsageView = () => deviceSettingsStore.get('chatUsageView');
 
 export function ConversationUsage({
   stats,
@@ -81,7 +98,12 @@ export function ConversationUsage({
   sparse?: boolean;
 }) {
   const showEstimates = useShowEstimatedCosts();
-  const [table, setTable] = useState(false);
+  const table =
+    useSyncExternalStore(
+      deviceSettingsStore.subscribe,
+      readUsageView,
+      readUsageView,
+    ) === 'table';
   const cache = providerPromptCacheInclusivity(stats.measurement?.provider);
   const split = tokenSplit(stats);
   const total =
@@ -106,15 +128,27 @@ export function ConversationUsage({
     showEstimates,
   );
   const costs = [...reported, measuredCost].filter(Boolean);
-  const byEngine = enginesReportingTokensSeparately(stats);
+  const byEngine =
+    stats.engines && stats.engines.length > 1
+      ? stats.engines
+      : enginesReportingTokensSeparately(stats);
   const rows =
     tree && tree.root.children.length > 0
       ? flatten(tree.root).sort(
-          (a, b) => (b.own?.totalTokens ?? -1) - (a.own?.totalTokens ?? -1),
+          (a, b) =>
+            (b.node.own?.totalTokens ?? -1) - (a.node.own?.totalTokens ?? -1),
         )
       : [];
   const treeTotal = tree?.total.tokens.totalTokens;
-  const hasSplit = measuredSegments.length > 0;
+  const segments = [
+    {
+      label: 'New input',
+      value: sumMeasurements(stats.inputTokens, stats.cacheWriteTokens),
+    },
+    { label: 'Output', value: stats.outputTokens },
+    { label: 'Reused from cache', value: stats.cacheReadTokens },
+  ];
+  const hasSplit = !byEngine && measuredSegments.length > 0;
   const modelIds = Object.keys(stats.modelStats ?? {});
   const singleModel =
     modelIds.length === 1 &&
@@ -130,14 +164,13 @@ export function ConversationUsage({
   const averageCost = perTurnCostUsd(stats);
   return (
     <div className="conversation-usage">
-      <h4>This chat used</h4>
       <dl className="chat-details-usage__totals">
-        <div>
-          <dt>Tokens</dt>
-          <dd>
-            {byEngine ? 'Reported by engine' : formatMeasuredTokens(total)}
-          </dd>
-        </div>
+        {!byEngine && (
+          <div>
+            <dt>Tokens</dt>
+            <dd>{formatMeasuredTokens(total)}</dd>
+          </div>
+        )}
         <div>
           <dt>Turns</dt>
           <dd>{stats.turns.toLocaleString()}</dd>
@@ -146,7 +179,7 @@ export function ConversationUsage({
           <dt>Tool calls</dt>
           <dd>{stats.toolCalls.toLocaleString()}</dd>
         </div>
-        {(costs.length > 0 || accountKind !== 'model') && (
+        {!byEngine && costs.length > 0 && (
           <div>
             <dt>Cost</dt>
             <dd>{costs.join(' · ') || 'Not reported'}</dd>
@@ -166,32 +199,50 @@ export function ConversationUsage({
         </section>
       )}
       {byEngine && (
-        <table
-          className="conversation-usage__table"
-          aria-label="Tokens by engine"
-        >
-          <thead>
-            <tr>
-              <th scope="col">Engine</th>
-              <th scope="col">Tokens</th>
-            </tr>
-          </thead>
-          <tbody>
-            {byEngine.map((engine) => (
-              <tr key={engine.provider}>
-                <th scope="row">
-                  {engineDisplayLabel(engine.provider) ?? engine.provider}
-                </th>
-                <td>
-                  {formatMeasuredTokens(
-                    cacheInclusiveTotalTokens(engine.provider, engine) ??
-                      engine.totalTokens,
-                  )}
-                </td>
+        <>
+          <h4>Reported by engine</h4>
+          <table
+            className="conversation-usage__table"
+            aria-label="Tokens by engine"
+          >
+            <thead>
+              <tr>
+                <th scope="col">Engine</th>
+                <th scope="col">Tokens</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {byEngine.map((engine) => (
+                <tr key={engine.provider}>
+                  <th scope="row">
+                    {engineDisplayLabel(engine.provider) ?? engine.provider}
+                    {engine.modelId && (
+                      <>
+                        {' '}
+                        · <bdi>{engine.modelId}</bdi>
+                      </>
+                    )}
+                    {engine.lastContextPercentage !== undefined && (
+                      <p>
+                        Ended at {Math.round(engine.lastContextPercentage)}%
+                        context
+                      </p>
+                    )}
+                    {stats.contextAwaiting?.provider === engine.provider && (
+                      <p>No report yet</p>
+                    )}
+                  </th>
+                  <td>
+                    {formatMeasuredTokens(
+                      cacheInclusiveTotalTokens(engine.provider, engine) ??
+                        engine.totalTokens,
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
       )}
       {(canChart || rows.length > 0) && (
         <fieldset
@@ -202,7 +253,7 @@ export function ConversationUsage({
             size="sm"
             variant="secondary"
             aria-pressed={!table}
-            onClick={() => setTable(false)}
+            onClick={() => deviceSettingsStore.set('chatUsageView', 'chart')}
           >
             Chart
           </Button>
@@ -210,7 +261,7 @@ export function ConversationUsage({
             size="sm"
             variant="secondary"
             aria-pressed={table}
-            onClick={() => setTable(true)}
+            onClick={() => deviceSettingsStore.set('chatUsageView', 'table')}
           >
             Table
           </Button>
@@ -221,8 +272,9 @@ export function ConversationUsage({
           <table className="conversation-usage__table" aria-label="Token split">
             <thead>
               <tr>
-                <th scope="col">Token type</th>
+                <th scope="col">Reported figure</th>
                 <th scope="col">Tokens</th>
+                <th scope="col">Lands in</th>
               </tr>
             </thead>
             <tbody>
@@ -234,6 +286,11 @@ export function ConversationUsage({
                       : part.label}
                   </th>
                   <td>{formatMeasuredTokens(part.value)}</td>
+                  <td>
+                    {part.label === 'Input' && !noCache
+                      ? 'Includes cache usage'
+                      : part.segment}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -242,51 +299,39 @@ export function ConversationUsage({
                 <tr>
                   <th scope="row">Total</th>
                   <td>{formatMeasuredTokens(total)}</td>
+                  <td>{canChart ? formatMeasuredTokens(total) : null}</td>
                 </tr>
               </tfoot>
             )}
           </table>
         ) : (
           <>
-            <div className="usage-chart__track" aria-hidden="true">
-              {measuredSegments.map((part) => (
-                <span
-                  key={part.label}
-                  className="usage-chart__bar"
-                  data-color={part.color}
-                  style={
-                    {
-                      '--usage-bar-size': `${(100 * (part.value ?? 0)) / total}%`,
-                    } as React.CSSProperties
-                  }
-                />
-              ))}
+            <div
+              className="usage-chart__track conversation-usage__split"
+              aria-hidden="true"
+            >
+              {segments.map(({ label, value }, index) =>
+                value ? (
+                  <span
+                    key={label}
+                    className="usage-chart__bar"
+                    data-shade={index}
+                    style={
+                      {
+                        '--usage-bar-size': `${(100 * value) / total}%`,
+                      } as React.CSSProperties
+                    }
+                  />
+                ) : null,
+              )}
             </div>
             <dl className="chat-details-usage__totals">
-              <div>
-                <dt>
-                  {stats.cacheWriteTokens === undefined
-                    ? 'New input'
-                    : 'New input (includes cache write)'}
-                </dt>
-                <dd>
-                  {formatMeasuredTokens(
-                    stats.inputTokens === undefined &&
-                      stats.cacheWriteTokens === undefined
-                      ? undefined
-                      : (stats.inputTokens ?? 0) +
-                          (stats.cacheWriteTokens ?? 0),
-                  )}
-                </dd>
-              </div>
-              <div>
-                <dt>Output</dt>
-                <dd>{formatMeasuredTokens(stats.outputTokens)}</dd>
-              </div>
-              <div>
-                <dt>Reused from cache</dt>
-                <dd>{formatMeasuredTokens(stats.cacheReadTokens)}</dd>
-              </div>
+              {segments.map(({ label, value }) => (
+                <div key={label}>
+                  <dt>{label}</dt>
+                  <dd>{formatMeasuredTokens(value)}</dd>
+                </div>
+              ))}
             </dl>
             {stats.cacheWriteTokens !== undefined && (
               <p>New input includes cache writes.</p>
@@ -321,22 +366,18 @@ export function ConversationUsage({
                   <th scope="col">Who</th>
                   <th scope="col">Tokens</th>
                   <th scope="col">In total</th>
-                  <th scope="col">Cost</th>
                 </tr>
               </thead>
               <tbody>
-                {rows.map((node) => (
+                {rows.map(({ node, parent }) => (
                   <tr key={JSON.stringify([node.kind, node.threadId, node.id])}>
                     <th scope="row">{who(node)}</th>
-                    <td>{formatMeasuredTokens(node.own?.totalTokens)}</td>
-                    <td>{relation(node)}</td>
                     <td>
-                      {formatCostBuckets(
-                        node.own?.reportedCost,
-                        node.own?.estimatedCost,
-                        showEstimates,
-                      ) ?? 'Not reported'}
+                      {node.location === 'paired-station'
+                        ? `On ${pairedStationName(node.stationName)}`
+                        : formatMeasuredTokens(node.own?.totalTokens)}
                     </td>
+                    <td>{relation(node, parent)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -344,14 +385,17 @@ export function ConversationUsage({
           ) : (
             <UsageViewChart
               label="Usage by agent"
-              marks={rows.map((node) => {
-                const value = node.own?.totalTokens;
+              keyboardNavigation
+              marks={rows.map(({ node, parent }) => {
+                const remote = node.location === 'paired-station';
+                const value = remote ? undefined : node.own?.totalTokens;
                 const share =
+                  !byEngine &&
                   treeTotal &&
                   value !== undefined &&
                   node.relation?.tokens !== 'not-reported'
                     ? `Of this chat ${Math.round((value * 100) / treeTotal)}%`
-                    : (node.relation?.reason ?? relation(node));
+                    : (node.relation?.reason ?? relation(node, parent));
                 const cost = formatCostBuckets(
                   node.own?.reportedCost,
                   node.own?.estimatedCost,
@@ -363,10 +407,12 @@ export function ConversationUsage({
                   value,
                   measurement:
                     value === undefined
-                      ? 'Not reported'
-                      : `${value.toLocaleString()} tokens`,
+                      ? remote
+                        ? `On ${pairedStationName(node.stationName)}`
+                        : 'Not reported'
+                      : `${formatMeasuredTokens(value)} tokens`,
                   detail: [share, cost].filter(Boolean).join(' · '),
-                  muted: node.relation?.tokens === 'not-reported',
+                  muted: remote || node.relation?.tokens === 'not-reported',
                 };
               })}
             />
@@ -401,20 +447,21 @@ export function ConversationUsage({
           </dl>
           {accountKind === 'subscription' &&
             measuredCost &&
-            costSource === 'estimated' && (
-              <p>
-                The estimate uses API prices. Your subscription covers usage
-                under its limits.
-              </p>
-            )}
+            costSource === 'estimated' && <p>API-equivalent, not a bill.</p>}
         </details>
       )}
     </div>
   );
 }
 
-function relation(node: ThreadUsageNode): string {
-  if (node.location === 'paired-station') return 'No';
+function relation(node: ThreadUsageNode, parent?: ThreadUsageNode): string {
+  if (node.location === 'paired-station') return 'No, own chat';
+  if (node.relation?.tokens === 'included-in-parent')
+    return `Already counted in ${parent ? who(parent) : 'parent'}`;
   if (node.relation?.tokens !== 'not-reported') return 'Yes';
   return node.kind === 'station-delegate' ? 'No, own chat' : 'No';
+}
+
+function sumMeasurements(a?: number, b?: number) {
+  return a === undefined && b === undefined ? undefined : (a ?? 0) + (b ?? 0);
 }

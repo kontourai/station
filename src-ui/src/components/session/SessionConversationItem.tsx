@@ -293,7 +293,10 @@ export function SessionConversationItem({
           {conv.metadata?.stats?.turns && (
             <>
               <span>•</span>
-              <span>{conv.metadata.stats.turns} messages</span>
+              <span>
+                {conv.metadata.stats.turns}{' '}
+                {conv.metadata.stats.turns === 1 ? 'turn' : 'turns'}
+              </span>
             </>
           )}
         </div>

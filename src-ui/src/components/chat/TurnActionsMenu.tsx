@@ -17,6 +17,7 @@ import type { OverflowMenuHandle } from '../ActionOverflowMenu';
 import { AnchoredMenu } from '../AnchoredMenu';
 import { Dialog } from '../Dialog';
 import { LazyBoundary } from '../LazyBoundary';
+import { CheckpointRestoreButton } from './CheckpointRestoreButton';
 import type { ForkTurnSource } from './fork-turn-source';
 import { MessageDetailsCloseContext } from './MessageDetails';
 import { MoreActionsGlyph } from './MoreActionsGlyph';
@@ -148,7 +149,13 @@ const TURN_MENU_PLACEMENT = {
   rowPx: MENU_ROW_PX,
 } as const;
 
+type RestorePoint = { sessionId: string; turnId: string; time?: number };
+
 export interface TurnActionsMenuProps {
+  restorePoint?: RestorePoint;
+  onAboutAnswer?: (trigger?: HTMLElement) => void;
+  onCopyText?: () => void;
+  redesigned?: boolean;
   taskTarget?: {
     followUpMessageId?: string;
     sessionId: string;
@@ -222,6 +229,10 @@ function ReadAnswer({
 
 /** Lazy per-turn overflow, using the same focus primitive as app header menus. */
 export default function TurnActionsMenu({
+  restorePoint,
+  onAboutAnswer,
+  onCopyText,
+  redesigned = false,
   readText,
   readAgent,
   taskTarget,
@@ -240,6 +251,7 @@ export default function TurnActionsMenu({
     | 'closed'
     | 'menu'
     | 'picker'
+    | 'restore'
     | 'provenance'
     | 'reasoning'
     | 'customize'
@@ -262,7 +274,9 @@ export default function TurnActionsMenu({
   const rowCount =
     (canRead ? 1 : 0) +
     (customizeSignature ? 1 : 0) +
-    (provenance ? 1 : 0) +
+    (provenance || onAboutAnswer ? 1 : 0) +
+    Number(Boolean(restorePoint)) +
+    Number(Boolean(onCopyText)) +
     (reasoning && reasoningWordCount > 0 ? 1 : 0) +
     (taskTarget ? 1 : 0) +
     (follow ? 1 : 0) +
@@ -345,15 +359,21 @@ export default function TurnActionsMenu({
       customizeSignature
         ? item('customize', 'Customize', () => setView('customize'))
         : null,
-      provenance
-        ? item('provenance', itemRole ? 'Answer details' : 'Provenance', () =>
-            setView('provenance'),
-          )
-        : null,
+      onAboutAnswer
+        ? item('about-answer', 'About this answer', () => {
+            close();
+            closeSheet();
+            onAboutAnswer(triggerRef.current ?? undefined);
+          })
+        : provenance && !redesigned
+          ? item('provenance', itemRole ? 'Answer details' : 'Provenance', () =>
+              setView('provenance'),
+            )
+          : null,
       reasoning && reasoningWordCount > 0
         ? item(
             'reasoning',
-            `Reasoning (${reasoningWordCount.toLocaleString()} ${reasoningWordCount === 1 ? 'word' : 'words'})`,
+            `${redesigned ? 'Show reasoning' : 'Reasoning'} (${reasoningWordCount.toLocaleString()} ${reasoningWordCount === 1 ? 'word' : 'words'})`,
             () => setView('reasoning'),
           )
         : null,
@@ -397,19 +417,61 @@ export default function TurnActionsMenu({
           )
         : null,
       forkSource && onForkFromTurn
-        ? item('fork', 'Fork from here…', () => {
-            close();
-            onForkFromTurn(forkSource);
-          })
+        ? item(
+            'fork',
+            redesigned ? 'New chat from here' : 'Fork from here…',
+            () => {
+              close();
+              onForkFromTurn(forkSource);
+            },
+          )
         : withheld?.fork
           ? withheldRow(
               'fork-withheld',
-              'Fork from here…',
+              redesigned ? 'New chat from here' : 'Fork from here…',
               `${withheldId}-reason`,
               itemRole,
             )
           : null,
     ];
+    if (restorePoint)
+      list.push(
+        <CheckpointRestoreButton
+          key="restore"
+          {...restorePoint}
+          redesigned
+          menuItem={itemRole === 'menuitem'}
+          onStart={() => setView('restore')}
+          onFinish={closeDialog}
+        />,
+      );
+    if (onCopyText)
+      list.push(
+        item('copy', 'Copy text', () => {
+          close();
+          onCopyText();
+        }),
+      );
+    if (redesigned) {
+      const order = [
+        'regenerate',
+        'fork',
+        'restore',
+        'about-answer',
+        'reasoning',
+        'task',
+        'copy',
+      ];
+      const rank = (node: ReactNode) => {
+        const key =
+          node && typeof node === 'object' && 'key' in node
+            ? String(node.key)
+            : '';
+        const position = order.indexOf(key);
+        return position < 0 ? order.length : position;
+      };
+      list.sort((a, b) => rank(a) - rank(b));
+    }
     // The reason once, above the first row the chat's Station refuses.
     const firstWithheld = list.findIndex(
       (row) =>
@@ -547,6 +609,9 @@ export default function TurnActionsMenu({
 }
 
 export interface UserMessageActionsMenuProps {
+  restorePoint?: RestorePoint;
+  onCopyText?: () => void;
+  redesigned?: boolean;
   forkSource?: ForkTurnSource | null;
   onForkFromTurn?: (source: ForkTurnSource) => void;
   onNewChatFromMessage?: () => void;
@@ -591,6 +656,9 @@ export interface UserMessageActionsMenuProps {
 /** Overflow for a user bubble: fork or a new-chat seed (#2216). Copy is the
  * bubble's own icon button, never a second entry here. */
 export function UserMessageActionsMenu({
+  restorePoint,
+  onCopyText,
+  redesigned = false,
   forkSource,
   onForkFromTurn,
   onNewChatFromMessage,
@@ -605,7 +673,9 @@ export function UserMessageActionsMenu({
   const withheldId = useId();
   // 'picker': the Task dialog is open and this owner stays mounted (with the
   // menu hidden) until it settles, exactly as the answer menu does.
-  const [view, setView] = useState<'closed' | 'menu' | 'picker'>('closed');
+  const [view, setView] = useState<'closed' | 'menu' | 'picker' | 'restore'>(
+    'closed',
+  );
   const open = view === 'menu';
   const triggerRef = useRef<HTMLButtonElement>(null);
   const close = () =>
@@ -614,7 +684,9 @@ export function UserMessageActionsMenu({
   const canFork = Boolean(forkSource && onForkFromTurn);
   const pinsToTask = Boolean(taskTarget) && !inline;
   const newChatFromMessage =
-    !canFork && !onEditAndResend ? onNewChatFromMessage : undefined;
+    !canFork && (redesigned || !onEditAndResend)
+      ? onNewChatFromMessage
+      : undefined;
   const rowCount =
     (pinsToTask ? 1 : 0) +
     (onEditAndResend ? 1 : 0) +
@@ -622,6 +694,8 @@ export function UserMessageActionsMenu({
     (newChatFromMessage ? 1 : 0) +
     (onRewindToHere ? 1 : 0) +
     (onDiscardUnsent ? 1 : 0) +
+    Number(Boolean(restorePoint)) +
+    Number(Boolean(onCopyText)) +
     (withheld
       ? Number(Boolean(withheld.addToTask && !inline)) +
         Number(Boolean(withheld.editAndResend)) +
@@ -665,6 +739,24 @@ export function UserMessageActionsMenu({
         {label}
       </button>
     );
+    if (redesigned && onDiscardUnsent)
+      return (
+        <>
+          {onCopyText &&
+            item('Copy text', () => {
+              close();
+              onCopyText();
+            })}
+          {item(
+            'Discard unsent message',
+            () => {
+              close();
+              onDiscardUnsent();
+            },
+            'turn-footer__overflow-item--danger',
+          )}
+        </>
+      );
     return (
       <>
         {pinsToTask && taskTarget && (
@@ -717,7 +809,7 @@ export function UserMessageActionsMenu({
         {canFork &&
           forkSource &&
           onForkFromTurn &&
-          item('Fork from here…', () => {
+          item(redesigned ? 'New chat from here' : 'Fork from here…', () => {
             close();
             onForkFromTurn(forkSource);
           })}
@@ -730,15 +822,37 @@ export function UserMessageActionsMenu({
             itemRole,
           )}
         {newChatFromMessage &&
-          item('New chat from this message', () => {
-            close();
-            newChatFromMessage();
-          })}
+          item(
+            redesigned ? 'New chat from here' : 'New chat from this message',
+            () => {
+              close();
+              newChatFromMessage();
+            },
+          )}
         {onRewindToHere &&
-          item('Rewind conversation to here', () => {
+          item(
+            redesigned ? 'Rewind chat to here…' : 'Rewind conversation to here',
+            () => {
+              close();
+              closeSheet();
+              onRewindToHere();
+            },
+          )}
+        {restorePoint && (
+          <CheckpointRestoreButton
+            {...restorePoint}
+            phase="baseline"
+            redesigned
+            menuItem={itemRole === 'menuitem'}
+            onRewind={onRewindToHere}
+            onStart={() => setView('restore')}
+            onFinish={() => setView('closed')}
+          />
+        )}
+        {onCopyText &&
+          item('Copy text', () => {
             close();
-            closeSheet();
-            onRewindToHere();
+            onCopyText();
           })}
         {onDiscardUnsent &&
           item(

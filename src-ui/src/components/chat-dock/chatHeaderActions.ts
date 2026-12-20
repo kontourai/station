@@ -48,7 +48,8 @@ export function orbitChatCommands(
 
 export type ChatWorkspaceAction = Omit<DockMoreAction, 'group'> & {
   group?: DockMoreAction['group'] | 'dock' | 'settings' | 'show' | 'developer';
-  surface?: 'desktop' | 'phone';
+  surface?: 'desktop' | 'phone' | 'palette';
+  palette?: false;
 };
 
 /**
@@ -89,13 +90,6 @@ export interface ChatActionsInput {
     turnIntoTask: boolean;
     saveToProject: boolean;
   };
-  inventory?: {
-    work?: boolean;
-    /** The lazily loaded host has registered; until then the row is disabled. */
-    ready: boolean;
-    open: boolean;
-    onSelect: (trigger: HTMLElement) => void;
-  };
   backgroundTasks?: {
     runningCount: number;
     limited?: boolean;
@@ -115,7 +109,6 @@ export interface ChatActionsInput {
       status?: string;
       onOpen: (trigger: HTMLElement | null) => void;
     };
-    conversationStats?: { label: string; onSelect: () => void };
     onOpenChats?: () => void;
     onBrowseConversations?: () => void;
     openProject?: { name: string | null; onSelect: () => void };
@@ -135,7 +128,7 @@ export interface ChatActionsInput {
   onChatSettings: () => void;
 }
 
-const CHAT_SETTINGS_ACTION_KEY = 'chat-settings';
+const CHAT_SETTINGS_ACTION_KEY = 'details';
 
 /** The rows of a surface: everything not tagged for the other one. */
 export function actionsForSurface(
@@ -159,7 +152,6 @@ export function buildChatActions(
   const {
     changedFiles,
     taskContext,
-    inventory,
     backgroundTasks,
     turnIntoTask,
     phone,
@@ -214,10 +206,10 @@ export function buildChatActions(
   if (phone?.sessionContext) {
     const { status, onOpen } = phone.sessionContext;
     rows.push({
-      key: 'session-context',
+      key: 'details',
       group: 'chat',
       surface: 'phone',
-      label: status ? `This chat — ${status}` : 'This chat',
+      label: status ? `Details — ${status}` : 'Details',
       haspopup: 'dialog',
       onSelect: (trigger) => onOpen(trigger),
     });
@@ -316,34 +308,11 @@ export function buildChatActions(
   for (const action of input.chatCommands ?? []) {
     rows.push({ ...action, group: 'chat' });
   }
-  if (inventory) {
-    rows.push({
-      key: 'session-inventory',
-      group: 'chat',
-      label: inventory.work
-        ? 'Work'
-        : inventory.ready
-          ? 'Chat inventory'
-          : 'Loading chat inventory',
-      haspopup: 'dialog',
-      expanded: inventory.open,
-      disabled: !inventory.ready,
-      onSelect: inventory.onSelect,
-    });
-  }
-  if (phone?.conversationStats) {
-    rows.push({
-      key: 'conversation-stats',
-      group: 'chat',
-      surface: 'phone',
-      label: phone.conversationStats.label,
-      haspopup: 'dialog',
-      onSelect: phone.conversationStats.onSelect,
-    });
-  }
   if (taskContext) {
     rows.push({
       key: 'panel-context',
+      toggle: true,
+      palette: false,
       group: 'show',
       label: 'Task context',
       checked: taskContext.checked,
@@ -433,11 +402,12 @@ export function buildChatActions(
       onSelect: phone.clearScope.onSelect,
     });
   }
-  if (!workspacePreview)
+  if (!workspacePreview && !phone?.sessionContext)
     rows.push({
       key: CHAT_SETTINGS_ACTION_KEY,
       group: 'settings',
-      label: 'Chat settings',
+      label: 'Details',
+      haspopup: 'dialog',
       onSelect: input.onChatSettings,
     });
   return rows;

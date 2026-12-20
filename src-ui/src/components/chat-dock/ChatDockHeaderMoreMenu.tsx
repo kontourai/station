@@ -12,6 +12,7 @@ export const DOCK_MORE_GROUPS = [
   'copy',
   'about',
   'region',
+  'developer',
 ] as const;
 export type DockMoreGroup = (typeof DOCK_MORE_GROUPS)[number];
 

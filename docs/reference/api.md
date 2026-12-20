@@ -4685,7 +4685,11 @@ recorded events, both are absent until that engine reports them, never the
 previous engine's. A successor Session with no events yet has no engine, so
 until its first event the previous engine's figures still show. After an
 engine change, the context window is resolved only from a model the new
-engine reported. Token counts and cost that nothing recorded are absent
+engine reported. A readable successor with an engine change or an explicit
+fresh-context start reports `contextAwaiting: { provider }` before its first
+usage observation. Context occupancy is absent while waiting. Each engine may
+retain its newest run’s `lastContextPercentage` when that run observed the
+window. The fold drops unreadable Sessions before collecting measurements. Token counts and cost that nothing recorded are absent
 rather than zero, including for a conversation with no stored stats and for
 the empty view, and a system prompt Station cannot see is absent too.
 

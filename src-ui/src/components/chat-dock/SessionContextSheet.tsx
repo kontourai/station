@@ -31,17 +31,17 @@ export function SessionContextSheet({
   return (
     <ResponsiveDialogSurface
       layer="popover"
-      ariaLabel="This chat"
+      ariaLabel="Details"
       onClose={onClose}
       historyMode="entry"
       anchorRef={anchorRef}
       returnFocusTarget={returnFocusTarget}
       overlayClassName="session-context-sheet-overlay"
-      panelClassName="session-context-sheet-panel"
+      panelClassName="session-context-sheet-panel chat-details-sheet"
     >
       <ResponsiveDialogHeader
-        title="This chat"
-        closeLabel={props.details ? 'Close details' : 'Close chat context'}
+        title="Details"
+        closeLabel="Close details"
         onClose={onClose}
       />
       <div className="session-context-card session-context-card--sheet">

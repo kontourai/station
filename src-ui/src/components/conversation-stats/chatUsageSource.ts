@@ -38,13 +38,16 @@ export function chatUsageSource({
     (plan?.kind === 'station-resolved' ? plan.modelConnectionId : undefined);
   const engineId = chat.agentConnectionId;
   let account: ChatUsageAccountBinding | undefined;
-  if (modelConnection) account = { kind: 'model', id: modelConnection };
+  if (!station && modelConnection)
+    account = { kind: 'model', id: modelConnection };
   else if (
+    !station &&
+    engine &&
     engineId &&
     (provider === 'claude' || provider === 'codex') &&
     chat.currentSessionId &&
     chat.agentConnectionObservedFor === chat.currentSessionId &&
-    engine?.config.proxyConnectionId === undefined
+    engine.config.proxyConnectionId === undefined
   ) {
     account = {
       kind: 'subscription',

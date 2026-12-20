@@ -2735,6 +2735,11 @@ fields; the [server projection](../../src-server/runtime/conversation/conversati
 owns the storage-to-wire conversion. Neither proves that an engine measured
 every token or that an estimated cost matches a bill.
 
+A context reset may report `contextAwaiting: { provider }` until the newest
+readable Session reports usage. This field carries only a provider label.
+`engines[].lastContextPercentage` is optional and bounded to 0–100. A malformed
+marker or percentage is omitted while the remaining figures are kept.
+
 ### Source-only learning inspection
 
 `LearningSourceObservation` on the `learning-review` subpath is a separate,

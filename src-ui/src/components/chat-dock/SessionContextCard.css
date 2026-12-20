@@ -1,9 +1,3 @@
-/* The session context card (lazy chunk with the card and its sheet). Inline,
-   it is a fixed column at the dock's right edge; its width is set from
-   `SESSION_CONTEXT_CARD_WIDTH` on the element so the fit measurement and the
-   column agree. No responsive at-rules: when it shows is the dock's own
-   measured width (sessionContextCardModel.ts), and the phone presentation is
-   the shared sheet's (`data-sheet`). */
 .session-context-card {
   display: flex;
   flex: 0 0 auto;
@@ -17,75 +11,10 @@
   color: var(--text-primary);
 }
 
-/* The card comes and goes with the dock's width (and with Chat inventory,
-   which takes its room). It fades and slides in place; its column never
-   animates. The show/hide decision is a measured fit with anti-oscillation
-   (sessionContextCardModel.ts), and a width animation would feed that
-   ResizeObserver mid-flight. Leaving, it gives its column back at once (a
-   negative margin as wide as the card nets it zero room in the row) and
-   fades over the transcript's edge, so the transcript takes its new width
-   in one step rather than narrowing for the fade and widening after. The
-   fit reads the same answer either way (sessionContextCardFits). The exit
-   class is only ever applied with motion on: under reduced motion
-   `useExitTransition` unmounts at once. */
-.session-context-card:not(.session-context-card--sheet) {
-  animation: session-context-card-enter var(--motion-base) var(--ease-standard);
-}
-
-.session-context-card--exiting:not(.session-context-card--sheet) {
-  margin-inline-start: calc(-1 * var(--session-context-card-width));
-  pointer-events: none;
-  animation: session-context-card-exit var(--motion-base) var(--ease-standard)
-    forwards;
-}
-
-/* Its fade covers only the transcript's edge: while it leaves, the composer
-   and the pending list above it paint over it on the dock's own background,
-   so it never hides Send or the composer's pills. */
-.chat-dock__workspace:has(> .session-context-card--exiting)
-  .chat-dock__body
-  > :is(.chat-input, .queued-messages-presence) {
-  position: relative;
-  z-index: 1;
-  background: var(--bg-secondary);
-}
-
-@keyframes session-context-card-enter {
-  from {
-    opacity: 0;
-    transform: translateX(8px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
-}
-
-@keyframes session-context-card-exit {
-  from {
-    opacity: 1;
-    transform: translateX(0);
-  }
-  to {
-    opacity: 0;
-    transform: translateX(8px);
-  }
-}
-
 .session-context-card--sheet {
   width: auto;
   border-left: 0;
   background: transparent;
-}
-
-.session-context-card__title {
-  margin: 0;
-  padding: var(--k-space-3) var(--k-space-3) var(--k-space-1);
-  color: var(--text-muted);
-  font-size: var(--k-text-sm);
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
 }
 
 .session-context-card__rows {
@@ -363,9 +292,48 @@
   gap: var(--k-space-2);
 }
 
-.session-context-card
-  [data-chat-details-section="work"]:not(
-    :has(li, .session-scheduled, .session-context-card__footer)
-  ) {
-  display: none;
+.session-context-sheet-overlay[data-sheet] .chat-details-sheet {
+  height: 100dvh;
+  max-height: 100dvh;
+  border-radius: 0;
+}
+
+.chat-details-work__list {
+  list-style: none;
+  padding: 0;
+  overflow-wrap: anywhere;
+}
+
+.chat-details-work__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--k-space-2);
+}
+
+.conversation-usage__awaiting {
+  min-height: var(--k-space-2);
+  border: 1px dashed var(--k-line-strong);
+  border-radius: var(--k-radius-sm);
+}
+
+.session-goal__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-space-2);
+}
+
+.chat-details-sheet > .responsive-dialog-header {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  flex: 0 0 auto;
+  background: var(--st-overlay);
+}
+
+.chat-details-work__asked {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
 }

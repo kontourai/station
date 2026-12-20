@@ -8,7 +8,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 const setDockState = vi.fn();
 const onNewChat = vi.fn();
-const setShowChatSettings = vi.fn();
+const onOpenDetails = vi.fn();
 let isDockOpen = true;
 
 vi.mock('../contexts/NavigationContext', () => ({
@@ -65,7 +65,7 @@ function renderHeader({
         unreadCount: 0,
         focusSession: vi.fn(),
         onNewChat,
-        setShowChatSettings,
+        onOpenDetails,
       }}
       fullscreen={fullscreen}
       regionVisible={isDockOpen}
@@ -82,7 +82,7 @@ describe('collapsed dock New chat action (#800)', () => {
   beforeEach(() => {
     setDockState.mockClear();
     onNewChat.mockClear();
-    setShowChatSettings.mockClear();
+    onOpenDetails.mockClear();
     window.localStorage.clear();
     isDockOpen = true;
   });
@@ -135,9 +135,9 @@ describe('collapsed dock New chat action (#800)', () => {
     expect(
       screen.queryByRole('button', { name: /^More dock actions/ }),
     ).toBeNull();
-    const settings = screen.getByRole('button', { name: 'Chat settings' });
+    const settings = screen.getByRole('button', { name: 'Open chat details' });
     fireEvent.click(settings);
-    expect(setShowChatSettings).toHaveBeenCalledTimes(1);
+    expect(onOpenDetails).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -158,7 +158,7 @@ describe('the Chat pane toolbar control set (#928 C2b, #2046 2b)', () => {
   beforeEach(() => {
     setDockState.mockClear();
     onNewChat.mockClear();
-    setShowChatSettings.mockClear();
+    onOpenDetails.mockClear();
     isDockOpen = true;
   });
 
@@ -198,7 +198,7 @@ describe('the Chat pane toolbar control set (#928 C2b, #2046 2b)', () => {
               unreadCount: 0,
               focusSession: vi.fn(),
               onNewChat,
-              setShowChatSettings,
+              onOpenDetails,
             }}
             regionVisible={false}
           />
@@ -219,7 +219,7 @@ describe('the Chat pane toolbar control set (#928 C2b, #2046 2b)', () => {
               unreadCount: 0,
               focusSession: vi.fn(),
               onNewChat,
-              setShowChatSettings,
+              onOpenDetails,
             }}
             regionVisible
           />

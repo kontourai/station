@@ -1,6 +1,13 @@
+import type {
+  EngineAccountUsage,
+  EngineAccountUsageWindow,
+} from '@kontourai/station-contracts/engine-accounts';
 import { useModelConnectionsQuery } from '@kontourai/station-sdk';
 import type { ApiRequestScope } from '@kontourai/station-sdk/client';
-import { useAccountAllowances } from '../../hooks/useAccountAllowances';
+import { engineAccountUsageQueryOptions } from '@kontourai/station-sdk/engine-accounts';
+import { skipToken, useQuery } from '@tanstack/react-query';
+import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
+import { useCanManageAccess } from '../../hooks/useCanManageAccess';
 import { useCoarseNow } from '../../hooks/useCoarseNow';
 import { savedKeyIsUsed } from '../../views/provider-settings/utils';
 import { AccountWindows } from '../AccountWindows';
@@ -16,6 +23,54 @@ export type ChatUsageAccountBinding =
     }
   | { kind: 'model'; id: string };
 
+export type ChatAccountUsageView =
+  | { status: 'restricted' | 'loading'; windows?: never; planLabel?: never }
+  | {
+      status: 'reported' | 'unreported';
+      windows: EngineAccountUsageWindow[];
+      planLabel?: string;
+    };
+
+export const ACCOUNT_ADMIN_ONLY = 'Visible to the Station admin';
+
+export function chatAccountUsageView(
+  usage: EngineAccountUsage,
+): ChatAccountUsageView {
+  const windows = usage.status === 'ok' ? usage.windows : [];
+  return {
+    status: windows.length ? 'reported' : 'unreported',
+    planLabel: usage.planLabel,
+    windows,
+  };
+}
+
+export function useChatAccountUsage(
+  connectionId?: string,
+  profileRef?: string | null,
+): ChatAccountUsageView {
+  const scope = useHostRequestAuthorityScope();
+  const allowed = useCanManageAccess(Boolean(connectionId));
+  const options =
+    scope && connectionId && allowed
+      ? engineAccountUsageQueryOptions(
+          connectionId,
+          profileRef ?? null,
+          scope,
+          true,
+        )
+      : ({
+          queryKey: ['chat-account-usage-disabled'],
+          queryFn: skipToken,
+        } as const);
+  const query = useQuery<EngineAccountUsage>(options);
+  if (!allowed || !connectionId || query.isError || !scope?.isCurrent())
+    return { status: 'restricted' };
+  if (query.isPending) return { status: 'loading' };
+  return query.data
+    ? chatAccountUsageView(query.data)
+    : { status: 'restricted' };
+}
+
 export function ChatUsageAccount({
   scope,
   binding,
@@ -24,46 +79,34 @@ export function ChatUsageAccount({
   binding: ChatUsageAccountBinding;
 }) {
   return binding.kind === 'subscription' ? (
-    <SubscriptionUsage scope={scope} binding={binding} />
+    <SubscriptionUsage binding={binding} />
   ) : (
     <ModelUsage scope={scope} id={binding.id} />
   );
 }
 
 function SubscriptionUsage({
-  scope,
   binding,
 }: {
-  scope: ApiRequestScope;
   binding: Extract<ChatUsageAccountBinding, { kind: 'subscription' }>;
 }) {
-  const [usage] = useAccountAllowances([{ ...binding, enabled: true }], scope);
-  const now = useCoarseNow(undefined, { enabled: usage.windows.length > 0 });
+  const usage = useChatAccountUsage(binding.id, binding.profileRef);
+  const now = useCoarseNow(undefined, { enabled: usage.status === 'reported' });
   return (
     <section className="conversation-usage" aria-label="Account limits">
-      <h4>
-        {binding.name}
-        {usage.accountLabel && usage.accountLabel !== 'Default'
-          ? ` · ${usage.accountLabel}`
-          : ''}
-      </h4>
-      {usage.restricted ? (
-        <p>Visible to the Station admin</p>
-      ) : usage.loading ? (
+      <h4>Account limits</h4>
+      {usage.status === 'restricted' ? (
+        <p>{ACCOUNT_ADMIN_ONLY}</p>
+      ) : usage.status === 'loading' ? (
         <Skeleton variant="line" aria-label="Reading account limits" />
-      ) : usage.unavailable ? (
-        <ErrorState
-          variant="compact"
-          title="Couldn't load account limits"
-          action={<Button onClick={usage.retry}>Retry</Button>}
-        />
-      ) : usage.windows.length ? (
+      ) : usage.status === 'reported' ? (
         <>
+          {usage.planLabel && <p>{usage.planLabel}</p>}
+          <AccountWindows windows={usage.windows ?? []} now={now} />
           <p>Shared by every chat on this account.</p>
-          <AccountWindows windows={usage.windows} now={now} />
         </>
       ) : (
-        <p>{usage.reason ?? 'Account limits not reported'}</p>
+        <p>Account limits not reported</p>
       )}
     </section>
   );

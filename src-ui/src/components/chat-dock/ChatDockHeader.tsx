@@ -2,7 +2,6 @@ import type React from 'react';
 import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { withShortcutHint } from '../../contexts/KeyboardShortcutsContext';
-import { toastStore } from '../../contexts/ToastContext';
 import { useFoldSplit } from '../../hooks/useFoldSplit';
 import {
   useShortcutDisplay,
@@ -23,11 +22,6 @@ import {
 import { useIsChildChatCovered } from './ChildChatNavigationContext';
 import { type DockChromeShowing, dockChromeActions } from './dockChromeActions';
 import { inboxToggleLabel, workingChatsLabel } from './inbox-toggle-label';
-import {
-  toggleSessionInventoryOccurrence,
-  useSessionInventoryHostRegistered,
-  useSessionInventoryOccurrence,
-} from './sessionInventoryOccurrence';
 import './ChatDockHeader.css';
 
 const loadChatDockWorkspaceActions = () =>
@@ -56,7 +50,7 @@ export interface ChatDockHeaderChatControls {
   onNewChat: () => void;
   /** What the pane holds, for `dockChromeActions`. A chat when absent. */
   showing?: Exclude<DockChromeShowing, 'inbox'>;
-  setShowChatSettings: (fn: (prev: boolean) => boolean) => void;
+  onOpenDetails: () => void;
 }
 
 /**
@@ -93,18 +87,11 @@ export interface ChatDockWorkspaceControls {
   backgroundTasksOpensPane?: boolean;
   onToggleBackgroundTasks: () => void;
   sessionInventory?: {
-    /**
-     * The occurrence store's key for this dock's inventory, owned by the
-     * caller: since #1536 F the CONTROL is a row of this header's More menu
-     * while the HOST is the lazily mounted `ChatDockSessionInventoryHost`, and
-     * the two halves have to name the same host.
-     */
     hostId: string;
     chatStoreId: string;
     executionId: string;
     projectId?: string;
     executionRead: 'present' | string;
-    mountRef: React.RefObject<HTMLDivElement | null>;
     dockMode: DockMode;
     fullscreen: boolean;
     /**
@@ -222,15 +209,6 @@ export function ChatDockHeader({
     inboxBeside: showInboxToggle && Boolean(workspaceControls?.isInboxOpen),
   });
   const inventory = workspaceControls?.sessionInventory;
-  const inventoryOccurrence = useSessionInventoryOccurrence(
-    inventory?.hostId ?? '',
-  );
-  // The host arrives with a lazily loaded chunk, so the row is not pressable
-  // the instant it renders — and the chunk can fail to arrive at all. Derived
-  // from the registration the host writes, never from a timer.
-  const inventoryReady = useSessionInventoryHostRegistered(
-    inventory?.hostId ?? '',
-  );
   /**
    * #1536 F: the bar carried thirteen controls in 40px and the conversation
    * title got about one character of what was left. These are the commands
@@ -295,43 +273,6 @@ export function ChatDockHeader({
                   expanded: workspaceControls.isBackgroundTasksOpen,
                 }),
             onSelect: () => workspaceControls.onToggleBackgroundTasks(),
-          },
-        ]
-      : []),
-    // The full inventory reader: the card's footer link opens the compact
-    // view beside the transcript, so this row stays even while the card shows.
-    ...(inventory
-      ? [
-          {
-            key: 'session-inventory',
-            label: inventoryReady
-              ? 'Chat inventory'
-              : 'Chat inventory — loading',
-            haspopup: 'dialog' as const,
-            expanded: Boolean(inventoryOccurrence),
-            disabled: !inventoryReady,
-            onSelect: (trigger: HTMLElement) => {
-              // The backstop, not the mechanism: the row is disabled until the
-              // registration exists, so this refusal means the host went away
-              // between render and click (or its chunk never resolved). A
-              // refusal nobody can see is the defect being closed here, so it
-              // gets words. `toastStore` rather than `useToast`: this component
-              // renders in surfaces with no ToastProvider above it, and the
-              // store is the same one the provider reads (`OverflowMenu` takes
-              // the same route).
-              if (
-                !toggleSessionInventoryOccurrence({
-                  full: true,
-                  hostId: inventory.hostId,
-                  projectId: inventory.projectId,
-                  executionRead: inventory.executionRead,
-                  trigger,
-                })
-              )
-                toastStore.show(
-                  'Chat inventory is not ready for this chat yet.',
-                );
-            },
           },
         ]
       : []),
@@ -480,11 +421,9 @@ export function ChatDockHeader({
         <button
           type="button"
           className="chat-dock__icon-btn chat-dock__settings-btn"
-          aria-label="Chat settings"
-          title="Chat settings"
-          onClick={() =>
-            chatControls.setShowChatSettings((previous) => !previous)
-          }
+          aria-label="Open chat details"
+          title="Details"
+          onClick={chatControls.onOpenDetails}
         >
           <SettingsGlyph />
         </button>

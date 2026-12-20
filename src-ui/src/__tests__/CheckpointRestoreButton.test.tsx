@@ -258,3 +258,37 @@ test('a late confirmation from an expired authority cannot invalidate or reopen 
   expect(toast).not.toHaveBeenCalled();
   expect(screen.queryByRole('alertdialog')).toBeNull();
 });
+
+test('Restore files waits for explicit activation, then shows only the returned paths as text', async () => {
+  preview.mockResolvedValueOnce({
+    ...result,
+    repoRoot: '/private-workspace',
+    paths: [{ status: 'M', path: 'https://file-names.example.test/x' }],
+  });
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <CheckpointRestoreButton
+        sessionId="session-1"
+        turnId="turn-1"
+        redesigned
+      />
+    </QueryClientProvider>,
+  );
+  const button = screen.getByRole('button', { name: 'Restore files to here…' });
+  fireEvent.mouseEnter(button);
+  fireEvent.focus(button);
+  expect(preview).not.toHaveBeenCalled();
+  fireEvent.click(button);
+  const dialog = await screen.findByRole('alertdialog');
+  expect(preview).toHaveBeenCalledOnce();
+  expect(dialog.textContent).toContain('https://file-names.example.test/x');
+  expect(dialog.innerHTML).not.toContain('/private-workspace');
+  expect(dialog.querySelector('a')).toBeNull();
+  host.currentAuthorityKey = 'reader';
+  fireEvent.click(screen.getByRole('button', { name: 'Restore 1 file' }));
+  expect(confirm).not.toHaveBeenCalled();
+  expect(toast).toHaveBeenCalledWith(
+    expect.stringContaining('authority changed'),
+    'error',
+  );
+});

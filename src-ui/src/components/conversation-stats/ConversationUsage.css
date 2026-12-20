@@ -59,3 +59,20 @@
 .chat-usage-context__parts meter {
   inline-size: 100%;
 }
+
+.conversation-usage__split .usage-chart__bar[data-shade="1"] {
+  background: color-mix(in oklab, var(--st-accent) 70%, var(--k-line-strong));
+}
+
+.conversation-usage__split .usage-chart__bar[data-shade="2"] {
+  background: color-mix(in oklab, var(--st-accent) 45%, var(--k-line-strong));
+}
+
+.conversation-usage__table,
+.conversation-usage__split {
+  font-variant-numeric: tabular-nums;
+}
+
+.conversation-usage {
+  grid-template-columns: minmax(0, 1fr);
+}

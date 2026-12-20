@@ -1,49 +1,56 @@
-import { useConnections } from '@kontourai/station-connect';
-import { isNotificationStationId } from '@kontourai/station-contracts/notification';
+import type { ThreadUsageTree } from '@kontourai/station-contracts/thread-usage-tree';
 import type { StationConnection } from '../../connections/station-connection';
-import {
-  requestNotificationOpen,
-  resolveNotificationStation,
-} from '../../lib/notificationStationOpen';
-import { usagePathForChat } from '../../slashCommands/usage';
-import { Button } from '../Button';
-import { Empty } from '../state';
+import { Count } from '../Count';
+import { Empty, SkeletonList } from '../state';
+import { ThreadUsageBreakdown } from './ThreadUsageBreakdown';
 
 export function ChatRelayUsage({
   station,
-  conversationId,
+  tree,
+  percentage,
+  loading,
 }: {
   station: StationConnection;
-  conversationId: string;
+  tree?: ThreadUsageTree;
+  percentage: number | null;
+  loading: boolean;
 }) {
-  const { connections, activeConnection } = useConnections();
-  const { environmentId: stationId, stationName } = station;
-  const canOpen =
-    isNotificationStationId(stationId) &&
-    resolveNotificationStation({ stationId }, connections, activeConnection)
-      .kind === 'switch';
+  const name = station.stationName;
+  if (percentage === null && !tree)
+    return loading ? (
+      <SkeletonList count={1} label="Loading chat usage" />
+    ) : (
+      <Empty
+        variant="compact"
+        label={`No usage for this chat here. It runs on ${name}, and its usage stays there.`}
+      />
+    );
   return (
     <section className="conversation-usage">
-      <Empty
-        label="No usage for this chat."
-        description={`It runs on ${stationName}. Usage stays there.`}
-        action={
-          canOpen && (
-            <Button
-              variant="secondary"
-              onClick={() =>
-                requestNotificationOpen({
-                  stationId,
-                  pathname: usagePathForChat(conversationId),
-                  params: {},
-                })
-              }
-            >
-              Open on {stationName}
-            </Button>
-          )
-        }
-      />
+      <h4>Now</h4>
+      {percentage !== null && (
+        <p>
+          <Count value={`${Math.round(percentage)}%`} /> context used
+        </p>
+      )}
+      <p>Account limits stay on {name}.</p>
+      <h4>This chat so far</h4>
+      <dl>
+        <div>
+          <dt>Tokens</dt>
+          <dd>{tree?.root.own?.totalTokens ?? 'Not reported'}</dd>
+        </div>
+        <div>
+          <dt>Turns</dt>
+          <dd>Not reported</dd>
+        </div>
+        <div>
+          <dt>Tool calls</dt>
+          <dd>{tree?.root.own?.toolUses ?? 'Not reported'}</dd>
+        </div>
+      </dl>
+      {tree && <ThreadUsageBreakdown tree={tree} />}
+      <p>This chat runs on {name}. Its full usage stays there.</p>
     </section>
   );
 }

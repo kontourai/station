@@ -24,10 +24,8 @@ import {
 import { beforeEach, expect, test, vi } from 'vitest';
 import { peerRecordSummary } from '../../__tests__/fixtures/peer-delegation-record';
 import { setShowEstimatedCosts } from '../../lib/cost-formatting';
-import {
-  ChatDetailsUsage,
-  SharedChatUsage,
-} from '../conversation-stats/ContextPercentage';
+import { ChatDetailsUsage } from '../conversation-stats/ChatDetailsUsage';
+import { SharedChatUsage } from '../conversation-stats/ContextPercentage';
 import { UsageViews } from './UsageViews';
 import { defaultUsageView } from './usage-view-model';
 

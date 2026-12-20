@@ -1,42 +1,25 @@
-import { reportsEngineTokens } from '@kontourai/station-contracts/runtime';
-import {
-  StationHttpError,
-  useConversationUsageTreeQuery,
-} from '@kontourai/station-sdk';
 import type { ApiRequestScope } from '@kontourai/station-sdk/client';
-import { createContext, type ReactNode, useContext, useEffect } from 'react';
+import {
+  createContext,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import type { StationConnection } from '../../connections/station-connection';
 import type { ChatLiveUsage } from '../../contexts/active-chats-state';
 import { useStats } from '../../contexts/StatsContext';
 import { Button } from '../Button';
+import { ChatDetailsIntentContext } from '../chat-dock/chatDetailsIntent';
 import { LazyBoundary } from '../LazyBoundary';
-import { Empty, ErrorState, Skeleton, SkeletonList } from '../state';
-import {
-  ChatUsageAccount,
-  type ChatUsageAccountBinding,
-} from './ChatUsageAccount';
-import { ChatContextMeter } from './ChatUsageContext';
+import type { ChatUsageAccountBinding } from './ChatUsageAccount';
 import { formatReportedCost, getContextWindowColor } from './utils';
 import './ContextPercentage.css';
 
-const loadConversationUsage = () =>
-  import('./ConversationUsage').then((module) => ({
-    default: module.ConversationUsage,
-  }));
-
-const loadContextCache = () =>
-  import('./ContextCacheInspector').then((module) => ({
-    default: module.ContextCacheInspector,
-  }));
-
-const loadUsageInventory = () =>
-  import('./ChatUsageInventory').then((module) => ({
-    default: module.ChatUsageInventory,
-  }));
-
-const loadRelayUsage = () =>
-  import('./ChatRelayUsage').then((module) => ({
-    default: module.ChatRelayUsage,
+const loadContextUsagePopover = () =>
+  import('./ContextUsagePopover').then((module) => ({
+    default: module.ContextUsagePopover,
   }));
 
 /** What the context share of one conversation is derived from. */
@@ -142,7 +125,9 @@ function useContextMeter(
     ) ??
     // An engine that reports its own reading rather than the token pair.
     contextPercentage(liveUsage?.contextPercent, 100) ??
-    contextPercentage(stats?.contextWindowPercentage, 100) ??
+    (stats?.contextAwaiting
+      ? undefined
+      : contextPercentage(stats?.contextWindowPercentage, 100)) ??
     null;
   // The stats carry the session's folded total per unit; the first unit is
   // the one the meter has room for.
@@ -180,122 +165,8 @@ export function SharedChatUsage({
   );
 }
 
-export function ChatDetailsUsage() {
-  const usage = useContext(ChatUsageContext);
-  const relay =
-    usage?.readTarget?.routeKind === 'relay' ? usage.readTarget : undefined;
-  const tree = useConversationUsageTreeQuery(
-    usage?.source.conversationId ?? '',
-    usage?.source.apiBase ?? '',
-    {
-      enabled: Boolean(usage) && !relay,
-      refetchInterval: 15_000,
-      readTarget: usage?.readTarget ?? undefined,
-    },
-  );
-  if (relay && usage)
-    return (
-      <LazyBoundary
-        load={loadRelayUsage}
-        pending={<SkeletonList count={1} label="Loading chat usage" />}
-        componentProps={{
-          station: relay,
-          conversationId: usage.source.conversationId,
-        }}
-      />
-    );
-  if (!usage) return <>Usage unavailable</>;
-  const { percentage, stats, loading, error, refetch } = usage.meter;
-  if (percentage === null && !stats && loading)
-    return <SkeletonList count={1} label="Loading chat usage" />;
-  if (percentage === null && !stats && error)
-    return (
-      <ErrorState
-        variant="compact"
-        title="Couldn't load chat usage"
-        action={<Button onClick={() => void refetch()}>Retry</Button>}
-      />
-    );
-  const {
-    account,
-    threadId,
-    engineName,
-    modelLabel,
-    liveUsage,
-    apiBase,
-    conversationId,
-  } = usage.source;
-  const scope = usage.readTarget?.requestScope ?? usage.source.scope;
-  const treeError =
-    tree.error instanceof StationHttpError &&
-    (tree.error.status === 404 || tree.error.status === 422)
-      ? undefined
-      : tree.error;
-  const reportsStats = stats && !stats.notFound;
-  const sparse =
-    stats !== null &&
-    !stats.notFound &&
-    !reportsEngineTokens(stats) &&
-    !stats.engines?.some(reportsEngineTokens);
-  return (
-    <div className="conversation-usage">
-      {percentage !== null && (
-        <ChatContextMeter
-          percentage={percentage}
-          contextTokens={liveUsage?.contextTokens ?? stats?.contextTokens}
-          contextWindow={liveUsage?.contextWindowTokens}
-          engineName={engineName}
-          stats={stats ?? undefined}
-          compaction={
-            !usage.readTarget || usage.readTarget.routeKind === 'host'
-              ? { apiBase, conversationId }
-              : undefined
-          }
-        />
-      )}
-      {account && scope && <ChatUsageAccount binding={account} scope={scope} />}
-      {reportsStats ? (
-        <LazyBoundary
-          load={loadConversationUsage}
-          shareAcrossMounts
-          surface={{ id: 'chat-usage', label: 'chat usage' }}
-          pending={<SkeletonList count={1} label="Loading chat usage" />}
-          componentProps={{
-            stats,
-            tree: tree.data,
-            treeError,
-            treeLoading: tree.isLoading,
-            retryTree: () => void tree.refetch(),
-            engineName,
-            modelLabel,
-            accountKind: account?.kind,
-            hasContext: percentage !== null,
-            sparse,
-          }}
-        />
-      ) : percentage === null ? (
-        <Empty variant="compact" label="Usage hasn’t been reported" />
-      ) : null}
-      {(sparse || !reportsStats) && scope && threadId && (
-        <LazyBoundary
-          load={loadUsageInventory}
-          componentProps={{ scope, sessionId: threadId }}
-          surface={{ id: 'chat-usage-inventory', label: 'tool call outcomes' }}
-          pending={
-            <Skeleton variant="line" aria-label="Reading tool call outcomes" />
-          }
-        />
-      )}
-      {usage.source.showContextCache && scope && (
-        <LazyBoundary
-          load={loadContextCache}
-          componentProps={{ apiBase, conversationId, requestScope: scope }}
-          surface={{ id: 'context-cache', label: 'context and cache' }}
-          pending={<SkeletonList count={1} label="Reading context and cache" />}
-        />
-      )}
-    </div>
-  );
+export function useSharedChatUsage() {
+  return useContext(ChatUsageContext);
 }
 
 /** The live engine-reported cost, in the engine's unit, for the meter's label. */
@@ -327,7 +198,7 @@ function ContextPercentageRead(props: ContextPercentageProps) {
 }
 
 function ContextPercentageButton({
-  meter: { percentage, reportedCost },
+  meter: { percentage, reportedCost, stats },
   onClick,
   showContextCache,
   compaction,
@@ -337,42 +208,84 @@ function ContextPercentageButton({
 > & {
   meter: ReturnType<typeof useContextMeter>;
 }) {
-  if (percentage === null)
-    return showContextCache && onClick ? (
-      <Button variant="ghost" className="context-meter" onClick={onClick}>
-        Context
-      </Button>
-    ) : null;
+  const openDetails = useContext(ChatDetailsIntentContext);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const [popover, setPopover] = useState(false);
+  const awaiting =
+    openDetails && percentage === null ? stats?.contextAwaiting : undefined;
+  if (percentage === null && !awaiting && !showContextCache) return null;
 
-  const label = `Context ${percentage.toFixed(1)}% used${reportedCostLabel(reportedCost)}${compaction ? ` · Compaction ${compaction.state} at ${compaction.threshold}%` : ''}`;
+  const label = awaiting
+    ? `Context: waiting for ${awaiting.provider}`
+    : percentage === null
+      ? 'Context'
+      : `Context ${percentage.toFixed(1)}% used${reportedCostLabel(reportedCost)}${compaction ? ` · Compaction ${compaction.state} at ${compaction.threshold}%` : ''}`;
+  const openUsage = () => {
+    if (openDetails) setPopover(true);
+    else onClick?.();
+  };
   return (
-    <Button
-      variant="ghost"
-      onClick={onClick}
-      disabled={!onClick}
-      className="context-meter"
-      aria-label={label}
-      title={label}
-    >
-      <svg
-        className="context-meter__ring"
-        viewBox="0 0 40 40"
-        aria-hidden="true"
+    <>
+      <Button
+        ref={buttonRef}
+        variant="ghost"
+        onClick={openUsage}
+        disabled={!onClick && !openDetails}
+        className="context-meter"
+        aria-label={label}
+        title={label}
+        aria-haspopup={openDetails ? 'dialog' : undefined}
+        aria-expanded={openDetails ? popover : undefined}
       >
-        <circle className="context-meter__track" cx="20" cy="20" r="17" />
-        <circle
-          className="context-meter__fill"
-          cx="20"
-          cy="20"
-          r="17"
-          pathLength="100"
-          strokeDasharray={`${Math.min(percentage, 100)} 100`}
-          style={{ stroke: getContextWindowColor(percentage) }}
+        {percentage === null && !awaiting ? (
+          'Context'
+        ) : (
+          <>
+            <svg
+              className="context-meter__ring"
+              viewBox="0 0 40 40"
+              aria-hidden="true"
+            >
+              <circle
+                className="context-meter__track"
+                cx="20"
+                cy="20"
+                r="17"
+                strokeDasharray={awaiting ? '3 4' : undefined}
+              />
+              {percentage !== null && (
+                <circle
+                  className="context-meter__fill"
+                  cx="20"
+                  cy="20"
+                  r="17"
+                  pathLength="100"
+                  strokeDasharray={`${Math.min(percentage, 100)} 100`}
+                  style={{ stroke: getContextWindowColor(percentage) }}
+                />
+              )}
+            </svg>
+            <span className="context-meter__value" aria-hidden="true">
+              {percentage === null ? '–' : `${Math.round(percentage)}%`}
+            </span>
+          </>
+        )}
+      </Button>
+      {popover && openDetails && (
+        <LazyBoundary
+          load={loadContextUsagePopover}
+          pending={null}
+          surface={{ id: 'context-usage', label: 'context usage' }}
+          componentProps={{
+            stats,
+            percentage,
+            anchorRef: buttonRef,
+            onClose: () => setPopover(false),
+            onDetails: () =>
+              openDetails({ section: 'usage' }, buttonRef.current ?? undefined),
+          }}
         />
-      </svg>
-      <span className="context-meter__value" aria-hidden="true">
-        {Math.round(percentage)}%
-      </span>
-    </Button>
+      )}
+    </>
   );
 }

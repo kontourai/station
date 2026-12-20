@@ -36,7 +36,7 @@ import {
 } from './helpers/station-shell-fixtures';
 
 /**
- * The phone chat's Chat Settings dialog keeps Done reachable, and a
+ * Chat Details keeps its close control reachable, and a
  * backgrounded task's settle uses the shared child-work disclosure, through the real
  * dock at a phone and a desktop width. Child-work settles arrive through the
  * mock orchestration SSE seam (`emitMockOrchestrationEvent`), the same path
@@ -47,7 +47,7 @@ import {
 const SESSION_ID = 'session-1';
 const CONVERSATION_ID = 'conv-1';
 const PHONE = { width: 390, height: 844 } as const;
-const DESKTOP = { width: 1280, height: 800 } as const;
+const DESKTOP = { width: 1440, height: 900 } as const;
 
 async function seedChat(page: Page, several = false) {
   const preferences: AccountPreferencesView = {
@@ -68,8 +68,7 @@ async function seedChat(page: Page, several = false) {
     route.fulfill({ status: 204 }),
   );
   await page.addInitScript(() => {
-    // Developer tools add the Event replay section, which is what makes the
-    // panel taller than a phone screen.
+    // These journeys also exercise the developer-only Event replay entry.
     localStorage.setItem(
       'station-device-settings-v1',
       JSON.stringify({ version: 2, values: { developerToolsEnabled: true } }),
@@ -217,7 +216,18 @@ async function openChat(page: Page, viewport: { width: number }) {
   await (await layoutsReady).finished();
 }
 
-async function openChatSettings(page: Page): Promise<Locator> {
+async function enableChatDetails(page: Page) {
+  await page.route('**/api/feature-previews', (route) =>
+    route.fulfill({
+      json: {
+        success: true,
+        data: [{ id: 'chat-details', label: 'Chat details', enabled: true }],
+      },
+    }),
+  );
+}
+
+async function openChatDetails(page: Page): Promise<Locator> {
   const phoneActions = page.getByRole('button', {
     name: 'Chat actions',
     exact: true,
@@ -225,16 +235,13 @@ async function openChatSettings(page: Page): Promise<Locator> {
   // A phone's Chat actions sheet has the row; a desktop bar has the gear.
   if (await phoneActions.isVisible()) {
     await phoneActions.click();
-    await page.getByRole('menuitem', { name: 'Chat settings' }).click();
-  } else
-    await page
-      .getByRole('button', { name: 'Chat settings', exact: true })
-      .click();
-  const dialog = page.getByRole('dialog', { name: 'Chat settings' });
+    await page.getByRole('menuitem', { name: /^Details\b/ }).click();
+  } else await page.getByRole('button', { name: /^Details\b/ }).click();
+  const dialog = page.getByRole('dialog', { name: 'Details', exact: true });
   await expect(dialog).toBeVisible();
   await dialog.evaluate((element) =>
-    Promise.all(
-      element.getAnimations({ subtree: true }).map((a) => a.finished),
+    Promise.allSettled(
+      element.getAnimations().map((animation) => animation.finished),
     ),
   );
   return dialog;
@@ -288,12 +295,13 @@ for (const [label, viewport] of [
       await seedChat(page);
     });
 
-    test('Done stays visible and hittable while the settings panel is scrolled anywhere', async ({
+    test('Details keeps its close button reachable while scrolled', async ({
       page,
     }, testInfo) => {
+      await enableChatDetails(page);
       await openChat(page, viewport);
-      const dialog = await openChatSettings(page);
-      const done = dialog.getByRole('button', { name: 'Done' });
+      const dialog = await openChatDetails(page);
+      const done = dialog.getByRole('button', { name: 'Close details' });
 
       const hittable = async () => {
         const box = await done.boundingBox();
@@ -309,38 +317,35 @@ for (const [label, viewport] of [
         const topmost = await page.evaluate(
           ([x, y]) => {
             const hit = document.elementFromPoint(x, y);
-            return hit?.closest('button')?.textContent ?? null;
+            return hit?.closest('button')?.getAttribute('aria-label') ?? null;
           },
           [box!.x + box!.width / 2, box!.y + box!.height / 2] as const,
         );
-        expect(topmost).toBe('Done');
+        expect(topmost).toBe('Close details');
       };
 
-      const scroller = await dialog.evaluate((element) => ({
-        scrollHeight: element.scrollHeight,
-        clientHeight: element.clientHeight,
-      }));
-      if (label === 'phone') {
-        // Reachability: on a phone the panel must overflow, or "Done is
-        // visible without scrolling" would be true of the old layout too.
-        expect(scroller.scrollHeight).toBeGreaterThan(scroller.clientHeight);
+      for (const section of ['Setup', 'Usage', 'Work']) {
+        await expect(
+          dialog.getByRole('button', { name: section, exact: true }),
+        ).toHaveAttribute('aria-expanded', 'true');
       }
-      await hittable();
-      await evidence(page, `chat-settings-${label}-top.png`, testInfo);
-
-      await dialog.evaluate((element) => element.scrollTo(0, 99_999));
-      await hittable();
-      await evidence(page, `chat-settings-${label}-bottom.png`, testInfo);
-
-      // The import control is a styled button, not the native file chrome.
+      const setup = dialog.getByRole('button', { name: 'Setup', exact: true });
+      await setup.click();
+      await expect(setup).toHaveAttribute('aria-expanded', 'false');
+      await setup.click();
       await expect(
-        dialog.getByRole('button', { name: 'Import replay file…' }),
-      ).toBeVisible();
-      await expect(dialog.locator('input[type="file"]')).toHaveCSS(
-        'clip',
-        'rect(0px, 0px, 0px, 0px)',
-      );
+        dialog.getByRole('link', { name: 'More in Settings › Chat and voice' }),
+      ).toHaveAttribute('href', '/settings?view=chat');
+      await hittable();
+      await evidence(page, `chat-details-${label}-top.png`, testInfo);
 
+      await dialog
+        .getByRole('button', { name: 'Work', exact: true })
+        .scrollIntoViewIfNeeded();
+      await hittable();
+      await evidence(page, `chat-details-${label}-bottom.png`, testInfo);
+      const bounds = await dialog.boundingBox();
+      expect(bounds?.width).toBeLessThanOrEqual(viewport.width);
       await done.click();
       await expect(dialog).toBeHidden();
     });
@@ -413,16 +418,20 @@ for (const [label, viewport] of [
 }
 
 for (const theme of ['light', 'dark'] as const) {
-  test(`Done hover keeps readable contrast (${theme})`, async ({
+  test(`Details close hover keeps readable contrast (${theme})`, async ({
     page,
   }, testInfo) => {
     await page.setViewportSize(PHONE);
     await seedChat(page);
+    await enableChatDetails(page);
     await page.emulateMedia({ colorScheme: theme });
     await openChat(page, PHONE);
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    const dialog = await openChatSettings(page);
-    const done = dialog.getByRole('button', { name: 'Done', exact: true });
+    const dialog = await openChatDetails(page);
+    const done = dialog.getByRole('button', {
+      name: 'Close details',
+      exact: true,
+    });
     await done.hover();
     const contrast = await done.evaluate((element) => {
       const style = getComputedStyle(element);
@@ -944,10 +953,9 @@ test('replay working chat selection focuses its transcript', async ({
       });
     },
   );
-  const settings = await openChatSettings(page);
-  await settings
-    .getByRole('button', { name: 'Step through this chat' })
-    .click();
+  const actions = page.getByRole('button', { name: /^More dock actions/ });
+  await actions.click();
+  await page.getByRole('menuitem', { name: 'Event replay' }).click();
   const transport = page.getByTestId('replay-transport');
   await expect(transport).toBeVisible();
   await transport.getByText('Replay controls · 0 / 3', { exact: true }).click();

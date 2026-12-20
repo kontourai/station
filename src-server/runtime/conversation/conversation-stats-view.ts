@@ -30,6 +30,7 @@ export interface ConversationStats {
   contextTokens?: number;
   /** The engine's own context reading, 0-100, when it reports one. */
   contextPercent?: number;
+  contextAwaiting?: ConversationStatsResponse['contextAwaiting'];
   /** Engine-reported costs in their own units; never converted. */
   reportedCosts?: ConversationReportedCost[];
   /** The engine's folded MCP status; only the engine-events path has one. */

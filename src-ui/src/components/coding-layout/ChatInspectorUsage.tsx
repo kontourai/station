@@ -5,7 +5,7 @@ import {
   useShowEstimatedCosts,
 } from '../../lib/cost-formatting';
 import { Button } from '../Button';
-import { ChatDetailsUsage } from '../conversation-stats/ContextPercentage';
+import { ChatDetailsUsage } from '../conversation-stats/ChatDetailsUsage';
 import { ErrorState, SkeletonBlock } from '../state';
 
 export function ChatInspectorUsage({

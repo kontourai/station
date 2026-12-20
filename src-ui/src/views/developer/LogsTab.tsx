@@ -1,16 +1,23 @@
 import { useServerLogsQuery } from '@kontourai/station-sdk/developer-runtime';
 import { Input, Select } from '@kontourai/ui/react';
 import { useEffect, useId, useState } from 'react';
+import { DEVELOPER_TOOLS_FLAG } from '../../app-shell/destination-registry';
 import { Button } from '../../components/Button';
 import { HostAction } from '../../components/host-action/HostAction';
+import { LazyBoundary } from '../../components/LazyBoundary';
 import { Empty, ErrorState, Skeleton } from '../../components/state';
 import { useApiBase } from '../../contexts/ApiBaseContext';
 import { useDevicePresentation } from '../../hooks/useDevicePresentation';
+import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
+
+const loadEventCapture = () =>
+  import('./EventCapture').then((module) => ({ default: module.EventCapture }));
 
 const LEVELS = ['', 'debug', 'info', 'warn', 'error', 'fatal'] as const;
 
 export default function LogsTab() {
   const id = useId();
+  const developerTools = useSurfaceVisibilityFlags().has(DEVELOPER_TOOLS_FLAG);
   const { apiBase } = useApiBase();
   // archive#3843. redacts this read for any principal that did not prove home
   // possession, and it is right to. What was missing is the sentence: a page
@@ -47,6 +54,14 @@ export default function LogsTab() {
 
   return (
     <section className="developer-tab" aria-label="Logs">
+      {developerTools && (
+        <LazyBoundary
+          load={loadEventCapture}
+          componentProps={{}}
+          pending={<Skeleton variant="line" />}
+          surface={{ id: 'developer-event-capture', label: 'event capture' }}
+        />
+      )}
       <div className="developer-tab__header-row">
         <span className="developer-tab__hint">
           {dataUpdatedAt

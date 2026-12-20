@@ -43,9 +43,11 @@ const goalStatusLabel = {
 export function SessionGoalControl({
   sessionId,
   inInspector,
+  canMutate = true,
 }: {
   sessionId: string;
   inInspector?: boolean;
+  canMutate?: boolean;
 }) {
   const flags = useSurfaceVisibilityFlags();
   const scope = useHostRequestAuthorityScope();
@@ -56,6 +58,7 @@ export function SessionGoalControl({
       sessionId={sessionId}
       scope={scope}
       inInspector={inInspector}
+      canMutate={canMutate}
     />
   );
 }
@@ -64,9 +67,11 @@ function GoalSurface({
   sessionId,
   scope,
   inInspector,
+  canMutate,
 }: {
   sessionId: string;
   inInspector?: boolean;
+  canMutate: boolean;
   scope: NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
 }) {
   const query = useSessionGoalQuery(sessionId, scope);
@@ -78,6 +83,7 @@ function GoalSurface({
   const objectiveId = useId();
   const budgetId = useId();
   const submit = async (command: SessionGoalCommand) => {
+    if (!canMutate || !scope.isCurrent()) return;
     setMessage('');
     try {
       const result = await mutation.mutateAsync(command);
@@ -116,9 +122,15 @@ function GoalSurface({
     notation: 'compact',
     maximumFractionDigits: 1,
   });
+  if (
+    data?.state === 'available' &&
+    !goal &&
+    !data.capability.operations.includes('set')
+  )
+    return null;
   return (
-    <section className="chat-settings__section" aria-label="Session goal">
-      <h4>Session goal</h4>
+    <section className="content-stack" aria-label="Goal">
+      <h4>Goal</h4>
       {query.isFetching || query.isPending ? (
         <SkeletonBlock count={1} label="Loading goal" />
       ) : query.error ? (
@@ -145,7 +157,7 @@ function GoalSurface({
                 ? inInspector
                   ? goalStatusLabel[data.goal.status]
                   : data.goal.status
-                : 'No goal'}
+                : 'None'}
             </StatusChip>
           </p>
           {data.goal && (
@@ -162,20 +174,14 @@ function GoalSurface({
                     value={tokensUsed}
                     max={tokenBudget}
                   />
-                  <div>The engine enforces the budget.</div>
+                  <div>Codex enforces the budget.</div>
                 </div>
               ) : (
                 goalUsage(data.goal) && <p>{goalUsage(data.goal)}</p>
               )}
             </>
           )}
-          {!inInspector && data.capability.operations.includes('set') && (
-            <p>
-              Save a paused objective. Automatic goal execution is not available
-              in Station yet.
-            </p>
-          )}
-          {editing ? (
+          {canMutate && editing ? (
             <form
               onSubmit={(event) => {
                 event.preventDefault();
@@ -213,12 +219,13 @@ function GoalSurface({
                   />
                 </>
               )}
-              <div className="chat-settings__control">
+              <p>Saved paused. Station can’t start a goal yet.</p>
+              <div className="session-goal__actions">
                 <Button
                   type="submit"
                   disabled={mutation.isPending || !objective.trim()}
                 >
-                  Save paused goal
+                  Save goal
                 </Button>
                 <Button
                   type="button"
@@ -235,6 +242,7 @@ function GoalSurface({
       <ActionRow
         overflowLabel="More goal actions"
         primary={
+          canMutate &&
           !editing &&
           data?.state === 'available' &&
           data.capability.operations.includes('set') && (
@@ -246,7 +254,7 @@ function GoalSurface({
                 setEditing(true);
               }}
             >
-              {data.goal ? 'Edit goal' : 'Set goal'}
+              {data.goal ? 'Edit' : 'Set goal'}
             </Button>
           )
         }
@@ -257,10 +265,11 @@ function GoalSurface({
             disabled: query.isFetching || mutation.isPending,
             onSelect: () => void query.refetch(),
           },
-          ...(data?.state === 'available' &&
+          ...(canMutate &&
+          data?.state === 'available' &&
           data.goal &&
           data.capability.operations.includes('pause') &&
-          data.goal.status !== 'paused'
+          data.goal.status === 'active'
             ? [
                 {
                   key: 'pause',
@@ -270,7 +279,8 @@ function GoalSurface({
                 },
               ]
             : []),
-          ...(data?.state === 'available' &&
+          ...(canMutate &&
+          data?.state === 'available' &&
           data.goal &&
           data.capability.operations.includes('clear')
             ? [

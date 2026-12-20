@@ -130,6 +130,8 @@ export interface ConversationStatsResponse {
    * context reading (`token-usage.updated.contextPercent`).
    */
   contextWindowPercentage?: number;
+  /** The newest readable Session reset context and has yet to report usage. */
+  contextAwaiting?: { provider: string };
   /**
    * Costs the engine reported in its own unit, one total per unit (`credit`,
    * `EUR`, …), carried as reported and never converted to USD. Absent when
@@ -213,6 +215,8 @@ export interface ConversationEngineUsage {
   reportedCosts?: ConversationReportedCost[];
   /** The latest model the engine's Sessions configured. */
   modelId?: string;
+  /** Context occupancy from this engine’s newest run, in the range 0–100. */
+  lastContextPercentage?: number;
 }
 
 export interface ConversationReportedCost {
@@ -363,6 +367,27 @@ function isConversationReportedCosts(value: unknown): boolean {
 const isFiniteNonnegative = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value) && value >= 0;
 
+function readContextAwaiting(value: unknown) {
+  if (
+    !isRecord(value) ||
+    Object.keys(value).length !== 1 ||
+    !Object.hasOwn(value, 'provider') ||
+    typeof value.provider !== 'string' ||
+    value.provider.length === 0 ||
+    value.provider.length > 128
+  )
+    return undefined;
+  return { provider: value.provider };
+}
+
+function readEngineContextPercentage(engine: ConversationEngineUsage) {
+  const { lastContextPercentage, ...usage } = engine;
+  return isFiniteNonnegative(lastContextPercentage) &&
+    lastContextPercentage <= 100
+    ? { ...usage, lastContextPercentage }
+    : usage;
+}
+
 function isConversationEngineUsage(
   value: unknown,
 ): value is ConversationEngineUsage {
@@ -465,10 +490,16 @@ export function parseConversationStatsResponse(
         !Object.values(candidate.modelStats).every(isConversationModelStats)))
   )
     return undefined;
+  const { contextAwaiting: rawContextAwaiting, ...stats } = candidate;
+  const contextAwaiting = readContextAwaiting(rawContextAwaiting);
   const engineMcp = readConversationEngineMcp(candidate.engineMcp);
   if (engineMcp === null) return undefined;
   return {
-    ...candidate,
+    ...stats,
+    ...(contextAwaiting ? { contextAwaiting } : {}),
+    ...(Array.isArray(candidate.engines)
+      ? { engines: candidate.engines.map(readEngineContextPercentage) }
+      : {}),
     ...(Array.isArray(candidate.reportedCosts) &&
     candidate.reportedCosts.length > CONVERSATION_REPORTED_COST_UNITS_MAX
       ? {

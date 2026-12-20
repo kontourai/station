@@ -68,7 +68,7 @@ function renderHeader(
       unreadCount: 0,
       focusSession: vi.fn(),
       onNewChat: vi.fn(),
-      setShowChatSettings: vi.fn(),
+      onOpenDetails: vi.fn(),
     },
     // The region's controls (placement, maximize, visibility) left this
     // header for the region bar with #2046 2b; only the pane's own toolbar
@@ -261,14 +261,7 @@ describe('header background tasks button (from #1064 AC3)', () => {
     expect(trigger.querySelector('.chat-dock__more-badge')).toBeNull();
   });
 
-  /**
-   * M1: the inventory's host arrives with a lazily loaded chunk and can fail to
-   * arrive at all. `toggleSessionInventoryOccurrence` refuses without its
-   * registration, and the header used to discard that boolean — so the row
-   * looked pressable and silently did nothing. It is disabled until the
-   * registration exists, derived from the registration itself.
-   */
-  test('the session inventory row refuses to look pressable before its host registers', () => {
+  test('the header keeps Browse turns as an action for a recorded chat', () => {
     renderHeader({
       workspaceControls: workspaceControls({
         sessionInventory: {
@@ -276,22 +269,16 @@ describe('header background tasks button (from #1064 AC3)', () => {
           chatStoreId: 'chat-1',
           executionId: 'exec-1',
           executionRead: 'present',
-          mountRef: createRef<HTMLDivElement>(),
           dockMode: 'bottom',
           fullscreen: false,
         },
       }),
     });
     openMoreMenu();
-
-    // The label says why, rather than leaving a dead row to guess at. The host
-    // never registers here: this suite's `useHostRequestAuthorityScope` stub
-    // returns undefined, which is also the real "no authority yet" case.
-    const row = screen.getByRole('menuitem', {
-      name: 'Chat inventory — loading',
-    });
-    expect(row.textContent).toContain('loading');
-    expect(row.hasAttribute('disabled')).toBe(true);
+    expect(screen.getByRole('menuitem', { name: 'Browse turns' })).toBeTruthy();
+    expect(
+      screen.queryByRole('menuitem', { name: /^Chat inventory/ }),
+    ).toBeNull();
   });
 
   /**
@@ -390,7 +377,7 @@ describe('one-bar rule (#3309)', () => {
         unreadCount: 0,
         focusSession: vi.fn(),
         onNewChat: vi.fn(),
-        setShowChatSettings: vi.fn(),
+        onOpenDetails: vi.fn(),
       },
     });
     expect(document.querySelector('.chat-dock__counter')).toBeNull();
@@ -402,7 +389,7 @@ describe('one-bar rule (#3309)', () => {
         unreadCount: 0,
         focusSession: vi.fn(),
         onNewChat: vi.fn(),
-        setShowChatSettings: vi.fn(),
+        onOpenDetails: vi.fn(),
       },
     });
     expect(document.querySelector('.chat-dock__counter')).toBeNull();
@@ -518,7 +505,7 @@ describe('New chat on an open bar follows what the pane holds', () => {
     focusSession: vi.fn(),
     onNewChat: vi.fn(),
     showing,
-    setShowChatSettings: vi.fn(),
+    onOpenDetails: vi.fn(),
   });
   test.each([
     ['a chat', 'chat', true],
@@ -560,7 +547,7 @@ describe('working chats ride the inbox toggle and the one More menu', () => {
         unreadCount,
         focusSession,
         onNewChat: vi.fn(),
-        setShowChatSettings: vi.fn(),
+        onOpenDetails: vi.fn(),
       },
       workspaceControls: workspaceControls(controls),
     });
@@ -667,7 +654,7 @@ describe('the region’s commands fold into the More menu', () => {
             unreadCount: 0,
             focusSession: vi.fn(),
             onNewChat: vi.fn(),
-            setShowChatSettings: vi.fn(),
+            onOpenDetails: vi.fn(),
           }}
           workspaceControls={workspaceControls()}
           regionVisible

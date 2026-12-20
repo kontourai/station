@@ -1,12 +1,12 @@
 import type { GitStatusResult } from '@kontourai/station-sdk';
 import type { SessionWorktreeSettlementRead } from '@kontourai/station-sdk/worktree-settlement';
 import {
-  type CSSProperties,
-  memo,
   type ReactNode,
   type Ref,
   useId,
   useLayoutEffect,
+  useRef,
+  useState,
 } from 'react';
 import {
   useDeviceSettings,
@@ -23,9 +23,10 @@ import { SessionGoalControl } from '../chat/SessionGoalControl';
 import { DisclosureToggle } from '../DisclosureToggle';
 import { BranchGlyph, DiffGlyph, FolderGlyph } from '../icons/Glyph';
 import { useConversationPullRequestLinks } from '../pull-requests/useConversationPullRequestLinks';
+import { StatusChip } from '../StatusChip';
 import { Empty } from '../state';
+import type { ChatDetailsIntent } from './chatDetailsIntent';
 import { SessionScheduledSection } from './SessionScheduledSection';
-import { SESSION_CONTEXT_CARD_WIDTH } from './sessionContextCardModel';
 import { WorktreeDiscardControl } from './WorktreeDiscardControl';
 import './SessionContextCard.css';
 
@@ -92,6 +93,11 @@ export interface SessionContextCardProps {
     onSelect: (trigger: HTMLElement) => void;
   }[];
   details?: {
+    redesigned?: boolean;
+    canMutate?: boolean;
+    target?: { intent: ChatDetailsIntent; revision: number };
+    setup?: ReactNode;
+    work?: ReactNode;
     agentModel?: string;
     approvals?: string;
     startedAt?: string;
@@ -277,14 +283,34 @@ const detailSectionLabels = {
 function DetailsSection({
   section,
   children,
+  target,
 }: {
   section: keyof typeof detailSectionLabels;
+  target?: NonNullable<SessionContextCardProps['details']>['target'];
   children: ReactNode;
 }) {
   const id = useId();
   const { chatDetailsCollapsed } = useDeviceSettings();
   const { setDeviceSetting } = useDeviceSettingsActions();
-  const expanded = !chatDetailsCollapsed[section];
+  const targetId =
+    target?.intent.section === section ? target.revision : undefined;
+  const ref = useRef<HTMLDivElement>(null);
+  const [dismissedIntent, setDismissedIntent] = useState<number>();
+  const [opened, setOpened] = useState(!chatDetailsCollapsed[section]);
+  const forced = targetId !== undefined && dismissedIntent !== targetId;
+  const expanded = forced || !chatDetailsCollapsed[section];
+  if (expanded && !opened) setOpened(true);
+  const anchor = target?.intent.anchor;
+  useLayoutEffect(() => {
+    if (!forced || !ref.current) return;
+    const element =
+      anchor === 'tool-servers'
+        ? ref.current.querySelector('[data-chat-details-anchor="tool-servers"]')
+        : anchor === 'goal'
+          ? ref.current.querySelector('[data-chat-details-anchor="goal"]')
+          : null;
+    (element ?? ref.current).scrollIntoView?.({ block: 'nearest' });
+  }, [anchor, forced]);
 
   return (
     <section
@@ -297,18 +323,19 @@ function DetailsSection({
           className="session-context-card__section-toggle"
           expanded={expanded}
           controls={id}
-          onToggle={() =>
+          onToggle={() => {
+            setDismissedIntent(targetId);
             setDeviceSetting('chatDetailsCollapsed', {
               ...chatDetailsCollapsed,
               [section]: expanded,
-            })
-          }
+            });
+          }}
         >
           {detailSectionLabels[section]}
         </DisclosureToggle>
       </h3>
-      <div id={id} hidden={!expanded}>
-        {children}
+      <div id={id} ref={ref} hidden={!expanded}>
+        {(expanded || opened) && children}
       </div>
     </section>
   );
@@ -437,14 +464,14 @@ export function SessionContextRows({
         <Row
           label="Branch"
           icon={<BranchGlyph className="session-context-card__glyph" />}
-          onSelect={details ? undefined : run(onOpenChanges)}
-          actionHint={details ? undefined : 'Open changed files'}
+          onSelect={details?.redesigned ? undefined : run(onOpenChanges)}
+          actionHint={details?.redesigned ? undefined : 'Open changed files'}
         >
           <span className="session-context-card__primary">
             {gitStatus.branch}
           </span>
           <span className="session-context-card__secondary">
-            {!details &&
+            {!details?.redesigned &&
               (changed === 0
                 ? 'Working tree is clean'
                 : `${changed} changed file${changed === 1 ? '' : 's'}`)}
@@ -490,7 +517,10 @@ export function SessionContextRows({
       )}
       {details?.goalSessionId && (
         <li>
-          <SessionGoalControl sessionId={details.goalSessionId} />
+          <SessionGoalControl
+            sessionId={details.goalSessionId}
+            canMutate={details.canMutate === true}
+          />
         </li>
       )}
       {details?.onOpenSettings && (
@@ -572,7 +602,7 @@ export function SessionContextRows({
           wrap={wrap}
         />
       ) : null}
-      {inventory || copyActions?.length ? (
+      {!details?.redesigned && (inventory || copyActions?.length) ? (
         <div className="session-context-card__footer">
           {inventory ? (
             <button
@@ -624,12 +654,7 @@ export function SessionContextRows({
     <>
       <div className="session-context-card__summary">
         {status && (
-          <span
-            className="session-context-card__status"
-            data-tone={status.tone}
-          >
-            {status.text}
-          </span>
+          <StatusChip workStatus={status.text}>{status.text}</StatusChip>
         )}
         {relativeStart && (
           <>
@@ -640,67 +665,38 @@ export function SessionContextRows({
           </>
         )}
       </div>
-      <DetailsSection section="setup">
-        <ul className="session-context-card__rows">{setupRows}</ul>
+      <DetailsSection section="setup" target={details.target}>
+        {details.setup ? (
+          <>
+            {details.setup}
+            {conversationId && worktreeFacts && !discarded && (
+              <ul className="session-context-card__rows">
+                <WorktreeRow
+                  conversationId={conversationId}
+                  facts={worktreeFacts}
+                  now={now}
+                />
+              </ul>
+            )}
+          </>
+        ) : (
+          <ul className="session-context-card__rows">{setupRows}</ul>
+        )}
       </DetailsSection>
-      <DetailsSection section="usage">
+      <DetailsSection section="usage" target={details.target}>
         {details.usage ? (
           <div className="session-context-card__usage">{details.usage}</div>
         ) : (
           <Empty variant="compact" label="Usage unavailable" />
         )}
       </DetailsSection>
-      <DetailsSection section="work">
-        <ul className="session-context-card__rows">{workRows}</ul>
+      <DetailsSection section="work" target={details.target}>
+        {details.work ?? (
+          <ul className="session-context-card__rows">{workRows}</ul>
+        )}
+        {details.work && details.runningWork}
         {workFooter}
       </DetailsSection>
     </>
   );
 }
-
-/**
- * The inline card: a column at the dock's right edge when the dock has room.
- * `onPresentChange` reports that it is actually on screen: the header keeps
- * the facts the card repeats until then, so a chunk still loading (or one
- * that failed to load) never leaves them shown nowhere.
- */
-function SessionContextCardImpl({
-  onPresentChange,
-  exiting = false,
-  ...props
-}: SessionContextCardProps & {
-  onPresentChange?: (present: boolean) => void;
-  inventoryButtonRef?: Ref<HTMLButtonElement>;
-  /**
-   * Leaving: kept mounted for one motion beat (`SESSION_CONTEXT_EXIT`)
-   * while it fades in place, so it does not vanish mid-sentence; inert
-   * while it does, because it is already gone as far as the user is
-   * concerned.
-   */
-  exiting?: boolean;
-}) {
-  useLayoutEffect(() => {
-    onPresentChange?.(true);
-    return () => onPresentChange?.(false);
-  }, [onPresentChange]);
-  return (
-    <aside
-      className={`session-context-card${exiting ? ' session-context-card--exiting' : ''}`}
-      aria-label="This chat"
-      aria-hidden={exiting || undefined}
-      inert={exiting || undefined}
-      style={
-        {
-          width: SESSION_CONTEXT_CARD_WIDTH,
-          '--session-context-card-width': `${SESSION_CONTEXT_CARD_WIDTH}px`,
-        } as CSSProperties
-      }
-    >
-      <h2 className="session-context-card__title">This chat</h2>
-      <SessionContextRows {...props} />
-    </aside>
-  );
-}
-
-/** Memoised: the dock re-renders on every resize frame and stream event. */
-export const SessionContextCard = memo(SessionContextCardImpl);

@@ -28,6 +28,7 @@ export interface SlashCommand {
   cmd: string;
   description: string;
   aliases?: string[];
+  hideAliases?: boolean;
   isCustom?: boolean;
   /** A `skill` row is a skill that declared itself runnable as a command. */
   source?: 'builtin' | 'custom' | 'acp' | 'skill' | 'mcp-prompt';
@@ -96,6 +97,7 @@ export function useSlashCommands(
    * one caller withheld an input.
    */
   availableModels: readonly SelectableModel[] = [],
+  chatDetailsCommands?: { canStartFresh: boolean },
 ) {
   const agents = useAgents();
   const { data: skills } = useSkillsQuery();
@@ -143,6 +145,7 @@ export function useSlashCommands(
     [acpCommandData],
   );
 
+  const canStartFresh = chatDetailsCommands?.canStartFresh;
   const catalog = useMemo(() => {
     const currentModelId = chatState?.model || currentAgent?.model || '';
     // #1536 B5: the shared identity rule, not a fourth private table — this
@@ -289,6 +292,62 @@ export function useSlashCommands(
         }))
       : [];
 
+    if (canStartFresh !== undefined) {
+      const commands: SlashCommand[] = [
+        {
+          cmd: '/model',
+          description: 'Choose the model for your next message',
+        },
+        {
+          cmd: '/usage',
+          aliases: ['/stats'],
+          description: 'Open this chat’s usage',
+        },
+        {
+          cmd: '/tools',
+          aliases: ['/mcp'],
+          description: 'Open this chat’s tool servers',
+        },
+        ...(canStartFresh
+          ? [{ cmd: '/fresh', description: 'Start fresh context' }]
+          : []),
+        {
+          cmd: '/new',
+          aliases: ['/resume', '/chat'],
+          description: 'Start a new chat',
+        },
+        ...builtinCore.filter(({ cmd }) => cmd === '/compact'),
+        {
+          cmd: '/commands',
+          aliases: ['/prompts', '/help'],
+          description: 'List this chat’s commands',
+        },
+      ];
+      const known = new Set(
+        commands.flatMap(({ cmd, aliases }) => [cmd, ...(aliases ?? [])]),
+      );
+      return mergeSlashCommandSources(
+        [
+          {
+            source: 'builtin',
+            commands: commands.map((command) => ({
+              ...command,
+              hideAliases: true,
+            })),
+          },
+          {
+            source: 'acp',
+            commands: acpCommands.filter(({ cmd }) => !known.has(cmd)),
+          },
+          {
+            source: 'skill',
+            commands: skillCommands.filter(({ cmd }) => !known.has(cmd)),
+          },
+        ],
+        true,
+      );
+    }
+
     if (isAcp) {
       return mergeSlashCommandSources(
         [
@@ -349,6 +408,7 @@ export function useSlashCommands(
   }, [
     agentSlug,
     compactionPreview,
+    canStartFresh,
     acpCommands,
     availableModels,
     currentAgent,

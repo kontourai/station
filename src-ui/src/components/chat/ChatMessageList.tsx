@@ -3100,6 +3100,19 @@ function ChatMessageListComponent({
   // #5869: a held chat has no resend handler, yet its menus list Regenerate
   // and Edit and resend disabled with the reason, so the source is still read.
   const automationChatHeld = useAutomationChatHeld();
+  const checkpointTurns = useMemo(
+    () =>
+      new Set(
+        messages.flatMap((message) =>
+          message.sessionId &&
+          message.turnId &&
+          message.changedFiles?.status === 'available'
+            ? [JSON.stringify([message.sessionId, message.turnId])]
+            : [],
+        ),
+      ),
+    [messages],
+  );
   const renderDefaultMessage = (
     msg: ChatMessage,
     idx: number,
@@ -3110,6 +3123,14 @@ function ChatMessageListComponent({
       msg={msg}
       idx={idx}
       activeSession={bubbleSession}
+      followingAnswerCheckpoint={
+        msg.role === 'user' &&
+        msg.sessionId &&
+        msg.turnId &&
+        checkpointTurns.has(JSON.stringify([msg.sessionId, msg.turnId]))
+          ? true
+          : undefined
+      }
       showAgentProfiles={showAgentProfiles}
       agents={agents}
       chatFontSize={fontSize}

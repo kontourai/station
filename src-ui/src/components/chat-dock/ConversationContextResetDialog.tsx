@@ -305,12 +305,12 @@ export function ConversationContextResetDialog({
   return (
     <ResponsiveDialogSurface
       layer="dialog"
-      ariaLabel="Reset agent context"
+      ariaLabel="Start fresh context"
       onClose={pending ? () => {} : onClose}
       historyMode="entry"
     >
       <header className="responsive-dialog__header">
-        <h2>Reset agent context</h2>
+        <h2>Start fresh context</h2>
         <ResponsiveDialogCloseButton
           label="Close context reset"
           disabled={pending}
@@ -361,7 +361,7 @@ export function ConversationContextResetDialog({
                     ? 'The reset failed before the agent started. You can retry it.'
                     : statusValue === 'cancelled'
                       ? 'Reset cancelled.'
-                      : 'Reset applied.'}
+                      : 'Fresh context started.'}
           </p>
         )}
         {eligibility.kind !== 'reserve' && !stored && !statusValue && (
@@ -379,11 +379,7 @@ export function ConversationContextResetDialog({
           primary={
             eligibility.kind === 'reserve' && couldRetry ? (
               <Button onClick={reserve} disabled={pending || !scope}>
-                {pending
-                  ? 'Applying…'
-                  : stored
-                    ? 'Retry reset'
-                    : 'Reset agent context'}
+                {pending ? 'Applying…' : stored ? 'Retry reset' : 'Start fresh'}
               </Button>
             ) : eligibility.kind === 'stop-session' &&
               !statusValue &&

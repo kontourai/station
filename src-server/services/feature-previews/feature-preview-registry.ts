@@ -224,6 +224,12 @@ export class FeaturePreviewRegistry {
       description:
         'Show work lanes and Orbit in the installed Ops Cockpit reference layout.',
     });
+    this.rememberConsumer({
+      id: 'chat-details',
+      label: 'Chat details',
+      description:
+        'See setup, usage and work together. Open Details from the chat, an answer or a command.',
+    });
     this.chatWorkspace = this.bind({
       id: 'chat-workspace',
       label: 'Chat workspace',

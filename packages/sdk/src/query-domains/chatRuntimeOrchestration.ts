@@ -618,6 +618,7 @@ export function useStopProviderTaskMutation(apiBase?: string) {
 
 export interface ReconnectEngineMcpServerInput {
   threadId: string;
+  requestScope?: ApiRequestScope;
   serverName: string;
   /** Begin the server's sign-in; its consent link arrives as a URL request. */
   startOAuth: boolean;
@@ -631,12 +632,14 @@ export interface ReconnectEngineMcpServerInput {
 export async function reconnectOrchestrationEngineMcpServer(
   input: ReconnectEngineMcpServerInput & { apiBase?: string },
 ): Promise<EngineCommandOutcome> {
-  const resolvedApiBase = await resolveApiBase(input.apiBase);
+  const resolvedApiBase =
+    input.requestScope?.apiBase ?? (await resolveApiBase(input.apiBase));
   return reconnectEngineMcpServerClient(
     resolvedApiBase,
     input.threadId,
     input.serverName,
     { startOAuth: input.startOAuth },
+    { requestScope: input.requestScope },
   );
 }
 

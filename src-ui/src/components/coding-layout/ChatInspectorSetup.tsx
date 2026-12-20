@@ -91,7 +91,6 @@ export function ChatInspectorSetup({
         </dl>
         {data.accountScope && data.connectionId ? (
           <ChatInspectorAccount
-            scope={data.accountScope}
             connectionId={data.connectionId}
             showUsage={false}
           >
@@ -149,6 +148,7 @@ export function ChatInspectorSetup({
           <SessionGoalControl
             sessionId={configuration.goalSessionId}
             inInspector
+            canMutate={configuration.canMutate === true}
           />
         )}
       {configuration?.onOpenSettings && (

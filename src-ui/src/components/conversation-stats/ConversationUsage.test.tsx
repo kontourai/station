@@ -1,8 +1,11 @@
 /** @vitest-environment jsdom */
 import type { ThreadUsageTree } from '@kontourai/station-contracts/thread-usage-tree';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
-import { expect, test } from 'vitest';
+import { afterEach, expect, test } from 'vitest';
+import { deviceSettingsStore } from '../../lib/device-settings-store';
 import { ConversationUsage } from './ConversationUsage';
+
+afterEach(() => deviceSettingsStore.reset('chatUsageView'));
 
 test('chat Usage exposes the same cache split and child totals in the chart and tables', () => {
   const tree: ThreadUsageTree = {
@@ -84,10 +87,15 @@ test('chat Usage exposes the same cache split and child totals in the chart and 
   const remote = screen.getByRole('button', { name: 'Studio · Build' });
   fireEvent.mouseEnter(remote);
   expect(screen.getByRole('tooltip').textContent).toContain(
-    'Not reported · Studio · Build · Usage recorded on the paired Station',
+    'On Studio · Studio · Build · Usage recorded on the paired Station',
   );
   fireEvent.mouseLeave(remote);
   const bar = screen.getByRole('button', { name: 'Explore · subagent' });
+  const first = screen.getByRole('button', { name: 'This chat' });
+  act(() => first.focus());
+  fireEvent.keyDown(first, { key: 'ArrowDown' });
+  expect(document.activeElement).toBe(bar);
+  fireEvent.keyDown(bar, { key: 'Escape' });
   const tooltip = '150 tokens · Explore · subagent · Of this chat 30%';
   fireEvent.mouseEnter(bar);
   expect(screen.getByRole('tooltip').textContent).toBe(tooltip);
@@ -98,18 +106,21 @@ test('chat Usage exposes the same cache split and child totals in the chart and 
   fireEvent.keyDown(bar, { key: 'Escape' });
   expect(screen.queryByRole('tooltip')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Table' }));
+  expect(deviceSettingsStore.get('chatUsageView')).toBe('table');
   const split = screen.getByRole('table', { name: 'Token split' });
   expect(
-    within(split).getByRole('row', { name: 'Input uncached 100' }),
+    within(split).getByRole('row', { name: 'Input uncached 100 New input' }),
   ).toBeTruthy();
   expect(
-    within(split).getByRole('row', { name: 'Cache write 75' }),
+    within(split).getByRole('row', { name: 'Cache write 75 New input' }),
   ).toBeTruthy();
-  expect(within(split).getByRole('row', { name: 'Total 775' })).toBeTruthy();
+  expect(
+    within(split).getByRole('row', { name: 'Total 775 775' }),
+  ).toBeTruthy();
   const agents = screen.getByRole('table', { name: 'Usage by agent' });
   expect(
     within(agents).getByRole('row', {
-      name: /Studio · Build Not reported No Not reported/,
+      name: 'Studio · Build On Studio No, own chat',
     }),
   ).toBeTruthy();
   expect(
