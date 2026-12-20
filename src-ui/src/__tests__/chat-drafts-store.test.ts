@@ -183,6 +183,51 @@ describe('chatDraftsStore', () => {
     expect(drafts.at(-1)?.name).toBe('draft-1');
   });
 
+  test.each([false, true])(
+    'a refused save leaves all twenty prompts intact and retries once (image: %s)',
+    async (includeImage) => {
+      for (let i = 0; i < 20; i++)
+        await chatDraftsStore.stash(`entry-${i}`, 'saved', []);
+      const before = chatDraftsStore.getPortableSnapshot();
+      const key = 'station:chat-drafts:v1';
+      const original = localStorage.getItem(key);
+      const attachments = includeImage ? [image('diagram.png')] : [];
+      const save = () => chatDraftsStore.stash('Review', 'words', attachments);
+      const write = Storage.prototype.setItem;
+      const storage = vi
+        .spyOn(Storage.prototype, 'setItem')
+        .mockImplementation(function (this: Storage, name, value) {
+          if (name === key && (!includeImage || value.includes('diagram.png')))
+            throw new DOMException('Storage full', 'QuotaExceededError');
+          write.call(this, name, value);
+        });
+      try {
+        await expect(save()).rejects.toThrow();
+        expect(chatDraftsStore.getPortableSnapshot()).toBe(before);
+        expect(localStorage.getItem(key)).toBe(original);
+      } finally {
+        storage.mockRestore();
+      }
+      // An unrelated automatic write must not flush a rejected prompt.
+      chatDraftsStore.set('ordinary', 'other text');
+      expect(JSON.parse(localStorage.getItem(key)!).portable).toEqual(before);
+      await save();
+      vi.resetModules();
+      const { chatDraftsStore: reloaded } = await import(
+        '../contexts/chat-drafts-store'
+      );
+      const saved = reloaded.getPortableSnapshot();
+      expect(saved).toHaveLength(20);
+      expect(saved[0]).toMatchObject({
+        name: 'Review',
+        text: 'words',
+        attachments,
+      });
+      expect(saved.slice(1)).toEqual(before.slice(0, 19));
+      expect(reloaded.get('ordinary')).toBe('other text');
+    },
+  );
+
   test('portable records structurally cannot carry execution selection', async () => {
     const draft = await chatDraftsStore.stash('Portable', 'move me', []);
     for (const key of [

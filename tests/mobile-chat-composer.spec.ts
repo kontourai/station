@@ -7100,6 +7100,110 @@ test('profiles switching between authoritative conversations', async ({
   );
 });
 
+for (const width of [390, 1440]) {
+  test.describe(`Saved drafts at ${width}px`, () => {
+    const phone = width === 390;
+    test.use({ viewport: { width, height: 844 }, hasTouch: phone });
+
+    test('retry a refused image save and restore one complete prompt after reload', async ({
+      page,
+    }, testInfo) => {
+      await mockChatShell(page);
+      const sends: string[] = [];
+      await page.route('**/api/orchestration/chat{,/background}', (route) => {
+        sends.push(route.request().method());
+        return rejectUnexpectedFixtureRequest(route);
+      });
+      const textarea = await openComposer(page, false, 'station');
+      const openDrafts = async () => {
+        if (phone) {
+          await page
+            .getByRole('button', { name: 'Composer actions', exact: true })
+            .tap();
+          await page
+            .getByRole('menuitem', { name: 'Saved drafts', exact: true })
+            .tap();
+        } else {
+          await page
+            .getByRole('button', { name: 'Drafts', exact: true })
+            .press('Enter');
+        }
+      };
+      await textarea.fill('Explain the diagram');
+      await page.locator('#chat-dock .attachment-input').setInputFiles({
+        name: 'diagram.png',
+        mimeType: 'image/png',
+        buffer: PNG.sync.write(new PNG({ width: 2, height: 2 })),
+      });
+      const image = page.getByRole('button', { name: 'Preview diagram.png' });
+      await expect(image).toBeVisible();
+      await openDrafts();
+      const dialog = page.getByRole('dialog', { name: 'Saved drafts' });
+      const name = dialog.getByRole('textbox', { name: /Draft name/ });
+      const save = dialog.getByRole('button', { name: 'Save current prompt' });
+      const saved = dialog.getByRole('button', { name: /Design review/ });
+      await name.fill('Design review');
+      // Refuse only the first write containing the image. A text-only
+      // partial write would appear to succeed and leave a duplicate on retry.
+      await page.evaluate(() => {
+        const write = Storage.prototype.setItem;
+        Storage.prototype.setItem = function (key, value) {
+          if (
+            key === 'station:chat-drafts:v1' &&
+            value.includes('diagram.png')
+          ) {
+            Storage.prototype.setItem = write;
+            throw new DOMException('Storage full', 'QuotaExceededError');
+          }
+          write.call(this, key, value);
+        };
+      });
+      const submit = () => (phone ? save.tap() : save.press('Enter'));
+      await submit();
+      const status = dialog.getByRole('status').filter({ hasText: /Draft/ });
+      await expect(status).toBeVisible();
+      const directory = process.env.STATION_UI_REVIEW_SCREENSHOT_DIR;
+      if (directory) {
+        for (const colorScheme of ['light', 'dark'] as const) {
+          await page.emulateMedia({ colorScheme });
+          await expect(page.locator('html')).toHaveAttribute(
+            'data-theme',
+            colorScheme,
+          );
+          const file = `draft-save-${width}-${colorScheme}.png`;
+          await page.screenshot({
+            path: testInfo.outputPath(file),
+            animations: 'disabled',
+          });
+          await copyFile(testInfo.outputPath(file), join(directory, file));
+        }
+      }
+      await expect(status).toContainText('Draft not saved');
+      await expect(saved).toHaveCount(0);
+      await expect(name).toHaveValue('Design review');
+      await expect(save).toBeEnabled();
+      await expect(textarea).toHaveValue('Explain the diagram');
+      await submit();
+      await expect(status).toContainText('Draft saved');
+      await expect(saved).toHaveCount(1);
+      await dialog.getByRole('button', { name: 'Close saved drafts' }).click();
+      await expect(image).toBeVisible();
+      await page.getByRole('button', { name: 'Remove diagram.png' }).click();
+      await textarea.fill('Another message');
+      await page.reload();
+      await expect(textarea).toBeEditable();
+      await expect(image).toHaveCount(0);
+      await textarea.fill('Replace this text');
+      await openDrafts();
+      await expect(saved).toHaveCount(1);
+      await saved.click();
+      await expect(textarea).toHaveValue('Explain the diagram');
+      await expect(image).toBeVisible();
+      expect(sends).toEqual([]);
+    });
+  });
+}
+
 for (const width of [320, 390, 1280]) {
   for (const theme of ['dark', 'light']) {
     test(`value-only composer selectors at ${width}px in ${theme}`, async ({
