@@ -2748,7 +2748,7 @@ with the viewer closed. Use the cursor to resume a reader after it closes.
 
 ## Connect an OAuth MCP server to an Agent
 
-Obtain the outside-agent MCP endpoint from the remote workspace's connection
+Obtain the MCP endpoint from the remote server's connection
 settings, for example `https://workspace.example/mcp`. The server must support
 OAuth and the Station host must be able to reach that address.
 
@@ -3614,13 +3614,12 @@ also ends the share. Browser support depends on its WebMCP preview configuration
 
 ## Outside-agent OAuth remains inert
 
-The [R3 OAuth protocol contract](../reference/outside-agent-oauth.md) adds an
-isolated server composition behind the compiled R6 release refusal. No setting
-or operator session enables it. Metadata, registration and token routes do not
-create operator authority, and the `/mcp` transport and Connections management
-journey remain later slices. The reference records the exact loopback predicate,
-Serve suspension, HTTPS ingress requirements, quotas and raw-forwarding/cookie
-residuals; it is not a deployment or end-to-end compatibility qualification.
+Station can [connect to a remote MCP server](#connect-an-oauth-mcp-server-to-an-agent).
+In this release, Station’s own `/mcp` endpoint does not accept outside clients.
+**Customize → Tools** omits the **MCP access** panel and skips the client list
+request. No setting or operator session enables this endpoint. The
+[OAuth and MCP reference](../reference/outside-agent-oauth.md) describes the
+isolated implementation and its release guard.
 
 ## Provider failover preview
 

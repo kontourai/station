@@ -101,6 +101,7 @@ const fixture = `
   let scene = 'base';
   let savedOff = false;
   let visit = 0;
+  window.outsideClientReads = 0;
   const root = createRoot(document.getElementById('root'));
   window.fetch = async (input, init) => {
     const raw = typeof input === 'string' || input instanceof URL ? input : input.url;
@@ -121,11 +122,10 @@ const fixture = `
       station: { name: 'Fixture Station', operator: true, canInstallTools: true },
       projects: [],
     } });
-    if (path === '/outside-agent/clients') return Response.json({
-      resource: apiBase + '/mcp',
-      pending: [],
-      grants: [],
-    });
+    if (path === '/outside-agent/clients') {
+      window.outsideClientReads++;
+      return new Response(null, { status: 404 });
+    }
     if (path === '/integrations') {
       if (scene === 'list-error') return unavailable();
       if (scene === 'list-loading') return waiting();
@@ -332,6 +332,9 @@ test.each([1440, 390])(
           );
         await open('/customize/tools');
         await page.getByRole('button', { name: /^Reports/ }).waitFor();
+        expect(
+          await page.evaluate(() => Reflect.get(window, 'outsideClientReads')),
+        ).toBe(0);
         await capture('tool-servers');
         await page.getByRole('button', { name: /^Reports/ }).click();
         await page
