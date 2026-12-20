@@ -427,8 +427,21 @@ test.each([1440, 390])(
           .click();
         await open('/customize/tools/new');
         await page.getByRole('tab', { name: 'Your own' }).click();
-        await page.getByRole('textbox', { name: 'Config' }).waitFor();
+        const config = addDialog.getByRole('textbox', { name: 'Config' });
+        await config.waitFor();
         await capture('add-tool-server-own');
+        const url = 'https://fixture.example.test/mcp';
+        await config.fill(JSON.stringify({ mcpServers: { reports: { url } } }));
+        await addDialog.getByRole('button', { name: 'Review config' }).click();
+        await addDialog.getByRole('button', { name: 'Clear config' }).waitFor();
+        expect(await config.inputValue()).toContain(url);
+        await capture('add-tool-server-reviewed');
+        expect(
+          await config.evaluate(
+            (field) => field.scrollHeight <= field.clientHeight,
+          ),
+          'A single reviewed endpoint should be readable without scrolling the field',
+        ).toBe(true);
         await page
           .getByRole('button', { name: 'Close add tool server' })
           .click();

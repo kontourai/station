@@ -525,7 +525,8 @@ export function AddToolServerDialog({
                       <span className="editor-label">Config</span>
                       <textarea
                         ref={paste}
-                        className="editor-input"
+                        className="editor-textarea"
+                        rows={cleaned ? 10 : undefined}
                         aria-describedby={pasteIssue ? pasteIssueId : undefined}
                         aria-invalid={pasteIssue ? true : undefined}
                         placeholder="Paste a server address or MCP JSON"
