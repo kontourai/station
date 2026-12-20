@@ -70,7 +70,15 @@
 
     "src-ui/src/views/work-follow-up/WorkDetail.tsx",
 
-    "src-ui/src/views/project-page/ProjectKnowledgeSection.tsx"
+    "src-ui/src/views/project-page/ProjectKnowledgeSection.tsx",
+
+    "src-ui/src/views/project-page/ProjectLibrarySection.tsx",
+
+    "src-ui/src/views/project-page/__tests__/ProjectLibrarySection.test.tsx",
+
+    "packages/sdk/src/project-library.ts",
+
+    "src-server/routes/projects/project-library-routes.ts"
   ],
 
   "checks": [
