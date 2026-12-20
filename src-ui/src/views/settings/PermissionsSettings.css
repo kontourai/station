@@ -6,7 +6,6 @@
 .permissions-settings__modes,
 .permissions-settings__sources {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 5rem), 1fr));
   gap: var(--k-space-2);
   margin: 0;
   padding: 0;
@@ -66,6 +65,7 @@
 }
 
 .permissions-settings__sources {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.5em), 1fr));
   list-style: none;
 }
 
