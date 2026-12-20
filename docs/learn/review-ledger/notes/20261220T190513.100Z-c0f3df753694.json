@@ -1,0 +1,9 @@
+{
+  "revision": "90d030a72258d1df46212c23d7337a210338b48e",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"Checked the confirmation path against the SDK and workspace checkpoint guide. A successful restore re-enables its launcher in the same update that closes the dialog. A busy refusal keeps the dialog open and an obsolete authority cannot change the current workspace UI.","inputs":["src-ui/src/components/chat/CheckpointRestoreButton.tsx"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Checked the confirmation path against the SDK and workspace checkpoint guide. A successful restore re-enables its launcher in the same update that closes the dialog. A busy refusal keeps the dialog open and an obsolete authority cannot change the current workspace UI.","inputs":["src-ui/src/components/chat/CheckpointRestoreButton.tsx"]}
+  ]
+}
