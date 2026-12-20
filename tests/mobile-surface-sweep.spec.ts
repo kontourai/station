@@ -379,16 +379,16 @@ async function checkLocalProfile(page: Page) {
   await expect(displayName).toBeVisible();
   await assertPhoneLayout(page, 'Open account preferences');
   await displayName.fill(name);
-  await page.getByRole('textbox', { name: 'Avatar', exact: true }).fill('AM');
+  await page.getByRole('textbox', { name: 'Avatar', exact: true }).fill('AJ');
   await page.getByRole('button', { name: 'Save profile' }).tap();
   await expect(
     page.getByText('Saved on this device', { exact: true }),
   ).toBeVisible();
   const account = page.getByRole('button', {
-    name: 'Account and settings AM',
+    name: 'Account and settings AJ',
     exact: true,
   });
-  await expect(account.getByText('AM', { exact: true })).toBeVisible();
+  await expect(account.getByText('AJ', { exact: true })).toBeVisible();
   await page.reload();
   await expect(account).toBeVisible();
   await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
