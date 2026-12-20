@@ -289,7 +289,6 @@ import {
   useAutomationChatHold,
 } from '../conversation/ConversationConnectionContext';
 import { chatUsageSource } from '../conversation-stats/chatUsageSource';
-import { FlowGatedChip } from '../flow/FlowGatedChip';
 import { LazyBoundary } from '../LazyBoundary';
 import { GLOBAL_CONTEXT } from '../modals/new-chat-modal-utils';
 import { WorkspaceStationState } from '../notifications/StationConditions';
@@ -315,6 +314,7 @@ import {
   ChatDockActiveIdentity,
   DelegationStart,
   delegatedTaskLabel,
+  FlowGatedChip,
 } from './ChatDockActiveIdentity';
 import { ChatDockContentArea } from './ChatDockContentArea';
 import { ChatDockHeader } from './ChatDockHeader';
